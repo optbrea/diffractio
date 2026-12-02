@@ -629,7 +629,7 @@ class Scalar_field_XY():
             x_new = self.x[i_s]
             y_new = self.y[j_s]
             X_new, Y_new = np.meshgrid(x_new, y_new)
-            u_new = self.u[i_s, j_s]
+            u_new = self.u[j_s, i_s]
 
         if new_field is False:
             self.x = x_new

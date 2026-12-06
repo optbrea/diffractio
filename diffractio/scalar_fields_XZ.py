@@ -66,11 +66,9 @@ The magnitude is related to microns: `micron = 1.`
 """
 
 import copy
-import copyreg
 import time
-import types
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from multiprocessing import Pool
 
 import matplotlib.animation as animation
 import matplotlib.cm as cm
@@ -88,14 +86,11 @@ from .utils_common import add, get_date, load_data_common, save_data_common, che
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, prepare_drawing
 from .utils_math import get_k, nearest, reduce_to_1, rotate_image
-from .utils_multiprocessing import _pickle_method, _unpickle_method
 from .utils_optics import FWHM1D, beam_width_1D, field_parameters, normalize_field
 from .scalar_fields_X import (PWD_kernel, Scalar_field_X, WPM_schmidt_kernel,
                             kernelRS, kernelRSinverse)
 from .scalar_masks_X import Scalar_mask_X
 from .scalar_sources_X import Scalar_source_X
-
-copyreg.pickle(types.MethodType, _pickle_method, _unpickle_method)
 
 percentage_intensity_config = CONF_DRAWING['percentage_intensity']
 
@@ -933,11 +928,13 @@ class Scalar_field_XZ():
         return c_backpropagation
 
 
-    def __RS_multiprocessing__(self, i: int):
-        """Internal for multiprocessing
+    def _RS_single_z(self, i: int):
+        """Internal: RS propagation to self.z[i]. Used by RS with several threads.
 
+        Uses the same kernel choice as the sequential loop in RS:
+        kernelRS for z >= 0 and kernelRSinverse for z < 0.
         """
-        if self.z.min() > 0:
+        if self.z[i] >= 0:
             H = kernelRS(self.xtemp,
                          self.wavelength,
                          self.z[i],
@@ -965,7 +962,8 @@ class Scalar_field_XZ():
         Args:
             xout (float): init position of output position
             verbose (bool): shows the quality of algorithm (>1 good)
-            num_processors (int): number of processors for multiprocessing
+            num_processors (int): number of threads used to compute the z positions in parallel.
+                If 1, the computation is sequential.
 
         Returns:
             Processing time
@@ -1044,10 +1042,10 @@ class Scalar_field_XZ():
                 S = ifft(fft(U) * fft(H)) * dx
                 self.u[i_z,:] = S[nx - 1:]  # hasta el final
         else:
-            pool = Pool(num_processors)
-            t = pool.map(self.__RS_multiprocessing__, list(range(len(self.z))))
-            pool.close()
-            pool.join()
+            # Threads, not processes: they share memory, so the field is not
+            # copied for each z. FFT and kernels release the GIL.
+            with ThreadPoolExecutor(max_workers=num_processors) as executor:
+                t = list(executor.map(self._RS_single_z, range(len(self.z))))
             for i in range(len(self.z)):
                 self.u[i, :] = t[i]
         time2 = time.time()
@@ -1205,7 +1203,7 @@ class Scalar_field_XZ():
             wavelengths (numpy.array): array with wavelengths
             spectrum (numpy.array): array with spectrum. if '' then uniform_spectrum
             verbose (bool): shows the quality of algorithm (>1 good)
-            num_processors (int): number of processors for multiprocessing
+            num_processors (int): number of threads used by RS for each wavelength
 
         Returns:
             Scalar_field_XZ: self.u=sqrt(Intensities) - no phase is stored, only intensity

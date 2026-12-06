@@ -57,12 +57,10 @@ The magnitude is related to microns: `micron = 1.`
 # flake8: noqa
 
 import copy
-import copyreg
 import os
 import sys
 import time
-import types
-from multiprocessing import Pool
+from concurrent.futures import ThreadPoolExecutor
 
 import matplotlib.animation as anim
 from numpy import cos, diff, gradient, sin
@@ -75,7 +73,6 @@ from .config import  Draw_XZ_Options, Draw_XY_Options, Draw_XYZ_Options
 from .utils_common import get_date, get_instance_size_MB, load_data_common, save_data_common, check_none, oversampling, get_scalar, add, sub, rmul
 from .utils_drawing import normalize_draw
 from .utils_math import get_k, nearest, reduce_to_1
-from .utils_multiprocessing import _pickle_method, _unpickle_method
 from .utils_optics import FWHM2D, beam_width_2D, field_parameters, normalize_field
 from .utils_drawing3D import draw, video_isovalue
 from .utils_typing import NDArrayFloat
@@ -83,8 +80,6 @@ from .scalar_fields_XY import PWD_kernel, Scalar_field_XY, WPM_schmidt_kernel
 from .scalar_fields_XZ import Scalar_field_XZ
 from .vector_fields_XZ import Vector_field_XZ
 from .vector_fields_XY import Vector_field_XY
-
-copyreg.pickle(types.MethodType, _pickle_method, _unpickle_method)
 
 class Scalar_field_XYZ():
     """Class for 3D scalar fields.
@@ -772,11 +767,11 @@ class Scalar_field_XYZ():
         return u_final
 
     @check_none('z', 'u', raise_exception=bool_raise_exception)
-    def __RS_multiprocessing__(self, i: int):
-        """Internal for multiprocessing.
+    def _RS_single_z(self, i: int):
+        """Internal: RS propagation to self.z[i]. Used by RS with several threads.
 
         Args:
-            i (int): Number for for loop.
+            i (int): index of the z position.
         """
         self.u[:, :, i] = self.u0.RS(amplification=(1, 1),
                                      z=self.z[i],
@@ -792,7 +787,8 @@ class Scalar_field_XYZ():
 
         Args:
             verbose (bool): shows the quality of algorithm (>1 good)
-            num_processors (int): number of processors for multiprocessing
+            num_processors (int): number of threads used to compute the z positions in parallel.
+                If 1, the computation is sequential.
 
         Returns:
            time in the processing
@@ -809,12 +805,10 @@ class Scalar_field_XYZ():
                                               kind='z',
                                               verbose=verbose)
         else:
-            pool = Pool(num_processors)
-            t = pool.map(self.__RS_multiprocessing__, list(range(len(self.z))))
-            pool.close()
-            pool.join()
-            for i in range(len(self.z)):
-                self.u[:, :, i] = t[i]
+            # Threads, not processes: they share memory, so the 3D field is not
+            # copied for each z. Each thread writes its own slice self.u[:, :, i].
+            with ThreadPoolExecutor(max_workers=num_processors) as executor:
+                list(executor.map(self._RS_single_z, range(len(self.z))))
 
         time2 = time.time()
         print(("time in RS= {}. num proc= {}".format(time2 - time1,

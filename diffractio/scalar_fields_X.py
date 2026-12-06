@@ -63,10 +63,8 @@ There are also some secondary atributes:
 
 
 import copy
-import copyreg
 import multiprocessing
 import time
-import types
 
 
 from numpy import angle, array, concatenate, exp, linspace, pi, shape, sqrt, zeros
@@ -83,11 +81,8 @@ from .utils_common import (get_date, load_data_common, save_data_common, check_n
                            oversampling, get_scalar, get_instance_size_MB)
 from .utils_drawing import normalize_draw
 from .utils_math import (fft_filter, get_edges, nearest, reduce_to_1, Bluestein_dft_x, get_k, nearest2)
-from .utils_multiprocessing import (_pickle_method, _unpickle_method,
-                                    execute_multiprocessing)
+from .utils_multiprocessing import execute_multiprocessing
 from .utils_optics import field_parameters, normalize_field
-
-copyreg.pickle(types.MethodType, _pickle_method, _unpickle_method)
 
 num_max_processors = multiprocessing.cpu_count()
 

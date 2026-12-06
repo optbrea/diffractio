@@ -2,12 +2,10 @@
 
 """tests for scalar_fields_X"""
 
-import copyreg
 import datetime
 import os
 import sys
 import time
-import types
 
 import numpy as np
 from diffractio import degrees, mm, no_date, num_max_processors, plt, um
@@ -17,12 +15,10 @@ from diffractio.scalar_fields_X import (Scalar_field_X,
                                         polychromatic_multiprocessing)
 from diffractio.scalar_masks_X import Scalar_mask_X
 from diffractio.scalar_sources_X import Scalar_source_X
-from diffractio.utils_multiprocessing import (_pickle_method, _unpickle_method,
-                                              execute_multiprocessing)
+from diffractio.utils_multiprocessing import execute_multiprocessing
 from diffractio.utils_optics import gauss_spectrum
 from diffractio.utils_tests import save_figure_test
 
-copyreg.pickle(types.MethodType, _pickle_method, _unpickle_method)
 
 if no_date is True:
     date = '0'

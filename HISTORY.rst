@@ -2,6 +2,77 @@
 History
 =======
 
+2.0.0 (unreleased)
+--------------------------------
+Development branch v2. It includes the changes published in main after 1.1.0.
+
+* Improvements:
+
+  - Unified API: Diffractio('scalar' | 'vector', 'source' | 'mask' | 'field', x=..., y=..., z=..., wavelength=...). The frame is deduced from the axes given. Invalid combinations or typos raise ValueError instead of returning an empty object.
+
+  - Parallel Rayleigh-Sommerfeld propagation (RS) in scalar XZ and XYZ with threads instead of processes: up to 13x faster than the previous default. num_processors is now the number of threads.
+
+  - execute_multiprocessing: on Linux, functions defined in a notebook also work with Python 3.14. If a worker process dies, a clear RuntimeError is raised instead of hanging.
+
+  - oversampling works in all scalar frames (X, Z, XY, XZ, XYZ), with one factor per axis and new_field. Each pixel is divided into subpixels centred inside it.
+
+  - PySide6 replaces PyQt5 for external windows ('%matplotlib qt').
+
+  - Vector XZ: BWPM algorithm, FP_WPM revised, drawing of the electric field E.
+
+  - Vector X: VCZT (chirped z-transform).
+
+  - Scalar X: CZT_angular and CZT_points for angular far field, with linear or logarithmic representation.
+
+  - MTF rewritten for scalar X and XY: MTF_ideal, MTF_profiles, MTF_radial, cut frequency.
+
+  - New masks:
+
+    - XZ: shaped_slit, polygon, slit_vertex, super_ellipse, blazed_grating, multilevel_grating.
+
+    - X and XY: super_gauss, super_gauss_circular, super_gauss_square.
+
+  - New sources X and XY: super_gauss_beam and partial_coherence.
+
+  - Scalar XZ: profile_transversal can return a Scalar_field_X (new_field).
+
+  - Units: m and km.
+
+* Fix bugs:
+
+  - oversampling failed in X, Z and XYZ, and swapped the axes in XY and XZ when the factors were different.
+
+  - Parallel RS in XZ used the kernel of the first z for every z: wrong field with negative z.
+
+  - execute_multiprocessing hung forever with the 'forkserver' start method or when a worker died.
+
+  - Pickling any method failed after importing diffractio (old Python 2 copyreg code removed).
+
+  - Scalar XY and XYZ: CZT with y axis.
+
+  - Scalar XZ: add_surfaces.
+
+  - Vector XZ: cut_resample.
+
+  - utils_math.amplitude2phase: missing 2 pi factor.
+
+  - Scalar_field_Z.size and Vector_field_Z.get: missing imports. Vector_field_Z did not store n_background.
+
+* Changes in behaviour:
+
+  - oversampling: the new coordinates reach the real edges of the pixels (16 pixels of 16 um: from +-120 um to +-127.5 um). Before, the mask was slightly stretched.
+
+  - Diffractio(...) raises ValueError for combinations that do not exist.
+
+* Documentation and tests:
+
+  - New notebooks: parallel RS with threads, blazed grating, angular far field, BWPM, FPWPM.
+
+  - Rewritten with the Diffractio API: multiprocessing (1 vs N processes), oversampling_xy, external_qt.
+
+  - New tests for the Diffractio factory, parallel propagation, execute_multiprocessing and oversampling. Tests never open windows (tests/conftest.py).
+
+
 1.1.0 (2025-08-07)
 --------------------------------
 Beta state

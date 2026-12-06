@@ -54,6 +54,7 @@ from .__init__ import degrees, mm, np, plt
 from .config import bool_raise_exception, Draw_Z_Options, get_scalar_options
 from .utils_typing import npt, Any, NDArray,  NDArrayFloat, NDArrayComplex
 from .utils_common import add, get_date, load_data_common, save_data_common, check_none, oversampling, get_scalar, rmul
+from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw
 from .utils_math import nearest
 

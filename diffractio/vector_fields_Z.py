@@ -53,7 +53,7 @@ from .utils_typing import npt, Any, NDArray,  NDArrayFloat, NDArrayComplex
 from .__init__ import degrees, eps, mm, np, plt
 from .config import bool_raise_exception, CONF_DRAWING, Draw_Z_Options, get_vector_options
 from .scalar_fields_Z import Scalar_field_Z
-from .utils_common import get_date, load_data_common, save_data_common, get_vector_options, check_none
+from .utils_common import get_date, load_data_common, save_data_common, get_vector_options, check_none, get_vector
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw
 from .utils_math import nearest

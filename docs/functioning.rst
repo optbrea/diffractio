@@ -15,6 +15,7 @@ About functiong
    source/functioning/surfaces.ipynb
    source/functioning/artifacts_bpm.ipynb
    source/functioning/multiprocessing.ipynb
+   source/functioning/parallel_RS_threads.ipynb
    source/functioning/power_z_propagation.ipynb
    source/functioning/WPM_ws.ipynb
    source/functioning/has_edges.ipynb

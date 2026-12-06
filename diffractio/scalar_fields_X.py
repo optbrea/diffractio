@@ -1870,7 +1870,6 @@ def polychromatic_multiprocessing(
         u_s, time_proc = execute_multiprocessing(
             function_process, wavelengths, num_processors, verbose
         )
-        print(len(u_s))
         intensity = np.zeros_like(u_s[0].u, dtype=float)
         for i in range(len(wavelengths)):
             intensity = intensity + spectrum[i] * np.abs(u_s[i].u) ** 2

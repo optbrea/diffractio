@@ -13,7 +13,10 @@
 # flake8: noqa
 
 import multiprocessing
+import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from multiprocessing import Pool
 
 import numpy as np
@@ -91,6 +94,21 @@ class auxiliar_multiprocessing():
         return self.external_function(elem_iterable, self.dict_constants)
 
 
+def _get_context():
+    """Start method for the worker processes.
+
+    On Linux 'fork' is used explicitly, so functions defined in a notebook or in
+    the main script are available in the workers. From Python 3.14 the default on
+    Linux is 'forkserver', which cannot load those functions.
+
+    Other systems keep their default ('spawn'): there the function must be defined
+    in an importable module (a .py file).
+    """
+    if sys.platform.startswith('linux'):
+        return multiprocessing.get_context('fork')
+    return multiprocessing.get_context()
+
+
 def execute_multiprocessing(__function_process__,
                             dict_Parameters,
                             num_processors,
@@ -134,10 +152,20 @@ def execute_multiprocessing(__function_process__,
     if num_processors == 1 or len(dict_Parameters) < 2:
         data_pool = [__function_process__(xd) for xd in dict_Parameters]
     else:
-        pool = multiprocessing.Pool(processes=num_processors)
-        data_pool = pool.map(__function_process__, dict_Parameters)
-        pool.close()
-        pool.join()
+        # Same chunking as multiprocessing.Pool.map: fewer messages for many small tasks.
+        chunksize = max(1, len(dict_Parameters) // (4 * num_processors))
+        try:
+            with ProcessPoolExecutor(max_workers=num_processors,
+                                     mp_context=_get_context()) as executor:
+                data_pool = list(executor.map(__function_process__, dict_Parameters,
+                                              chunksize=chunksize))
+        except BrokenProcessPool as error:
+            # multiprocessing.Pool hangs forever in this case.
+            raise RuntimeError(
+                "A worker process stopped unexpectedly (for example, out of memory, "
+                "or the function could not be loaded in the worker). If the function "
+                "is defined in a notebook, define it in a .py module and import it, "
+                "or use num_processors=1.") from error
     t2 = time.time()
     if verbose is True:
         print("num_proc: {}, time={}".format(num_processors, t2 - t1))

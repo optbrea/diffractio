@@ -183,70 +183,67 @@ def get_scalar(cls, kind: get_scalar_options):
         return intensity, phase
 
 
-def oversampling(cls, factor_rate: int | tuple):# -> Any:
-    """Function to oversampling the field
+# axis of each coordinate in the arrays u (and n) of each scalar frame
+_OVERSAMPLING_AXES = {
+    "X": {"x": 0},
+    "Z": {"z": 0},
+    "XY": {"x": 1, "y": 0},
+    "XZ": {"x": 1, "z": 0},
+    "XYZ": {"x": 1, "y": 0, "z": 2},
+}
+
+
+def oversampling(cls, factor_rate: int | tuple = 2):
+    """Divides every pixel into smaller subpixels with the same value (in place).
+
+    Each pixel of size dx is divided into `factor` subpixels of size dx/factor,
+    centred inside the original pixel. Then the pixel structure (for example of
+    an SLM) is kept exactly, and the centre of the region does not move. The
+    arrays u (and n, when it exists) are repeated along each axis.
 
     Args:
-        factor_rate (int | tuple, optional): factor rate. Defaults to 2.
+        cls: scalar field, mask or source (X, Z, XY, XZ or XYZ frame).
+        factor_rate (int | tuple): integer factor for all the axes, or one
+            integer per axis, in the order of the frame name: (fx,), (fx, fy),
+            (fx, fz) or (fx, fy, fz). Defaults to 2.
+
+    Returns:
+        cls, modified.
+
+    Raises:
+        ValueError: if a factor is not a positive integer, or the tuple does
+            not have one factor per axis.
     """
+    frame = cls.type.split("_")[-1]
+    axes = _OVERSAMPLING_AXES[frame]
+    names = list(axes)
 
+    if not isinstance(factor_rate, (tuple, list)):
+        factor_rate = (factor_rate,) * len(names)
+    if len(factor_rate) != len(names):
+        raise ValueError(f"factor_rate needs {len(names)} values for frame {frame}, "
+                         f"one per axis {tuple(names)}: {factor_rate}")
+    for factor in factor_rate:
+        if isinstance(factor, (bool, np.bool_)) or not isinstance(factor, (int, np.integer)) or factor < 1:
+            raise ValueError(f"factor_rate must be positive integers: {factor_rate}")
 
-    if cls.type in ('Scalar_mask_X', 'Scalar_field_X', 'Scalar_source_X') :
+    for name, factor in zip(names, factor_rate):
+        values = getattr(cls, name)
+        step = values[1] - values[0] if len(values) > 1 else 0.
+        offsets = (np.arange(factor) - (factor - 1) / 2) * step / factor
+        setattr(cls, name, (values[:, None] + offsets[None, :]).ravel())
 
-        cls.x = np.linspace(cls.x[0], cls.x[-1], factor_rate*len(cls.x))
-        cls.u =  cls.u.repeat(factor_rate[0],axis=0)
+        for array_name in ("u", "n"):
+            array = getattr(cls, array_name, None)
+            if isinstance(array, np.ndarray) and array.ndim == len(names):
+                setattr(cls, array_name, array.repeat(factor, axis=axes[name]))
 
-
-    if cls.type in ('Scalar_field_Z') :
-
-        cls.z = np.linspace(cls.z[0], cls.z[-1], factor_rate*len(cls.x))
-        cls.u =  cls.u.repeat(factor_rate[0],axis=0)
-
-
-    elif cls.type in ('Scalar_mask_XY', 'Scalar_field_XY', 'Scalar_source_XY') :
-        
-        if isinstance(factor_rate, int):
-            factor_rate = (factor_rate, factor_rate)    
-
-        cls.x = np.linspace(cls.x[0], cls.x[-1], factor_rate[0]*len(cls.x))
-        cls.y = np.linspace(cls.y[0], cls.y[-1], factor_rate[1]*len(cls.y))
+    if frame == "XY" and getattr(cls, "X", None) is not None:
         cls.X, cls.Y = np.meshgrid(cls.x, cls.y)
-
-        new_matrix =  cls.u.repeat(factor_rate[0],axis=0)
-        cls.u =  new_matrix.repeat(factor_rate[1],axis=1)
-
-    elif cls.type in ('Scalar_mask_XYZ', 'Scalar_field_XYZ') :
-
-        if isinstance(factor_rate, int):
-            factor_rate = (factor_rate, factor_rate, factor_rate)
-
-        cls.x = np.linspace(cls.x[0], cls.x[-1], factor_rate[0]*len(cls.x))
-        cls.y = np.linspace(cls.y[0], cls.y[-1], factor_rate[1]*len(cls.y))
-        cls.z = np.linspace(cls.z[0], cls.z[-1], factor_rate[2]*len(cls.z))
-        cls.X, cls.Y, cls.Z = np.meshgrid(cls.x, cls.y, cls.z)
-
-        new_matrix =  cls.u.repeat(factor_rate[0],axis=0)
-        new_matrix =  new_matrix(factor_rate[1],axis=1)
-        cls.u =  new_matrix.repeat(factor_rate[2],axis=2)
-
-        new_matrix =  cls.n.repeat(factor_rate[0],axis=0)
-        new_matrix =  new_matrix(factor_rate[1],axis=1)
-        cls.n =  new_matrix.repeat(factor_rate[2],axis=2)
-
-    elif cls.type in ('Scalar_mask_XZ', 'Scalar_field_XZ') :
-        
-        if isinstance(factor_rate, int):
-            factor_rate = (factor_rate, factor_rate)
-
-        cls.x = np.linspace(cls.x[0], cls.x[-1], factor_rate[0]*len(cls.x))
-        cls.z = np.linspace(cls.z[0], cls.z[-1], factor_rate[1]*len(cls.z))
+    elif frame == "XZ" and getattr(cls, "X", None) is not None:
         cls.X, cls.Z = np.meshgrid(cls.x, cls.z)
-
-        new_matrix =  cls.u.repeat(factor_rate[0],axis=0)
-        cls.u =  new_matrix.repeat(factor_rate[1],axis=1)
-
-        new_matrix =  cls.n.repeat(factor_rate[0],axis=0)
-        cls.n =  new_matrix.repeat(factor_rate[1],axis=1)
+    elif frame == "XYZ" and getattr(cls, "X", None) is not None:
+        cls.X, cls.Y, cls.Z = np.meshgrid(cls.x, cls.y, cls.z)
 
     return cls
 

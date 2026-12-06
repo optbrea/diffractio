@@ -582,15 +582,25 @@ class Scalar_field_XZ():
 
 
     @check_none('x', 'z', 'u')
-    def oversampling(self, factor_rate: int | tuple):
-        """Overfample function has been implemented in scalar X, XY, XZ, and XYZ frames reduce the pixel size of the masks and fields. 
-        This is also performed with the cut_resample function. However, this function oversamples with integer factors.
-        
-        Args:
-            factor_rate (int | tuple, optional): factor rate. Defaults to 2.
-        """
+    def oversampling(self, factor_rate: int | tuple = 2, new_field: bool = False):
+        """Divides every pixel into smaller subpixels with the same value.
 
-        self = oversampling(self, factor_rate)
+        Each pixel of size dx is divided into `factor` subpixels of size dx/factor,
+        centred inside the original pixel, so the pixel structure (for example of an
+        SLM) is kept exactly. Unlike cut_resample, it does not interpolate.
+
+        Args:
+            factor_rate (int | tuple): integer factor for all the axes, or one
+                integer per axis in the order of the frame name. Defaults to 2.
+            new_field (bool): if True, returns a new field and self is not
+                changed. Defaults to False.
+
+        Returns:
+            The new field if new_field is True, else None.
+        """
+        if new_field is True:
+            return oversampling(self.duplicate(), factor_rate)
+        oversampling(self, factor_rate)
 
     @check_none('x', 'z', 'u', raise_exception=bool_raise_exception)
     def cut_resample(self,

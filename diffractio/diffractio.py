@@ -48,25 +48,75 @@ from diffractio.vector_sources_XY import Vector_source_XY
 
 from diffractio.utils_typing import NDArrayFloat
 
+# Classes created by Diffractio, indexed by (kind, frame, axes).
+# The axes are deduced from the coordinates given: x, y, z.
+_CLASSES = {
+    ('scalar', 'source', 'X'): Scalar_source_X,
+    ('scalar', 'mask', 'X'): Scalar_mask_X,
+    ('scalar', 'field', 'X'): Scalar_field_X,
+    ('scalar', 'source', 'XY'): Scalar_source_XY,
+    ('scalar', 'mask', 'XY'): Scalar_mask_XY,
+    ('scalar', 'field', 'XY'): Scalar_field_XY,
+    ('scalar', 'mask', 'XZ'): Scalar_mask_XZ,
+    ('scalar', 'field', 'XZ'): Scalar_field_XZ,
+    ('scalar', 'mask', 'XYZ'): Scalar_mask_XYZ,
+    ('scalar', 'field', 'XYZ'): Scalar_field_XYZ,
+    ('scalar', 'field', 'Z'): Scalar_field_Z,
+    ('vector', 'field', 'X'): Vector_field_X,
+    ('vector', 'source', 'XY'): Vector_source_XY,
+    ('vector', 'mask', 'XY'): Vector_mask_XY,
+    ('vector', 'field', 'XY'): Vector_field_XY,
+    ('vector', 'field', 'XZ'): Vector_field_XZ,
+    ('vector', 'field', 'XYZ'): Vector_field_XYZ,
+    ('vector', 'field', 'Z'): Vector_field_Z,
+}
+
+
 class Diffractio():
-    """Class for unidimensional scalar fields.
+    """Creates any diffractio object from its kind, frame and coordinates.
+
+    The axes (X, XY, XZ, XYZ or Z) are deduced from the coordinates that are given.
+    The object returned is an instance of the corresponding class
+    (for example Scalar_mask_XY), not of Diffractio.
 
     Args:
-        x (numpy.array): linear array with equidistant positions.
-            The number of data is preferibly :math:`2^n` .
-        wavelength (float): wavelength of the incident field
-        n_background (float): refractive index of background
-        info (str): String with info about the simulation
+        kind (str): 'scalar' or 'vector'.
+        frame (str): 'source', 'mask' or 'field'.
+        x (numpy.array | None): positions in x. Defaults to None.
+        y (numpy.array | None): positions in y. Defaults to None.
+        z (numpy.array | None): positions in z. Defaults to None.
+        wavelength (float): wavelength of the incident field.
+        n_background (float): refractive index of background. Defaults to 1.
+        info (str): description of the data. Defaults to "".
 
-    Attributes:
-        self.x (numpy.array): Linear array with equidistant positions.
-            The number of data is preferibly :math:`2^n`.
-        self.wavelength (float): Wavelength of the incident field.
-        self.u (numpy.array): Complex field. The size is equal to self.x.
-        self.quality (float): Quality of RS algorithm.
-        self.info (str): Description of data.
-        self.type (str): Class of the field.
-        self.date (str): Date when performed.
+    Returns:
+        The object of the class given by kind, frame and axes:
+
+        ======  ======  =====================================================
+        kind    axes    frames
+        ======  ======  =====================================================
+        scalar  X       source, mask, field
+        scalar  XY      source, mask, field
+        scalar  XZ      mask, field
+        scalar  XYZ     mask, field
+        scalar  Z       field
+        vector  X       field
+        vector  XY      source, mask, field
+        vector  XZ      field
+        vector  XYZ     field
+        vector  Z       field
+        ======  ======  =====================================================
+
+    Raises:
+        ValueError: if kind, frame or the combination of coordinates does not exist.
+
+    Example:
+        >>> from diffractio import np, um
+        >>> from diffractio.diffractio import Diffractio
+        >>> x = np.linspace(-100 * um, 100 * um, 1024)
+        >>> t = Diffractio('scalar', 'mask', x=x, wavelength=0.6328 * um)
+        >>> type(t).__name__
+        'Scalar_mask_X'
     """
 
     @overload
@@ -203,89 +253,37 @@ class Diffractio():
         n_background: float = ..., info: str = ...,
     ) -> "Diffractio": ...
 
-    def __new__(cls, *_args: object, **_kwargs: object) -> object:
-        del _args, _kwargs
-        return super().__new__(cls)
+    def __new__(cls,
+                kind: Options_Diffractio_kind,
+                frame: Options_Diffractio_frame,
+                x: NDArrayFloat | None = None,
+                y: NDArrayFloat | None = None,
+                z: NDArrayFloat | None = None,
+                wavelength: float = 0,
+                n_background: float = 1.,
+                info: str = ""):
 
-    def __init__(self, 
-                 kind: Options_Diffractio_kind,
-                 frame: Options_Diffractio_frame,
-                 x: NDArrayFloat | None = None, 
-                 y: NDArrayFloat | None = None, 
-                 z: NDArrayFloat | None = None, 
-                 wavelength: float  = 0,
-                 n_background: float = 1., 
-                 info: str = ""):
-        
-        if kind == 'scalar':
-            if x is not None and y is None and z is None:
-                if frame == 'source':
-                    self.__class__ =  Scalar_source_X
-                    self.__init__(x, wavelength, n_background, info)
-                elif frame == 'mask':
-                    self.__class__ =  Scalar_mask_X
-                    self.__init__(x, wavelength, n_background, info)
-                elif frame == 'field':
-                    self.__class__ = Scalar_field_X
-                    self.__init__(x, wavelength, n_background, info)
-            elif x is not None and y is not None and z is None:
-                if frame == 'source':
-                    self.__class__ = Scalar_source_XY
-                    self.__init__(x, y, wavelength, n_background, info)
-                elif frame == 'mask':
-                    self.__class__ = Scalar_mask_XY
-                    self.__init__(x, y, wavelength, n_background, info)
-                elif frame == 'field':
-                    self.__class__ = Scalar_field_XY
-                    self.__init__(x, y, wavelength, n_background, info)
-            elif x is not None and y is None and z is not None:
-                if frame == 'mask':
-                    self.__class__ = Scalar_mask_XZ
-                    self.__init__(x, z, wavelength, n_background, info)
-                elif frame == 'field':
-                    self.__class__ = Scalar_field_XZ
-                    self.__init__(x, z, wavelength, n_background, info)
-            elif x is not None and y is not None and z is not None:
-                if frame == 'mask':
-                    self.__class__ = Scalar_mask_XYZ
-                    self.__init__(x, y, z, wavelength, n_background, info)
-                elif frame == 'field':
-                    self.__class__ = Scalar_field_XYZ
-                    self.__init__(x, y, z, wavelength, n_background, info)
-            elif x is None and y is None and z is not None:
-                if frame == 'field':
-                    self.__class__ = Scalar_field_Z
-                    self.__init__(z, wavelength, n_background, info)
+        if kind not in ('scalar', 'vector'):
+            raise ValueError(f"kind must be 'scalar' or 'vector', not {kind!r}")
+
+        if frame not in ('source', 'mask', 'field'):
+            raise ValueError(f"frame must be 'source', 'mask' or 'field', not {frame!r}")
+
+        coordinates = {'x': x, 'y': y, 'z': z}
+        axes = ''.join(name.upper() for name, value in coordinates.items() if value is not None)
+        if axes == '':
+            raise ValueError('at least one of x, y, z must be given')
+
+        key = (kind, frame, axes)
+        if key not in _CLASSES:
+            frames = [f for (k, f, a) in _CLASSES if k == kind and a == axes]
+            if frames:
+                options = 'available frames: ' + ', '.join(frames)
             else:
-                raise ValueError('frame must be source, mask or field')
-        elif kind == 'vector':
-            if x is not None and y is None and z is None:
-                if frame == 'field':
-                    self.__class__ =  Vector_field_X    
-                    self.__init__(x, wavelength, n_background, info)  
-            elif x is not None and y is not None and z is None:
-                if frame == 'field':
-                    self.__class__ = Vector_field_XY  
-                    self.__init__(x, y, wavelength, n_background, info)
-                elif frame == 'mask':
-                    self.__class__ = Vector_mask_XY
-                    self.__init__(x, y, wavelength, n_background, info)  
-                elif frame == 'source':
-                    self.__class__ = Vector_source_XY
-                    self.__init__(x, y, wavelength, n_background, info) 
-            elif x is not None and y is None and z is not None:
-                if frame == 'field':
-                    self.__class__ = Vector_field_XZ
-                    self.__init__(x, z, wavelength, n_background, info)
-            elif x is not None and y is not None and z is not None:
-                if frame == 'field':
-                    self.__class__ = Vector_field_XYZ
-                    self.__init__(x, y, z, wavelength, n_background, info)
-            elif x is None and y is None and z is not None:
-                if frame == 'field':
-                    self.__class__ = Vector_field_Z
-                    self.__init__(z, wavelength, n_background, info)
-            else:
-                raise ValueError('frame must be fields, source or mask')
-        else:
-            raise ValueError('kind must be scalar or vector')
+                options = 'no {} object exists with these axes'.format(kind)
+            raise ValueError(
+                f"there is no {kind} {frame} with axes {axes} ({options})")
+
+        positions = [value for value in coordinates.values() if value is not None]
+        # The returned object is not a Diffractio instance, so __init__ is not called again.
+        return _CLASSES[key](*positions, wavelength, n_background, info)

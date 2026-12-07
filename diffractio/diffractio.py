@@ -12,12 +12,11 @@
 
 
 """
-Init module to control the rest of the modules. 
-    
+Init module to control the rest of the modules.
+
 
 """
 # flake8: noqa
-
 
 from typing import Literal, overload
 
@@ -51,28 +50,28 @@ from diffractio.utils_typing import NDArrayFloat
 # Classes created by Diffractio, indexed by (kind, frame, axes).
 # The axes are deduced from the coordinates given: x, y, z.
 _CLASSES = {
-    ('scalar', 'source', 'X'): Scalar_source_X,
-    ('scalar', 'mask', 'X'): Scalar_mask_X,
-    ('scalar', 'field', 'X'): Scalar_field_X,
-    ('scalar', 'source', 'XY'): Scalar_source_XY,
-    ('scalar', 'mask', 'XY'): Scalar_mask_XY,
-    ('scalar', 'field', 'XY'): Scalar_field_XY,
-    ('scalar', 'mask', 'XZ'): Scalar_mask_XZ,
-    ('scalar', 'field', 'XZ'): Scalar_field_XZ,
-    ('scalar', 'mask', 'XYZ'): Scalar_mask_XYZ,
-    ('scalar', 'field', 'XYZ'): Scalar_field_XYZ,
-    ('scalar', 'field', 'Z'): Scalar_field_Z,
-    ('vector', 'field', 'X'): Vector_field_X,
-    ('vector', 'source', 'XY'): Vector_source_XY,
-    ('vector', 'mask', 'XY'): Vector_mask_XY,
-    ('vector', 'field', 'XY'): Vector_field_XY,
-    ('vector', 'field', 'XZ'): Vector_field_XZ,
-    ('vector', 'field', 'XYZ'): Vector_field_XYZ,
-    ('vector', 'field', 'Z'): Vector_field_Z,
+    ("scalar", "source", "X"): Scalar_source_X,
+    ("scalar", "mask", "X"): Scalar_mask_X,
+    ("scalar", "field", "X"): Scalar_field_X,
+    ("scalar", "source", "XY"): Scalar_source_XY,
+    ("scalar", "mask", "XY"): Scalar_mask_XY,
+    ("scalar", "field", "XY"): Scalar_field_XY,
+    ("scalar", "mask", "XZ"): Scalar_mask_XZ,
+    ("scalar", "field", "XZ"): Scalar_field_XZ,
+    ("scalar", "mask", "XYZ"): Scalar_mask_XYZ,
+    ("scalar", "field", "XYZ"): Scalar_field_XYZ,
+    ("scalar", "field", "Z"): Scalar_field_Z,
+    ("vector", "field", "X"): Vector_field_X,
+    ("vector", "source", "XY"): Vector_source_XY,
+    ("vector", "mask", "XY"): Vector_mask_XY,
+    ("vector", "field", "XY"): Vector_field_XY,
+    ("vector", "field", "XZ"): Vector_field_XZ,
+    ("vector", "field", "XYZ"): Vector_field_XYZ,
+    ("vector", "field", "Z"): Vector_field_Z,
 }
 
 
-class Diffractio():
+class Diffractio:
     """Creates any diffractio object from its kind, frame and coordinates.
 
     The axes (X, XY, XZ, XYZ or Z) are deduced from the coordinates that are given.
@@ -121,168 +120,282 @@ class Diffractio():
 
     @overload
     def __new__(
-        cls, kind: Literal['scalar'], frame: Literal['source'],
-        x: NDArrayFloat, y: None = ..., z: None = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["source"],
+        x: NDArrayFloat,
+        y: None = ...,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Scalar_source_X: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['scalar'], frame: Literal['mask'],
-        x: NDArrayFloat, y: None = ..., z: None = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["mask"],
+        x: NDArrayFloat,
+        y: None = ...,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Scalar_mask_X: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['scalar'], frame: Literal['field'],
-        x: NDArrayFloat, y: None = ..., z: None = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["field"],
+        x: NDArrayFloat,
+        y: None = ...,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Scalar_field_X: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['scalar'], frame: Literal['source'],
-        x: NDArrayFloat, y: NDArrayFloat, z: None = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["source"],
+        x: NDArrayFloat,
+        y: NDArrayFloat,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Scalar_source_XY: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['scalar'], frame: Literal['mask'],
-        x: NDArrayFloat, y: NDArrayFloat, z: None = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["mask"],
+        x: NDArrayFloat,
+        y: NDArrayFloat,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Scalar_mask_XY: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['scalar'], frame: Literal['field'],
-        x: NDArrayFloat, y: NDArrayFloat, z: None = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["field"],
+        x: NDArrayFloat,
+        y: NDArrayFloat,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Scalar_field_XY: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['scalar'], frame: Literal['mask'],
-        x: NDArrayFloat, y: None = ..., z: NDArrayFloat = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["mask"],
+        x: NDArrayFloat,
+        y: None = ...,
+        z: NDArrayFloat = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Scalar_mask_XZ: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['scalar'], frame: Literal['field'],
-        x: NDArrayFloat, y: None = ..., z: NDArrayFloat = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["field"],
+        x: NDArrayFloat,
+        y: None = ...,
+        z: NDArrayFloat = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Scalar_field_XZ: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['scalar'], frame: Literal['mask'],
-        x: NDArrayFloat, y: NDArrayFloat, z: NDArrayFloat,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["mask"],
+        x: NDArrayFloat,
+        y: NDArrayFloat,
+        z: NDArrayFloat,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Scalar_mask_XYZ: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['scalar'], frame: Literal['field'],
-        x: NDArrayFloat, y: NDArrayFloat, z: NDArrayFloat,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["field"],
+        x: NDArrayFloat,
+        y: NDArrayFloat,
+        z: NDArrayFloat,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Scalar_field_XYZ: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['scalar'], frame: Literal['field'],
-        x: None = ..., y: None = ..., z: NDArrayFloat = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["field"],
+        x: None = ...,
+        y: None = ...,
+        z: NDArrayFloat = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Scalar_field_Z: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['vector'], frame: Literal['field'],
-        x: NDArrayFloat, y: None = ..., z: None = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["vector"],
+        frame: Literal["field"],
+        x: NDArrayFloat,
+        y: None = ...,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Vector_field_X: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['vector'], frame: Literal['mask'],
-        x: NDArrayFloat, y: NDArrayFloat, z: None = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["vector"],
+        frame: Literal["mask"],
+        x: NDArrayFloat,
+        y: NDArrayFloat,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Vector_mask_XY: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['vector'], frame: Literal['source'],
-        x: NDArrayFloat, y: NDArrayFloat, z: None = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["vector"],
+        frame: Literal["source"],
+        x: NDArrayFloat,
+        y: NDArrayFloat,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Vector_source_XY: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['vector'], frame: Literal['field'],
-        x: NDArrayFloat, y: NDArrayFloat, z: None = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["vector"],
+        frame: Literal["field"],
+        x: NDArrayFloat,
+        y: NDArrayFloat,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Vector_field_XY: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['vector'], frame: Literal['field'],
-        x: NDArrayFloat, y: None = ..., z: NDArrayFloat = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["vector"],
+        frame: Literal["field"],
+        x: NDArrayFloat,
+        y: None = ...,
+        z: NDArrayFloat = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Vector_field_XZ: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['vector'], frame: Literal['field'],
-        x: NDArrayFloat, y: NDArrayFloat, z: NDArrayFloat,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["vector"],
+        frame: Literal["field"],
+        x: NDArrayFloat,
+        y: NDArrayFloat,
+        z: NDArrayFloat,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Vector_field_XYZ: ...
 
     @overload
     def __new__(
-        cls, kind: Literal['vector'], frame: Literal['field'],
-        x: None = ..., y: None = ..., z: NDArrayFloat = ...,
-        wavelength: float = ..., n_background: float = ..., info: str = ...,
+        cls,
+        kind: Literal["vector"],
+        frame: Literal["field"],
+        x: None = ...,
+        y: None = ...,
+        z: NDArrayFloat = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> Vector_field_Z: ...
 
     @overload
     def __new__(
-        cls, kind: Options_Diffractio_kind, frame: Options_Diffractio_frame,
-        x: NDArrayFloat | None = ..., y: NDArrayFloat | None = ...,
-        z: NDArrayFloat | None = ..., wavelength: float = ...,
-        n_background: float = ..., info: str = ...,
+        cls,
+        kind: Options_Diffractio_kind,
+        frame: Options_Diffractio_frame,
+        x: NDArrayFloat | None = ...,
+        y: NDArrayFloat | None = ...,
+        z: NDArrayFloat | None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
     ) -> "Diffractio": ...
 
-    def __new__(cls,
-                kind: Options_Diffractio_kind,
-                frame: Options_Diffractio_frame,
-                x: NDArrayFloat | None = None,
-                y: NDArrayFloat | None = None,
-                z: NDArrayFloat | None = None,
-                wavelength: float = 0,
-                n_background: float = 1.,
-                info: str = ""):
+    def __new__(
+        cls,
+        kind: Options_Diffractio_kind,
+        frame: Options_Diffractio_frame,
+        x: NDArrayFloat | None = None,
+        y: NDArrayFloat | None = None,
+        z: NDArrayFloat | None = None,
+        wavelength: float = 0,
+        n_background: float = 1.0,
+        info: str = "",
+    ):
 
-        if kind not in ('scalar', 'vector'):
+        if kind not in ("scalar", "vector"):
             raise ValueError(f"kind must be 'scalar' or 'vector', not {kind!r}")
 
-        if frame not in ('source', 'mask', 'field'):
+        if frame not in ("source", "mask", "field"):
             raise ValueError(f"frame must be 'source', 'mask' or 'field', not {frame!r}")
 
-        coordinates = {'x': x, 'y': y, 'z': z}
-        axes = ''.join(name.upper() for name, value in coordinates.items() if value is not None)
-        if axes == '':
-            raise ValueError('at least one of x, y, z must be given')
+        coordinates = {"x": x, "y": y, "z": z}
+        axes = "".join(name.upper() for name, value in coordinates.items() if value is not None)
+        if axes == "":
+            raise ValueError("at least one of x, y, z must be given")
 
         key = (kind, frame, axes)
         if key not in _CLASSES:
             frames = [f for (k, f, a) in _CLASSES if k == kind and a == axes]
             if frames:
-                options = 'available frames: ' + ', '.join(frames)
+                options = "available frames: " + ", ".join(frames)
             else:
-                options = 'no {} object exists with these axes'.format(kind)
-            raise ValueError(
-                f"there is no {kind} {frame} with axes {axes} ({options})")
+                options = "no {} object exists with these axes".format(kind)
+            raise ValueError(f"there is no {kind} {frame} with axes {axes} ({options})")
 
         positions = [value for value in coordinates.values() if value is not None]
         # The returned object is not a Diffractio instance, so __init__ is not called again.

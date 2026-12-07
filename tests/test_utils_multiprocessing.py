@@ -20,11 +20,10 @@ import time
 import numpy as np
 import pytest
 from diffractio import no_date
-from diffractio.utils_multiprocessing import (auxiliar_multiprocessing,
-                                              execute_multiprocessing)
+from diffractio.utils_multiprocessing import auxiliar_multiprocessing, execute_multiprocessing
 
 if no_date is True:
-    date = '0'
+    date = "0"
 else:
     now = datetime.datetime.now()
     date = now.strftime("%Y-%m-%d_%H")
@@ -42,10 +41,10 @@ def function_to_test(iterable, constant):
     return iterable**2 * constant
 
 
-class Test_utils_math():
+class Test_utils_math:
     def test_distance(self):
 
-        dict_constants = {'x': 3, 'y': 4}
+        dict_constants = {"x": 3, "y": 4}
         N = 50000
         variable_process = np.linspace(0, 1, N)
         start = time.time()
@@ -57,8 +56,7 @@ class Test_utils_math():
         res = np.zeros(N)
         for ind, val in enumerate(variable_process):
             res[ind] = function_to_test(val, 1)
-        print(
-            "Single process pool took {} seconds".format(time.time() - start))
+        print("Single process pool took {} seconds".format(time.time() - start))
 
         assert True
 
@@ -107,12 +105,12 @@ except RuntimeError as error:
 
 
 def _run(script):
-    return subprocess.run([sys.executable, '-c', script], capture_output=True,
-                          text=True, timeout=120)
+    return subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120)
 
 
-@pytest.mark.skipif(not sys.platform.startswith('linux'),
-                    reason="functions defined in __main__ only reach workers with fork (Linux)")
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="functions defined in __main__ only reach workers with fork (Linux)"
+)
 def test_execute_multiprocessing_notebook_function_with_forkserver_default():
     result = _run(_SCRIPT_FORKSERVER)
 
@@ -125,4 +123,4 @@ def test_execute_multiprocessing_worker_crash_raises_clear_error():
     result = _run(_SCRIPT_WORKER_CRASH)
 
     assert result.returncode == 0, result.stderr
-    assert 'RuntimeError:' in result.stdout
+    assert "RuntimeError:" in result.stdout

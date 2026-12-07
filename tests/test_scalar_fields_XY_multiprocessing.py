@@ -13,7 +13,7 @@ from diffractio.scalar_sources_XY import Scalar_source_XY
 from diffractio.utils_multiprocessing import execute_multiprocessing
 
 if no_date is True:
-    date = '0'
+    date = "0"
 else:
     now = datetime.datetime.now()
     date = now.strftime("%Y-%m-%d_%H")
@@ -25,18 +25,13 @@ os.makedirs(newpath, exist_ok=True)
 
 
 def _propagate_xy_field(parameters):
-    num_points = parameters['num_points']
+    num_points = parameters["num_points"]
     x = np.linspace(-100 * um, 100 * um, num_points)
     y = np.linspace(-100 * um, 100 * um, num_points)
-    field = Scalar_source_XY(x, y, parameters['wavelength'])
-    field.gauss_beam(
-        r0=parameters['r0'],
-        w0=parameters['w0'],
-        z0=0,
-        A=1,
-    )
+    field = Scalar_source_XY(x, y, parameters["wavelength"])
+    field.gauss_beam(r0=parameters["r0"], w0=parameters["w0"], z0=0, A=1)
 
-    for z in parameters['distances']:
+    for z in parameters["distances"]:
         field = field.RS(z=z, new_field=True, verbose=False)
 
     return field.u
@@ -48,11 +43,11 @@ def test_xy_propagation_time_by_processor_count():
 
     parameters = [
         {
-            'num_points': 512,
-            'wavelength': (0.5 + index * 0.01) * um,
-            'r0': ((index % 4 - 1.5) * 5 * um, (index // 4 - 1.5) * 5 * um),
-            'w0': (30 * um, 35 * um),
-            'distances': (10 * um, 20 * um, 30 * um),
+            "num_points": 512,
+            "wavelength": (0.5 + index * 0.01) * um,
+            "r0": ((index % 4 - 1.5) * 5 * um, (index // 4 - 1.5) * 5 * um),
+            "w0": (30 * um, 35 * um),
+            "distances": (10 * um, 20 * um, 30 * um),
         }
         for index in range(num_max_processors)
     ]
@@ -65,17 +60,12 @@ def test_xy_propagation_time_by_processor_count():
 
     for num_processors in processor_counts[1:]:
         parallel_results, parallel_time = execute_multiprocessing(
-            _propagate_xy_field,
-            parameters,
-            num_processors,
-            verbose=False,
+            _propagate_xy_field, parameters, num_processors, verbose=False
         )
 
         assert len(parallel_results) == len(sequential_results)
         for sequential, parallel in zip(sequential_results, parallel_results):
-            np.testing.assert_allclose(
-                parallel, sequential, rtol=1e-10, atol=1e-12
-            )
+            np.testing.assert_allclose(parallel, sequential, rtol=1e-10, atol=1e-12)
 
         execution_times.append(parallel_time)
         print(f"{num_processors} processes: {parallel_time:.3f}s")
@@ -83,11 +73,11 @@ def test_xy_propagation_time_by_processor_count():
     output_path = Path(newpath) / "test_xy_propagation_time_by_processor_count.png"
 
     figure, axis = plt.subplots()
-    axis.plot(processor_counts, execution_times, marker='o')
+    axis.plot(processor_counts, execution_times, marker="o")
     axis.set(
-        title='XY RS propagation time vs. number of processes',
-        xlabel='Number of processes',
-        ylabel='Execution time (s)',
+        title="XY RS propagation time vs. number of processes",
+        xlabel="Number of processes",
+        ylabel="Execution time (s)",
     )
     axis.set_xticks(processor_counts)
     axis.grid(True)

@@ -33,10 +33,10 @@ def test_BPM_XZ_plane_wave(num_x):
     x = np.linspace(-40 * um, 40 * um, num_x)
     z = np.linspace(0, 50 * um, 51)
     kx = periodic_kx(x)
-    u0 = Diffractio('scalar', 'source', x=x, wavelength=wavelength)
+    u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
     u0.u = np.exp(1j * kx * x)
 
-    u = Diffractio('scalar', 'mask', x=x, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0)
     u.BPM(has_edges=False)
 
@@ -53,10 +53,10 @@ def test_BPM_XYZ_plane_wave(num_x):
     y = np.linspace(-15 * um, 15 * um, num_x - 4)
     z = np.linspace(0, 20 * um, 21)
     kx, ky = periodic_kx(x, 2), periodic_kx(y, -1)
-    u0 = Diffractio('scalar', 'source', x=x, y=y, wavelength=wavelength)
+    u0 = Diffractio("scalar", "source", x=x, y=y, wavelength=wavelength)
     u0.u = np.exp(1j * (kx * u0.X + ky * u0.Y))
 
-    u = Diffractio('scalar', 'mask', x=x, y=y, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
     u.incident_field(u0)
     u.BPM(has_edges=False)
 
@@ -71,9 +71,9 @@ def test_BPM_XZ_layers():
     """Refractive index that changes only with z: the phase of plane n[j-1] is added at step j."""
     x = np.linspace(-40 * um, 40 * um, 128)
     z = np.linspace(0, 30 * um, 31)
-    u0 = Diffractio('scalar', 'source', x=x, wavelength=wavelength)
+    u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
     u0.plane_wave()
-    u = Diffractio('scalar', 'mask', x=x, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0)
     u.n[10:20, :] = 1.5 + 0.01j
     n = u.n[:, 0].copy()
@@ -87,12 +87,12 @@ def test_BPM_XZ_layers():
 def converging_beam(x, y=None, f=60 * um):
     """Gaussian beam converging to z = f (exp(+ikz) convention)."""
     if y is None:
-        u0 = Diffractio('scalar', 'source', x=x, wavelength=wavelength)
+        u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
         r2 = x**2
     else:
-        u0 = Diffractio('scalar', 'source', x=x, y=y, wavelength=wavelength)
+        u0 = Diffractio("scalar", "source", x=x, y=y, wavelength=wavelength)
         r2 = u0.X**2 + u0.Y**2
-    u0.u = np.exp(-r2 / (25 * um)**2) * np.exp(-1j * k0 * r2 / (2 * f))
+    u0.u = np.exp(-r2 / (25 * um) ** 2) * np.exp(-1j * k0 * r2 / (2 * f))
     return u0
 
 
@@ -104,17 +104,17 @@ def test_BPM_focus():
     f = 60 * um
     w0 = 25 * um
     z_rayleigh = np.pi * w0**2 / wavelength
-    focus_paraxial = f / (1 + (f / z_rayleigh)**2)
+    focus_paraxial = f / (1 + (f / z_rayleigh) ** 2)
 
     x = np.linspace(-40 * um, 40 * um, 128)
     z = np.linspace(0, 120 * um, 121)
 
-    u = Diffractio('scalar', 'mask', x=x, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(converging_beam(x, f=f))
     u.BPM(has_edges=False)
     assert abs(z[np.abs(u.u[:, 64]).argmax()] - focus_paraxial) <= 1 * um
 
-    u = Diffractio('scalar', 'mask', x=x, y=x, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, y=x, z=z, wavelength=wavelength)
     u.incident_field(converging_beam(x, x, f=f))
     u.BPM(has_edges=False)
     assert abs(z[np.abs(u.u[64, 64, :]).argmax()] - focus_paraxial) <= 1 * um
@@ -124,9 +124,9 @@ def test_BPM_XZ_edges_absorb():
     """With has_edges the filter acts at every step, so the field at the edges decays with z."""
     x = np.linspace(-40 * um, 40 * um, 256)
     z = np.linspace(0, 50 * um, 51)
-    u0 = Diffractio('scalar', 'source', x=x, wavelength=wavelength)
+    u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
     u0.plane_wave()
-    u = Diffractio('scalar', 'mask', x=x, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0)
     u.BPM(has_edges=True, pow_edge=20)
 
@@ -140,7 +140,7 @@ def test_BPM_XZ_division():
     z = np.linspace(0, 100 * um, 101)
     fields = []
     for division in (False, 7):
-        u = Diffractio('scalar', 'mask', x=x, z=z, wavelength=wavelength)
+        u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
         u.incident_field(converging_beam(x))
         u.n[30:60, np.abs(x) < 15 * um] = 1.5
         u.BPM(has_edges=True, division=division)
@@ -156,9 +156,9 @@ def test_BPM_XZ_inverse():
     """
     x = np.linspace(-40 * um, 40 * um, 256)
     z = np.linspace(0, 60 * um, 61)
-    u0 = Diffractio('scalar', 'source', x=x, wavelength=wavelength)
+    u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
     u0.gauss_beam(x0=-10 * um, w0=6 * um, z0=0, theta=2 * np.pi / 180)
-    u = Diffractio('scalar', 'mask', x=x, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0)
     u.n[20:40, :] = 1.5
     u.BPM(has_edges=False)
@@ -172,13 +172,13 @@ def test_BPM_XZ_back_propagation():
     """A field placed at z0 is propagated back: at z = 0 it gives the field that produces it (B48)."""
     x = np.linspace(-40 * um, 40 * um, 256)
     z = np.linspace(0, 60 * um, 61)
-    u0 = Diffractio('scalar', 'source', x=x, wavelength=wavelength)
+    u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
     u0.gauss_beam(x0=-10 * um, w0=6 * um, z0=0, theta=2 * np.pi / 180)
-    u = Diffractio('scalar', 'mask', x=x, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0)
     u.BPM(has_edges=False)
 
-    v = Diffractio('scalar', 'mask', x=x, z=z, wavelength=wavelength)
+    v = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     v.incident_field(u.final_field(), z0=z[-1])
     v_back = v.BPM_back_propagation()
     assert max_rel_error(v_back.u, u.u) < 1e-10

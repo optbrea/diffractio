@@ -13,13 +13,7 @@ x = np.linspace(-20 * um, 20 * um, 8)
 y = np.linspace(-30 * um, 30 * um, 6)
 z = np.linspace(0 * um, 40 * um, 5)
 
-AXES = {
-    "X": dict(x=x),
-    "Z": dict(z=z),
-    "XY": dict(x=x, y=y),
-    "XZ": dict(x=x, z=z),
-    "XYZ": dict(x=x, y=y, z=z),
-}
+AXES = {"X": dict(x=x), "Z": dict(z=z), "XY": dict(x=x, y=y), "XZ": dict(x=x, z=z), "XYZ": dict(x=x, y=y, z=z)}
 
 
 def vector_field(frame):

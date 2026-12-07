@@ -29,9 +29,9 @@ center = np.array([10 * um, -5 * um, 40 * um])
 
 
 def sphere_mask():
-    u = Diffractio('scalar', 'mask', x=x, y=y, z=z, wavelength=wavelength)
-    r2 = (u.X - center[0])**2 + (u.Y - center[1])**2 + (u.Z - center[2])**2
-    u.n[r2 < (4 * um)**2] = 1.5
+    u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
+    r2 = (u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2 + (u.Z - center[2]) ** 2
+    u.n[r2 < (4 * um) ** 2] = 1.5
     return u
 
 
@@ -42,19 +42,19 @@ def test_pyvista_grid_coordinates():
     assert grid.dimensions == (len(x), len(y), len(z))
     assert np.allclose(grid.bounds, (x[0], x[-1], y[0], y[-1], z[0], z[-1]))
 
-    inside = grid.points[grid['scalars'] > 1.2]
+    inside = grid.points[grid["scalars"] > 1.2]
     assert len(inside) == (np.abs(u.n) > 1.2).sum()
     assert np.allclose(inside.mean(axis=0), center, atol=0.5 * um)
 
     # value at a given point
     iy, ix, iz = 7, 31, 45
     index = grid.find_closest_point((x[ix], y[iy], z[iz]))
-    assert grid['scalars'][index] == np.abs(u.n[iy, ix, iz])
+    assert grid["scalars"][index] == np.abs(u.n[iy, ix, iz])
 
 
 def test_voxelize_axes():
     """An asymmetric box from a mesh is placed in its x, y, z positions."""
-    u = Diffractio('scalar', 'mask', x=x, y=y, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
     box = pv.Box(bounds=(5, 15, -10, -2, 30, 50)).triangulate()
     u, _ = voxelize_volume_diffractio(u, box, refractive_index=1.5)
 
@@ -72,7 +72,7 @@ def test_draw_XYZ(drawing, kind, tmp_path, monkeypatch):
     """Every drawing works off screen and saves the image."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
-    u.u = np.exp(-((u.X - center[0])**2 + (u.Y - center[1])**2) / (5 * um)**2).astype(complex)
+    u.u = np.exp(-((u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2) / (5 * um) ** 2).astype(complex)
     filename = tmp_path / f"{drawing}_{kind}.png"
     pl = u.draw_XYZ(kind=kind, drawing=drawing, filename=str(filename))
     assert filename.exists()
@@ -84,9 +84,9 @@ def test_draw_XYZ_isometric_long_z(monkeypatch):
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     xs = np.linspace(-50 * um, 50 * um, 32)
     zs = np.linspace(200 * um, 2000 * um, 32)
-    u = Diffractio('scalar', 'mask', x=xs, y=xs, z=zs, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=xs, y=xs, z=zs, wavelength=wavelength)
     u.u = np.ones_like(u.n, dtype=complex)
-    pl = u.draw_XYZ(kind='intensity', drawing='slices')
+    pl = u.draw_XYZ(kind="intensity", drawing="slices")
     direction = np.array(pl.camera.position) - np.array(pl.camera.focal_point)
     direction = direction / np.linalg.norm(direction)
     assert np.allclose(direction, np.ones(3) / np.sqrt(3), atol=1e-6)
@@ -97,12 +97,26 @@ def test_draw_XYZ_isometric_long_z(monkeypatch):
 def test_video_mp4_plays_in_browsers(tmp_path):
     """The mp4 of video is H.264 with yuv420p, the format that browsers (and readthedocs) play."""
     u = sphere_mask()
-    u.u = np.exp(-((u.X - center[0])**2 + (u.Y - center[1])**2) / (5 * um)**2).astype(complex)
+    u.u = np.exp(-((u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2) / (5 * um) ** 2).astype(complex)
     filename = str(tmp_path / "video.mp4")
     u.video(filename=filename, fps=10, frame=False)
-    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                            "stream=codec_name,pix_fmt", "-of", "csv=p=0", filename],
-                           capture_output=True, text=True, check=True)
+    probe = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=codec_name,pix_fmt",
+            "-of",
+            "csv=p=0",
+            filename,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     assert probe.stdout.strip() == "h264,yuv420p"
     # the bitrate was 1e6 kbit/s: tens of MB for a short video
     assert os.path.getsize(filename) < 1_000_000
@@ -113,8 +127,8 @@ def test_draw_XYZ_slider_moves_plane(normal, monkeypatch):
     """drawing='slider': the slider moves the plane along its normal, in real coordinates."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
-    pl = u.draw_XYZ(kind='refractive_index', drawing='slider', normal=normal)
-    axis = 'xyz'.index(normal)
+    pl = u.draw_XYZ(kind="refractive_index", drawing="slider", normal=normal)
+    axis = "xyz".index(normal)
     coordinates = (x, y, z)[axis]
     assert len(pl.slider_widgets) == 1
     widget = pl.slider_widgets[0]
@@ -125,9 +139,9 @@ def test_draw_XYZ_slider_moves_plane(normal, monkeypatch):
     # the plane follows the slider while it is dragged, not only when it is released
     value = coordinates[len(coordinates) // 3]
     representation.SetValue(value)
-    widget.InvokeEvent('InteractionEvent')
+    widget.InvokeEvent("InteractionEvent")
     plane = pl.meshes[-1]  # the plane is the last mesh
-    assert np.allclose(plane.bounds[2 * axis:2 * axis + 2], value)
+    assert np.allclose(plane.bounds[2 * axis : 2 * axis + 2], value)
     pl.close()
 
 
@@ -136,9 +150,9 @@ def test_draw_XYZ_isovalue(monkeypatch):
     slider while it is dragged; options isovalue (initial value) and opacity."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
-    r2 = (u.X - center[0])**2 + (u.Y - center[1])**2 + (u.Z - center[2])**2
-    u.u = np.exp(-r2 / (8 * um)**2).astype(complex)  # intensity exp(-2 r2 / w2)
-    pl = u.draw_XYZ(kind='intensity', drawing='isovalue', isovalue=0.2, opacity=0.5)
+    r2 = (u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2 + (u.Z - center[2]) ** 2
+    u.u = np.exp(-r2 / (8 * um) ** 2).astype(complex)  # intensity exp(-2 r2 / w2)
+    pl = u.draw_XYZ(kind="intensity", drawing="isovalue", isovalue=0.2, opacity=0.5)
     widget = pl.slider_widgets[0]
     representation = widget.GetRepresentation()
     assert np.isclose(representation.GetMinimumValue(), 0, atol=1e-6)
@@ -146,18 +160,17 @@ def test_draw_XYZ_isovalue(monkeypatch):
     assert np.isclose(representation.GetValue(), 0.2)
 
     def radius(surface):
-        return np.sqrt(((surface.points - center)**2).sum(axis=1)).mean()
+        return np.sqrt(((surface.points - center) ** 2).sum(axis=1)).mean()
 
     surface = pl.meshes[-1]
-    actor = next(a for a in pl.renderer.actors.values()
-                 if hasattr(a, 'mapper') and a.mapper.dataset is surface)
+    actor = next(a for a in pl.renderer.actors.values() if hasattr(a, "mapper") and a.mapper.dataset is surface)
     assert np.isclose(actor.prop.opacity, 0.5)
     # intensity 0.2 at r = w sqrt(ln(5) / 2) = 10.1 um
     assert abs(radius(surface) - 8 * um * np.sqrt(np.log(5) / 2)) < 1 * um
 
     # while dragging: intensity 0.8 at r = w sqrt(ln(1.25) / 2) = 2.7 um
     representation.SetValue(0.8)
-    widget.InvokeEvent('InteractionEvent')
+    widget.InvokeEvent("InteractionEvent")
     assert abs(radius(pl.meshes[-1]) - 8 * um * np.sqrt(np.log(1.25) / 2)) < 1 * um
     pl.close()
 
@@ -173,7 +186,7 @@ def test_save_html(drawing, tmp_path, monkeypatch):
     monkeypatch.setattr(pv.Plotter, "show", no_show)
     u = sphere_mask()
     filename = tmp_path / "new_dir" / "subdir" / "sphere.html"
-    path = u.save_html(str(filename), kind='refractive_index', drawing=drawing)
+    path = u.save_html(str(filename), kind="refractive_index", drawing=drawing)
 
     assert path == str(filename.resolve())
     text = filename.read_text()
@@ -186,19 +199,22 @@ def test_save_html_drawings_not_exported(drawing, tmp_path):
     """Volumes are not exported by pyvista to html, and sliders need python."""
     u = sphere_mask()
     with pytest.raises(ValueError, match="slices"):
-        u.save_html(str(tmp_path / "a.html"), kind='refractive_index', drawing=drawing)
+        u.save_html(str(tmp_path / "a.html"), kind="refractive_index", drawing=drawing)
     assert not (tmp_path / "a.html").exists()
 
 
 def renderer_meshes(pl):
     """Meshes drawn in the active subplot, in the order they were added."""
-    return [actor.mapper.dataset for actor in pl.renderer.actors.values()
-            if getattr(actor, 'mapper', None) is not None and hasattr(actor.mapper, 'dataset')]
+    return [
+        actor.mapper.dataset
+        for actor in pl.renderer.actors.values()
+        if getattr(actor, "mapper", None) is not None and hasattr(actor.mapper, "dataset")
+    ]
 
 
 def field_with_sphere():
     u = sphere_mask()
-    u.u = np.exp(-((u.X - center[0])**2 + (u.Y - center[1])**2) / (5 * um)**2).astype(complex)
+    u.u = np.exp(-((u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2) / (5 * um) ** 2).astype(complex)
     return u
 
 
@@ -206,10 +222,12 @@ def field_with_sphere():
 def test_draw_borders_3D(drawing, monkeypatch):
     """draw_borders: surface of the mask (where n differs from n_background) over the intensity."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing=drawing, draw_borders=True)
-    radii = [np.sqrt(((m.points - center)**2).sum(axis=1)) for m in pl.meshes
-             if isinstance(m, pv.PolyData) and m.n_points > 0
-             and np.allclose(m.points.mean(axis=0), center, atol=0.5 * um)]
+    pl = field_with_sphere().draw_XYZ(kind="intensity", drawing=drawing, draw_borders=True)
+    radii = [
+        np.sqrt(((m.points - center) ** 2).sum(axis=1))
+        for m in pl.meshes
+        if isinstance(m, pv.PolyData) and m.n_points > 0 and np.allclose(m.points.mean(axis=0), center, atol=0.5 * um)
+    ]
     assert any(abs(r.mean() - 4 * um) < 0.7 * um and r.std() < 0.5 * um for r in radii)
     pl.close()
 
@@ -217,12 +235,16 @@ def test_draw_borders_3D(drawing, monkeypatch):
 def test_draw_borders_projections(monkeypatch):
     """In the planes of 'projections' the border is the cut of the surface: a circle of radius 4 um."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing='projections', draw_borders=True,
-                                      slice_center=tuple(center))
+    pl = field_with_sphere().draw_XYZ(
+        kind="intensity", drawing="projections", draw_borders=True, slice_center=tuple(center)
+    )
     for row, column in ((0, 0), (0, 1), (1, 0)):
         pl.subplot(row, column)
-        radii = [np.sqrt(((m.points - center)**2).sum(axis=1)) for m in renderer_meshes(pl)
-                 if isinstance(m, pv.PolyData) and m.n_lines > 0]
+        radii = [
+            np.sqrt(((m.points - center) ** 2).sum(axis=1))
+            for m in renderer_meshes(pl)
+            if isinstance(m, pv.PolyData) and m.n_lines > 0
+        ]
         assert any(abs(r.mean() - 4 * um) < 0.7 * um for r in radii)
     pl.close()
 
@@ -230,16 +252,16 @@ def test_draw_borders_projections(monkeypatch):
 def test_draw_borders_without_mask(monkeypatch):
     """Without mask (n = n_background everywhere) nothing is added and nothing fails."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    u = Diffractio('scalar', 'mask', x=x, y=y, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
     u.u = np.ones_like(u.n, dtype=complex)
-    pl = u.draw_XYZ(kind='intensity', drawing='slices', draw_borders=True)
+    pl = u.draw_XYZ(kind="intensity", drawing="slices", draw_borders=True)
     pl.close()
 
 
 def test_projections_titles_are_meshes(monkeypatch):
     """The titles of 'projections' are 3D text meshes (exported to html), above the plane."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing='projections')
+    pl = field_with_sphere().draw_XYZ(kind="intensity", drawing="projections")
     pl.subplot(0, 0)  # XY: y is up
     meshes = renderer_meshes(pl)
     plane, title = meshes[0], meshes[-1]
@@ -252,8 +274,7 @@ def test_projections_sliders(monkeypatch):
     """projections with sliders=True: a slider in each plane (z in XY, x in ZY, y in ZX) moves the
     plane, its border and the same plane in the 3D panel, while dragged."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing='projections', sliders=True,
-                                      draw_borders=True)
+    pl = field_with_sphere().draw_XYZ(kind="intensity", drawing="projections", sliders=True, draw_borders=True)
     assert len(pl.slider_widgets) == 3
 
     for (row, column), axis in (((0, 0), 2), ((0, 1), 0), ((1, 0), 1)):
@@ -266,35 +287,36 @@ def test_projections_sliders(monkeypatch):
 
         value = center[axis]  # through the centre of the sphere
         representation.SetValue(value)
-        widget.InvokeEvent('InteractionEvent')
+        widget.InvokeEvent("InteractionEvent")
 
         plane = renderer_meshes(pl)[0]
-        assert np.allclose(plane.bounds[2 * axis:2 * axis + 2], value, atol=1e-6)
+        assert np.allclose(plane.bounds[2 * axis : 2 * axis + 2], value, atol=1e-6)
         lines = [m for m in renderer_meshes(pl) if isinstance(m, pv.PolyData) and m.n_lines > 0]
-        radii = [np.sqrt(((m.points - center)**2).sum(axis=1)).mean() for m in lines]
+        radii = [np.sqrt(((m.points - center) ** 2).sum(axis=1)).mean() for m in lines]
         assert any(abs(r - 4 * um) < 0.7 * um for r in radii)
 
         pl.subplot(1, 1)  # 3D panel: one of its planes is at the same position
         planes = [m for m in renderer_meshes(pl) if isinstance(m, pv.PolyData) and m.n_points > 0]
-        assert any(np.allclose(m.bounds[2 * axis:2 * axis + 2], value, atol=1e-6) for m in planes)
+        assert any(np.allclose(m.bounds[2 * axis : 2 * axis + 2], value, atol=1e-6) for m in planes)
     pl.close()
 
 
 def test_projections_without_sliders(monkeypatch):
     """By default there are no sliders (the static images of the documentation stay clean)."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing='projections')
+    pl = field_with_sphere().draw_XYZ(kind="intensity", drawing="projections")
     assert len(pl.slider_widgets) == 0
     pl.close()
 
 
-@pytest.mark.parametrize("scale", [None, 'equal'])
+@pytest.mark.parametrize("scale", [None, "equal"])
 def test_projections_sliders_plane_stays_visible(scale, monkeypatch):
     """Moving a plane far from its initial position does not leave it out of the clipping range
     of the camera of its panel (the plane disappeared)."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing='projections', sliders=True,
-                                      scale=scale, logarithm=1e4, window_size=(600, 600))
+    pl = field_with_sphere().draw_XYZ(
+        kind="intensity", drawing="projections", sliders=True, scale=scale, logarithm=1e4, window_size=(600, 600)
+    )
     pl.render()
     width, height = pl.window_size
     quadrant = (slice(0, height // 2), slice(0, width // 2))  # XY panel
@@ -307,7 +329,7 @@ def test_projections_sliders_plane_stays_visible(scale, monkeypatch):
     widget = next(w for w in pl.slider_widgets if w.GetCurrentRenderer() is pl.renderer)
     for value in (z[0], z[-1]):
         widget.GetRepresentation().SetValue(value)
-        widget.InvokeEvent('InteractionEvent')
+        widget.InvokeEvent("InteractionEvent")
         pl.render()
         assert drawn() > 0.5 * initial
     pl.close()
@@ -318,11 +340,11 @@ def test_draw_XYZ_slider_at_the_borders(normal, monkeypatch):
     """At the ends of the slider the plane is drawn (a cut just at the border of the box was empty)."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = field_with_sphere()
-    pl = u.draw_XYZ(kind='intensity', drawing='slider', normal=normal)
+    pl = u.draw_XYZ(kind="intensity", drawing="slider", normal=normal)
     widget = pl.slider_widgets[0]
-    coordinates = {'x': x, 'y': y, 'z': z}[normal]
+    coordinates = {"x": x, "y": y, "z": z}[normal]
     for value in (coordinates[0], coordinates[-1]):
         widget.GetRepresentation().SetValue(value)
-        widget.InvokeEvent('InteractionEvent')
+        widget.InvokeEvent("InteractionEvent")
         assert pl.meshes[-1].n_points > 0
     pl.close()

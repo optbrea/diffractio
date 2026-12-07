@@ -30,19 +30,19 @@ import os
 import sys
 
 __author__ = """Luis Miguel Sanchez Brea"""
-__email__ = 'optbrea@ucm.es'
-__version__ = '1.0.0'
-name = 'diffractio'
+__email__ = "optbrea@ucm.es"
+__version__ = "1.0.0"
+name = "diffractio"
 
-um = 1.
-nm = um / 1000.
-mm = 1000.*um
-m = 1000.*mm
-km = 1000.*m
+um = 1.0
+nm = um / 1000.0
+mm = 1000.0 * um
+m = 1000.0 * mm
+km = 1000.0 * m
 
-degrees = np.pi / 180.
-s = 1.
-seconds = 1.
+degrees = np.pi / 180.0
+s = 1.0
+seconds = 1.0
 
 eps = 1e-6
 num_decimals = 4
@@ -54,8 +54,7 @@ date_test = now.strftime("%Y-%m-%d_%H")
 
 num_max_processors = multiprocessing.cpu_count()
 
-rcParams['figure.dpi'] = 75
-
+rcParams["figure.dpi"] = 75
 
 
 # Security/Stability configuration for Qt backend on Linux (prevents freezes/crashes in Jupyter/VS Code)

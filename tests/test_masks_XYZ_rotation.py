@@ -24,7 +24,7 @@ r0 = (5 * um, -3 * um, 50 * um)
 
 
 def new_mask():
-    return Diffractio('scalar', 'mask', x=x, y=y, z=z, wavelength=wavelength)
+    return Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
 
 
 def centroid_and_axis(mask, n=2):
@@ -38,8 +38,7 @@ def centroid_and_axis(mask, n=2):
 
 def cylinder(rotation):
     mask = new_mask()
-    mask.cylinder(r0=r0, radius=(5 * um, 5 * um), length=40 * um, refractive_index=2,
-                  rotation=rotation)
+    mask.cylinder(r0=r0, radius=(5 * um, 5 * um), length=40 * um, refractive_index=2, rotation=rotation)
     return mask
 
 
@@ -50,11 +49,14 @@ def test_cylinder_without_rotation():
     assert np.allclose(axis, (0, 0, 1), atol=1e-3)
 
 
-@pytest.mark.parametrize("rotation", [
-    {'kind': 'point', 'point': None, 'angle': (0, 0, 0)},
-    {'kind': 'point', 'point': None, 'angle': (20 * degrees, 40 * degrees, 0)},  # around z
-    {'kind': 'axis', 'point': r0, 'axis': (0, 0, 1), 'angle': 35 * degrees},
-])
+@pytest.mark.parametrize(
+    "rotation",
+    [
+        {"kind": "point", "point": None, "angle": (0, 0, 0)},
+        {"kind": "point", "point": None, "angle": (20 * degrees, 40 * degrees, 0)},  # around z
+        {"kind": "axis", "point": r0, "axis": (0, 0, 1), "angle": 35 * degrees},
+    ],
+)
 def test_rotations_that_keep_the_cylinder(rotation):
     """Rotations around the axis of the cylinder, through its centre, do not change it (B53: it
     disappeared, shifted by r0, and with phi != 0 the matrix was not a rotation)."""
@@ -64,12 +66,15 @@ def test_rotations_that_keep_the_cylinder(rotation):
     assert different < 0.002  # only pixels at the border
 
 
-@pytest.mark.parametrize("rotation, expected", [
-    ({'kind': 'axis', 'point': r0, 'axis': (1, 0, 0), 'angle': 30 * degrees}, (0, -0.5, np.sqrt(3) / 2)),
-    ({'kind': 'axis', 'point': r0, 'axis': (0, 1, 0), 'angle': 30 * degrees}, (0.5, 0, np.sqrt(3) / 2)),
-    ({'kind': 'point', 'point': None, 'angle': (0, 0, 30 * degrees)}, (0, -0.5, np.sqrt(3) / 2)),
-    ({'kind': 'point', 'point': None, 'angle': (0, 90 * degrees, 30 * degrees)}, (0.5, 0, np.sqrt(3) / 2)),
-])
+@pytest.mark.parametrize(
+    "rotation, expected",
+    [
+        ({"kind": "axis", "point": r0, "axis": (1, 0, 0), "angle": 30 * degrees}, (0, -0.5, np.sqrt(3) / 2)),
+        ({"kind": "axis", "point": r0, "axis": (0, 1, 0), "angle": 30 * degrees}, (0.5, 0, np.sqrt(3) / 2)),
+        ({"kind": "point", "point": None, "angle": (0, 0, 30 * degrees)}, (0, -0.5, np.sqrt(3) / 2)),
+        ({"kind": "point", "point": None, "angle": (0, 90 * degrees, 30 * degrees)}, (0.5, 0, np.sqrt(3) / 2)),
+    ],
+)
 def test_tilted_cylinder(rotation, expected):
     """The axis of the cylinder is tilted as expected and its centre stays at r0."""
     centroid, axis, num = centroid_and_axis(cylinder(rotation))
@@ -80,10 +85,10 @@ def test_tilted_cylinder(rotation, expected):
 
 def test_rotation_dict_is_not_modified():
     """The same rotation (point=None: centre of each object) can be used for several objects."""
-    rotation = {'kind': 'point', 'point': None, 'angle': (0, 0, 30 * degrees)}
+    rotation = {"kind": "point", "point": None, "angle": (0, 0, 30 * degrees)}
     mask = new_mask()
     mask.cylinder(r0=r0, radius=5 * um, length=20 * um, refractive_index=2, rotation=rotation)
-    assert rotation['point'] is None
+    assert rotation["point"] is None
 
     other = (-10 * um, 10 * um, 30 * um)
     mask = new_mask()
@@ -95,15 +100,19 @@ def test_rotation_dict_is_not_modified():
 def test_sphere_and_cube_rotated_around_their_centre():
     """Sphere: any rotation around its centre keeps it. Cube rotated 45 degrees around z: its
     width in x is the diagonal."""
-    rotation = {'kind': 'point', 'point': None, 'angle': (10 * degrees, 20 * degrees, 30 * degrees)}
+    rotation = {"kind": "point", "point": None, "angle": (10 * degrees, 20 * degrees, 30 * degrees)}
     mask = new_mask()
     mask.sphere(r0=r0, radius=(10 * um, 10 * um, 10 * um), refractive_index=2, rotation=rotation)
     centroid, _, num = centroid_and_axis(mask)
     assert num > 0 and np.allclose(centroid, r0, atol=0.5 * um)
 
     mask = new_mask()
-    mask.cube(r0=r0, size=(20 * um, 20 * um, 20 * um), refractive_index=2,
-              rotation={'kind': 'axis', 'point': r0, 'axis': (0, 0, 1), 'angle': 45 * degrees})
+    mask.cube(
+        r0=r0,
+        size=(20 * um, 20 * um, 20 * um),
+        refractive_index=2,
+        rotation={"kind": "axis", "point": r0, "axis": (0, 0, 1), "angle": 45 * degrees},
+    )
     inside = np.abs(mask.n - 2) < 1e-6
     width_x = mask.X[inside].max() - mask.X[inside].min()
     assert abs(width_x - 20 * um * np.sqrt(2)) < 2 * um

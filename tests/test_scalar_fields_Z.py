@@ -8,8 +8,7 @@ from diffractio import um
 from diffractio.scalar_fields_Z import Scalar_field_Z
 
 
-class Test_Scalar_fields_Z():
-
+class Test_Scalar_fields_Z:
     def test_size(self):
         """size() returns the memory used by the instance in MB (B01: NameError)."""
         z = np.linspace(0 * um, 100 * um, 1024)

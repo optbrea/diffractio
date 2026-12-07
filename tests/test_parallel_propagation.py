@@ -92,7 +92,7 @@ def test_RS_XYZ_parallel_equals_sequential(no_process_pool):
     np.testing.assert_allclose(u_par.u, u_seq.u, rtol=1e-12, atol=1e-12)
 
 
-class _Example():
+class _Example:
     def method(self, value):
         return 2 * value
 

@@ -20,17 +20,14 @@ import pyvista
 import pyvista as pv
 from pyvista.core.utilities.helpers import wrap
 
-from .config import (
-    CONF_DRAWING,
-    Draw_pyvista_Options,
-    Draw_XYZ_Options,
-    video_isovalue_Options,
-)
+from .config import CONF_DRAWING, Draw_pyvista_Options, Draw_XYZ_Options, video_isovalue_Options
 from .utils_drawing import normalize_draw
 from .utils_typing import NDArray
 
 
-def load_stl(filename: str, has_draw: bool = False, verbose: bool = False):  # -> tuple[MultiBlock | UnstructuredGrid | DataSet | pyvista_n...:
+def load_stl(
+    filename: str, has_draw: bool = False, verbose: bool = False
+):  # -> tuple[MultiBlock | UnstructuredGrid | DataSet | pyvista_n...:
     """
     load_stl _summary_
 
@@ -74,12 +71,14 @@ def pyvista_grid(self, data: NDArray) -> pv.ImageData:
         pv.ImageData: grid with the values in 'scalars'.
     """
     num_x, num_y, num_z = len(self.x), len(self.y), len(self.z)
-    grid = pv.ImageData(dimensions=(num_x, num_y, num_z),
-                        spacing=(self.x[1] - self.x[0], self.y[1] - self.y[0], self.z[1] - self.z[0]),
-                        origin=(self.x[0], self.y[0], self.z[0]))
+    grid = pv.ImageData(
+        dimensions=(num_x, num_y, num_z),
+        spacing=(self.x[1] - self.x[0], self.y[1] - self.y[0], self.z[1] - self.z[0]),
+        origin=(self.x[0], self.y[0], self.z[0]),
+    )
     # pyvista runs x first, then y, then z: shape (len(z), len(y), len(x)) in C order
     data = np.asarray(data).reshape(num_y, num_x, num_z)
-    grid['scalars'] = np.transpose(data, axes=(2, 0, 1)).ravel()
+    grid["scalars"] = np.transpose(data, axes=(2, 0, 1)).ravel()
     return grid
 
 
@@ -89,11 +88,11 @@ def _display_scale(self, scale) -> tuple[float, float, float]:
     None or 'auto': the three axes are drawn with the same length. 'equal': real proportions.
     (sx, sy, sz): given scales.
     """
-    if scale is None or (isinstance(scale, str) and scale == 'auto'):
+    if scale is None or (isinstance(scale, str) and scale == "auto"):
         lengths = np.array([self.x[-1] - self.x[0], self.y[-1] - self.y[0], self.z[-1] - self.z[0]])
         return tuple(float(s) for s in lengths.max() / lengths)
-    if isinstance(scale, str) and scale == 'equal':
-        return (1., 1., 1.)
+    if isinstance(scale, str) and scale == "equal":
+        return (1.0, 1.0, 1.0)
     return tuple(scale)
 
 
@@ -108,10 +107,10 @@ def _mask_surface(self):
     inside = np.abs(np.asarray(self.n) - self.n_background) > 1e-6
     if not inside.any():
         return None
-    return pyvista_grid(self, inside.astype(float)).contour([0.5], scalars='scalars')
+    return pyvista_grid(self, inside.astype(float)).contour([0.5], scalars="scalars")
 
 
-def _add_title_3d(pl, title: str, scale, color='black', size: float = 0.07):
+def _add_title_3d(pl, title: str, scale, color="black", size: float = 0.07):
     """Title of the active subplot as a 3D text mesh, at the top left of the current view.
 
     add_text is not exported to html; meshes are. The text faces the camera of the subplot and its
@@ -131,8 +130,9 @@ def _add_title_3d(pl, title: str, scale, color='black', size: float = 0.07):
     text = pv.Text3D(title, depth=0)
     text_bounds = np.array(text.bounds).reshape(3, 2)
     local = (text.points - [text_bounds[0, 0], text_bounds[1, 0], 0]) * height / np.ptp(text_bounds[1])
-    origin = (horizontal.min() * right + (vertical.max() + 0.3 * height) * up
-              + (corners.mean(axis=0) @ direction) * direction)
+    origin = (
+        horizontal.min() * right + (vertical.max() + 0.3 * height) * up + (corners.mean(axis=0) @ direction) * direction
+    )
     points = origin + local[:, :1] * right + local[:, 1:2] * up
     text.points = points / np.asarray(scale, dtype=float)  # the actors are scaled by set_scale
     pl.add_mesh(text, color=color)
@@ -155,15 +155,14 @@ def _view_isometric(pl):
 
 def _isovalue_gif(grid, filename: str, opacity, cmap):
     """Saves a gif with isovalue surfaces of the grid, from low to high values and back."""
-    data_max = grid['scalars'].max()
+    data_max = grid["scalars"].max()
     values = np.linspace(0.05 * data_max, data_max, num=25)
     surfaces = [grid.contour([v]) for v in values]
     surface = surfaces[0].copy()
 
     plotter = pv.Plotter(off_screen=True)
     plotter.open_gif(filename)
-    plotter.add_mesh(surface, opacity=opacity, cmap=cmap, clim=grid.get_data_range(),
-                     show_scalar_bar=False)
+    plotter.add_mesh(surface, opacity=opacity, cmap=cmap, clim=grid.get_data_range(), show_scalar_bar=False)
     plotter.add_mesh(grid.outline_corners(), color="r")
     plotter.show(auto_close=False)
 
@@ -199,7 +198,7 @@ def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True)
     surface = mesh.extract_geometry()  # filter preserves topology
     if not surface.faces.size:
         # we have a point cloud or an empty mesh
-        raise ValueError('Input mesh must have faces for voxelization.')
+        raise ValueError("Input mesh must have faces for voxelization.")
     if not surface.is_all_triangles:
         # reduce chance for artifacts, see gh-1743
         surface.triangulate(inplace=True)
@@ -208,15 +207,15 @@ def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True)
     voi = pyvista.RectilinearGrid(self.x, self.y, self.z)
 
     selection = voi.select_enclosed_points(surface, tolerance=0.0, check_surface=check_surface)
-    inside = selection.point_data['SelectedPoints'].view(np.bool_)
+    inside = selection.point_data["SelectedPoints"].view(np.bool_)
     inside = inside.reshape(len(self.z), len(self.y), len(self.x))
     # to the shape of diffractio: (len(y), len(x), len(z))
     inside = np.transpose(inside, axes=(1, 2, 0))
 
     # cells within the mesh get refractive_index
-    cell_ids = np.unique(voi.extract_points(np.argwhere(selection.point_data['SelectedPoints']))["vtkOriginalCellIds"])
-    voi['InsideMesh'] = self.n_background*np.ones(voi.n_cells)
-    voi['InsideMesh'][cell_ids] = refractive_index
+    cell_ids = np.unique(voi.extract_points(np.argwhere(selection.point_data["SelectedPoints"]))["vtkOriginalCellIds"])
+    voi["InsideMesh"] = self.n_background * np.ones(voi.n_cells)
+    voi["InsideMesh"][cell_ids] = refractive_index
 
     self.n = self.n_background + (refractive_index - self.n_background) * inside
 
@@ -229,8 +228,8 @@ def draw(
     drawing: Draw_pyvista_Options = "volume",
     has_grid: bool = False,
     filename: str = "",
-    logarithm: float = 0.,
-    **kwargs
+    logarithm: float = 0.0,
+    **kwargs,
 ):
     """Draws the intensity or the refractive index of a XYZ field with pyvista.
 
@@ -265,12 +264,12 @@ def draw(
         pyvista.Plotter
     """
 
-    opacity = kwargs.get("opacity", 'sigmoid')
-    background_color = kwargs.get("background_color", (1., 1., 1.))
-    camera_position = kwargs.get("camera_position", 'iso')
+    opacity = kwargs.get("opacity", "sigmoid")
+    background_color = kwargs.get("background_color", (1.0, 1.0, 1.0))
+    camera_position = kwargs.get("camera_position", "iso")
     scale = _display_scale(self, kwargs.get("scale", None))
     off_screen = kwargs.get("off_screen", None)  # None: pyvista default
-    border_color = kwargs.get("border_color", 'deepskyblue')
+    border_color = kwargs.get("border_color", "deepskyblue")
     mask_surface = _mask_surface(self) if kwargs.get("draw_borders", False) else None
 
     def add_borders(pl, normal=None, origin=None):
@@ -286,27 +285,27 @@ def draw(
 
     if kind == "intensity":
         intensity = self.intensity()
-        intensity = intensity/intensity.max()
+        intensity = intensity / intensity.max()
         data = normalize_draw(intensity, logarithm)
-        cmap = kwargs.get("cmap", 'gist_heat')
+        cmap = kwargs.get("cmap", "gist_heat")
 
     elif kind == "refractive_index":
         data = np.abs(self.n)
-        cmap = kwargs.get("cmap", CONF_DRAWING['color_n'])
+        cmap = kwargs.get("cmap", CONF_DRAWING["color_n"])
 
     else:
         raise ValueError(f"kind must be 'intensity' or 'refractive_index', not {kind!r}")
 
     # text and grid in black over light backgrounds, in white over dark ones
-    text_color = 'black' if np.mean(pv.Color(background_color).float_rgb) > 0.5 else 'white'
+    text_color = "black" if np.mean(pv.Color(background_color).float_rgb) > 0.5 else "white"
 
     grid = pyvista_grid(self, data)
     bounds = (self.x[0], self.x[-1], self.y[0], self.y[-1], self.z[0], self.z[-1])
 
     slice_center = kwargs.get("slice_center", None)
     if slice_center is None:
-        center = ((self.x[-1] + self.x[0])/2, (self.y[-1] + self.y[0])/2, (self.z[-1] + self.z[0])/2)
-    elif isinstance(slice_center, str) and slice_center == 'max':
+        center = ((self.x[-1] + self.x[0]) / 2, (self.y[-1] + self.y[0]) / 2, (self.z[-1] + self.z[0]) / 2)
+    elif isinstance(slice_center, str) and slice_center == "max":
         iy, ix, iz = np.unravel_index(np.argmax(data), np.shape(data))
         center = (self.x[ix], self.y[iy], self.z[iz])
     else:
@@ -316,9 +315,8 @@ def draw(
         pl.set_scale(*scale, reset_camera=False)
         if has_grid is True:
             # labels with the real coordinates, also when the axes are scaled
-            pl.show_grid(axes_ranges=list(ranges), xtitle='x (um)', ytitle='y (um)', ztitle='z (um)',
-                         color=text_color)
-        if camera == 'iso':
+            pl.show_grid(axes_ranges=list(ranges), xtitle="x (um)", ytitle="y (um)", ztitle="z (um)", color=text_color)
+        if camera == "iso":
             _view_isometric(pl)
         else:
             pl.camera_position = camera
@@ -349,13 +347,19 @@ def draw(
         clim = (float(np.min(data)), float(np.max(data)))
         position = list(center)
         # planes of the flat panels and of the 3D panel, and borders of the flat panels
-        planes = {normal: grid.slice(normal=normal, origin=position) for normal in 'xyz'}
-        planes_3D = {normal: grid.slice(normal=normal, origin=position) for normal in 'xyz'}
-        borders = {normal: (mask_surface.slice(normal=normal, origin=position)
-                            if mask_surface is not None else None) for normal in 'xyz'}
+        planes = {normal: grid.slice(normal=normal, origin=position) for normal in "xyz"}
+        planes_3D = {normal: grid.slice(normal=normal, origin=position) for normal in "xyz"}
+        borders = {
+            normal: (mask_surface.slice(normal=normal, origin=position) if mask_surface is not None else None)
+            for normal in "xyz"
+        }
 
-        panels = (((0, 0), "XY", 'z', 'xy'), ((0, 1), "ZY", 'x', 'zy'),
-                  ((1, 0), "ZX", 'y', 'zx'), ((1, 1), "XYZ", None, 'iso'))
+        panels = (
+            ((0, 0), "XY", "z", "xy"),
+            ((0, 1), "ZY", "x", "zy"),
+            ((1, 0), "ZX", "y", "zx"),
+            ((1, 1), "XYZ", None, "iso"),
+        )
         for (row, column), title, normal, camera in panels:
             pl.subplot(row, column)
             if normal is None:
@@ -376,8 +380,9 @@ def draw(
             _add_title_3d(pl, title, scale, color=text_color)
 
         if kwargs.get("sliders", False) is True:
+
             def move_planes(value, normal):
-                axis = 'xyz'.index(normal)
+                axis = "xyz".index(normal)
                 coordinates = (self.x, self.y, self.z)[axis]
                 # slightly inside the box: a cut just at its border may be empty
                 margin = 1e-6 * (coordinates[-1] - coordinates[0])
@@ -393,17 +398,24 @@ def draw(
 
             for (row, column), title, normal, camera in panels[:3]:
                 pl.subplot(row, column)
-                axis = 'xyz'.index(normal)
+                axis = "xyz".index(normal)
                 coordinates = (self.x, self.y, self.z)[axis]
-                pl.add_slider_widget(lambda value, normal=normal: move_planes(value, normal),
-                                     [coordinates[0], coordinates[-1]], value=position[axis],
-                                     title=f"{normal} (um)", fmt="%.1f", color=text_color,
-                                     pointa=(0.1, 0.06), pointb=(0.9, 0.06),
-                                     style='modern', interaction_event='always')
+                pl.add_slider_widget(
+                    lambda value, normal=normal: move_planes(value, normal),
+                    [coordinates[0], coordinates[-1]],
+                    value=position[axis],
+                    title=f"{normal} (um)",
+                    fmt="%.1f",
+                    color=text_color,
+                    pointa=(0.1, 0.06),
+                    pointb=(0.9, 0.06),
+                    style="modern",
+                    interaction_event="always",
+                )
 
     elif drawing == "slider":
         normal = kwargs.get("normal", "z")
-        axis = 'xyz'.index(normal)
+        axis = "xyz".index(normal)
         coordinates = (self.x, self.y, self.z)[axis]
         clim = (float(np.min(data)), float(np.max(data)))
 
@@ -421,40 +433,58 @@ def draw(
             plane.copy_from(grid.slice(normal=normal, origin=origin))
             pl.renderer.reset_camera_clipping_range()
 
-        pl.add_slider_widget(move_plane, [coordinates[0], coordinates[-1]], value=center[axis],
-                             title=f"{normal} (um)", fmt="%.1f", color=text_color,
-                             pointa=SLIDER_POINTS[0], pointb=SLIDER_POINTS[1], style='modern',
-                             interaction_event='always')  # while dragging, not only on release
+        pl.add_slider_widget(
+            move_plane,
+            [coordinates[0], coordinates[-1]],
+            value=center[axis],
+            title=f"{normal} (um)",
+            fmt="%.1f",
+            color=text_color,
+            pointa=SLIDER_POINTS[0],
+            pointb=SLIDER_POINTS[1],
+            style="modern",
+            interaction_event="always",
+        )  # while dragging, not only on release
         set_view(pl, camera_position)
 
     elif drawing == "isovalue":
         # own slider: add_mesh_isovalue of pyvista only updates when the slider is released
         value_range = (float(np.min(data)), float(np.max(data)))
         value = kwargs.get("isovalue", (value_range[0] + value_range[1]) / 2)
-        surface_opacity = opacity if isinstance(opacity, (int, float)) else 1.
+        surface_opacity = opacity if isinstance(opacity, (int, float)) else 1.0
 
         pl = pv.Plotter(off_screen=off_screen)
         pl.add_mesh(grid.outline(), color=text_color)
-        surface = grid.contour([value], scalars='scalars')
-        pl.add_mesh(surface, cmap=cmap, clim=value_range, opacity=surface_opacity,
-                    scalar_bar_args=SLIDER_SCALAR_BAR)
+        surface = grid.contour([value], scalars="scalars")
+        pl.add_mesh(surface, cmap=cmap, clim=value_range, opacity=surface_opacity, scalar_bar_args=SLIDER_SCALAR_BAR)
         add_borders(pl)
 
         def change_isovalue(value):
-            surface.copy_from(grid.contour([value], scalars='scalars'))
+            surface.copy_from(grid.contour([value], scalars="scalars"))
 
-        pl.add_slider_widget(change_isovalue, value_range, value=value, title="isovalue",
-                             fmt="%.2f", color=text_color, pointa=SLIDER_POINTS[0],
-                             pointb=SLIDER_POINTS[1], style='modern', interaction_event='always')
+        pl.add_slider_widget(
+            change_isovalue,
+            value_range,
+            value=value,
+            title="isovalue",
+            fmt="%.2f",
+            color=text_color,
+            pointa=SLIDER_POINTS[0],
+            pointb=SLIDER_POINTS[1],
+            style="modern",
+            interaction_event="always",
+        )
         set_view(pl, camera_position)
 
-    elif drawing == 'video_isovalue':
+    elif drawing == "video_isovalue":
         _isovalue_gif(grid, filename, opacity, cmap)
         return None
 
     else:
-        raise ValueError("drawing must be 'volume', 'clip', 'slices', 'projections', 'slider', "
-                         f"'isovalue' or 'video_isovalue', not {drawing!r}")
+        raise ValueError(
+            "drawing must be 'volume', 'clip', 'slices', 'projections', 'slider', "
+            f"'isovalue' or 'video_isovalue', not {drawing!r}"
+        )
 
     pl.set_background(background_color, all_renderers=True)
 
@@ -465,8 +495,11 @@ def draw(
         return pl
 
     # the png is taken while showing: a screenshot after show loses texts and background
-    pl.show(screenshot=filename if filename[-3:] == "png" else None, auto_close=False,
-            jupyter_backend=kwargs.get("jupyter_backend", None))
+    pl.show(
+        screenshot=filename if filename[-3:] == "png" else None,
+        auto_close=False,
+        jupyter_backend=kwargs.get("jupyter_backend", None),
+    )
 
     if filename[-3:] == "svg":
         pl.save_graphic(filename)
@@ -474,8 +507,9 @@ def draw(
     return pl
 
 
-def save_html(self, filename: str, kind: Draw_XYZ_Options = "intensity",
-              drawing: str = "slices", logarithm: float = 0., **kwargs) -> str:
+def save_html(
+    self, filename: str, kind: Draw_XYZ_Options = "intensity", drawing: str = "slices", logarithm: float = 0.0, **kwargs
+) -> str:
     """Saves the 3D drawing in a html file, interactive (rotate, move and zoom with the mouse),
     that is opened with any browser, without python.
 
@@ -492,8 +526,10 @@ def save_html(self, filename: str, kind: Draw_XYZ_Options = "intensity",
         str: absolute path of the html file.
     """
     if drawing not in ("slices", "projections"):
-        raise ValueError(f"save_html: drawing must be 'slices' or 'projections', not {drawing!r}. "
-                         "pyvista does not export volumes to html and the sliders need python.")
+        raise ValueError(
+            f"save_html: drawing must be 'slices' or 'projections', not {drawing!r}. "
+            "pyvista does not export volumes to html and the sliders need python."
+        )
 
     path = os.path.abspath(os.path.expanduser(filename))
     if not path.endswith(".html"):
@@ -515,17 +551,17 @@ def video_isovalue(self, filename: str, kind: video_isovalue_Options = "refracti
         **kwargs: opacity ('sigmoid'), cmap.
     """
 
-    opacity = kwargs.get("opacity", 'sigmoid')
+    opacity = kwargs.get("opacity", "sigmoid")
 
     if kind == "intensity":
         data = self.intensity()
         data = data / data.max()
-        cmap = kwargs.get("cmap", 'hot')
+        cmap = kwargs.get("cmap", "hot")
     elif kind == "refractive_index":
         data = np.abs(self.n)
         data = data - data.min()
         data = data / data.max()
-        cmap = kwargs.get("cmap", CONF_DRAWING['color_n'])
+        cmap = kwargs.get("cmap", CONF_DRAWING["color_n"])
     else:
         raise ValueError(f"kind must be 'intensity' or 'refractive_index', not {kind!r}")
 

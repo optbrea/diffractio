@@ -22,13 +22,12 @@ from multiprocessing import Pool
 import numpy as np
 
 
-from .utils_typing import npt, Any, NDArray,  NDArrayFloat, NDArrayComplex
+from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 
 
 # Funcion inversa a la anterior
 def separate_from_iterable(iterable, shape=0):
-    """This function does somehow the opposite of the previous one, it takes an iterable made of lists and separates each one in a different variable, reshaped with the desired shape
-    """
+    """This function does somehow the opposite of the previous one, it takes an iterable made of lists and separates each one in a different variable, reshaped with the desired shape"""
     # Averiguar el numero de variables diferentes que habra
     N_var = len(iterable[0])
     # Make iterable array
@@ -44,17 +43,12 @@ def separate_from_iterable(iterable, shape=0):
     return variables
 
 
-class auxiliar_multiprocessing():
-
+class auxiliar_multiprocessing:
     def __init__(self):
         pass
 
     # Method that executes the multiprocessing
-    def execute_multiprocessing(self,
-                                function,
-                                var_iterable,
-                                dict_constants=dict(),
-                                Ncores=8):
+    def execute_multiprocessing(self, function, var_iterable, dict_constants=dict(), Ncores=8):
         """_summary_
 
         Args:
@@ -72,16 +66,16 @@ class auxiliar_multiprocessing():
         # Start multiprocessing if more than one core is required
         if Ncores > 1:
             pool = Pool(Ncores)
-            print('Starting multiprocessing')
+            print("Starting multiprocessing")
             result = pool.map(self.method_single_proc, var_iterable)
-            print('Multiprocessing finished')
+            print("Multiprocessing finished")
             pool.close()
             pool.join()
         # When only one core is asked, don't go to multiprocessing
         else:
             N = len(var_iterable)
             result = range(N)
-            print('Starting process in only 1 core')
+            print("Starting process in only 1 core")
             for ind, elem in enumerate(var_iterable):
                 result[ind] = function(elem, dict_constants)
 
@@ -104,15 +98,12 @@ def _get_context():
     Other systems keep their default ('spawn'): there the function must be defined
     in an importable module (a .py file).
     """
-    if sys.platform.startswith('linux'):
-        return multiprocessing.get_context('fork')
+    if sys.platform.startswith("linux"):
+        return multiprocessing.get_context("fork")
     return multiprocessing.get_context()
 
 
-def execute_multiprocessing(__function_process__,
-                            dict_Parameters,
-                            num_processors,
-                            verbose: bool = False):
+def execute_multiprocessing(__function_process__, dict_Parameters, num_processors, verbose: bool = False):
     """Executes multiprocessing reading a dictionary.
 
     Args:
@@ -155,17 +146,16 @@ def execute_multiprocessing(__function_process__,
         # Same chunking as multiprocessing.Pool.map: fewer messages for many small tasks.
         chunksize = max(1, len(dict_Parameters) // (4 * num_processors))
         try:
-            with ProcessPoolExecutor(max_workers=num_processors,
-                                     mp_context=_get_context()) as executor:
-                data_pool = list(executor.map(__function_process__, dict_Parameters,
-                                              chunksize=chunksize))
+            with ProcessPoolExecutor(max_workers=num_processors, mp_context=_get_context()) as executor:
+                data_pool = list(executor.map(__function_process__, dict_Parameters, chunksize=chunksize))
         except BrokenProcessPool as error:
             # multiprocessing.Pool hangs forever in this case.
             raise RuntimeError(
                 "A worker process stopped unexpectedly (for example, out of memory, "
                 "or the function could not be loaded in the worker). If the function "
                 "is defined in a notebook, define it in a .py module and import it, "
-                "or use num_processors=1.") from error
+                "or use num_processors=1."
+            ) from error
     t2 = time.time()
     if verbose is True:
         print("num_proc: {}, time={}".format(num_processors, t2 - t1))

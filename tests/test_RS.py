@@ -25,7 +25,7 @@ k = 2 * np.pi / wavelength
 def direct_X(field, xout, z):
     """Riemann sum of the 1D RS integral (Shen 2006, Eq. 31) at points xout."""
     dx = field.x[1] - field.x[0]
-    r = np.sqrt((xout[:, None] - field.x[None, :])**2 + z**2)
+    r = np.sqrt((xout[:, None] - field.x[None, :]) ** 2 + z**2)
     h = 0.5j * k * z / r * hankel1(1, k * r)
     return (field.u[None, :] * h).sum(axis=1) * dx
 
@@ -69,7 +69,6 @@ def random_xy():
 
 
 class Test_RS_X:
-
     @pytest.mark.parametrize("z", [5 * um, 50 * um, 250 * um])
     def test_matches_direct_sum(self, slit, z):
         u = slit.RS(z=z, verbose=False)
@@ -125,7 +124,6 @@ class Test_RS_X:
 
 
 class Test_RS_XY:
-
     @pytest.mark.parametrize("z", [2 * um, 8 * um, 20 * um])
     def test_circular_aperture_on_axis(self, z):
         """Exact on-axis field behind a circular aperture (Shen 2006, Eq. 36)."""
@@ -150,8 +148,7 @@ class Test_RS_XY:
     def test_shifted_output_window(self, random_xy):
         z = 5 * um
         d = (2.5 * um, -1.5 * um)
-        u = random_xy._RS_(z=z, n=1, xout=random_xy.x[0] + d[0],
-                           yout=random_xy.y[0] + d[1], out_matrix=True)
+        u = random_xy._RS_(z=z, n=1, xout=random_xy.x[0] + d[0], yout=random_xy.y[0] + d[1], out_matrix=True)
         ref = direct_XY(random_xy, random_xy.x + d[0], random_xy.y + d[1], z)
         assert max_rel_error(u, ref) < 1e-10
 
@@ -191,7 +188,6 @@ class Test_RS_XY:
 
 
 class Test_RS_XZ:
-
     def make(self, nx, z):
         x = np.linspace(-40 * um, 40 * um, nx)
         t = Scalar_field_X(x, wavelength)

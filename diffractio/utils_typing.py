@@ -11,7 +11,6 @@
 # ----------------------------------------------------------------------
 
 
-
 # https://docs.python.org/3/library/typing.html
 # https://numpy.org/devdocs/reference/typing.html
 

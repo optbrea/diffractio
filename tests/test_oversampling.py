@@ -88,8 +88,7 @@ def test_oversampling_shape_coordinates_and_values(frame, use_tuple):
         if grid is not None and len(names) > 1:
             assert grid.shape == u.u.shape
             values = np.moveaxis(grid, axes[name], 0)
-            np.testing.assert_allclose(
-                values.reshape(len(getattr(u, name)), -1)[:, 0], getattr(u, name))
+            np.testing.assert_allclose(values.reshape(len(getattr(u, name)), -1)[:, 0], getattr(u, name))
 
 
 @pytest.mark.parametrize("frame", FRAMES)

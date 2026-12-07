@@ -17,12 +17,11 @@ import sys
 
 import numpy as np
 from diffractio import eps, no_date
-from diffractio.utils_math import (amplitude2phase, binarize, distance,
-                                   nearest, nearest2, normalize)
+from diffractio.utils_math import amplitude2phase, binarize, distance, nearest, nearest2, normalize
 from diffractio.utils_tests import comparison
 
 if no_date is True:
-    date = '0'
+    date = "0"
 else:
     now = datetime.datetime.now()
     date = now.strftime("%Y-%m-%d_%H")
@@ -36,11 +35,11 @@ if not os.path.exists(newpath):
     os.makedirs(newpath)
 
 
-class Test_utils_math():
+class Test_utils_math:
     def test_distance(self):
         func_name = sys._getframe().f_code.co_name
 
-        solution = 1.
+        solution = 1.0
         x1 = np.array([0, 1, 1])
         x2 = np.array([0, 0, 1])
         proposal = distance(x1, x2)
@@ -94,26 +93,26 @@ class Test_utils_math():
         assert np.allclose(values, [1, 8, 3])
         assert np.allclose(distances, [0.2, 0.4, 0.4])
 
-        n_layers = np.array([1., 1.5, 2.])
+        n_layers = np.array([1.0, 1.5, 2.0])
         refractive_index = np.array([[1.1, 1.4], [1.9, 1.0], [1.6, 2.2]])
         i_mins, _, _ = nearest2(n_layers, refractive_index)
         assert np.array_equal(i_mins, [0, 1, 2, 0, 1, 2])
 
     def test_nearest_points(self):
         """vector with shape (M, D) is a list of points: euclidean distance."""
-        points = np.array([[0., 0.], [1., 0.], [0., 2.], [3., 3.]])
+        points = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 2.0], [3.0, 3.0]])
         index, value, dist = nearest(points, np.array([0.9, 0.2]))
         assert index == 1
-        assert np.array_equal(value, [1., 0.])
+        assert np.array_equal(value, [1.0, 0.0])
         assert np.isclose(dist, np.hypot(0.1, 0.2))
 
-        points3 = np.array([[0., 0., 0.], [1., 1., 1.], [2., 0., 5.]])
-        index, _, _ = nearest(points3, np.array([1.8, 0.1, 4.]))
+        points3 = np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [2.0, 0.0, 5.0]])
+        index, _, _ = nearest(points3, np.array([1.8, 0.1, 4.0]))
         assert index == 2
 
     def test_nearest2_points(self):
         """Each row of numbers is a point when vector has shape (M, D)."""
-        points = np.array([[0., 0.], [1., 0.], [0., 2.], [3., 3.]])
+        points = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 2.0], [3.0, 3.0]])
         targets = np.array([[0.9, 0.2], [2.5, 2.9], [0.1, 1.5]])
         i_mins, values, distances = nearest2(points, targets)
         assert np.array_equal(i_mins, [1, 3, 2])
@@ -127,7 +126,7 @@ class Test_utils_math():
 
     def test_nearest2_complex(self):
         """Complex refractive indexes: nearest in the complex plane."""
-        n_layers = np.array([1., 1.5 + 0.1j, 2.])
+        n_layers = np.array([1.0, 1.5 + 0.1j, 2.0])
         i_mins, _, _ = nearest2(n_layers, np.array([1.45 + 0.05j, 1.9]))
         assert np.array_equal(i_mins, [1, 2])
 
@@ -145,16 +144,15 @@ class Test_utils_math():
     def test_binarize(self):
         func_name = sys._getframe().f_code.co_name
 
-        solution = np.array([0., 0., 0., 1., 1., 1.])
+        solution = np.array([0.0, 0.0, 0.0, 1.0, 1.0, 1.0])
         vector = np.linspace(0, 1, 6)
         proposal = binarize(vector, min_value=0, max_value=1)
         assert comparison(proposal, solution, eps), func_name
 
-        solution = np.array([-1., -1., -1., 1., 1., 1.])
+        solution = np.array([-1.0, -1.0, -1.0, 1.0, 1.0, 1.0])
         vector = np.linspace(-1, 1, 6)
         proposal = binarize(vector, min_value=-1, max_value=1)
         assert comparison(proposal, solution, eps), func_name
-
 
     def test_normalize(self):
         func_name = sys._getframe().f_code.co_name
@@ -168,4 +166,3 @@ class Test_utils_math():
         v = np.array([1 + 1j, 0])
         proposal = normalize(v, 2)
         assert comparison(proposal, solution, eps), func_name
-

@@ -21,14 +21,14 @@ iz0 = 10
 
 
 def gauss_source():
-    u0 = Diffractio('scalar', 'source', x=x, y=y, wavelength=wavelength)
+    u0 = Diffractio("scalar", "source", x=x, y=y, wavelength=wavelength)
     u0.gauss_beam(r0=(2 * um, -1 * um), w0=(6 * um, 6 * um), z0=0)
     return u0
 
 
 def test_incident_field_at_the_beginning():
     u0 = gauss_source()
-    u = Diffractio('scalar', 'mask', x=x, y=y, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
     u.incident_field(u0)
     assert u.u0 is u0
     assert not np.any(u.u)  # the field is computed by the propagation methods
@@ -39,7 +39,7 @@ def test_incident_field_at_z0(method):
     """A source at z0: zero before z0, u0 at z0, and then the same propagation as a field that
     starts at z0 (B49: it was also used as the field at z = 0)."""
     u0 = gauss_source()
-    u = Diffractio('scalar', 'mask', x=x, y=y, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
     u.incident_field(u0, z0=z[iz0])
     assert not np.any(u.u0.u)
     getattr(u, method)(has_edges=False)
@@ -47,7 +47,7 @@ def test_incident_field_at_z0(method):
     assert np.abs(u.u[:, :, :iz0]).max() == 0
     assert np.allclose(u.u[:, :, iz0], u0.u)
 
-    reference = Diffractio('scalar', 'mask', x=x, y=y, z=z[iz0:], wavelength=wavelength)
+    reference = Diffractio("scalar", "mask", x=x, y=y, z=z[iz0:], wavelength=wavelength)
     reference.incident_field(u0)
     getattr(reference, method)(has_edges=False)
     assert np.allclose(u.u[:, :, iz0:], reference.u, atol=1e-12)
@@ -55,9 +55,9 @@ def test_incident_field_at_z0(method):
 
 def test_incident_field_as_in_XZ():
     """The same in XZ (reference behaviour)."""
-    u0 = Diffractio('scalar', 'source', x=x, wavelength=wavelength)
+    u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
     u0.gauss_beam(x0=2 * um, w0=6 * um, z0=0)
-    u = Diffractio('scalar', 'mask', x=x, z=z, wavelength=wavelength)
+    u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0, z0=z[iz0])
     u.WPM(has_edges=False)
     assert np.abs(u.u[:iz0]).max() == 0

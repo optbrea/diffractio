@@ -35,10 +35,9 @@ The magnitude is related to microns: `micron = 1.`
 
 # flake8: noqa
 
-
 from .__init__ import degrees, np, um, plt
 from .config import bool_raise_exception
-from .utils_typing import npt, Any, NDArray,  NDArrayFloat, NDArrayComplex
+from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from .utils_common import check_none
 from .utils_math import nearest
 
@@ -47,19 +46,29 @@ from .scalar_masks_XY import Scalar_mask_XY
 from .scalar_masks_XZ import Scalar_mask_XZ
 from .utils_drawing3D import load_stl, voxelize_volume_diffractio
 
+
 class Scalar_mask_XYZ(Scalar_field_XYZ):
-
-    def __init__(self, x: NDArrayFloat | None = None, y: NDArrayFloat | None = None,
-                 z: NDArrayFloat | None = None, wavelength: float | None = None,
-                 n_background: float = 1., info: str = ""):
+    def __init__(
+        self,
+        x: NDArrayFloat | None = None,
+        y: NDArrayFloat | None = None,
+        z: NDArrayFloat | None = None,
+        wavelength: float | None = None,
+        n_background: float = 1.0,
+        info: str = "",
+    ):
         super().__init__(x, y, z, wavelength, n_background, info)
-        self.type = 'Scalar_mask_XYZ'
+        self.type = "Scalar_mask_XYZ"
 
-
-
-    @check_none('X', 'Y', 'Z', 'n', raise_exception=bool_raise_exception)
+    @check_none("X", "Y", "Z", "n", raise_exception=bool_raise_exception)
     def mask_from_function(
-            self, r0: tuple[float, float, float], refractive_index: complex | float | str, fs: tuple[str], rotation: dict | None, v_globals: dict = {}):
+        self,
+        r0: tuple[float, float, float],
+        refractive_index: complex | float | str,
+        fs: tuple[str],
+        rotation: dict | None,
+        v_globals: dict = {},
+    ):
         """
         Phase mask defined between two surfaces f1 and f1: h(x,z)=f2(x,z)-f1(x,z)
 
@@ -71,17 +80,16 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             v_globals (dict): dict with global variables
         """
 
-
         if rotation is not None:
-            if rotation.get('point') is None:  # centre of the object; the dict is not modified
-                rotation = {**rotation, 'point': r0}
+            if rotation.get("point") is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, "point": r0}
 
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
-             
+
         v_locals = {"self": self, "np": np, "degrees": degrees, "um": um, "Xrot": Xrot, "Yrot": Yrot, "Zrot": Zrot}
-    
+
         F = []
         for i, fi in enumerate(fs):
             Fi = eval(fi, v_globals, v_locals)
@@ -89,19 +97,16 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
         ipasa = np.ones_like(self.X, dtype=bool)
         for i, Fi in enumerate(F):
-            ipasa = np.bitwise_and(ipasa.astype(bool),Fi.astype(bool))
+            ipasa = np.bitwise_and(ipasa.astype(bool), Fi.astype(bool))
 
         self.n[ipasa] = refractive_index
         return ipasa
 
-    @check_none('X', 'Y', 'Z', raise_exception=bool_raise_exception)
-    def object_by_surfaces(self,
-                           r0: tuple[float, float,float],
-                           refractive_index: float,
-                           Fs,
-                           rotation: dict | None = None,
-                           v_globals={}):
-        """  Mask defined by n surfaces given in array Fs={f1, f2,    h(x,y,z)=f1(x,y,z)*f2(x,y,z)*....*fn(x,y,z)
+    @check_none("X", "Y", "Z", raise_exception=bool_raise_exception)
+    def object_by_surfaces(
+        self, r0: tuple[float, float, float], refractive_index: float, Fs, rotation: dict | None = None, v_globals={}
+    ):
+        """Mask defined by n surfaces given in array Fs={f1, f2,    h(x,y,z)=f1(x,y,z)*f2(x,y,z)*....*fn(x,y,z)
 
         Args:
             r0 (float, float, float): location of the mask
@@ -113,19 +118,26 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
         x0, y0, z0 = r0
 
-        
         if rotation is not None:
-            if rotation.get('point') is None:  # centre of the object; the dict is not modified
-                rotation = {**rotation, 'point': r0}
+            if rotation.get("point") is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, "point": r0}
 
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
 
-        v_locals = {'self': self, 'np': np, 'degrees': degrees, 'um': um, 
-                    'Xrot': Xrot, 'Yrot': Yrot, 'Zrot': Zrot, 
-                    'x0': x0, 'y0': y0, 'z0': z0}
-
+        v_locals = {
+            "self": self,
+            "np": np,
+            "degrees": degrees,
+            "um": um,
+            "Xrot": Xrot,
+            "Yrot": Yrot,
+            "Zrot": Zrot,
+            "x0": x0,
+            "y0": y0,
+            "z0": z0,
+        }
 
         conditions = []
         for fi in Fs:
@@ -139,8 +151,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         self.n[ipasa] = refractive_index
         return ipasa
 
-
-    def add_thin_mask(self, t, z0: float | None = None, h: float = 0. , has_draw: bool = False):
+    def add_thin_mask(self, t, z0: float | None = None, h: float = 0.0, has_draw: bool = False):
         """Incident field for the experiment. It takes a Scalar_source_X field
 
         Args:
@@ -149,29 +160,28 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             has_draw (bool): if True, it draws the refractive index and the phase
         """
 
-
         amplitude = np.abs(t.u)
-        
+
         phase = np.angle(t.u)
         phase = phase - phase.min()
-        
-        dz = self.z[1]-self.z[0]
-        num_layers = int(h/dz)+1
-            
-        hj = dz*num_layers
-        
-        n_real = self.n_background + self.wavelength * phase / (2 * np.pi * hj)  
+
+        dz = self.z[1] - self.z[0]
+        num_layers = int(h / dz) + 1
+
+        hj = dz * num_layers
+
+        n_real = self.n_background + self.wavelength * phase / (2 * np.pi * hj)
 
         if amplitude.all() == 1:
             kappa = np.zeros_like(self.x)
         else:
             kappa = -self.wavelength * np.log(amplitude) / (2 * np.pi * hj)
-            kappa[amplitude==0]=100
-        
-        n_complex = n_real + 1j*kappa
-        
+            kappa[amplitude == 0] = 100
+
+        n_complex = n_real + 1j * kappa
+
         if has_draw:
-            fig, axs = plt.subplots(1,3)
+            fig, axs = plt.subplots(1, 3)
             axs[0].imshow(n_real)
             axs[1].imshow(kappa)
             axs[2].imshow(phase)
@@ -180,22 +190,27 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             self.n[0:num_layers] = n_complex
         else:
             iz, _, _ = nearest(self.z, z0)
-            
-            generated = np.broadcast_to(n_complex,(num_layers,)+n_complex.shape)
-            generated = np.broadcast_to(n_complex[...,None],n_complex.shape+(num_layers,))
-            
+
+            generated = np.broadcast_to(n_complex, (num_layers,) + n_complex.shape)
+            generated = np.broadcast_to(n_complex[..., None], n_complex.shape + (num_layers,))
+
             # print(generated.shape)
             # print(self.n[:, :, iz:iz+num_layers].shape)
-            
-            self.n[:, :, iz:iz+num_layers] = generated
-            
 
+            self.n[:, :, iz : iz + num_layers] = generated
 
-    def extrude_mask_XY(self, txy: Scalar_mask_XY, refractive_index: float | complex | None, z0: float | None = None, z1: float | None = None, keep_rest = True,
-                        v_globals: dict = {}):
+    def extrude_mask_XY(
+        self,
+        txy: Scalar_mask_XY,
+        refractive_index: float | complex | None,
+        z0: float | None = None,
+        z1: float | None = None,
+        keep_rest=True,
+        v_globals: dict = {},
+    ):
         """
         Converts a Scalar_mask_X in volumetric between z0 and z1 by growing between these two planes.
-        
+
         Args:
             t (Scalar_mask_X): an amplitude mask of type Scalar_mask_X.
             refractive_index (float, str): can be a number or a function n(x,z). If none It just substitutes
@@ -205,22 +220,20 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
         if z0 == None:
             iz0 = 0
-        else: 
+        else:
             iz0, _, _ = nearest(vector=self.z, number=z0)
-            
+
         if z1 == None:
             iz1 = len(self.z)
         else:
             iz1, _, _ = nearest(vector=self.z, number=z1)
-            
-            
-        num_layers = iz1-iz0
 
-        
+        num_layers = iz1 - iz0
+
         layer = txy.u
         layer = layer.astype(complex)
 
-        #zone= np.tile(layer,(1,1,num_layers)).reshape(len(self.y), len(self.x), num_layers)
+        # zone= np.tile(layer,(1,1,num_layers)).reshape(len(self.y), len(self.x), num_layers)
         # print(zone.shape)
 
         # print(self.n.shape)
@@ -228,22 +241,26 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         # self.n = self.n.astype(complex)
 
         for index in range(iz0, iz1):
-            i_mask = np.abs(txy.u)>0
+            i_mask = np.abs(txy.u) > 0
             i_background = np.logical_not(i_mask)
-            layer[i_mask]=refractive_index
+            layer[i_mask] = refractive_index
             if keep_rest is False:
-                layer[i_background]=txy.n_background
+                layer[i_background] = txy.n_background
             else:
-                layer[i_background]=self.n[i_background,index]
-            self.n[:,:,index]=layer
+                layer[i_background] = self.n[i_background, index]
+            self.n[:, :, index] = layer
 
         self.n = self.n.astype(complex)
 
-
-
-    def extrude_mask_XZ(self, txz: Scalar_mask_XZ, y0: float | None, y1: float  | None, 
-                        refractive_index: float | None, n_new: float | None = None, 
-                        v_globals: dict = {}):
+    def extrude_mask_XZ(
+        self,
+        txz: Scalar_mask_XZ,
+        y0: float | None,
+        y1: float | None,
+        refractive_index: float | None,
+        n_new: float | None = None,
+        v_globals: dict = {},
+    ):
         """
         Converts a Scalar_mask_X in volumetric between z0 and z1 by growing between these two planes
         Args:
@@ -255,38 +272,39 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
         if y0 == None:
             iy0 = 0
-        else: 
+        else:
             iy0, _, _ = nearest(vector=self.y, number=y0)
-            
+
         if y1 == None:
             iy1 = len(self.y)
         else:
             iy1, _, _ = nearest(vector=self.y, number=y1)
-                
 
-        i_mask = np.abs(txz.n)>txz.n_background
+        i_mask = np.abs(txz.n) > txz.n_background
         i_background = np.logical_not(i_mask)
 
-
         layer = txz.n
-        
+
         if refractive_index is not None:
             if n_new is not None:
-                layer[i_mask]=n_new
+                layer[i_mask] = n_new
             else:
-                layer[i_mask]=refractive_index
-                
-        layer[i_background]=self.n_background
+                layer[i_mask] = refractive_index
 
+        layer[i_background] = self.n_background
 
-        self.n[iy0:iy1,:,:] = np.tile(layer.transpose(),(iy1-iy0,1,1))
+        self.n[iy0:iy1, :, :] = np.tile(layer.transpose(), (iy1 - iy0, 1, 1))
         self.n = self.n.astype(complex)
 
-
-    #@check_none('X', 'Y', 'Z', raise_exception=bool_raise_exception)
-    def sphere(self, r0: tuple[float, float, float], radius: tuple[float],
-                refractive_index: float, rotation: dict | None = None) -> bool:
-        """ Insert a cylinder in background. If something previous, is removed.
+    # @check_none('X', 'Y', 'Z', raise_exception=bool_raise_exception)
+    def sphere(
+        self,
+        r0: tuple[float, float, float],
+        radius: tuple[float],
+        refractive_index: float,
+        rotation: dict | None = None,
+    ) -> bool:
+        """Insert a cylinder in background. If something previous, is removed.
 
         Args:
             r0 (float, float, float): (x0, y0,z0) Location of the square, for example (0*um, 0*um, 0*um)
@@ -296,7 +314,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             rotation (dict): kind: 'axis' or 'point'
                             if 'axis': angle (float) and axis (tuple[float,float,float])
                             if 'point': angle (tuple[float,float,float]) and point (tuple[float,float,float])
- 
+
         """
 
         x0, y0, z0 = r0
@@ -305,32 +323,30 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             radius = (radius, radius, radius)
 
         radiusx, radiusy, radiusz = radius
-        
+
         if rotation is not None:
-            if rotation.get('point') is None:  # centre of the object; the dict is not modified
-                rotation = {**rotation, 'point': r0}
+            if rotation.get("point") is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, "point": r0}
 
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
-            
-            
 
-        ipasa = (Xrot - x0)**2 / radiusx**2 + (
-            Yrot - y0)**2 / radiusy**2 + (Zrot - z0)**2 / radiusz**2 < 1
+        ipasa = (Xrot - x0) ** 2 / radiusx**2 + (Yrot - y0) ** 2 / radiusy**2 + (Zrot - z0) ** 2 / radiusz**2 < 1
 
         self.n[ipasa] = refractive_index
 
         return ipasa
 
-
-    @check_none('X', 'Y', 'Z', raise_exception=bool_raise_exception)
-    def cube(self,
-               r0: tuple[float, float, float],
-               size: tuple[float, float, float],
-               refractive_index: float,
-               rotation: dict | None = None) -> bool:
-        """ Insert a square in background. If something previous, is removed.
+    @check_none("X", "Y", "Z", raise_exception=bool_raise_exception)
+    def cube(
+        self,
+        r0: tuple[float, float, float],
+        size: tuple[float, float, float],
+        refractive_index: float,
+        rotation: dict | None = None,
+    ) -> bool:
+        """Insert a square in background. If something previous, is removed.
 
         Args:
             r0 (float, float, float): (x0, y0,z0) Location of the square, for example (0*um, 0*um, 0*um)
@@ -349,32 +365,36 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             size = (size[0], size[0], size[0])
 
         size_x, size_y, size_z = size
-        
+
         if rotation is not None:
-            if rotation.get('point') is None:  # centre of the object; the dict is not modified
-                rotation = {**rotation, 'point': r0}
+            if rotation.get("point") is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, "point": r0}
 
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
 
-
-        ipasax1 = Xrot >= x0 - size_x/2
-        ipasax2 = Xrot <= x0 + size_x/2
-        ipasay1 = Yrot >= y0 - size_y/2
-        ipasay2 = Yrot <= y0 + size_y/2
-        ipasaz1 = Zrot >= z0 - size_z/2
-        ipasaz2 = Zrot <= z0 + size_z/2
+        ipasax1 = Xrot >= x0 - size_x / 2
+        ipasax2 = Xrot <= x0 + size_x / 2
+        ipasay1 = Yrot >= y0 - size_y / 2
+        ipasay2 = Yrot <= y0 + size_y / 2
+        ipasaz1 = Zrot >= z0 - size_z / 2
+        ipasaz2 = Zrot <= z0 + size_z / 2
         ipasa = ipasax1 * ipasax2 * ipasay1 * ipasay2 * ipasaz1 * ipasaz2
         self.n[ipasa] = refractive_index
 
         return ipasa
 
-
-    @check_none('X', 'Y', 'Z', raise_exception=bool_raise_exception)
-    def cylinder(self, r0: tuple[float], radius: tuple[float], length: float,
-                 refractive_index: float, rotation: dict | None = None):
-        """ Insert a cylinder in background. If something previous, is removed.
+    @check_none("X", "Y", "Z", raise_exception=bool_raise_exception)
+    def cylinder(
+        self,
+        r0: tuple[float],
+        radius: tuple[float],
+        length: float,
+        refractive_index: float,
+        rotation: dict | None = None,
+    ):
+        """Insert a cylinder in background. If something previous, is removed.
 
         Args:
             r0 (float, float, float): (x0, y0,z0) Location of the square, for example (0*um, 0*um, 0*um)
@@ -386,43 +406,42 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
                             if 'point': angle (tuple[float,float,float]) and point (tuple[float,float,float])
 
         """
-        
+
         if isinstance(radius, (float, int, complex)):
             radius = (radius, radius)
 
         x0, y0, z0 = r0
         radiusx, radiusy = radius
-        
+
         if rotation is not None:
-            if rotation.get('point') is None:  # centre of the object; the dict is not modified
-                rotation = {**rotation, 'point': r0}
+            if rotation.get("point") is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, "point": r0}
 
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
 
-
-        ipasar = (Xrot - x0)**2 / radiusx**2 + (Yrot - y0)**2 / radiusy**2 <= 1
-        ipasaz1 = Zrot >= z0 - length/2
-        ipasaz2 = Zrot <= z0 + length/2
+        ipasar = (Xrot - x0) ** 2 / radiusx**2 + (Yrot - y0) ** 2 / radiusy**2 <= 1
+        ipasaz1 = Zrot >= z0 - length / 2
+        ipasaz2 = Zrot <= z0 + length / 2
         ipasa = ipasar * ipasaz1 * ipasaz2
 
         self.n[ipasa] = refractive_index
 
         return ipasa
 
-
     def aspheric_lens(
-            self,
-            r0: tuple[float, float, float],
-            refractive_index: complex | float | str,
-            thickness: tuple[float, float],
-            cx: tuple[float, float],
-            diameter: float | None = None,
-            mask: tuple  | None= None,
-            Qx: tuple[float, float]= (0, 0),
-            a: tuple[tuple[float,float]] | None = None,
-            rotation: dict | None = None,):
+        self,
+        r0: tuple[float, float, float],
+        refractive_index: complex | float | str,
+        thickness: tuple[float, float],
+        cx: tuple[float, float],
+        diameter: float | None = None,
+        mask: tuple | None = None,
+        Qx: tuple[float, float] = (0, 0),
+        a: tuple[tuple[float, float]] | None = None,
+        rotation: dict | None = None,
+    ):
         """Define an aspheric surface as defined in Gomez-Pedrero.
 
         Args:
@@ -438,18 +457,17 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
                 if 'axis': angle (float) and axis (tuple[float,float,float])
                 if 'point': angle (tuple[float,float,float]) and point (tuple[float,float,float])
 
-        Example: 
+        Example:
             rotation = dict(kind = 'axis', point=(0,0,0), axis=(1,0,0), angle=5*degrees)
-            
+
 
         Returns:
             numpy.array   : Bool array with positions inside the surface
         """
         x0, y0, z0 = r0
 
-        radius = diameter/2
-        
-        
+        radius = diameter / 2
+
         if a is None:
             a2 = (0, 0)
             a3 = (0, 0)
@@ -457,18 +475,16 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             a5 = (0, 0)
             a6 = (0, 0)
             a7 = (0, 0)
-        else:  
+        else:
             a2, a3, a4, a5, a6, a7 = a
-            
 
         if rotation is not None:
-            if rotation.get('point') is None:  # centre of the object; the dict is not modified
-                rotation = {**rotation, 'point': r0}
+            if rotation.get("point") is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, "point": r0}
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
-            
-            
+
         cx1, cx2 = cx
         Qx1, Qx2 = Qx
         a21, a22 = a2
@@ -489,8 +505,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         else:
             sign2 = ">"
 
-        R =f'np.sqrt((Xrot-{x0})**2 + (Yrot-{y0})**2)'
-
+        R = f"np.sqrt((Xrot-{x0})**2 + (Yrot-{y0})**2)"
 
         params = dict(
             cx1=cx1,
@@ -519,64 +534,101 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             sign2=sign2,
         )
 
-
-        cond1 = "Zrot{sign1}{d1}+{cx1}*("+R+")**2/(1+np.sqrt(1-(1+{Qx1})*{cx1}**2*("+R+")**2))+{a21}*("+R+")**4+{a31}*("+R+")**6+{a41}*("+R+")**8+{a51}*("+R+")**10+{a61}*("+R+")**12+{a71}*("+R+")**14"
+        cond1 = (
+            "Zrot{sign1}{d1}+{cx1}*("
+            + R
+            + ")**2/(1+np.sqrt(1-(1+{Qx1})*{cx1}**2*("
+            + R
+            + ")**2))+{a21}*("
+            + R
+            + ")**4+{a31}*("
+            + R
+            + ")**6+{a41}*("
+            + R
+            + ")**8+{a51}*("
+            + R
+            + ")**10+{a61}*("
+            + R
+            + ")**12+{a71}*("
+            + R
+            + ")**14"
+        )
 
         cond1 = cond1.format(**params)
 
-        cond2 = "Zrot{sign2}{d2}+{cx2}*("+R+")**2/(1+np.sqrt(1+(1+{Qx2})*{cx2}**2*("+R+")**2))+{a22}*("+R+")**4+{a32}*("+R+")**6+{a42}*("+R+")**8+{a52}*("+R+")**10+{a62}*("+R+")**12+{a72}*("+R+")**14"
+        cond2 = (
+            "Zrot{sign2}{d2}+{cx2}*("
+            + R
+            + ")**2/(1+np.sqrt(1+(1+{Qx2})*{cx2}**2*("
+            + R
+            + ")**2))+{a22}*("
+            + R
+            + ")**4+{a32}*("
+            + R
+            + ")**6+{a42}*("
+            + R
+            + ")**8+{a52}*("
+            + R
+            + ")**10+{a62}*("
+            + R
+            + ")**12+{a72}*("
+            + R
+            + ")**14"
+        )
 
         cond2 = cond2.format(**params)
 
-
-        cond3 = "("+R+")**2<{radius}**2"
+        cond3 = "(" + R + ")**2<{radius}**2"
         cond3 = cond3.format(**params)
-
 
         Fs = [cond1, cond2, cond3]
         v_globals = {"self": self, "np": np, "degrees": degrees}
 
-        ipasa = self.object_by_surfaces(
-            r0, refractive_index, Fs, rotation, v_globals=v_globals
-        )
+        ipasa = self.object_by_surfaces(r0, refractive_index, Fs, rotation, v_globals=v_globals)
 
         if mask is not None:
-            pupil_xy = Scalar_mask_XY(x=self.x, y=self.y,  wavelength=self.wavelength)
-            pupil_xy.circle(r0=(0,0), radius=(400*um, 400*um))
-            pupil_xy.u = 1-pupil_xy.u
-            self.extrude_mask_XY(txy=pupil_xy, z0=z0, z1=z0+thickness, 
-                refractive_index=2+2.j)
+            pupil_xy = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength)
+            pupil_xy.circle(r0=(0, 0), radius=(400 * um, 400 * um))
+            pupil_xy.u = 1 - pupil_xy.u
+            self.extrude_mask_XY(txy=pupil_xy, z0=z0, z1=z0 + thickness, refractive_index=2 + 2.0j)
 
-        
         if cx[0] != 0:
-            r1 = 1/cx[0]
+            r1 = 1 / cx[0]
         else:
             r1 = 1e12
-        
+
         if cx[1] != 0:
-            r2 = 1/cx[1]
+            r2 = 1 / cx[1]
         else:
             r2 = 1e12
 
-        radii = (r1,r2)
-        
-        # https://en.wikipedia.org/wiki/Focal_length
-        focal = ((refractive_index-1)*(1/radii[0]-1/radii[1] + (refractive_index-1)*thickness/(refractive_index*radii[0]*radii[1])))**(-1)
+        radii = (r1, r2)
 
+        # https://en.wikipedia.org/wiki/Focal_length
+        focal = (
+            (refractive_index - 1)
+            * (
+                1 / radii[0]
+                - 1 / radii[1]
+                + (refractive_index - 1) * thickness / (refractive_index * radii[0] * radii[1])
+            )
+        ) ** (-1)
 
         return focal, ipasa
 
-
-    def lens(self, r0: tuple[float, float], 
-             diameter: float,
-             radii: tuple[float, float],
-             thickness: float,
-             refractive_index: float, 
-             mask: tuple  | None= (50 * um, 1 + 2.05j), 
-             rotation: dict | None = None):
+    def lens(
+        self,
+        r0: tuple[float, float],
+        diameter: float,
+        radii: tuple[float, float],
+        thickness: float,
+        refractive_index: float,
+        mask: tuple | None = (50 * um, 1 + 2.05j),
+        rotation: dict | None = None,
+    ):
         """
         Lens defined by two radii of curvature and thickness.
-        
+
         Args:
             r0 (tuple[float, float]): position of the initial point of the lens.
             size (float): _size of the lens, at x dimension
@@ -586,37 +638,51 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             angles (float, optional): angles of the lens. Defaults to 0*degrees.
             mask (tuple | None, optional): If not None, (thicknes, refractive index) of the pupil. Defaults to (50 * um, 1 + 2.05j).
 
-        Reference:  
+        Reference:
             https://en.wikipedia.org/wiki/Focal_length
 
 
-        Example: 
+        Example:
             rotation = dict(kind = 'axis', point=(0,0,0), axis=(1,0,0), angle=5*degrees)
-            
+
 
 
         Returns:
             focal: focal distance of the lens (theoretical)
         """
-        
-        cx = (1/radii[0], 1/radii[1])
-        Qx = (0,0)
-            
-        focal, ipasa = self.aspheric_lens(r0=r0, refractive_index=refractive_index, thickness=thickness, cx=cx,
-                                           diameter=diameter, mask= mask, Qx=Qx, a=None, rotation=rotation)
 
-        
+        cx = (1 / radii[0], 1 / radii[1])
+        Qx = (0, 0)
+
+        focal, ipasa = self.aspheric_lens(
+            r0=r0,
+            refractive_index=refractive_index,
+            thickness=thickness,
+            cx=cx,
+            diameter=diameter,
+            mask=mask,
+            Qx=Qx,
+            a=None,
+            rotation=rotation,
+        )
+
         return focal, ipasa
 
-
-
-    @check_none('x', 'y', 'z', raise_exception=bool_raise_exception)
-    def stl(self, filename: str, refractive_index: float, Dx: float | None = None, Dy: float | None = None, 
-            Dz: float | None = None, has_draw: bool = False, verbose: bool = False):
+    @check_none("x", "y", "z", raise_exception=bool_raise_exception)
+    def stl(
+        self,
+        filename: str,
+        refractive_index: float,
+        Dx: float | None = None,
+        Dy: float | None = None,
+        Dz: float | None = None,
+        has_draw: bool = False,
+        verbose: bool = False,
+    ):
         """
         stl file
 
-        Include a stl part 
+        Include a stl part
 
         Args:
             filename (str): _description_
@@ -630,33 +696,31 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         Returns:
             _type_: _description_
         """
-        
+
         mesh = load_stl(filename, has_draw=has_draw)
-        
+
         bounds = mesh.bounds
 
         if Dx is None:
             x = self.x
         else:
-            x = np.linspace(bounds[0]-Dx[0], bounds[1]+Dx[1], len(self.x))
+            x = np.linspace(bounds[0] - Dx[0], bounds[1] + Dx[1], len(self.x))
 
         if Dy is None:
             y = self.y
         else:
-            y = np.linspace(bounds[2]-Dy[0], bounds[3]+Dy[1], len(self.y))
+            y = np.linspace(bounds[2] - Dy[0], bounds[3] + Dy[1], len(self.y))
 
         if Dz is None:
             z = self.z
         else:
-            z = np.linspace(bounds[4]-Dz[0], bounds[5]+Dz[1], len(self.z))
+            z = np.linspace(bounds[4] - Dz[0], bounds[5] + Dz[1], len(self.z))
 
         self.x = x
         self.y = y
         self.z = z
-        
+
         self.X, self.Y, self.Z = np.meshgrid(x, y, z)
-        self, voi= voxelize_volume_diffractio(self, mesh, refractive_index = refractive_index)
+        self, voi = voxelize_volume_diffractio(self, mesh, refractive_index=refractive_index)
 
         return voi, mesh, bounds
-
-

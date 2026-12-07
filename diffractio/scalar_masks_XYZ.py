@@ -38,13 +38,12 @@ The magnitude is related to microns: `micron = 1.`
 from .__init__ import degrees, np, um, plt
 from .config import bool_raise_exception
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_common import check_none
+from .utils_common import check_none, import_optional
 from .utils_math import nearest
 
 from .scalar_fields_XYZ import Scalar_field_XYZ
 from .scalar_masks_XY import Scalar_mask_XY
 from .scalar_masks_XZ import Scalar_mask_XZ
-from .utils_drawing3D import load_stl, voxelize_volume_diffractio
 
 
 class Scalar_mask_XYZ(Scalar_field_XYZ):
@@ -696,6 +695,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         Returns:
             _type_: _description_
         """
+        import_optional("pyvista", "3d")
+        from .utils_drawing3D import load_stl, voxelize_volume_diffractio
 
         mesh = load_stl(filename, has_draw=has_draw)
 

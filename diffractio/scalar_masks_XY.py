@@ -58,9 +58,8 @@ from .__init__ import degrees, np, plt, sp, um, mm
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from .utils_math import cart2pol, fft_convolution2d, laguerre_polynomial_nk, make_edge, nearest, nearest2
 from .config import bool_raise_exception, Options_squares_nxm
-from .utils_common import check_none
+from .utils_common import check_none, import_optional
 from .utils_optics import roughness_1D, roughness_2D
-from .utils_dxf import load_dxf
 from .scalar_fields_XY import Scalar_field_XY
 from .scalar_sources_XY import Scalar_source_XY
 
@@ -448,6 +447,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             invert (bool, optional): _description_. Defaults to False.
             verbose (bool, optional): _description_. Defaults to True.
         """
+        import_optional("ezdxf", "dxf")
+        from .utils_dxf import load_dxf
 
         if self.x is not None:
             num_pixels = len(self.x), len(self.y)

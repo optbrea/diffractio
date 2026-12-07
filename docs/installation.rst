@@ -28,21 +28,25 @@ you through the process.
 .. _Python installation guide: http://docs.python-guide.org/en/latest/starting/installation/
 
 
-Additional packages
-------------------------
+Optional packages
+-----------------
 
-Diffractio uses also the following non-standard modules:
+``pip install diffractio`` installs only what is needed for scalar and vector fields, masks and propagation
+(numpy, scipy, matplotlib, numexpr, Pillow, psutil, py-pol). Some functions need more packages, grouped as
+optional extras. They are imported only when those functions are used, so diffractio loads faster.
 
-* py-pol
+.. code-block:: console
 
-In some schemes, the following modules are also required:
+	$ pip install "diffractio[3d]"         # pyvista: draw_XYZ, save_html, video_isovalue, Scalar_mask_XYZ.stl
+	$ pip install "diffractio[dxf]"        # ezdxf: Scalar_mask_XY.dxf, Scalar_mask_XZ.dxf
+	$ pip install "diffractio[excel]"      # pandas, openpyxl: utils_optics.refractive_index
+	$ pip install "diffractio[slm]"        # opencv-python, screeninfo: Scalar_field_XY.send_image_screen
+	$ pip install "diffractio[notebooks]"  # ipykernel, ipywidgets, ipympl, PySide6 (%matplotlib widget / qt)
+	$ pip install "diffractio[all]"        # everything
 
-* numpy, scipy, matplotlib
-* Pillow, numexpr, pandas, screeninfo, opencv-python
-* ipywidgets, ipympl
-* Pyvista
+If a function needs a package that is not installed, the error says which extra to install.
 
-They should previously be installed before Diffractio module.
+Diffractio requires Python 3.10 or later.
 
 
 From sources

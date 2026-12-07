@@ -1,5 +1,7 @@
 # Code style for diffractio (used by VS Code "Format Cell/Document" and `ruff format`).
 line-length = 120
+extend-exclude = ["tests/_test_scalar_fields_XYZ.py"]  # disabled test with invalid syntax
+force-exclude = true
 
 [format]
 skip-magic-trailing-comma = true  # join arguments in one line when they fit

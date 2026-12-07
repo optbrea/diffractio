@@ -11,13 +11,18 @@ with open("HISTORY.rst", encoding="utf8") as history_file:
     history = history_file.read()
 
 with open("requirements.txt", encoding="utf8") as req:
-    requirements = req.readlines()
+    requirements = [line.strip() for line in req if line.strip() and not line.startswith("#")]
 
-# requirements = [
-#     'matplotlib', 'numpy', 'scipy', 'ezdxf',
-#     'screeninfo', 'Pillow', 'numexpr', 'pandas', 'py_pol',
-#     'ipywidgets', 'ipympl>=0.9.3', 'opencv-python', 'psutil', 'pyvista', 'python-ffmpeg', 'PySide6',
-# ]
+# Optional groups: pip install "diffractio[3d]", "diffractio[all]", ...
+# Their modules are imported only by the functions that use them.
+extras_require = {
+    "3d": ["pyvista[jupyter]"],  # draw_XYZ, save_html, video_isovalue, Scalar_mask_XYZ.stl
+    "dxf": ["ezdxf"],  # Scalar_mask_XY.dxf, Scalar_mask_XZ.dxf
+    "excel": ["pandas", "openpyxl"],  # utils_optics.refractive_index
+    "slm": ["opencv-python", "screeninfo"],  # Scalar_field_XY.send_image_screen
+    "notebooks": ["ipykernel", "ipywidgets", "ipympl>=0.9.3", "PySide6"],  # %matplotlib widget / qt
+}
+extras_require["all"] = sorted({package for group in extras_require.values() for package in group})
 
 setup_requirements = ["pytest-runner"]
 
@@ -32,15 +37,17 @@ setup(
         "License :: OSI Approved :: GPLv3 License",
         "Natural Language :: English",
         "Programming Language :: Python :: 3",
-        "Programming Language :: Python :: 3.8",
-        "Programming Language :: Python :: 3.9",
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
     ],
     description="Optical Diffraction and Interference (scalar and vectorial)",
     entry_points={"console_scripts": ["diffractio=diffractio.cli:main"]},
     install_requires=requirements,
+    extras_require=extras_require,
+    python_requires=">=3.10",
     license="GPLv3 license",
     # long_description=readme + '\n\n' + history,
     long_description=readme,

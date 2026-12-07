@@ -1,18 +1,9 @@
-traitlets
-nodejs
+# Core dependencies of diffractio: enough for scalar and vector fields, masks and propagation.
+# Optional groups are in setup.py (extras_require), e.g. pip install "diffractio[all]".
 numpy
 scipy
 matplotlib
-py_pol
-screeninfo
-Pillow
 numexpr
-pandas
-ipywidgets
-ipympl>=0.9.3
-ezdxf 
-pyvista[jupyter]
-python-ffmpeg
-PySide6
-opencv-python
+Pillow
 psutil
+py_pol

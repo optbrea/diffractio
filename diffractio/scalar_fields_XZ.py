@@ -89,7 +89,17 @@ from .config import (
     get_scalar_options,
 )
 from .utils_typing import NDArrayComplex, NDArrayFloat
-from .utils_common import add, get_date, load_data_common, save_data_common, check_none, oversampling, get_scalar, rmul, is_empty
+from .utils_common import (
+    add,
+    get_date,
+    load_data_common,
+    save_data_common,
+    check_none,
+    oversampling,
+    get_scalar,
+    rmul,
+    is_empty,
+)
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, prepare_drawing
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rotate_image, warn_WPM_cost

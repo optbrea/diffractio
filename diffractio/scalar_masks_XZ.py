@@ -43,7 +43,6 @@ from copy import deepcopy
 
 import matplotlib.image as mpimg
 import matplotlib.path as mpath
-import numexpr as ne
 import scipy.ndimage as ndimage
 from scipy.interpolate import interp1d
 from scipy.signal import fftconvolve
@@ -56,8 +55,7 @@ from .config import bool_raise_exception
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from .utils_math import nearest, nearest2
 from .utils_optics import refractive_index, roughness_1D
-from .utils_dxf import load_dxf
-from .utils_common import check_none
+from .utils_common import check_none, import_optional
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_masks_X import Scalar_mask_X
 
@@ -163,6 +161,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             v_globals (dict): dict with global variables -> TODO perphaps it is not necessary
             verbose (bool): shows data if true
         """
+        import numexpr as ne
 
         # Rotacion del square/square
         Xrot, Zrot = self.__rotate__(angle, rotation_point)
@@ -768,6 +767,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             has_draw (bool, optional): _description_. Defaults to True.
             verbose (bool, optional): _description_. Defaults to True.
         """
+        import_optional("ezdxf", "dxf")
+        from .utils_dxf import load_dxf
 
         if self.x is not None:
             num_pixels = len(self.z), len(self.x)

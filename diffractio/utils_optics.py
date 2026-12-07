@@ -14,7 +14,6 @@
 
 """General purpose optics functions"""
 
-import pandas as pd
 from scipy.signal import argrelextrema
 from scipy.interpolate import CubicSpline, PchipInterpolator, Akima1DInterpolator
 
@@ -22,6 +21,7 @@ from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 
 
 from .__init__ import degrees, np, plt, um
+from .utils_common import import_optional
 from .utils_math import fft_convolution1d, fft_convolution2d, find_extrema, nearest
 
 
@@ -299,6 +299,7 @@ def refractive_index(filename: str, wavelength: float, raw: bool = False, has_dr
 
 
     """
+    pd = import_optional("pandas", "excel")
     data = pd.read_excel(filename)
 
     wavelengths = data["Wavelength, µm"].values.astype(float)

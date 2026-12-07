@@ -72,6 +72,7 @@ from .config import bool_raise_exception, CONF_DRAWING, Draw_pyvista_Options, vi
 from .config import Draw_XZ_Options, Draw_XY_Options, Draw_XYZ_Options
 from .utils_common import (
     get_date,
+    import_optional,
     is_empty,
     get_instance_size_MB,
     load_data_common,
@@ -86,7 +87,6 @@ from .utils_common import (
 from .utils_drawing import normalize_draw
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
 from .utils_optics import FWHM2D, beam_width_2D, field_parameters, normalize_field
-from .utils_drawing3D import draw, save_html, video_isovalue
 from .utils_typing import NDArrayFloat
 from .scalar_fields_XY import PWD_kernel, Scalar_field_XY, WPM_schmidt_kernel
 from .scalar_fields_XZ import Scalar_field_XZ
@@ -1576,6 +1576,9 @@ class Scalar_field_XYZ:
         Returns:
             pyvista.Plotter
         """
+        import_optional("pyvista", "3d")
+        from .utils_drawing3D import draw
+
         pl = draw(self, kind, drawing, has_grid, filename, **kwargs)
         return pl
 
@@ -1601,6 +1604,9 @@ class Scalar_field_XYZ:
         Returns:
             str: absolute path of the html file.
         """
+        import_optional("pyvista", "3d")
+        from .utils_drawing3D import save_html
+
         return save_html(self, filename, kind=kind, drawing=drawing, logarithm=logarithm, **kwargs)
 
     def video_isovalue(self, filename: str, kind: video_isovalue_Options = "refractive_index", **kwargs):
@@ -1610,6 +1616,9 @@ class Scalar_field_XYZ:
             filename (str): filename. Defaults to ''.
             kind (str, optional): "intensity" or "refractive_index". Defaults to 'refractive_index'.
         """
+        import_optional("pyvista", "3d")
+        from .utils_drawing3D import video_isovalue
+
         video_isovalue(self, filename, kind, **kwargs)
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)

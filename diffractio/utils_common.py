@@ -15,6 +15,7 @@
 # flake8: noqa
 
 import copy
+import importlib
 import datetime
 import multiprocessing
 
@@ -25,6 +26,25 @@ from scipy.io import loadmat, savemat
 from scipy.ndimage import center_of_mass
 
 from .config import bool_raise_exception, Options_add, Options_sub, Options_rmul, get_scalar_options, get_vector_options
+
+
+def import_optional(module: str, extra: str):
+    """Imports an optional package when a function needs it, not when diffractio is imported.
+
+    Args:
+        module (str): name of the module, e.g. 'pyvista'.
+        extra (str): optional group of diffractio that installs it, e.g. '3d'.
+
+    Returns:
+        module: the imported module.
+
+    Raises:
+        ImportError: with the pip command that installs it.
+    """
+    try:
+        return importlib.import_module(module)
+    except ImportError as error:
+        raise ImportError(f"{module} is needed by this function: pip install 'diffractio[{extra}]'") from error
 
 
 def is_empty(value, zero: bool = False) -> bool:

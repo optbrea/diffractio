@@ -87,30 +87,24 @@ from .config import bool_raise_exception, CONF_DRAWING, Draw_XY_Options, Save_ma
 from .config import options_pupil
 
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_common import get_date, load_data_common, save_data_common, add, check_none, oversampling, get_scalar, rmul, is_empty
+from .utils_common import (
+    get_date,
+    load_data_common,
+    save_data_common,
+    add,
+    check_none,
+    oversampling,
+    get_scalar,
+    rmul,
+    is_empty,
+)
 from .utils_drawing import draw2D, normalize_draw, prepare_drawing, reduce_matrix_size
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, Bluestein_dft_xy, warn_WPM_cost
 from .utils_optics import beam_width_2D, field_parameters, normalize_field
 from .scalar_fields_X import RS_quality, Scalar_field_X
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
-from .utils_common import get_instance_size_MB
-
-try:
-    import screeninfo
-except:
-    print("screeninfo not imported.")
-
-try:
-    import cv2
-
-    if sys.platform.startswith("linux"):
-        from PySide6.QtCore import QLibraryInfo
-
-        os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)
-        os.environ.pop("QT_QPA_FONTDIR", None)
-except:
-    print("cv2 not imported. Function send_image_screen cannot be used")
+from .utils_common import get_instance_size_MB, import_optional
 
 percentage_intensity_config = CONF_DRAWING["percentage_intensity"]
 
@@ -2367,6 +2361,17 @@ class Scalar_field_XY:
             id_screen(hdl): handle to screen
             kind('str'): 'amplitude', 'intensity', 'phase'
         """
+        screeninfo = import_optional("screeninfo", "slm")
+        cv2 = import_optional("cv2", "slm")
+        if sys.platform.startswith("linux"):
+            # cv2 and PySide6 bring their own Qt: use the plugins of PySide6 if it is installed.
+            try:
+                from PySide6.QtCore import QLibraryInfo
+
+                os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)
+                os.environ.pop("QT_QPA_FONTDIR", None)
+            except ImportError:
+                pass
 
         amplitude, intensity, phase = field_parameters(self.u)
 

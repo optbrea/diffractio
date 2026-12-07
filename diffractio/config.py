@@ -79,6 +79,7 @@ Save_mask_Options = Literal["amplitude", "phase", "intensity"]
 
 Options_Diffractio_kind = Literal["scalar", "vector"]
 Options_Diffractio_frame = Literal["field", "mask", "source"]
+Options_Diffractio_axes = Literal["X", "XY", "XZ", "XYZ", "Z"]
 
 Options_add = Literal["source", "mask", "refractive_index", "phases", "no_overlap", "distances"]
 Options_sub = Literal["source", "mask", "phases", "no_overlap", "refractive_index"]

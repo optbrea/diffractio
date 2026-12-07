@@ -20,7 +20,10 @@ Init module to control the rest of the modules.
 
 from typing import Literal, overload
 
-from .config import Options_Diffractio_kind, Options_Diffractio_frame
+import numpy as np
+from scipy.io import loadmat
+
+from .config import Options_Diffractio_kind, Options_Diffractio_frame, Options_Diffractio_axes
 
 from diffractio.scalar_fields_X import Scalar_field_X
 from diffractio.scalar_fields_XY import Scalar_field_XY
@@ -78,6 +81,9 @@ class Diffractio:
     The object returned is an instance of the corresponding class
     (for example Scalar_mask_XY), not of Diffractio.
 
+    An object without coordinates, filled later by dxf(), is created with axes.
+    A saved object (save_data) is loaded with Diffractio.load(filename).
+
     Args:
         kind (str): 'scalar' or 'vector'.
         frame (str): 'source', 'mask' or 'field'.
@@ -87,6 +93,8 @@ class Diffractio:
         wavelength (float): wavelength of the incident field.
         n_background (float): refractive index of background. Defaults to 1.
         info (str): description of the data. Defaults to "".
+        axes (str | None): 'X', 'XY', 'XZ', 'XYZ' or 'Z'. Only needed for an object without
+            coordinates, e.g. before dxf(). If coordinates are also given, they must agree.
 
     Returns:
         The object of the class given by kind, frame and axes:
@@ -107,7 +115,8 @@ class Diffractio:
         ======  ======  =====================================================
 
     Raises:
-        ValueError: if kind, frame or the combination of coordinates does not exist.
+        ValueError: if kind, frame or the combination of coordinates does not exist,
+            or if axes does not agree with the coordinates.
 
     Example:
         >>> from diffractio import np, um
@@ -116,6 +125,9 @@ class Diffractio:
         >>> t = Diffractio('scalar', 'mask', x=x, wavelength=0.6328 * um)
         >>> type(t).__name__
         'Scalar_mask_X'
+        >>> t0 = Diffractio('scalar', 'mask', axes='XY', wavelength=0.6328 * um)
+        >>> type(t0).__name__
+        'Scalar_mask_XY'
     """
 
     @overload
@@ -363,6 +375,7 @@ class Diffractio:
         wavelength: float = ...,
         n_background: float = ...,
         info: str = ...,
+        axes: Options_Diffractio_axes | None = ...,
     ) -> "Diffractio": ...
 
     def __new__(
@@ -375,6 +388,7 @@ class Diffractio:
         wavelength: float = 0,
         n_background: float = 1.0,
         info: str = "",
+        axes: Options_Diffractio_axes | None = None,
     ):
 
         if kind not in ("scalar", "vector"):
@@ -384,9 +398,15 @@ class Diffractio:
             raise ValueError(f"frame must be 'source', 'mask' or 'field', not {frame!r}")
 
         coordinates = {"x": x, "y": y, "z": z}
-        axes = "".join(name.upper() for name, value in coordinates.items() if value is not None)
-        if axes == "":
-            raise ValueError("at least one of x, y, z must be given")
+        given = "".join(name.upper() for name, value in coordinates.items() if value is not None)
+        if axes is None:
+            if given == "":
+                raise ValueError("at least one of x, y, z must be given (or axes, for an object without coordinates)")
+            axes = given
+        elif axes not in ("X", "XY", "XZ", "XYZ", "Z"):
+            raise ValueError(f"axes must be 'X', 'XY', 'XZ', 'XYZ' or 'Z', not {axes!r}")
+        elif given not in ("", axes):
+            raise ValueError(f"axes={axes!r} does not agree with the coordinates given ({given})")
 
         key = (kind, frame, axes)
         if key not in _CLASSES:
@@ -397,6 +417,40 @@ class Diffractio:
                 options = "no {} object exists with these axes".format(kind)
             raise ValueError(f"there is no {kind} {frame} with axes {axes} ({options})")
 
-        positions = [value for value in coordinates.values() if value is not None]
+        positions = [coordinates[name.lower()] for name in axes]
         # The returned object is not a Diffractio instance, so __init__ is not called again.
         return _CLASSES[key](*positions, wavelength, n_background, info)
+
+    @staticmethod
+    def load(filename: str, verbose: bool = False):
+        """Loads an object saved with save_data (.npz or .mat) with its own class.
+
+        Args:
+            filename (str): file written by save_data.
+            verbose (bool): shows the data that are loaded.
+
+        Returns:
+            The object of the class it had when it was saved (for example Scalar_field_XZ).
+
+        Raises:
+            ValueError: if the file does not say which diffractio class it comes from.
+
+        Example:
+            >>> u = Diffractio.load("field.npz")
+        """
+        extension = filename.split(".")[-1]
+        if extension in ("npy", "npz"):
+            data = np.load(filename, allow_pickle=True)["dict"].tolist()
+        elif extension == "mat":
+            data = loadmat(filename)
+        else:
+            raise ValueError(f"extension .{extension} not supported: use .npz or .mat")
+
+        name = str(np.squeeze(data.get("type", ""))) if isinstance(data, dict) else ""
+        classes = {cls.__name__: cls for cls in _CLASSES.values()}
+        if name not in classes:
+            raise ValueError(f"{filename} does not say which diffractio class it comes from (type={name!r})")
+
+        obj = classes[name]()
+        obj.load_data(filename, verbose=verbose)
+        return obj

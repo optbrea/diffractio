@@ -59,3 +59,16 @@ rcParams["figure.dpi"] = 75
 
 # Security/Stability configuration for Qt backend on Linux (prevents freezes/crashes in Jupyter/VS Code)
 os.environ["QT_AUTO_SCREEN_SCALE_FACTOR"] = "0"
+
+
+def __getattr__(name: str):
+    """Loads Diffractio only when it is used: `from diffractio import Diffractio`.
+
+    Importing it here directly would load every class when only units are imported
+    (`from diffractio import um, mm`), and the modules of the classes import this file.
+    """
+    if name == "Diffractio":
+        from .diffractio import Diffractio
+
+        return Diffractio
+    raise AttributeError(f"module 'diffractio' has no attribute {name!r}")

@@ -12,6 +12,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Documentation notebooks create objects with Diffractio(...) instead of importing each class (Scalar_mask_XY, Vector_source_XY, ...).
 
+  - from diffractio import Diffractio (loaded only when used, so importing units stays fast). Diffractio(..., axes='XY') creates an object without coordinates (for dxf), and Diffractio.load(filename) returns a saved object with its own class.
+
   - Code style: ruff format with line length 120 (ruff.toml).
 
   - Lighter installation and faster import (about 3.1 s to 2.0 s): pip install diffractio installs only numpy, scipy, matplotlib, numexpr, Pillow, psutil and py_pol. Optional extras: 3d (pyvista), dxf (ezdxf), excel (pandas, openpyxl), slm (opencv-python, screeninfo), notebooks (ipykernel, ipywidgets, ipympl, PySide6) and all. Their modules are imported only by the functions that use them (utils_common.import_optional), with an error that says which extra to install. Removed unused traitlets, nodejs and python-ffmpeg.

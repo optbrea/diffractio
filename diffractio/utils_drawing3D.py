@@ -378,11 +378,18 @@ def draw(
         if kwargs.get("sliders", False) is True:
             def move_planes(value, normal):
                 axis = 'xyz'.index(normal)
-                position[axis] = value
+                coordinates = (self.x, self.y, self.z)[axis]
+                # slightly inside the box: a cut just at its border may be empty
+                margin = 1e-6 * (coordinates[-1] - coordinates[0])
+                position[axis] = min(max(value, coordinates[0] + margin), coordinates[-1] - margin)
                 planes[normal].copy_from(grid.slice(normal=normal, origin=position))
                 planes_3D[normal].copy_from(grid.slice(normal=normal, origin=position))
                 if borders[normal] is not None:
                     borders[normal].copy_from(mask_surface.slice(normal=normal, origin=position))
+                # the plane has moved in depth: otherwise it may be out of the clipping range of
+                # the camera and disappear
+                for renderer in pl.renderers:
+                    renderer.reset_camera_clipping_range()
 
             for (row, column), title, normal, camera in panels[:3]:
                 pl.subplot(row, column)
@@ -408,8 +415,11 @@ def draw(
 
         def move_plane(value):
             origin = list(center)
-            origin[axis] = value
+            # slightly inside the box: a cut just at its border may be empty
+            margin = 1e-6 * (coordinates[-1] - coordinates[0])
+            origin[axis] = min(max(value, coordinates[0] + margin), coordinates[-1] - margin)
             plane.copy_from(grid.slice(normal=normal, origin=origin))
+            pl.renderer.reset_camera_clipping_range()
 
         pl.add_slider_widget(move_plane, [coordinates[0], coordinates[-1]], value=center[axis],
                              title=f"{normal} (um)", fmt="%.1f", color=text_color,

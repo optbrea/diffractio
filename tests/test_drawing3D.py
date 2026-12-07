@@ -286,3 +286,43 @@ def test_projections_without_sliders(monkeypatch):
     pl = field_with_sphere().draw_XYZ(kind='intensity', drawing='projections')
     assert len(pl.slider_widgets) == 0
     pl.close()
+
+
+@pytest.mark.parametrize("scale", [None, 'equal'])
+def test_projections_sliders_plane_stays_visible(scale, monkeypatch):
+    """Moving a plane far from its initial position does not leave it out of the clipping range
+    of the camera of its panel (the plane disappeared)."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing='projections', sliders=True,
+                                      scale=scale, logarithm=1e4, window_size=(600, 600))
+    pl.render()
+    width, height = pl.window_size
+    quadrant = (slice(0, height // 2), slice(0, width // 2))  # XY panel
+
+    def drawn():
+        return (pl.screenshot(return_img=True)[quadrant].sum(axis=2) < 700).mean()
+
+    pl.subplot(0, 0)
+    initial = drawn()
+    widget = next(w for w in pl.slider_widgets if w.GetCurrentRenderer() is pl.renderer)
+    for value in (z[0], z[-1]):
+        widget.GetRepresentation().SetValue(value)
+        widget.InvokeEvent('InteractionEvent')
+        pl.render()
+        assert drawn() > 0.5 * initial
+    pl.close()
+
+
+@pytest.mark.parametrize("normal", ["x", "y", "z"])
+def test_draw_XYZ_slider_at_the_borders(normal, monkeypatch):
+    """At the ends of the slider the plane is drawn (a cut just at the border of the box was empty)."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    u = field_with_sphere()
+    pl = u.draw_XYZ(kind='intensity', drawing='slider', normal=normal)
+    widget = pl.slider_widgets[0]
+    coordinates = {'x': x, 'y': y, 'z': z}[normal]
+    for value in (coordinates[0], coordinates[-1]):
+        widget.GetRepresentation().SetValue(value)
+        widget.InvokeEvent('InteractionEvent')
+        assert pl.meshes[-1].n_points > 0
+    pl.close()

@@ -73,8 +73,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
 
         if rotation is not None:
-            if rotation['kind']== 'point' and rotation['point'] is None:
-                rotation['point'] = r0
+            if rotation.get('point') is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, 'point': r0}
 
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
@@ -115,8 +115,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
         
         if rotation is not None:
-            if rotation['kind']== 'point' and rotation['point'] is None:
-                rotation['point'] = r0
+            if rotation.get('point') is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, 'point': r0}
 
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
@@ -307,8 +307,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         radiusx, radiusy, radiusz = radius
         
         if rotation is not None:
-            if rotation['kind']== 'point' and rotation['point'] is None:
-                rotation['point'] = r0
+            if rotation.get('point') is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, 'point': r0}
 
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
@@ -351,8 +351,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         size_x, size_y, size_z = size
         
         if rotation is not None:
-            if rotation['kind']== 'point' and rotation['point'] is None:
-                rotation['point'] = r0
+            if rotation.get('point') is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, 'point': r0}
 
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
@@ -394,8 +394,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         radiusx, radiusy = radius
         
         if rotation is not None:
-            if rotation['kind']== 'point' and rotation['point'] is None:
-                rotation['point'] = r0
+            if rotation.get('point') is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, 'point': r0}
 
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
@@ -462,8 +462,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             
 
         if rotation is not None:
-            if rotation['kind']== 'point' and rotation['point'] is None:
-                rotation['point'] = r0
+            if rotation.get('point') is None:  # centre of the object; the dict is not modified
+                rotation = {**rotation, 'point': r0}
             Xrot, Yrot, Zrot = self.__XYZ_rotate__(rotation)
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z

@@ -88,6 +88,10 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - voxelize_volume_diffractio (masks from STL files) swapped x and y.
 
+  - Rotations of XYZ masks (rotation=dict(kind='axis' | 'point', ...) in sphere, cube, cylinder, aspheric_lens, mask_from_function, object_by_surfaces): with kind='point' the matrix of Euler angles used cos(phi) instead of sin(phi), so it was not a rotation; both kinds returned coordinates relative to the point, which the masks compared again with r0, so rotated objects were shifted (often out of the window). The dict was modified (point = r0 of the first object). Now kind='axis' rotates angle around axis (right-hand rule), kind='point' uses Euler angles z-x-z (psi, phi, theta), and point=None is the centre of the object.
+
+  - Sliders of draw_XYZ ('slider', and 'projections' with sliders=True): the plane disappeared when it was moved far from its initial position (out of the clipping range of the camera, until the mouse moved the view), and at the lower end of the slider the cut was empty.
+
   - Scalar_field_XYZ.video: the .mp4 files used the mpeg4 codec, which browsers do not play, and a bitrate of 1e6 kbit/s at 300 dpi (24 MB for 250 frames). Now H.264 (yuv420p) with the bitrate chosen by ffmpeg, and a new option dpi (100 by default): 390 kB, playable in notebooks and readthedocs.
 
 * Changes in behaviour:
@@ -136,7 +140,11 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - New notebook sliders_xyz: masks and fields explored with sliders ('slider', 'isovalue') and a pyvista plane widget.
 
-  - tests/test_drawing3D.py: coordinates of the pyvista grid with an off-centre sphere on a grid with different numbers of points in x, y, z; voxelize of an asymmetric box; all the drawings off screen; isometric view with z much longer than x, y; mp4 videos in H.264; sliders move the plane in real coordinates while dragged; save_html; draw_borders, titles and sliders of 'projections'.
+  - Notebook sliders_xyz rewritten: table with all the parameters of draw_XYZ, rotations of masks, scale, sliders in planes and projections, isosurfaces, borders of the mask, camera and background, save_html. tutorial_xyz, masks_xyz, masks_xyz_procedures and drawing_xyz_interactive executed again with the corrected rotations (the tilted cylinders are now tilted).
+
+  - tests/test_masks_XYZ_rotation.py: rotations around the axis of a cylinder keep it, tilted cylinders (axis and Euler angles), the rotation dict is not modified, sphere and cube rotated around their centre.
+
+  - tests/test_drawing3D.py: coordinates of the pyvista grid with an off-centre sphere on a grid with different numbers of points in x, y, z; voxelize of an asymmetric box; all the drawings off screen; isometric view with z much longer than x, y; mp4 videos in H.264; sliders move the plane in real coordinates while dragged; save_html; draw_borders, titles and sliders of 'projections'; the planes are drawn in all the positions of the sliders.
 
 
 1.1.0 (2025-08-07)

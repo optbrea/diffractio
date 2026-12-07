@@ -309,12 +309,15 @@ class Scalar_field_XYZ():
 
     @check_none('X', 'Y', 'Z', 'u', raise_exception=bool_raise_exception)
     def __XYZ_rotate_point__(self, angles: tuple[float,float,float], point: tuple[float,float,float]):
-        """Function to rotate around any of the 3 axis of rigid solid.
+        """Coordinates of the object rotated with Euler angles around a point.
+
+        Euler angles of Goldstein (z-x-z): the axis z of the object goes to
+        (sin(sigma) sin(phi), -sin(sigma) cos(phi), cos(sigma)). Rotations around z only (sigma = 0)
+        turn the object by psi + phi around z.
 
         Args:
-            psi (float): Euler angle in radians
-            phi (float): Euler angle in radians
-            sigma (float): Euler angle in radians
+            angles (float, float, float): Euler angles (psi, phi, sigma) in radians
+            point (float, float, float): centre of the rotation
 
         Returns:
             tuple[ NDarray, NDarray, NDarray]: Xrot, Yrot, Zrot
@@ -329,24 +332,26 @@ class Scalar_field_XYZ():
         cp = cos(psi)
         sp = sin(psi)
         cf = cos(phi)
-        sf = cos(phi)
+        sf = sin(phi)
         cs = cos(sigma)
         ss = sin(sigma)
 
         Xrot = (self.X-x0) * (cp*cf-sp*cs*sf)  + (self.Y-y0) * (cp*sf+sp*cs*cf)  + (self.Z-z0) * (sp*ss)
         Yrot = (self.X-x0) * (-sp*cf-cp*cs*sf) + (self.Y-y0) * (-sp*sf+cp*cs*cf) + (self.Z-z0) * (cp*ss)
         Zrot = (self.X-x0) * (ss*sf)           + (self.Y-y0) * (-ss*cf)          + (self.Z-z0) * (cs)
-        
-        return Xrot, Yrot, Zrot
+
+        # absolute coordinates: the masks compare them with their position r0
+        return Xrot + x0, Yrot + y0, Zrot + z0
 
 
     @check_none('X', 'Y', 'Z', 'u', raise_exception=bool_raise_exception)
     def __XYZ_rotate_axis__(self,  angle: float, point: tuple[float, float, float], axis: tuple[float, float, float]):
-        """rotate around an axis.
+        """Coordinates of the object rotated angle around an axis (right-hand rule).
 
         Args:
-            axis (float, float, float): direction of the axis
             angle (float): angle of rotation in radians
+            point (float, float, float): point of the axis
+            axis (float, float, float): direction of the axis
             
         Returns:
             tuple[ NDarray, NDarray, NDarray]: Xrot, Yrot, Zrot
@@ -356,8 +361,10 @@ class Scalar_field_XYZ():
         x0, y0, z0 = point
 
 
+        # the object is rotated angle around the axis (right-hand rule): its coordinates are the
+        # positions rotated -angle
         ct = cos(angle)
-        st = sin(angle)
+        st = -sin(angle)
 
         Xrot = (self.X-x0) * (u**2 + (v**2 + w**2) * ct) + (self.Y-y0) * (
             u * v * (1 - ct) - w * st) + (self.Z-z0) * (u * w * (1 - ct) + v * st)
@@ -366,7 +373,8 @@ class Scalar_field_XYZ():
         Zrot = (self.X-x0) * (u * w * (1 - ct) - v * st) + (self.Y-y0) * (
             v * w * (1 - ct) + u * st) + (self.Z-z0) * (w**2 + (u**2 + v**2) * ct)
 
-        return Xrot, Yrot, Zrot
+        # absolute coordinates: the masks compare them with their position r0
+        return Xrot + x0, Yrot + y0, Zrot + z0
 
 
 
@@ -383,13 +391,16 @@ class Scalar_field_XYZ():
             tuple[ NDarray, NDarray, NDarray]: Xrot, Yrot, Zrot
         """
         
+        point = rotation.get('point')
+        if point is None:
+            point = (0., 0., 0.)
         if rotation['kind'] == 'axis':
-            axis = rotation['axis']
+            axis = np.asarray(rotation['axis'], dtype=float)
             angle = rotation['angle']
-            point = rotation['point']
         elif rotation['kind'] == 'point':
-            point = rotation['point']
             angles = rotation['angle']
+        else:
+            raise ValueError(f"rotation kind must be 'axis' or 'point', not {rotation['kind']!r}")
 
         if rotation['kind'] == 'axis' and angle != 0:
             Xrot, Yrot, Zrot = self.__XYZ_rotate_axis__(angle, point, axis)

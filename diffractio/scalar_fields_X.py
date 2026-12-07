@@ -1807,7 +1807,13 @@ def PWD_kernel(u: NDArrayComplex, n: NDArrayComplex, k0: float, k_perp2: NDArray
 
 def WPM_schmidt_kernel(u, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex, dz: float):
     """
-    Kernel for fast propagation of WPM method
+    Kernel for fast propagation of WPM method (Schmidt et al. 2016).
+
+    The cost grows with the number of different refractive indexes in each plane (one
+    inverse FFT per index): discretize continuous refractive indexes before
+    (see discretize_refractive_index).
+    The forward FFT of u is the same for every refractive index, so it is computed once.
+    Each refractive index only needs its inverse FFT, which is kept at the pixels with that index.
 
     Args:
         u (np.array): fields
@@ -1822,15 +1828,12 @@ def WPM_schmidt_kernel(u, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex,
 
         2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
     """
-    refractive_indexes = np.unique(n)
-
+    Ek = fftshift(fft(u))
     u_final = np.zeros_like(u, dtype=complex)
-    for m, n_m in enumerate(refractive_indexes):
-        # print (m, n_m)
-        u_temp = PWD_kernel(u, n_m, k0, k_perp2, dz)
-        Imz = n == n_m
-        u_final = u_final + Imz * u_temp
-
+    for n_m in np.unique(n):
+        H = np.exp(1j * dz * csqrt(n_m**2 * k0**2 - k_perp2))
+        mask = n == n_m
+        u_final[mask] = ifft(fftshift(H * Ek))[mask]
     return u_final
 
 

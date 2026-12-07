@@ -68,6 +68,7 @@ import datetime
 import time
 from typing import Tuple
 import os
+from concurrent.futures import ThreadPoolExecutor
 import sys
 
 import matplotlib.animation as animation
@@ -3186,9 +3187,17 @@ def PWD_kernel(u: NDArrayComplex, n: float, k0: float, k_perp2: NDArrayComplex, 
     return result
 
 
-def WPM_schmidt_kernel(u: NDArrayComplex, n: float, k0: float, k_perp2: NDArrayComplex, dz: float):
+def WPM_schmidt_kernel(u: NDArrayComplex, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex, dz: float,
+                       num_threads: int | None = None):
     """
-    Kernel for fast propagation of WPM method
+    Kernel for fast propagation of WPM method (Schmidt et al. 2016).
+
+    The cost grows with the number of different refractive indexes in each plane (one
+    inverse FFT per index): discretize continuous refractive indexes before
+    (see discretize_refractive_index).
+    The forward FFT of u is the same for every refractive index, so it is computed once.
+    Each refractive index only needs its inverse FFT, which is kept at the pixels with that index.
+    With many refractive indexes and large fields, the indexes are shared among threads.
 
     Args:
         u (np.array): fields
@@ -3196,6 +3205,8 @@ def WPM_schmidt_kernel(u: NDArrayComplex, n: float, k0: float, k_perp2: NDArrayC
         k0 (float): wavenumber
         k_perp2 (np.array): transversal k**2
         dz (float): increment in distances
+        num_threads (int | None): threads for the refractive indexes. If None, chosen automatically:
+            1 for few indexes (< 16) or small fields (< 128 x 128), else up to 8.
 
     References:
 
@@ -3203,17 +3214,34 @@ def WPM_schmidt_kernel(u: NDArrayComplex, n: float, k0: float, k_perp2: NDArrayC
 
         2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
     """
+    Ek = fftshift(fft2(u))
+    values, inverse = np.unique(n, return_inverse=True)
 
-    refractive_indexes = np.unique(n)
+    # pixels of each refractive index, grouped once
+    inverse = inverse.ravel()
+    order = np.argsort(inverse, kind='stable')
+    starts = np.searchsorted(inverse[order], np.arange(values.size + 1))
 
-    u_final = np.zeros_like(u, dtype=complex)
-    for m, n_m in enumerate(refractive_indexes):
-        # print (m, n_m)
-        u_temp = PWD_kernel(u, n_m, k0, k_perp2, dz)
-        Imz = (n == n_m)
-        u_final = u_final + Imz * u_temp
+    u_final = np.zeros(u.size, dtype=complex)
 
-    return u_final
+    def propagate(indexes):
+        for m in indexes:
+            H = np.exp(1j * dz * csqrt(values[m]**2 * k0**2 - k_perp2))
+            pixels = order[starts[m]:starts[m + 1]]
+            u_final[pixels] = ifft2(fftshift(H * Ek)).ravel()[pixels]
+
+    if num_threads is None:
+        many = values.size >= 16 and u.size >= 128 * 128
+        num_threads = min(8, os.cpu_count() or 1, values.size) if many else 1
+
+    if num_threads <= 1:
+        propagate(range(values.size))
+    else:
+        # each thread writes different pixels of u_final
+        with ThreadPoolExecutor(max_workers=num_threads) as executor:
+            list(executor.map(propagate, np.array_split(np.arange(values.size), num_threads)))
+
+    return u_final.reshape(u.shape)
 
 
 def get_RS_minimum_z(range_x: float, range_y: float, num_x: int, num_y: int,

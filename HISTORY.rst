@@ -12,6 +12,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Parallel Rayleigh-Sommerfeld propagation (RS) in scalar XZ and XYZ with threads instead of processes: up to 13x faster than the previous default. num_processors is now the number of threads.
 
+  - WPM (scalar XZ and XYZ) faster when the refractive index has many different values: one forward FFT per plane instead of one per index, and in XY/XYZ the indexes are propagated with threads (num_threads in WPM_schmidt_kernel). Same field as before; up to 4.8x faster in XYZ with 121 indexes per plane, 1.3x in XZ with a continuous index. The cost still grows with the number of indexes (Brenner 2017): discretize continuous indexes.
+
   - execute_multiprocessing: on Linux, functions defined in a notebook also work with Python 3.14. If a worker process dies, a clear RuntimeError is raised instead of hanging.
 
   - oversampling works in all scalar frames (X, Z, XY, XZ, XYZ), with one factor per axis and new_field. Each pixel is divided into subpixels centred inside it.
@@ -93,6 +95,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - tests/test_vector_get_draw.py: get with is_matrix in all vector frames and draw('intensities'). New tests for nearest and nearest2.
 
   - tests/test_RS.py: RS compared with the direct Riemann sum of the Rayleigh-Sommerfeld integral and with the exact on-axis field of a circular aperture.
+
+  - tests/test_WPM.py: WPM kernel (X and XY, with and without threads) compared with the original implementation.
 
 
 1.1.0 (2025-08-07)

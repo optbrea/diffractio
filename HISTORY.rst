@@ -48,6 +48,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
 * Fix bugs:
 
+  - incident_field(u0, z0) and other functions raised ValueError with numpy >= 2 when z0 or num_points was a numpy number (comparison with []). New utils_common.is_empty.
+
   - oversampling failed in X, Z and XYZ, and swapped the axes in XY and XZ when the factors were different.
 
   - Parallel RS in XZ used the kernel of the first z for every z: wrong field with negative z.

@@ -27,6 +27,27 @@ from scipy.ndimage import center_of_mass
 from .config import bool_raise_exception, Options_add, Options_sub, Options_rmul, get_scalar_options, get_vector_options
 
 
+def is_empty(value, zero: bool = False) -> bool:
+    """True if value is None, "" or an empty list or tuple (and 0 if zero=True).
+
+    It replaces ``value in (None, "", [])``, which fails when value is a numpy number or array
+    (numpy >= 2 raises ValueError when comparing them with []).
+
+    Args:
+        value: value to check.
+        zero (bool): if True, 0 is also considered empty.
+    """
+    if value is None:
+        return True
+    if isinstance(value, str):
+        return value == ""
+    if isinstance(value, (list, tuple)):
+        return len(value) == 0
+    if zero and np.ndim(value) == 0 and value == 0:
+        return True
+    return False
+
+
 def check_none(*variables, raise_exception=bool_raise_exception):
     def decorator(func):
         def wrapper(self, *args, **kwargs):

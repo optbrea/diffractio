@@ -62,7 +62,7 @@ from py_pol.jones_vector import Jones_vector
 from .__init__ import degrees, eps, mm, np, plt, um
 from .config import bool_raise_exception, CONF_DRAWING, Draw_Vector_XY_Options, get_vector_options
 from .utils_typing import NDArrayFloat
-from .utils_common import load_data_common, save_data_common, get_date, check_none, get_vector, vector_to_scalar_fields
+from .utils_common import load_data_common, save_data_common, get_date, check_none, get_vector, vector_to_scalar_fields, is_empty
 from .utils_common import get_instance_size_MB
 
 from .utils_drawing import normalize_draw, reduce_matrix_size, draw_edges
@@ -1015,7 +1015,7 @@ class Vector_field_XY:
 
         kxu, kxn = interp_kind
 
-        if num_points not in ([], "", 0, None):
+        if not is_empty(num_points, zero=True):
             num_points_x, num_points_y = num_points
             x_new = np.linspace(x0, x1, num_points_x)
             y_new = np.linspace(y0, y1, num_points_y)
@@ -2141,7 +2141,7 @@ def draw2D_XY(
         IDax: handle of axis
         IDimage: handle of image
     """
-    if reduce_matrix in (None, "", []):
+    if is_empty(reduce_matrix):
         pass
     elif reduce_matrix == "standard":
         num_x = len(x)

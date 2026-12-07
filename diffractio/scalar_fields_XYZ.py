@@ -72,6 +72,7 @@ from .config import bool_raise_exception, CONF_DRAWING, Draw_pyvista_Options, vi
 from .config import Draw_XZ_Options, Draw_XY_Options, Draw_XYZ_Options
 from .utils_common import (
     get_date,
+    is_empty,
     get_instance_size_MB,
     load_data_common,
     save_data_common,
@@ -703,7 +704,7 @@ class Scalar_field_XYZ:
         i_z0, _, _ = nearest(self.z, z0)
         i_z1, _, _ = nearest(self.z, z1)
 
-        if num_points not in ([], "", 0, None):
+        if not is_empty(num_points, zero=True):
             num_points_x, num_points_y, num_points_z = num_points
             x_new = np.linspace(x0, x1, num_points_x)
             y_new = np.linspace(y0, y1, num_points_y)
@@ -769,7 +770,7 @@ class Scalar_field_XYZ:
                 that plane and WPM and BPM propagate it from there.
         """
 
-        if z0 in (None, "", []):
+        if is_empty(z0):
             self.u0 = u0
         else:
             iz, _, _ = nearest(self.z, z0)

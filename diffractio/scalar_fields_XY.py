@@ -87,7 +87,7 @@ from .config import bool_raise_exception, CONF_DRAWING, Draw_XY_Options, Save_ma
 from .config import options_pupil
 
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_common import get_date, load_data_common, save_data_common, add, check_none, oversampling, get_scalar, rmul
+from .utils_common import get_date, load_data_common, save_data_common, add, check_none, oversampling, get_scalar, rmul, is_empty
 from .utils_drawing import draw2D, normalize_draw, prepare_drawing, reduce_matrix_size
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, Bluestein_dft_xy, warn_WPM_cost
 from .utils_optics import beam_width_2D, field_parameters, normalize_field
@@ -603,7 +603,7 @@ class Scalar_field_XY:
 
         kxu, kxn = interp_kind
 
-        if num_points not in ([], "", 0, None):
+        if not is_empty(num_points, zero=True):
             num_points_x, num_points_y = num_points
             x_new = np.linspace(x0, x1, num_points_x)
             y_new = np.linspace(y0, y1, num_points_y)
@@ -2747,7 +2747,7 @@ class Scalar_field_XY:
             reduce_matrix (str): 'standard'
         """
 
-        if reduce_matrix in ([], None, ""):
+        if is_empty(reduce_matrix):
             pass
         else:
             self.reduce_matrix = reduce_matrix

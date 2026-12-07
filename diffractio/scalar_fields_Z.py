@@ -53,7 +53,7 @@ from scipy.interpolate import interp1d
 from .__init__ import degrees, mm, np, plt
 from .config import bool_raise_exception, Draw_Z_Options, get_scalar_options
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_common import add, get_date, load_data_common, save_data_common, check_none, oversampling, get_scalar, rmul
+from .utils_common import add, get_date, load_data_common, save_data_common, check_none, oversampling, get_scalar, rmul, is_empty
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw
 from .utils_math import nearest
@@ -343,7 +343,7 @@ class Scalar_field_Z:
         i_z0, _, _ = nearest(self.z, z0)
         i_z1, _, _ = nearest(self.z, z1)
 
-        if num_points not in ([], "", 0, None):
+        if not is_empty(num_points, zero=True):
             z_new = linspace(z0, z1, num_points)
             f_interp_abs = interp1d(self.z, np.abs(self.u), kind=interp_kind, bounds_error=False, fill_value=0)
 

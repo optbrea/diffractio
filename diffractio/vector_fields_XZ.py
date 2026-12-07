@@ -60,7 +60,7 @@ from .config import (
     Draw_Vector_XZ_Options,
 )
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_common import get_date, load_data_common, save_data_common, check_none, get_vector, vector_to_scalar_fields
+from .utils_common import get_date, load_data_common, save_data_common, check_none, get_vector, vector_to_scalar_fields, is_empty
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, reduce_matrix_size, draw_edges, draw2D
 from .utils_math import get_k, nearest
@@ -307,7 +307,7 @@ class Vector_field_XZ:
 
         kxu, kxn = interp_kind
 
-        if num_points not in ([], "", 0, None):
+        if not is_empty(num_points, zero=True):
             num_points_x, num_points_z = num_points
             x_new = np.linspace(x0, x1, num_points_x)
             z_new = np.linspace(z0, z1, num_points_z)
@@ -426,7 +426,7 @@ class Vector_field_XZ:
             E0.Ex = u0.u * j0.M[0]
             E0.Ey = u0.u * j0.M[1]
 
-        if z0 in (None, "", []):
+        if is_empty(z0):
             self.Ex0 = E0.Ex
             self.Ey0 = E0.Ey
 
@@ -2861,7 +2861,7 @@ def draw2D_xz(
         IDax: handle of axis
         IDimage: handle of image
     """
-    if reduce_matrix in (None, "", []):
+    if is_empty(reduce_matrix):
         pass
     elif reduce_matrix == "standard":
         num_x = len(x)

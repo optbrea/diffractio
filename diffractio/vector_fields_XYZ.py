@@ -66,7 +66,7 @@ from .config import (
     get_vector_options,
 )
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_common import get_date, load_data_common, save_data_common, check_none, get_vector, vector_to_scalar_fields
+from .utils_common import get_date, load_data_common, save_data_common, check_none, get_vector, vector_to_scalar_fields, is_empty
 from .utils_common import get_instance_size_MB
 
 from .utils_drawing import normalize_draw, reduce_matrix_size
@@ -323,7 +323,7 @@ class Vector_field_XYZ:
             E0.Ex = u0.u * j0.M[0]
             E0.Ey = u0.u * j0.M[1]
 
-        if z0 in (None, "", []):
+        if is_empty(z0):
             self.Ex0 = E0.Ex
             self.Ey0 = E0.Ey
 

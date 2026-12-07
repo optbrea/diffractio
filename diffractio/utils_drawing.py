@@ -27,6 +27,7 @@ import numpy as np
 
 from .__init__ import degrees, eps, mm
 from .config import bool_raise_exception, CONF_DRAWING
+from .utils_common import is_empty
 from .utils_optics import field_parameters
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
@@ -113,7 +114,7 @@ def draw2D(
         IDax: handle of axis
         IDimage: handle of image
     """
-    if reduce_matrix in (None, "", []):
+    if is_empty(reduce_matrix):
         pass
     elif reduce_matrix == "standard":
         num_x = len(x)
@@ -314,7 +315,7 @@ def normalize_draw(u, logarithm: float | bool = False, normalize: bool = False, 
     elif normalize == "mean":
         u = u / u.mean()
 
-    if cut_value not in ([], "", 0, None):
+    if not is_empty(cut_value, zero=True):
         u[u > cut_value] = cut_value
 
     return u
@@ -407,7 +408,7 @@ def reduce_matrix_size(
         (np.array): reduced image
     """
     image_ini = image.shape
-    if reduce_matrix in (None, "", []):
+    if is_empty(reduce_matrix):
         pass
     elif reduce_matrix == "standard":
         num_x = len(x)

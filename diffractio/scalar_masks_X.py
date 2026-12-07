@@ -40,7 +40,7 @@ from .__init__ import degrees, np, plt, um
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from .utils_math import cut_function, fft_convolution1d, nearest, nearest2
 from .utils_optics import roughness_1D
-from .utils_common import check_none
+from .utils_common import check_none, is_empty
 from .scalar_fields_X import Scalar_field_X
 
 
@@ -939,7 +939,7 @@ class Scalar_mask_X(Scalar_field_X):
             numpy.array: p(x)
         """
 
-        if length == 0 or length == []:
+        if is_empty(length, zero=True):
             length = self.x[-1] - self.x[0]
 
         period = eval(p_x)

@@ -89,7 +89,7 @@ from .config import (
     get_scalar_options,
 )
 from .utils_typing import NDArrayComplex, NDArrayFloat
-from .utils_common import add, get_date, load_data_common, save_data_common, check_none, oversampling, get_scalar, rmul
+from .utils_common import add, get_date, load_data_common, save_data_common, check_none, oversampling, get_scalar, rmul, is_empty
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, prepare_drawing
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rotate_image, warn_WPM_cost
@@ -625,7 +625,7 @@ class Scalar_field_XZ:
 
         kxu, kxn = interp_kind
 
-        if num_points not in ([], "", 0, None):
+        if not is_empty(num_points, zero=True):
             num_points_x, num_points_z = num_points
             x_new = np.linspace(x0, x1, num_points_x)
             z_new = np.linspace(z0, z1, num_points_z)
@@ -675,7 +675,7 @@ class Scalar_field_XZ:
             z0 (float): position of the incident field. if None, '', [], is at the beginning
         """
 
-        if z0 in (None, "", []):
+        if is_empty(z0):
             self.u0 = u0
         else:
             iz, _, _ = nearest(self.z, z0)

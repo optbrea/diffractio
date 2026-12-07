@@ -232,22 +232,6 @@ def distance(p1: NDArray | float, p2: NDArray | float, verbose: bool = False):
     return d
 
 
-def distance_backup(x1: NDArrayFloat, x2: NDArrayFloat):
-    """Compute distance between two vectors.
-
-    Args:
-        x1 (numpy.np.array): vector 1
-        x2 (numpy.np.array): vector 2
-
-    Returns:
-        (float): distance between vectors.
-    """
-    if len(x1) != len(x2):
-        raise Exception("distance: arrays with different number of elements")
-    else:
-        return np.linalg.norm(x2 - x1)
-
-
 def nearest(vector: NDArray, number: float | int, verbose: bool = False):
     """Finds the element of vector nearest to number.
 
@@ -287,26 +271,6 @@ def nearest(vector: NDArray, number: float | int, verbose: bool = False):
         print(f"index: {index}, value: {value}, dist_min: {dist_min}")
 
     return index, value, dist_min
-
-
-def nearest_backup(vector: NDArrayFloat, number: float):
-    """Computes the nearest element in vector to number.
-
-    Args:
-        vector (numpy.np.array): np.array with numbers
-        number (float):  number to determine position
-
-    Returns:
-        (int): index - index of vector which is closest to number.
-        (float): value  - value of vector[index].
-        (float): distance - difference between number and chosen element.
-    """
-
-    indexes = np.abs(vector - number).argmin()
-    values = vector.flat[indexes]
-    distances = values - number
-
-    return indexes, values, distances
 
 
 def nearest2(vector: NDArray, numbers: NDArray, verbose: bool = False):
@@ -363,26 +327,6 @@ def nearest2(vector: NDArray, numbers: NDArray, verbose: bool = False):
         print(f"distances: {distances}")
 
     return i_mins, values, distances
-
-
-def nearest2_backup(vector: NDArrayFloat, numbers: NDArrayFloat):
-    """Computes the nearest element in vector to numbers.
-
-    Args:
-        vector (numpy.np.array): np.array with numbers
-        number (numpy.np.array):  numbers to determine position
-
-    Returns:
-        (numpy.np.array): index - indexes of vector which is closest to number.
-        (numpy.np.array): value  - values of vector[indexes].
-        (numpy.np.array): distance - difference between numbers and chosen elements.
-    """
-
-    indexes = np.abs(np.subtract.outer(vector, numbers)).argmin(0)
-    values = vector[indexes]
-    distances = values - numbers
-
-    return indexes, values, distances
 
 
 def find_extrema(
@@ -548,7 +492,7 @@ def discretize(
     """Discretize in a number of levels equal to num_levels.
 
     Args:
-        u (np.array, dtype = comples): field
+        u (np.array, dtype = complex): field
         kind (str): "amplitude" o "phase"
         num_levels (int): number of levels for the discretization
         factor (float): from the level, how area is binarized. if 1 everything is binarized,
@@ -571,13 +515,13 @@ def discretize(
         dist = factor * posX
 
         for i in range(num_levels):
-            centro = posX / 2 + i * posX
-            abajo = amplitude * 256 > centro - dist / 2
-            arriba = amplitude * 256 <= centro + dist / 2
-            Trues = abajo * arriba
-            discretized_image[Trues] = centro / 256
+            center = posX / 2 + i * posX
+            down = amplitude * 256 > center - dist / 2
+            up = amplitude * 256 <= center + dist / 2
+            Trues = down * up
+            discretized_image[Trues] = center / 256
 
-        fieldDiscretizado = discretized_image * phase
+        discretized_field = discretized_image * phase
 
     if kind == "phase":
         ang = np.angle(get_phase(u)) + phase0 + np.pi
@@ -591,13 +535,13 @@ def discretize(
         discretized_image = np.exp(1j * (ang))
 
         for i in range(num_levels + 1):
-            centro = heights[i]
-            abajo = (ang) > (centro - dist / 2)
-            arriba = (ang) <= (centro + dist / 2)
-            Trues = abajo * arriba
-            discretized_image[Trues] = np.exp(1j * centro)  # - np.pi
+            center = heights[i]
+            down = (ang) > (center - dist / 2)
+            up = (ang) <= (center + dist / 2)
+            Trues = down * up
+            discretized_image[Trues] = np.exp(1j * center)  # - np.pi
 
-        Trues = (ang) > (centro + dist / 2)
+        Trues = (ang) > (center + dist / 2)
         discretized_image[Trues] = np.exp(1j * heights[0])  # - np.pi
 
         # esto no haría falta, pero es para tener tantos levels

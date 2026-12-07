@@ -1,88 +1,104 @@
 Jupyter files
-================================
+=============
 
- - BPM.ipynb: 363 lines
- - CZT.ipynb: 806 lines
- - CZT_vs_RS.ipynb: 555 lines
- - FFT.ipynb: 394 lines
- - PWD.ipynb: 451 lines
- - RS.ipynb: 537 lines
- - RS_vs_WPM.ipynb: 251 lines
- - SLM.ipynb: 727 lines
- - VCZT.ipynb: 554 lines
- - VCZT_vs_VRS.ipynb: 277 lines
- - VFFT.ipynb: 321 lines
- - VRS.ipynb: 296 lines
- - VRS_paper.ipynb: 616 lines
- - WPM.ipynb: 371 lines
- - WPM_vs_BPM.ipynb: 773 lines
- - WPM_ws.ipynb: 741 lines
- - add_fields.ipynb: 667 lines
- - arago_point.ipynb: 545 lines
- - artifacts_bpm.ipynb: 516 lines
- - blazed_grating.ipynb: 326 lines
- - creating_video.ipynb: 393 lines
- - dammann.ipynb: 354 lines
- - developing_new_functions.ipynb: 229 lines
- - diffraction_objects.ipynb: 1171 lines
- - diffraction_slit.ipynb: 409 lines
- - diffraction_slit.ipynb: 600 lines
- - double_grating.ipynb: 283 lines
- - drawing_xz.ipynb: 655 lines
- - dxf_XY.ipynb: 367 lines
- - dxf_XZ.ipynb: 270 lines
- - external_qt.ipynb: 525 lines
- - far_near_field.ipynb: 276 lines
- - focal_shift.ipynb: 269 lines
- - fresnel_biprism.ipynb: 539 lines
- - fresnel_equations.ipynb: 559 lines
- - fresnel_lens.ipynb: 564 lines
- - gauss_beam.ipynb: 323 lines
- - gauss_beam.ipynb: 700 lines
- - has_edges.ipynb: 305 lines
- - image_formation.ipynb: 405 lines
- - interactive_in_diffractio.ipynb: 218 lines
- - lens.ipynb: 793 lines
- - lenses.ipynb: 1397 lines
- - logarithm.ipynb: 307 lines
- - malus_law.ipynb: 242 lines
- - masks_x.ipynb: 1133 lines
- - masks_xy.ipynb: 1889 lines
- - masks_xy_procedures.ipynb: 692 lines
- - masks_xyz.ipynb: 310 lines
- - masks_xz.ipynb: 1196 lines
- - masks_xz_procedures.ipynb: 955 lines
- - multiprocessing.ipynb: 1204 lines
- - oversampling_xy.ipynb: 306 lines
- - phase_intensity.ipynb: 269 lines
- - photon_sieve.ipynb: 240 lines
- - power_z_propagation.ipynb: 194 lines
- - quality_factor.ipynb: 576 lines
- - reflection_refraction.ipynb: 582 lines
- - reflection_refraction.ipynb: 659 lines
- - scalar_field_z.ipynb: 314 lines
- - scattering_small_cylinders.ipynb: 241 lines
- - sources_x.ipynb: 433 lines
- - sources_xy.ipynb: 887 lines
- - surfaces.ipynb: 498 lines
- - talbot_effect.ipynb: 761 lines
- - tutorial_vector_XY.ipynb: 1032 lines
- - tutorial_vector_XYZ.ipynb: 396 lines
- - tutorial_vector_XY_draw.ipynb: 410 lines
- - tutorial_vector_XZ.ipynb: 725 lines
- - tutorial_vector_masks_XY.ipynb: 583 lines
- - tutorial_vector_sources_XY.ipynb: 1235 lines
- - tutorial_x.ipynb: 1137 lines
- - tutorial_xy.ipynb: 749 lines
- - tutorial_xyz.ipynb: 783 lines
- - tutorial_xz.ipynb: 2043 lines
- - use_interact_visualize_profiles.ipynb: 521 lines
- - variable_refractive_index.ipynb: 594 lines
- - vector FPZ.ipynb: 298 lines
- - vector grating xz.ipynb: 374 lines
- - vector_double_slit_experiment.ipynb: 480 lines
- - vector_grating_xy.ipynb: 782 lines
- - wpm-bpm 3d.ipynb: 427 lines
- - wpm_without_storing.ipynb: 398 lines
-
-Total number of lines in Python files: 48546
+=============================================================  ==========  ==========
+Notebook                                                            Cells        Code
+=============================================================  ==========  ==========
+examples_advanced/scalar/MTF.ipynb                                     28         136
+examples_advanced/scalar/dammann.ipynb                                 11          56
+examples_advanced/scalar/ifta_CZT.ipynb                                36         213
+examples_advanced/scalar/image_formation.ipynb                         11          37
+examples_advanced/scalar/lens_astigmatic.ipynb                         17          38
+examples_advanced/scalar/lenses.ipynb                                  47         193
+examples_advanced/vector/SLM.ipynb                                     22          66
+examples_advanced/vector/VRS_paper.ipynb                               25         139
+examples_scalar/angular_far_field.ipynb                                 7          25
+examples_scalar/arago_point.ipynb                                      24          49
+examples_scalar/blazed_grating.ipynb                                   27         131
+examples_scalar/diffraction_objects.ipynb                              21         303
+examples_scalar/diffraction_slit.ipynb                                 20          60
+examples_scalar/double_grating.ipynb                                   13          53
+examples_scalar/far_near_field.ipynb                                    9          31
+examples_scalar/focal_shift.ipynb                                      16          40
+examples_scalar/fresnel_biprism.ipynb                                  18          49
+examples_scalar/fresnel_lens.ipynb                                     18          56
+examples_scalar/gauss_beam.ipynb                                       10          27
+examples_scalar/partial_coherent_source.ipynb                           8          35
+examples_scalar/photon_sieve.ipynb                                      9          28
+examples_scalar/reflection_refraction.ipynb                            20          61
+examples_scalar/scattering_small_cylinders.ipynb                        6          19
+examples_scalar/talbot_effect.ipynb                                    15         115
+examples_scalar/variable_refractive_index.ipynb                        21          68
+examples_vector/diffraction_slit.ipynb                                 16          34
+examples_vector/gauss_beam.ipynb                                       15          37
+examples_vector/lens.ipynb                                             26          62
+examples_vector/malus_law.ipynb                                         8          54
+examples_vector/reflection_refraction.ipynb                            17          44
+examples_vector/vector FPZ.ipynb                                        8          36
+examples_vector/vector_double_slit_experiment.ipynb                    15          65
+examples_vector/vector_grating_xy.ipynb                                29          76
+examples_vector/vector_grating_xz.ipynb                                15          43
+functioning/WPM_ws.ipynb                                               29         129
+functioning/add_fields.ipynb                                           22          91
+functioning/artifacts_bpm.ipynb                                        19          88
+functioning/backpropagation.ipynb                                       8          68
+functioning/developing_new_functions.ipynb                              6          40
+functioning/dxf_XY.ipynb                                                8          44
+functioning/dxf_XZ.ipynb                                                9          31
+functioning/has_edges.ipynb                                             9          24
+functioning/multiprocessing.ipynb                                      17         191
+functioning/oversampling_xy.ipynb                                      10          35
+functioning/parallel_RS_threads.ipynb                                   8          68
+functioning/phase_intensity.ipynb                                      10          25
+functioning/power_z_propagation.ipynb                                   9          17
+functioning/quality_factor.ipynb                                       19          56
+functioning/surfaces.ipynb                                             27          79
+tutorial_scalar/algorithms/BPM.ipynb                                   12          39
+tutorial_scalar/algorithms/CZT.ipynb                                   34          97
+tutorial_scalar/algorithms/FFT.ipynb                                   10          51
+tutorial_scalar/algorithms/PWD.ipynb                                   20          34
+tutorial_scalar/algorithms/RS.ipynb                                    11          82
+tutorial_scalar/algorithms/WPM.ipynb                                   11          38
+tutorial_scalar/comparison/CZT_vs_RS.ipynb                             13          63
+tutorial_scalar/comparison/RS_vs_WPM.ipynb                              6          23
+tutorial_scalar/comparison/WPM_vs_BPM.ipynb                            29          90
+tutorial_scalar/drawing/creating_video.ipynb                           14          48
+tutorial_scalar/drawing/external_qt.ipynb                               9          66
+tutorial_scalar/drawing/interactive_in_diffractio.ipynb                 6          15
+tutorial_scalar/drawing/logarithm.ipynb                                12          37
+tutorial_scalar/drawing/profile.ipynb                                   5          19
+tutorial_scalar/drawing/use_interact_visualize_profiles.ipynb          13          32
+tutorial_scalar/other/fresnel_equations.ipynb                          13          42
+tutorial_scalar/scalar_X/masks_x.ipynb                                 30         210
+tutorial_scalar/scalar_X/sources_x.ipynb                               12          83
+tutorial_scalar/scalar_X/tutorial_x.ipynb                              27         135
+tutorial_scalar/scalar_XY/masks_xy.ipynb                               55         464
+tutorial_scalar/scalar_XY/masks_xy_procedures.ipynb                    22         156
+tutorial_scalar/scalar_XY/sources_xy.ipynb                             19         228
+tutorial_scalar/scalar_XY/tutorial_xy.ipynb                            16          53
+tutorial_scalar/scalar_XYZ/drawing_xyz_interactive.ipynb                8          39
+tutorial_scalar/scalar_XYZ/masks_xyz.ipynb                              9          89
+tutorial_scalar/scalar_XYZ/masks_xyz_procedures.ipynb                  20         147
+tutorial_scalar/scalar_XYZ/sliders_xyz.ipynb                           14          83
+tutorial_scalar/scalar_XYZ/tutorial_xyz.ipynb                          25         120
+tutorial_scalar/scalar_XYZ/wpm-bpm 3d.ipynb                            19          46
+tutorial_scalar/scalar_XYZ/wpm_without_storing.ipynb                   16          50
+tutorial_scalar/scalar_XZ/drawing_xz.ipynb                             23          86
+tutorial_scalar/scalar_XZ/masks_xz.ipynb                               31         310
+tutorial_scalar/scalar_XZ/masks_xz_procedures.ipynb                    21         226
+tutorial_scalar/scalar_XZ/tutorial_xz.ipynb                            54         351
+tutorial_scalar/scalar_Z/scalar_field_z.ipynb                          10          24
+tutorial_vector/algorithms/BWPM.ipynb                                  14          49
+tutorial_vector/algorithms/FPWPM.ipynb                                 13          59
+tutorial_vector/algorithms/VCZT.ipynb                                  23          59
+tutorial_vector/algorithms/VFFT.ipynb                                  11          25
+tutorial_vector/algorithms/VRS.ipynb                                   12          35
+tutorial_vector/algorithms/comparison/VCZT_vs_VRS.ipynb                 7          30
+tutorial_vector/vector_XY/tutorial_vector_XY.ipynb                     38          77
+tutorial_vector/vector_XY/tutorial_vector_XY_draw.ipynb                10          66
+tutorial_vector/vector_XY/tutorial_vector_masks_XY.ipynb               19         107
+tutorial_vector/vector_XY/tutorial_vector_sources_XY.ipynb             30         286
+tutorial_vector/vector_XYZ/tutorial_vector_XYZ.ipynb                   10          35
+tutorial_vector/vector_XZ/tutorial_vector_XZ.ipynb                     24          53
+**Total**                                                            1678        8022
+=============================================================  ==========  ==========

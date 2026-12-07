@@ -18,11 +18,11 @@ It includes multiprocessing for RS and BPM polychromatic
 
 It can be considered an extension of Scalar_field_X for visualizing XZ fields
 
-For the case of Rayleigh sommefeld it is not necessary to compute all z positions but the final.
+For the case of Rayleigh-Sommerfeld it is not necessary to compute all z positions but the final.
 
 Nevertheless, for BPM method, intermediate computations are required. In this class, intermediate results are stored.
 
-X,Z fields are defined using ndgrid (not with meshgrid, it is different).
+X, Z are defined with np.meshgrid(x, z): the arrays have shape (len(z), len(x)), so u[i, j] is the field at z[i], x[j].
 
 It is required also for generating masks and fields.
 The main attributes are:

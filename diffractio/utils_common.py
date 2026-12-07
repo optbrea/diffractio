@@ -14,6 +14,7 @@
 """ Common functions to classes """
 # flake8: noqa
 
+import copy
 import datetime
 import multiprocessing
 
@@ -43,6 +44,42 @@ def check_none(*variables, raise_exception = bool_raise_exception):
     return decorator
 
 
+def vector_to_scalar_fields(cls, data):
+    """Converts the matrices returned by get_vector into scalar fields of the same frame.
+
+    Each matrix with the shape of Ex becomes a Scalar_field_X, _Z, _XY, _XZ or _XYZ
+    (a copy, with the same axes, wavelength and n_background). Tuples keep their structure;
+    None and values with other shapes are returned as they are.
+
+    Args:
+        cls: vector field (Vector_field_X, _Z, _XY, _XZ, _XYZ, or their masks and sources).
+        data: result of get_vector.
+
+    Returns:
+        The same structure as data, with scalar fields instead of matrices.
+    """
+    if isinstance(data, (tuple, list)):
+        return tuple(vector_to_scalar_fields(cls, item) for item in data)
+
+    if not (isinstance(data, np.ndarray) and data.shape == np.shape(cls.Ex)):
+        return data
+
+    from .diffractio import Diffractio
+
+    frame = type(cls).__name__.split('_')[-1]
+    axes = {axis: getattr(cls, axis) for axis in frame.lower()}
+    field = Diffractio('scalar', 'field', **axes, wavelength=cls.wavelength,
+                       n_background=getattr(cls, 'n_background', 1.))
+    field.u = np.array(data, dtype=complex)
+
+    # refractive index and borders, so that draw(draw_borders=True) works in XZ and XYZ
+    for name in ('n', 'borders'):
+        value = getattr(cls, name, None)
+        if value is not None and hasattr(field, name):
+            setattr(field, name, copy.deepcopy(value))
+    return field
+
+
 @check_none('Ex', 'Ey', 'Ez', raise_exception=bool_raise_exception)
 def get_vector(cls, kind: get_vector_options, mode='modulus', **kwargs):
     """Takes the vector field and divide in Scalar_field_X.
@@ -52,17 +89,23 @@ def get_vector(cls, kind: get_vector_options, mode='modulus', **kwargs):
         'poynting_total', 'energy_density', 'irradiance', 'stokes', 'params_ellipse', 'directions'
 
     Returns:
-        Vector_field_X: (Ex, Ey, Ez),
+        The matrices of the kind requested. 'E' and 'H': (Ex, Ey, Ez) and (Hx, Hy, Hz).
+        'fields' and 'EH': ((Ex, Ey, Ez), (Hx, Hy, Hz)), with None instead of H if H has not been computed.
     """
+
+    has_H = all(getattr(cls, name, None) is not None for name in ('Hx', 'Hy', 'Hz'))
 
     if kind == "E":
         return cls.Ex, cls.Ey, cls.Ez
-    
+
     if kind == "H":
+        if not has_H:
+            raise ValueError("The magnetic field H has not been computed for this field.")
         return cls.Hx, cls.Hy, cls.Hz
 
     if kind == "EH" or kind == 'fields':
-        return (cls.Ex, cls.Ey, cls.Ez), (cls.Hx, cls.Hy, cls.Hz)
+        H = (cls.Hx, cls.Hy, cls.Hz) if has_H else None
+        return (cls.Ex, cls.Ey, cls.Ez), H
 
     elif kind == "intensity":
         intensity = np.abs(cls.Ex) ** 2 + np.abs(cls.Ey) ** 2 + np.abs(cls.Ez) ** 2

@@ -1462,7 +1462,7 @@ class Scalar_field_X():
 
 
     @check_none('x', 'u', raise_exception=bool_raise_exception)
-    def MTF(self,  frequencies: np.ndarray, incoherent: bool = True, has_draw: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    def MTF(self,  frequencies: np.ndarray, incoherent: bool = True, has_draw: bool = False) -> np.ndarray:
         
         """Direct DFT evaluation at arbitrary frequencies. Exact but O(N*M).
         
@@ -1472,8 +1472,7 @@ class Scalar_field_X():
             has_draw (bool): If True, draws the MTF.
 
         Returns:
-            fd (np.ndarray): frequencies (cycles/mm)
-            mtf (np.ndarray): MTF values
+            mtf (np.ndarray): MTF values at the given frequencies
 
         """
             

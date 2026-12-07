@@ -64,11 +64,19 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - RS quality parameter: same criterion in X, XY and XZ (Shen and Wang 2006, Eq. 22), using the largest distance between input and output points. Before it could give meaningless values for a shifted window.
 
+  - utils_math.nearest and nearest2: numbers given as one-element arrays, as matrices or as complex values failed. This broke Scalar_mask_XY.dots with arrays of positions and Scalar_mask_XZ.discretize_refractive_index (then WPM took more than 15 minutes in artifacts_bpm.ipynb; now 17 s). Points with D coordinates (vector with shape (M, D)) work as before, now also in nearest2, which is vectorised.
+
+  - Vector fields: get('fields') and get('EH') failed when H had not been computed; now H is None. get('H') raises a clear ValueError.
+
+  - Vector X, XY and Z: draw('intensities') returned 2 or 3 axes depending on Ez; now always (h1, h2, h3), with h3 = None when Ez is not drawn.
+
 * Changes in behaviour:
 
   - oversampling: the new coordinates reach the real edges of the pixels (16 pixels of 16 um: from +-120 um to +-127.5 um). Before, the mask was slightly stretched.
 
   - Diffractio(...) raises ValueError for combinations that do not exist.
+
+  - Vector fields (X, Z, XY, XZ, XYZ): get(kind, is_matrix=False) returns scalar fields of the same frame instead of matrices, for any kind (for example get('E', is_matrix=False) gives Ex, Ey, Ez ready to draw). Before it only worked in XZ.
 
   - RS: xout and yout are the first (left, lower) position of the output window in X and XY. Without them the output window is centred on the input window and keeps its step. RS in XZ ignores xout.
 
@@ -79,6 +87,10 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - Rewritten with the Diffractio API: multiprocessing (1 vs N processes), oversampling_xy, external_qt.
 
   - New tests for the Diffractio factory, parallel propagation, execute_multiprocessing and oversampling. Tests never open windows (tests/conftest.py).
+
+  - Notebooks updated to the current API: lenses (MTF), VRS_paper, vector_double_slit_experiment and vector_grating_xy (get('E', is_matrix=False)).
+
+  - tests/test_vector_get_draw.py: get with is_matrix in all vector frames and draw('intensities'). New tests for nearest and nearest2.
 
   - tests/test_RS.py: RS compared with the direct Riemann sum of the Rayleigh-Sommerfeld integral and with the exact on-axis field of a circular aperture.
 

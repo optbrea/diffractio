@@ -1971,7 +1971,7 @@ class Scalar_field_XY():
 
 
     @check_none('x', 'y', 'u', raise_exception=bool_raise_exception)
-    def MTF(self, fx: np.ndarray, fy: np.ndarray, incoherent: bool = False, has_draw: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def MTF(self, fx: np.ndarray, fy: np.ndarray, incoherent: bool = False, has_draw: bool = False) -> np.ndarray:
         
         """Compute 2D MTF using CZT for arbitrary frequency grids.
         

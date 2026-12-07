@@ -56,7 +56,7 @@ from .__init__ import degrees, eps, mm, np, plt
 from .config import (Draw_refractive_index_Options, bool_raise_exception, CONF_DRAWING, 
                      get_vector_options, Draw_Vector_XZ_Options)
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_common import get_date, load_data_common, save_data_common, check_none, get_vector
+from .utils_common import get_date, load_data_common, save_data_common, check_none, get_vector, vector_to_scalar_fields
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, reduce_matrix_size, draw_edges, draw2D
 from .utils_math import get_k, nearest
@@ -67,7 +67,6 @@ from .scalar_masks_XZ import Scalar_mask_XZ
 from .vector_fields_X import Vector_field_X
 
 from .utils_common import get_vector_options
-import diffractio
 
 from py_pol.jones_vector import Jones_vector
 
@@ -551,86 +550,27 @@ class Vector_field_XZ():
         
 
     @check_none('Ex', 'Ey', 'Ez', raise_exception=bool_raise_exception)
-    def get(self, kind: get_vector_options, mode: str = 'modulus', is_matrix: bool = True, verbose: bool = False, **kwargs):
-        """Takes the vector field and divide in Scalar_field_X.
+    def get(self, kind: get_vector_options, mode: str = 'modulus', is_matrix: bool = True, **kwargs):
+        """Takes the vector field and gives the magnitude requested.
 
         Args:
-            kind (str): 'E', 'H', 'EH', 'fields', 'intensity', 'intensities', 'phases', 'poynting_vector', 
-                        'poynting_vector_averaged',  'poynting_total',  'energy_density', 'irradiance', 
+            kind (str): 'E', 'H', 'EH', 'fields', 'intensity', 'intensities', 'phases', 'poynting_vector',
+                        'poynting_vector_averaged', 'poynting_total', 'energy_density', 'irradiance',
                         'stokes', 'params_ellipse'
             mode (str): 'modulus', 'real', 'imag', 'phase', 'dB'
-            is_matrix (bool): If True returns a matrix or a list of matrices. If False returns a list of diffractio instances.
-            verbose (bool): If True prints information
+            is_matrix (bool): If True returns matrices. If False, each matrix is returned as a
+                scalar field of the same frame (for example Scalar_field_XZ), ready to draw.
             **kwargs: additional arguments for get_vector
 
-        Note:
-            You can draw all the clases with: 
-                for i, vector in enumerate(self):
-                    vector.draw(kind='intensity', scale=scale, logarithm=logarithm)
-
-                del vector
-
         Returns:
-            Vector_field_X: (Ex, Ey, Ez),
+            The matrices (or scalar fields) of the kind requested. For 'E': (Ex, Ey, Ez).
+            For 'fields' and 'EH': ((Ex, Ey, Ez), (Hx, Hy, Hz)), with None instead of H if it has not been computed.
         """
 
-        if verbose is True:
-            print("get_vector_options:", get_vector_options)
-
-        if is_matrix is True:
-            data = get_vector(self, kind, mode, **kwargs)
+        data = get_vector(self, kind, mode, **kwargs)
+        if is_matrix:
             return data
-        else:
-
-            matrices = get_vector(self, kind=kind, mode=mode, **kwargs)
-
-            if isinstance(self, diffractio.vector_fields_X.Vector_field_X):
-                class_scalar = diffractio.scalar_fields_X.Scalar_field_X
-                type_scalar = 'Scalar_field_X'
-            elif isinstance(self, diffractio.vector_fields_XY.Vector_field_XY):
-                class_scalar = diffractio.scalar_fields_XY.Scalar_field_XY
-                type_scalar = 'Scalar_field_XY'
-            elif isinstance(self, diffractio.vector_fields_XYZ.Vector_field_XYZ):
-                class_scalar = diffractio.scalar_fields_XYZ.Scalar_field_XYZ
-                type_scalar = 'Scalar_field_XYZ'
-            elif isinstance(self, diffractio.vector_fields_XZ.Vector_field_XZ):
-                class_scalar = diffractio.scalar_fields_XZ.Scalar_field_XZ
-                type_scalar = 'Scalar_field_XZ'
-            elif isinstance(self, diffractio.vector_fields_Z.Vector_field_Z):
-                class_scalar = diffractio.scalar_fields_Z.Scalar_field_Z
-                type_scalar = 'Scalar_field_Z'
-            elif isinstance(self, diffractio.vector_masks_XY.Vector_mask_XY):
-                class_scalar = diffractio.scalar_masks_XY.Scalar_mask_XY
-                type_scalar = 'Scalar_mask_XY'
-            elif isinstance(self, diffractio.vector_sources_XY.Vector_source_XY):
-                class_scalar = diffractio.scalar_sources_XY.Scalar_source_XY
-                type_scalar = 'Scalar_source_XY'
-            else:
-                raise ValueError(f"Class {self.__class__} not recognized")   
-
-
-            list_fields = []
-            if isinstance(matrices, np.ndarray):
-                field = self.duplicate(clear=True)
-                field.type = type_scalar
-                field.__class__ = class_scalar
-                field.u = matrices.astype(np.complex128)
-                list_fields.append(field)    
-            else:
-                if kind in ['EH', 'E2H2']:
-                    matrices = [item for sublist in matrices for item in sublist]
-            
-                for i, matrix in enumerate(matrices):
-
-                    field = self.duplicate(clear=True)
-                    field.type = type_scalar
-                    field.__class__ = class_scalar
-                    field.u = matrix.astype(np.complex128)
-                    del field.Ex, field.Ey, field.Ez, field.Hx, field.Hy, field.Hz
-                    list_fields.append(field)
-                return list_fields
-    
-
+        return vector_to_scalar_fields(self, data)
 
     @check_none('x', 'z', 'Ex', 'Ey', 'Ez', raise_exception=bool_raise_exception)
     def apply_mask(self, u, new_field: bool = False):

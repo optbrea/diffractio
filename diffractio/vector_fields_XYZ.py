@@ -59,7 +59,7 @@ import time
 from .__init__ import degrees, eps, mm, np, plt
 from .config import bool_raise_exception, CONF_DRAWING, Draw_Vector_XY_Options, Draw_Vector_XZ_Options, get_vector_options
 from .utils_typing import npt, Any, NDArray,  NDArrayFloat, NDArrayComplex
-from .utils_common import get_date, load_data_common, save_data_common, check_none, get_vector
+from .utils_common import get_date, load_data_common, save_data_common, check_none, get_vector, vector_to_scalar_fields
 from .utils_common import get_instance_size_MB
 
 from .utils_drawing import normalize_draw, reduce_matrix_size
@@ -267,19 +267,27 @@ class Vector_field_XYZ():
 
 
     @check_none('Ex', 'Ey', 'Ez', raise_exception=bool_raise_exception)
-    def get(self, kind: get_vector_options, mode: str = 'modulus', **kwargs):
-        """Takes the vector field and divide in Scalar_field_X.
+    def get(self, kind: get_vector_options, mode: str = 'modulus', is_matrix: bool = True, **kwargs):
+        """Takes the vector field and gives the magnitude requested.
 
         Args:
-            kind (str): 'fields', 'intensity', 'intensities', 'phases', 'stokes', 'params_ellipse'
+            kind (str): 'E', 'H', 'EH', 'fields', 'intensity', 'intensities', 'phases', 'poynting_vector',
+                        'poynting_vector_averaged', 'poynting_total', 'energy_density', 'irradiance',
+                        'stokes', 'params_ellipse'
+            mode (str): 'modulus', 'real', 'imag', 'phase', 'dB'
+            is_matrix (bool): If True returns matrices. If False, each matrix is returned as a
+                scalar field of the same frame (for example Scalar_field_XYZ), ready to draw.
+            **kwargs: additional arguments for get_vector
 
         Returns:
-            Vector_field_X: (Ex, Ey, Ez),
+            The matrices (or scalar fields) of the kind requested. For 'E': (Ex, Ey, Ez).
+            For 'fields' and 'EH': ((Ex, Ey, Ez), (Hx, Hy, Hz)), with None instead of H if it has not been computed.
         """
 
         data = get_vector(self, kind, mode, **kwargs)
-        return data
-
+        if is_matrix:
+            return data
+        return vector_to_scalar_fields(self, data)
 
     @check_none('x', 'Ex', 'Ey', 'Ez', raise_exception=bool_raise_exception)
     def incident_field(self, E0: Vector_field_XY  | None = None, u0: Scalar_field_XY  | None = None, 

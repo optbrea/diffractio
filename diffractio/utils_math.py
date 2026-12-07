@@ -252,32 +252,42 @@ def distance_backup(x1: NDArrayFloat, x2: NDArrayFloat):
         return np.linalg.norm(x2 - x1)
 
 def nearest(vector: NDArray, number: float | int, verbose: bool=False):
-    """find the nearest value in a vector to a given number
+    """Finds the element of vector nearest to number.
+
+    Two cases:
+        - number is a scalar (or a one-element array and vector is 1D): vector is an array of
+          values with any shape and the distance is abs(vector - number).
+        - number is a point with D coordinates and vector has shape (M, D): vector is a list of
+          M points and the distance is euclidean.
 
     Args:
-        vector (NDArray): Array with values
-        number (float | int): value to compare with vector
-        verbose (bool, optional): prints something. Defaults to True.
+        vector (NDArray): array of values, or array of points with shape (M, D).
+        number (float | int | NDArray): value, or point with D coordinates.
+        verbose (bool, optional): prints the result. Defaults to False.
 
     Returns:
-        i_mins: index of the nearest value in numbers
-        values: nearest values in numbers
-        distances: distances between vector and nearest values in numbers
+        index: index of the nearest element (a tuple for arrays of values with more than one dimension)
+        value: nearest element (a point if vector is a list of points)
+        dist_min: distance between number and the nearest element
     """
-    
-    ds = distance(vector, number)
+
+    vector = np.asarray(vector)
+    number = np.asarray(number)
+
+    if number.ndim == 0 or (number.size == 1 and vector.ndim == 1):
+        ds = np.abs(vector - number.item())
+    else:
+        ds = distance(vector, number)
 
     if ds.ndim == 1:
         index = ds.argmin()
-    elif ds.ndim==2:
+    else:
         index = np.unravel_index(np.argmin(ds), ds.shape)
     value = vector[index]
     dist_min = ds[index]
 
-
     if verbose:
         print(f'index: {index}, value: {value}, dist_min: {dist_min}')
-
 
     return index, value, dist_min
 
@@ -302,45 +312,60 @@ def nearest_backup(vector: NDArrayFloat, number: float):
     return indexes, values, distances
 
 def nearest2(vector: NDArray, numbers: NDArray, verbose: bool=False):
-    """find the nearest value of numbers to a given vector
+    """Finds, for each element of numbers, the nearest element of vector.
+
+    Two cases, according to the shape of vector:
+        - vector is 1D (an axis, a list of refractive indexes...): each element of numbers is a
+          value, whatever the shape of numbers (taken in the order of numbers.ravel()).
+          The distance is abs(vector - number).
+        - vector has shape (M, D) (M points with D coordinates): each row of numbers is a point
+          with D coordinates. The distance is euclidean.
 
     Args:
-        vector (NDArray): N dimensional vector to compare with numbers
-        numbers (NDArray): N dimensional array with values
+        vector (NDArray): 1D array of values, or array of points with shape (M, D).
+        numbers (NDArray): values (any shape), or points with shape (K, D).
+        verbose (bool, optional): prints the results. Defaults to False.
 
     Returns:
-        i_mins: index of the nearest value in numbers
-        values: nearest values in numbers
-        distances: distances between vector and nearest values in numbers
+        i_mins: indexes of the nearest elements of vector (1D array)
+        values: nearest elements of vector (values, or points with shape (K, D))
+        distances: distances between numbers and the nearest elements
     """
 
-    i_mins = np.zeros(len(numbers))
-    values = np.zeros(len(numbers))
-    distances = np.zeros(len(numbers))
-    
-    i_mins = []
-    values = []
-    distances = []
+    vector = np.asarray(vector)
 
-    for i, number in enumerate(numbers):
-        # i_mins[i], values[i], distances[i] = nearest(vector, number, verbose=False)
-        i_min, value, dist_min = nearest(vector, number, verbose=False)
-        i_mins.append(i_min)
-        values.append(value)
-        distances.append(dist_min)
+    if vector.ndim == 1:
+        numbers = np.atleast_1d(np.asarray(numbers)).ravel()
+        points = False
+    else:
+        vector = vector.reshape(vector.shape[0], -1)
+        numbers = np.asarray(numbers).reshape(-1, vector.shape[1])
+        points = True
 
-    i_mins = np.array(i_mins)
-    values = np.array(values)
-    distances = np.array(distances)
-           
+    # by blocks, so that the array of distances is never too large
+    block = max(1, int(2**22 // max(1, vector.size)))
+    i_mins = np.empty(len(numbers), dtype=int)
+    for start in range(0, len(numbers), block):
+        chunk = numbers[start:start + block]
+        if points:
+            ds = np.sqrt((np.abs(chunk[:, None, :] - vector[None, :, :])**2).sum(axis=2))
+        else:
+            ds = np.abs(chunk[:, None] - vector[None, :])
+        i_mins[start:start + block] = ds.argmin(axis=1)
 
+    values = vector[i_mins]
+    if points:
+        distances = np.sqrt((np.abs(values - numbers)**2).sum(axis=1))
+    else:
+        distances = np.abs(values - numbers)
 
     if verbose:
-        print(f'i_mins: {i_mins}')    
-        print(f'values: \n {values}')    
-        print(f'distances: {distances}')    
+        print(f'i_mins: {i_mins}')
+        print(f'values: \n {values}')
+        print(f'distances: {distances}')
 
     return i_mins, values, distances
+
 
 def nearest2_backup(vector: NDArrayFloat, numbers: NDArrayFloat):
     """Computes the nearest element in vector to numbers.

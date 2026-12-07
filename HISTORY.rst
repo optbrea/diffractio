@@ -10,6 +10,10 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Unified API: Diffractio('scalar' | 'vector', 'source' | 'mask' | 'field', x=..., y=..., z=..., wavelength=...). The frame is deduced from the axes given. Invalid combinations or typos raise ValueError instead of returning an empty object.
 
+  - Documentation notebooks create objects with Diffractio(...) instead of importing each class (Scalar_mask_XY, Vector_source_XY, ...).
+
+  - Code style: ruff format with line length 120 (ruff.toml).
+
   - Parallel Rayleigh-Sommerfeld propagation (RS) in scalar XZ and XYZ with threads instead of processes: up to 13x faster than the previous default. num_processors is now the number of threads.
 
   - WPM (scalar XZ and XYZ) faster when the refractive index has many different values: one forward FFT per plane instead of one per index, and in XY/XYZ the indexes are propagated with threads (num_threads in WPM_schmidt_kernel). Same field as before; up to 4.8x faster in XYZ with 121 indexes per plane, 1.3x in XZ with a continuous index. The cost still grows with the number of indexes (Brenner 2017): discretize continuous indexes.

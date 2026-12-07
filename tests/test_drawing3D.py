@@ -132,20 +132,157 @@ def test_draw_XYZ_slider_moves_plane(normal, monkeypatch):
 
 
 def test_draw_XYZ_isovalue(monkeypatch):
-    """drawing='isovalue': isosurface with a slider in the range of the data."""
+    """drawing='isovalue': isosurface with a slider in the range of the data, that follows the
+    slider while it is dragged; options isovalue (initial value) and opacity."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
-    pl = u.draw_XYZ(kind='refractive_index', drawing='isovalue')
-    assert len(pl.slider_widgets) == 1
+    r2 = (u.X - center[0])**2 + (u.Y - center[1])**2 + (u.Z - center[2])**2
+    u.u = np.exp(-r2 / (8 * um)**2).astype(complex)  # intensity exp(-2 r2 / w2)
+    pl = u.draw_XYZ(kind='intensity', drawing='isovalue', isovalue=0.2, opacity=0.5)
     widget = pl.slider_widgets[0]
     representation = widget.GetRepresentation()
-    assert np.isclose(representation.GetMinimumValue(), 1)
-    assert np.isclose(representation.GetMaximumValue(), 1.5)
+    assert np.isclose(representation.GetMinimumValue(), 0, atol=1e-6)
+    assert np.isclose(representation.GetMaximumValue(), 1)
+    assert np.isclose(representation.GetValue(), 0.2)
 
-    # the isosurface follows the slider while it is dragged: at 1.2 it is the sphere
-    representation.SetValue(1.2)
-    widget.InvokeEvent('InteractionEvent')
+    def radius(surface):
+        return np.sqrt(((surface.points - center)**2).sum(axis=1)).mean()
+
     surface = pl.meshes[-1]
-    assert surface.n_points > 0
-    assert np.allclose(np.mean(surface.points, axis=0), center, atol=0.5 * um)
+    actor = next(a for a in pl.renderer.actors.values()
+                 if hasattr(a, 'mapper') and a.mapper.dataset is surface)
+    assert np.isclose(actor.prop.opacity, 0.5)
+    # intensity 0.2 at r = w sqrt(ln(5) / 2) = 10.1 um
+    assert abs(radius(surface) - 8 * um * np.sqrt(np.log(5) / 2)) < 1 * um
+
+    # while dragging: intensity 0.8 at r = w sqrt(ln(1.25) / 2) = 2.7 um
+    representation.SetValue(0.8)
+    widget.InvokeEvent('InteractionEvent')
+    assert abs(radius(pl.meshes[-1]) - 8 * um * np.sqrt(np.log(1.25) / 2)) < 1 * um
+    pl.close()
+
+
+@pytest.mark.parametrize("drawing", ["slices", "projections"])
+def test_save_html(drawing, tmp_path, monkeypatch):
+    """save_html writes a html file that opens without python, creating the directories,
+    and without showing anything."""
+
+    def no_show(*args, **kwargs):
+        raise AssertionError("save_html must not show the drawing")
+
+    monkeypatch.setattr(pv.Plotter, "show", no_show)
+    u = sphere_mask()
+    filename = tmp_path / "new_dir" / "subdir" / "sphere.html"
+    path = u.save_html(str(filename), kind='refractive_index', drawing=drawing)
+
+    assert path == str(filename.resolve())
+    text = filename.read_text()
+    assert text.startswith("<!doctype html>") or text.lower().startswith("<!doctype html>")
+    assert "vtk" in text and len(text) > 100_000
+
+
+@pytest.mark.parametrize("drawing", ["volume", "clip", "slider", "isovalue"])
+def test_save_html_drawings_not_exported(drawing, tmp_path):
+    """Volumes are not exported by pyvista to html, and sliders need python."""
+    u = sphere_mask()
+    with pytest.raises(ValueError, match="slices"):
+        u.save_html(str(tmp_path / "a.html"), kind='refractive_index', drawing=drawing)
+    assert not (tmp_path / "a.html").exists()
+
+
+def renderer_meshes(pl):
+    """Meshes drawn in the active subplot, in the order they were added."""
+    return [actor.mapper.dataset for actor in pl.renderer.actors.values()
+            if getattr(actor, 'mapper', None) is not None and hasattr(actor.mapper, 'dataset')]
+
+
+def field_with_sphere():
+    u = sphere_mask()
+    u.u = np.exp(-((u.X - center[0])**2 + (u.Y - center[1])**2) / (5 * um)**2).astype(complex)
+    return u
+
+
+@pytest.mark.parametrize("drawing", ["volume", "slices", "slider", "isovalue"])
+def test_draw_borders_3D(drawing, monkeypatch):
+    """draw_borders: surface of the mask (where n differs from n_background) over the intensity."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing=drawing, draw_borders=True)
+    radii = [np.sqrt(((m.points - center)**2).sum(axis=1)) for m in pl.meshes
+             if isinstance(m, pv.PolyData) and m.n_points > 0
+             and np.allclose(m.points.mean(axis=0), center, atol=0.5 * um)]
+    assert any(abs(r.mean() - 4 * um) < 0.7 * um and r.std() < 0.5 * um for r in radii)
+    pl.close()
+
+
+def test_draw_borders_projections(monkeypatch):
+    """In the planes of 'projections' the border is the cut of the surface: a circle of radius 4 um."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing='projections', draw_borders=True,
+                                      slice_center=tuple(center))
+    for row, column in ((0, 0), (0, 1), (1, 0)):
+        pl.subplot(row, column)
+        radii = [np.sqrt(((m.points - center)**2).sum(axis=1)) for m in renderer_meshes(pl)
+                 if isinstance(m, pv.PolyData) and m.n_lines > 0]
+        assert any(abs(r.mean() - 4 * um) < 0.7 * um for r in radii)
+    pl.close()
+
+
+def test_draw_borders_without_mask(monkeypatch):
+    """Without mask (n = n_background everywhere) nothing is added and nothing fails."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    u = Diffractio('scalar', 'mask', x=x, y=y, z=z, wavelength=wavelength)
+    u.u = np.ones_like(u.n, dtype=complex)
+    pl = u.draw_XYZ(kind='intensity', drawing='slices', draw_borders=True)
+    pl.close()
+
+
+def test_projections_titles_are_meshes(monkeypatch):
+    """The titles of 'projections' are 3D text meshes (exported to html), above the plane."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing='projections')
+    pl.subplot(0, 0)  # XY: y is up
+    meshes = renderer_meshes(pl)
+    plane, title = meshes[0], meshes[-1]
+    assert title is not plane and title.n_cells > 0
+    assert title.bounds[2] > plane.bounds[3]
+    pl.close()
+
+
+def test_projections_sliders(monkeypatch):
+    """projections with sliders=True: a slider in each plane (z in XY, x in ZY, y in ZX) moves the
+    plane, its border and the same plane in the 3D panel, while dragged."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing='projections', sliders=True,
+                                      draw_borders=True)
+    assert len(pl.slider_widgets) == 3
+
+    for (row, column), axis in (((0, 0), 2), ((0, 1), 0), ((1, 0), 1)):
+        coordinates = (x, y, z)[axis]
+        pl.subplot(row, column)
+        widget = next(w for w in pl.slider_widgets if w.GetCurrentRenderer() is pl.renderer)
+        representation = widget.GetRepresentation()
+        assert representation.GetMinimumValue() == coordinates[0]
+        assert representation.GetMaximumValue() == coordinates[-1]
+
+        value = center[axis]  # through the centre of the sphere
+        representation.SetValue(value)
+        widget.InvokeEvent('InteractionEvent')
+
+        plane = renderer_meshes(pl)[0]
+        assert np.allclose(plane.bounds[2 * axis:2 * axis + 2], value, atol=1e-6)
+        lines = [m for m in renderer_meshes(pl) if isinstance(m, pv.PolyData) and m.n_lines > 0]
+        radii = [np.sqrt(((m.points - center)**2).sum(axis=1)).mean() for m in lines]
+        assert any(abs(r - 4 * um) < 0.7 * um for r in radii)
+
+        pl.subplot(1, 1)  # 3D panel: one of its planes is at the same position
+        planes = [m for m in renderer_meshes(pl) if isinstance(m, pv.PolyData) and m.n_points > 0]
+        assert any(np.allclose(m.bounds[2 * axis:2 * axis + 2], value, atol=1e-6) for m in planes)
+    pl.close()
+
+
+def test_projections_without_sliders(monkeypatch):
+    """By default there are no sliders (the static images of the documentation stay clean)."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    pl = field_with_sphere().draw_XYZ(kind='intensity', drawing='projections')
+    assert len(pl.slider_widgets) == 0
     pl.close()

@@ -102,7 +102,11 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - BPM (scalar XZ and XYZ): u[0] is the incident field and the result is no longer shifted dz in z; fields placed in u with incident_field(u0, z0) are propagated, as in WPM.
 
-  - draw_XYZ: new drawings 'slider' (plane normal to x, y or z moved with a slider, option normal) and 'isovalue' (isosurface with a slider for its value). They need the kernel running ('trame' backend or an external window).
+  - draw_XYZ(draw_borders=True): surface of the mask (where n differs from n_background) over the drawing, and its cut (lines) in the planes of 'projections'; option border_color. The titles of 'projections' are 3D text, so they are also kept in html. draw_XYZ(drawing='projections', sliders=True): a slider in each plane (z in XY, x in ZY, y in ZX) that moves it, with its border and the same plane in the 3D panel.
+
+  - Scalar_field_XYZ.save_html(filename, kind, drawing): saves the 3D drawing ('slices' or 'projections') in a html file, interactive with the mouse, that opens in any browser without python. The directories of filename are created. draw_XYZ has the options off_screen and show=False to build the drawing without showing it.
+
+  - draw_XYZ: new drawings 'slider' (plane normal to x, y or z moved with a slider, option normal) and 'isovalue' (isosurface with a slider for its value; options isovalue for the initial value, opacity and cmap). Both update while the slider is dragged. They need the kernel running ('trame' backend or an external window).
 
   - draw_XYZ: new options scale, slice_center (None: centre; 'max': maximum of the data; or a point) and jupyter_backend ('static', 'html' or 'trame'). 'projections' draws the planes XY, ZY and ZX through slice_center and the three of them in 3D, with the same colour scale. The default camera is 'iso' instead of 'xy'. The options dimensions and spacing are no longer used: they come from x, y and z.
 
@@ -132,7 +136,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - New notebook sliders_xyz: masks and fields explored with sliders ('slider', 'isovalue') and a pyvista plane widget.
 
-  - tests/test_drawing3D.py: coordinates of the pyvista grid with an off-centre sphere on a grid with different numbers of points in x, y, z; voxelize of an asymmetric box; all the drawings off screen; isometric view with z much longer than x, y; mp4 videos in H.264; sliders move the plane in real coordinates.
+  - tests/test_drawing3D.py: coordinates of the pyvista grid with an off-centre sphere on a grid with different numbers of points in x, y, z; voxelize of an asymmetric box; all the drawings off screen; isometric view with z much longer than x, y; mp4 videos in H.264; sliders move the plane in real coordinates while dragged; save_html; draw_borders, titles and sliders of 'projections'.
 
 
 1.1.0 (2025-08-07)

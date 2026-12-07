@@ -74,7 +74,7 @@ from .utils_common import get_date, get_instance_size_MB, load_data_common, save
 from .utils_drawing import normalize_draw
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
 from .utils_optics import FWHM2D, beam_width_2D, field_parameters, normalize_field
-from .utils_drawing3D import draw, video_isovalue
+from .utils_drawing3D import draw, save_html, video_isovalue
 from .utils_typing import NDArrayFloat
 from .scalar_fields_XY import PWD_kernel, Scalar_field_XY, WPM_schmidt_kernel
 from .scalar_fields_XZ import Scalar_field_XZ
@@ -1589,6 +1589,24 @@ class Scalar_field_XYZ():
         """
         pl = draw(self, kind, drawing, has_grid,  filename, **kwargs)
         return pl
+
+    def save_html(self, filename: str, kind: Draw_XYZ_Options = 'intensity', drawing: str = 'slices',
+                  logarithm: float = 0., **kwargs) -> str:
+        """Saves the 3D drawing in a html file, interactive (rotate, move and zoom with the
+        mouse), that is opened with any browser, without python.
+
+        Args:
+            filename (str): name of the file, with its directory (created if it does not exist).
+            kind (str): "intensity" or "refractive_index". Defaults to 'intensity'.
+            drawing (str): 'slices' or 'projections'. Volumes are not exported to html and the
+                sliders need python. Defaults to 'slices'.
+            logarithm (float): logarithm of the intensity. Defaults to 0.
+            **kwargs: options of draw_XYZ (cmap, scale, slice_center, camera_position...).
+
+        Returns:
+            str: absolute path of the html file.
+        """
+        return save_html(self, filename, kind=kind, drawing=drawing, logarithm=logarithm, **kwargs)
 
 
     def video_isovalue(self,  filename: str, kind: video_isovalue_Options = 'refractive_index', **kwargs):

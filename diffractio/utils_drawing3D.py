@@ -13,6 +13,8 @@
 # -*- coding: utf-8 -*-
 
 
+import os
+
 import numpy as np
 import pyvista
 import pyvista as pv
@@ -99,6 +101,42 @@ def _display_scale(self, scale) -> tuple[float, float, float]:
 # vertical scalar bar on the right
 SLIDER_POINTS = ((0.1, 0.1), (0.7, 0.1))
 SLIDER_SCALAR_BAR = {"vertical": True, "position_x": 0.85, "position_y": 0.25, "height": 0.6, "width": 0.06}
+
+
+def _mask_surface(self):
+    """Surface of the mask: border of the region where n differs from n_background."""
+    inside = np.abs(np.asarray(self.n) - self.n_background) > 1e-6
+    if not inside.any():
+        return None
+    return pyvista_grid(self, inside.astype(float)).contour([0.5], scalars='scalars')
+
+
+def _add_title_3d(pl, title: str, scale, color='black', size: float = 0.07):
+    """Title of the active subplot as a 3D text mesh, at the top left of the current view.
+
+    add_text is not exported to html; meshes are. The text faces the camera of the subplot and its
+    height is a fraction (size) of the height of the scene.
+    """
+    camera = pl.camera
+    direction = np.array(camera.direction)
+    up = np.array(camera.up) - direction * np.dot(camera.up, direction)
+    up = up / np.linalg.norm(up)
+    right = np.cross(direction, up)
+
+    b = np.array(pl.renderer.bounds).reshape(3, 2)
+    corners = np.array([[b[0, i], b[1, j], b[2, k]] for i in (0, 1) for j in (0, 1) for k in (0, 1)])
+    horizontal, vertical = corners @ right, corners @ up
+    height = size * (vertical.max() - vertical.min())
+
+    text = pv.Text3D(title, depth=0)
+    text_bounds = np.array(text.bounds).reshape(3, 2)
+    local = (text.points - [text_bounds[0, 0], text_bounds[1, 0], 0]) * height / np.ptp(text_bounds[1])
+    origin = (horizontal.min() * right + (vertical.max() + 0.3 * height) * up
+              + (corners.mean(axis=0) @ direction) * direction)
+    points = origin + local[:, :1] * right + local[:, 1:2] * up
+    text.points = points / np.asarray(scale, dtype=float)  # the actors are scaled by set_scale
+    pl.add_mesh(text, color=color)
+    pl.reset_camera()
 
 
 def _view_isometric(pl):
@@ -213,9 +251,15 @@ def draw(
             or (sx, sy, sz)), slice_center (position (x, y, z) of the planes of 'slices' and
             'projections', and initial position of 'slider'; None: centre of the field; 'max':
             position of the maximum), normal ('x', 'y' or 'z': plane of 'slider'; 'z'),
+            isovalue (initial value of 'isovalue'; middle of the range), opacity of 'isovalue'
+            (number between 0 and 1),
+            sliders (True: in 'projections', a slider in each plane to move it; False),
+            draw_borders (True: surface of the mask, where n differs from n_background; lines in
+            the planes of 'projections'), border_color ('deepskyblue'),
             jupyter_backend (None: pyvista default, see pv.set_jupyter_backend; 'static': png;
             'html': interactive, kept when the notebook is saved; 'trame': interactive, needs
-            the kernel running).
+            the kernel running), off_screen (True: no window), show (False: the drawing is
+            built and saved, but not shown).
 
     Returns:
         pyvista.Plotter
@@ -225,6 +269,20 @@ def draw(
     background_color = kwargs.get("background_color", (1., 1., 1.))
     camera_position = kwargs.get("camera_position", 'iso')
     scale = _display_scale(self, kwargs.get("scale", None))
+    off_screen = kwargs.get("off_screen", None)  # None: pyvista default
+    border_color = kwargs.get("border_color", 'deepskyblue')
+    mask_surface = _mask_surface(self) if kwargs.get("draw_borders", False) else None
+
+    def add_borders(pl, normal=None, origin=None):
+        """Surface of the mask, or its cut with a plane (lines) in the flat panels."""
+        if mask_surface is None:
+            return
+        if normal is None:
+            pl.add_mesh(mask_surface, color=border_color, opacity=0.3)
+        else:
+            lines = mask_surface.slice(normal=normal, origin=origin)
+            if lines.n_points > 0:
+                pl.add_mesh(lines, color=border_color, line_width=2)
 
     if kind == "intensity":
         intensity = self.intensity()
@@ -269,33 +327,72 @@ def draw(
         pl.reset_camera()
 
     if drawing == "volume":
-        pl = pv.Plotter()
+        pl = pv.Plotter(off_screen=off_screen)
         pl.add_volume(grid, cmap=cmap, opacity=opacity, shade=False)
+        add_borders(pl)
         set_view(pl, camera_position)
 
     elif drawing == "clip":
-        pl = pv.Plotter()
+        pl = pv.Plotter(off_screen=off_screen)
         pl.add_volume_clip_plane(grid, normal="z", opacity=opacity, cmap=cmap)
+        add_borders(pl)
         set_view(pl, camera_position)
 
     elif drawing == "slices":
-        pl = pv.Plotter()
+        pl = pv.Plotter(off_screen=off_screen)
         pl.add_mesh(grid.slice_orthogonal(*center), cmap=cmap)
+        add_borders(pl)
         set_view(pl, camera_position)
 
     elif drawing == "projections":
-        pl = pv.Plotter(shape=(2, 2))
+        pl = pv.Plotter(shape=(2, 2), off_screen=off_screen)
         clim = (float(np.min(data)), float(np.max(data)))
-        panels = (((0, 0), "XY", grid.slice(normal='z', origin=center), 'xy'),
-                  ((0, 1), "ZY", grid.slice(normal='x', origin=center), 'zy'),
-                  ((1, 0), "ZX", grid.slice(normal='y', origin=center), 'zx'),
-                  ((1, 1), "XYZ", grid.slice_orthogonal(*center), 'iso'))
-        for (row, column), title, mesh, camera in panels:
+        position = list(center)
+        # planes of the flat panels and of the 3D panel, and borders of the flat panels
+        planes = {normal: grid.slice(normal=normal, origin=position) for normal in 'xyz'}
+        planes_3D = {normal: grid.slice(normal=normal, origin=position) for normal in 'xyz'}
+        borders = {normal: (mask_surface.slice(normal=normal, origin=position)
+                            if mask_surface is not None else None) for normal in 'xyz'}
+
+        panels = (((0, 0), "XY", 'z', 'xy'), ((0, 1), "ZY", 'x', 'zy'),
+                  ((1, 0), "ZX", 'y', 'zx'), ((1, 1), "XYZ", None, 'iso'))
+        for (row, column), title, normal, camera in panels:
             pl.subplot(row, column)
-            pl.add_mesh(mesh, cmap=cmap, clim=clim, show_scalar_bar=(title == "XYZ"))
-            pl.add_text(title, font_size=10, color=text_color)
-            flat = camera != 'iso'
-            set_view(pl, camera, mesh.bounds if flat else bounds, parallel=flat)
+            if normal is None:
+                for plane in planes_3D.values():
+                    pl.add_mesh(plane, cmap=cmap, clim=clim)
+                add_borders(pl)
+                set_view(pl, camera, bounds)
+            else:
+                pl.add_mesh(planes[normal], cmap=cmap, clim=clim, show_scalar_bar=False)
+                if borders[normal] is not None:
+                    allow_empty = pl.theme.allow_empty_mesh
+                    pl.theme.allow_empty_mesh = True  # the plane may not cut the mask
+                    try:
+                        pl.add_mesh(borders[normal], color=border_color, line_width=2)
+                    finally:
+                        pl.theme.allow_empty_mesh = allow_empty
+                set_view(pl, camera, planes[normal].bounds, parallel=True)
+            _add_title_3d(pl, title, scale, color=text_color)
+
+        if kwargs.get("sliders", False) is True:
+            def move_planes(value, normal):
+                axis = 'xyz'.index(normal)
+                position[axis] = value
+                planes[normal].copy_from(grid.slice(normal=normal, origin=position))
+                planes_3D[normal].copy_from(grid.slice(normal=normal, origin=position))
+                if borders[normal] is not None:
+                    borders[normal].copy_from(mask_surface.slice(normal=normal, origin=position))
+
+            for (row, column), title, normal, camera in panels[:3]:
+                pl.subplot(row, column)
+                axis = 'xyz'.index(normal)
+                coordinates = (self.x, self.y, self.z)[axis]
+                pl.add_slider_widget(lambda value, normal=normal: move_planes(value, normal),
+                                     [coordinates[0], coordinates[-1]], value=position[axis],
+                                     title=f"{normal} (um)", fmt="%.1f", color=text_color,
+                                     pointa=(0.1, 0.06), pointb=(0.9, 0.06),
+                                     style='modern', interaction_event='always')
 
     elif drawing == "slider":
         normal = kwargs.get("normal", "z")
@@ -303,10 +400,11 @@ def draw(
         coordinates = (self.x, self.y, self.z)[axis]
         clim = (float(np.min(data)), float(np.max(data)))
 
-        pl = pv.Plotter()
+        pl = pv.Plotter(off_screen=off_screen)
         pl.add_mesh(grid.outline(), color=text_color)
         plane = grid.slice(normal=normal, origin=center)
         pl.add_mesh(plane, cmap=cmap, clim=clim, scalar_bar_args=SLIDER_SCALAR_BAR)
+        add_borders(pl)
 
         def move_plane(value):
             origin = list(center)
@@ -320,11 +418,24 @@ def draw(
         set_view(pl, camera_position)
 
     elif drawing == "isovalue":
-        pl = pv.Plotter()
+        # own slider: add_mesh_isovalue of pyvista only updates when the slider is released
+        value_range = (float(np.min(data)), float(np.max(data)))
+        value = kwargs.get("isovalue", (value_range[0] + value_range[1]) / 2)
+        surface_opacity = opacity if isinstance(opacity, (int, float)) else 1.
+
+        pl = pv.Plotter(off_screen=off_screen)
         pl.add_mesh(grid.outline(), color=text_color)
-        pl.add_mesh_isovalue(grid, scalars='scalars', cmap=cmap, title='isovalue',
-                             pointa=SLIDER_POINTS[0], pointb=SLIDER_POINTS[1],
-                             scalar_bar_args=SLIDER_SCALAR_BAR)
+        surface = grid.contour([value], scalars='scalars')
+        pl.add_mesh(surface, cmap=cmap, clim=value_range, opacity=surface_opacity,
+                    scalar_bar_args=SLIDER_SCALAR_BAR)
+        add_borders(pl)
+
+        def change_isovalue(value):
+            surface.copy_from(grid.contour([value], scalars='scalars'))
+
+        pl.add_slider_widget(change_isovalue, value_range, value=value, title="isovalue",
+                             fmt="%.2f", color=text_color, pointa=SLIDER_POINTS[0],
+                             pointb=SLIDER_POINTS[1], style='modern', interaction_event='always')
         set_view(pl, camera_position)
 
     elif drawing == 'video_isovalue':
@@ -340,6 +451,9 @@ def draw(
     if filename[-4:] == "html":
         pl.export_html(filename)
 
+    if kwargs.get("show", True) is False:
+        return pl
+
     # the png is taken while showing: a screenshot after show loses texts and background
     pl.show(screenshot=filename if filename[-3:] == "png" else None, auto_close=False,
             jupyter_backend=kwargs.get("jupyter_backend", None))
@@ -348,6 +462,38 @@ def draw(
         pl.save_graphic(filename)
 
     return pl
+
+
+def save_html(self, filename: str, kind: Draw_XYZ_Options = "intensity",
+              drawing: str = "slices", logarithm: float = 0., **kwargs) -> str:
+    """Saves the 3D drawing in a html file, interactive (rotate, move and zoom with the mouse),
+    that is opened with any browser, without python.
+
+    Args:
+        filename (str): name of the file, with its directory. The directories are created if they
+            do not exist.
+        kind (str): "intensity" or "refractive_index".
+        drawing (str): 'slices' or 'projections'. pyvista does not export volumes ('volume',
+            'clip') to html, and the sliders ('slider', 'isovalue') need python.
+        logarithm (float): logarithm of the intensity.
+        **kwargs: options of draw (cmap, scale, slice_center, camera_position, ...).
+
+    Returns:
+        str: absolute path of the html file.
+    """
+    if drawing not in ("slices", "projections"):
+        raise ValueError(f"save_html: drawing must be 'slices' or 'projections', not {drawing!r}. "
+                         "pyvista does not export volumes to html and the sliders need python.")
+
+    path = os.path.abspath(os.path.expanduser(filename))
+    if not path.endswith(".html"):
+        path = path + ".html"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    kwargs.update(off_screen=True, show=False)
+    pl = draw(self, kind=kind, drawing=drawing, filename=path, logarithm=logarithm, **kwargs)
+    pl.close()
+    return path
 
 
 def video_isovalue(self, filename: str, kind: video_isovalue_Options = "refractive_index", **kwargs):

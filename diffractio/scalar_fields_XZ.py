@@ -72,7 +72,7 @@ from copy import deepcopy
 
 import matplotlib.animation as animation
 import matplotlib.cm as cm
-from numpy import array, concatenate, gradient, pi, sqrt, zeros
+from numpy import concatenate, gradient, pi, zeros
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fft2, fftshift, ifft, ifft2
 from scipy.interpolate import RectBivariateSpline
@@ -87,7 +87,7 @@ from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, prepare_drawing
 from .utils_math import get_k, nearest, reduce_to_1, rotate_image
 from .utils_optics import FWHM1D, beam_width_1D, field_parameters, normalize_field
-from .scalar_fields_X import (PWD_kernel, Scalar_field_X, WPM_schmidt_kernel,
+from .scalar_fields_X import (PWD_kernel, RS_quality, Scalar_field_X, WPM_schmidt_kernel,
                             kernelRS, kernelRSinverse)
 from .scalar_masks_X import Scalar_mask_X
 from .scalar_sources_X import Scalar_source_X
@@ -967,10 +967,13 @@ class Scalar_field_XZ():
 
     def RS(self, xout: float | None = None, verbose: bool = False,
            num_processors: int = num_max_processors):
-        """Rayleigh Sommerfeld propagation algorithm
+        """Rayleigh Sommerfeld propagation algorithm (Shen and Wang 2006).
+
+        Every plane z is the field given by Scalar_field_X.RS at that distance,
+        on the same x grid.
 
         Args:
-            xout (float): init position of output position
+            xout (float): not used; the output grid is always self.x. Kept for compatibility.
             verbose (bool): shows the quality of algorithm (>1 good)
             num_processors (int): number of threads used to compute the z positions in parallel.
                 If 1, the computation is sequential.
@@ -981,22 +984,15 @@ class Scalar_field_XZ():
 
         time1 = time.time()
 
-        xin = self.x
-        x1 = self.x[0]
-        xin1 = self.x[0]
+        nx = len(self.x)
+        dx = self.x[1] - self.x[0]
 
-        if xout is None:
-            xout = self.x
-        nx = len(xout)
-        dx = xout[1] - xout[0]
+        # x - varsigma for all pairs (Shen 2006, Eq. 35). Output grid = input grid.
+        # A plain Riemann sum, as in Scalar_field_X.RS: every plane is the X.RS field.
+        xext = concatenate((self.x[0] - self.x[:0:-1], self.x - self.x[0]))
 
-        # parametro de quality
-        dr_real = sqrt(dx**2)
-        rmax = sqrt((xout**2).max())
-        dr_ideal = sqrt((self.wavelength / self.n_background)**2 + rmax**2 +
-                        2 * (self.wavelength / self.n_background) *
-                        sqrt(rmax**2 + self.z.min()**2)) - rmax
-        self.quality = dr_ideal / dr_real
+        self.quality = RS_quality(np.abs(xext).max(), np.abs(self.z).min(),
+                                  self.wavelength / self.n_background, dx)
 
         # when computation is performed: quality is determined
         if (self.quality < 1):
@@ -1007,25 +1003,9 @@ class Scalar_field_XZ():
                 print('Good result: factor {:2.2f}'.format(
                     self.quality), sep="\r", end="\r")
 
-        # matrix W para integracion simpson
-        a = [2, 4]
-        num_rep = int(round((nx)/2) - 1)
-        # print(num_rep)
-
-        b = array(a * num_rep)
-        W = concatenate(((1, ), b, (2, 1))) / 3.
-
-        if float(nx)/2 == round(nx/2):  # es par
-            i_central = num_rep + 1
-            W = concatenate((W[:i_central], W[i_central + 1:]))
-
-        xext = x1 - xin[::-1]  # da la vuelta
-        xext = xext[0:-1]
-        xext = concatenate((xext, self.x - xin1))
-
         # field
         U = zeros(2 * nx - 1, dtype=complex)
-        U[0:nx] = W * self.u0.u
+        U[0:nx] = self.u0.u
         self.Utemp = U
 
         self.xtemp = xext
@@ -1048,7 +1028,7 @@ class Scalar_field_XZ():
                                         kind='z',
                                         fast=self.fast)
 
-                # calculo de la transformada de Fourier
+                # convolution by FFT
                 S = ifft(fft(U) * fft(H)) * dx
                 self.u[i_z,:] = S[nx - 1:]  # hasta el final
         else:

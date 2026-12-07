@@ -91,7 +91,7 @@ from .utils_drawing import (draw2D, normalize_draw, prepare_drawing,
                             reduce_matrix_size)
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, Bluestein_dft_xy
 from .utils_optics import beam_width_2D, field_parameters, normalize_field
-from .scalar_fields_X import Scalar_field_X
+from .scalar_fields_X import RS_quality, Scalar_field_X
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
 from .utils_common import get_instance_size_MB
@@ -1049,30 +1049,35 @@ class Scalar_field_XY():
     def _RS_(self, z: float, n: float, new_field: bool = True, out_matrix: bool = False,
              kind: str = 'z', xout: float | None = None, yout: float | None = None,
              verbose: bool = False):
-        r"""Fast-Fourier-Transform  method for numerical integration of diffraction Rayleigh-Sommerfeld formula. `Thin Element Approximation` is considered for determining the field just after the mask: :math:`\mathbf{E}_{0}(\zeta,\eta)=t(\zeta,\eta)\mathbf{E}_{inc}(\zeta,\eta)` Is we have a field of size N*M, the result of propagation is also a field N*M. Nevertheless, there is a parameter `amplification` which allows us to determine the field in greater observation planes (jN)x(jM).
+        r"""Rayleigh-Sommerfeld propagation to one output window of the same size as the input.
+
+        The Rayleigh-Sommerfeld integral
+        :math:`U(x,y,z)=\iint U(\varsigma,\eta,0)\,g(x-\varsigma,y-\eta,z)\,d\varsigma d\eta`,
+        with :math:`g=\frac{1}{2\pi}\frac{e^{ikr}}{r}\frac{z}{r}\left(\frac{1}{r}-ik\right)`,
+        is computed as a Riemann sum by means of a linear convolution with FFT
+        (Shen and Wang 2006, Eqs. 7-15). No Fresnel or paraxial approximation is made.
+
+        The output window has the same number of points and the same steps as the input.
+        It starts at (xout, yout).
 
         Args:
-            z (float): distance to observation plane.
-                if z<0 inverse propagation is executed
+            z (float): distance to observation plane. If z<0 inverse propagation is executed
             n (float): refractive index
-            new_field (bool): if False the computation goes to self.u
-                              if True a new instance is produced
-
-            xout (float), init point for amplification at x
-            yout (float), init point for amplification at y
+            new_field (bool): if False the computation goes to self.u. If True a new instance is produced
+            out_matrix (bool): if True returns a numpy.array with the result
+            kind (str): 'z', 'x', 'y' or '0': kernel (see kernelRS)
+            xout (float): first position of the output window in x. If None, self.x[0].
+            yout (float): first position of the output window in y. If None, self.y[0].
             verbose (bool): if True it writes to shell
 
         Returns:
-            if New_field is True: Scalar_field_X
-            else None
+            (Scalar_field_XY or numpy.array or None)
 
         Note:
-            One adventage of this approach is that it returns a quality parameter: if self.quality>1, propagation is right.
-
+            self.quality > 1 means that the sampling is fine enough (see RS_quality).
 
         References:
-            F. Shen and A. Wang, “Fast-Fourier-transform based numerical integration method for the Rayleigh-Sommerfeld diffraction formula,” Appl. Opt., vol. 45, no. 6, pp. 1102–1110, 2006.
-
+            F. Shen and A. Wang, "Fast-Fourier-transform based numerical integration method for the Rayleigh-Sommerfeld diffraction formula," Appl. Opt., vol. 45, no. 6, pp. 1102-1110, 2006.
         """
 
         if xout is None:
@@ -1085,56 +1090,24 @@ class Scalar_field_XY():
 
         nx = len(xout)
         ny = len(yout)
-        dx = xout[1] - xout[0]
-        dy = yout[1] - yout[0]
+        dx = self.x[1] - self.x[0]
+        dy = self.y[1] - self.y[0]
 
-        dr_real = np.sqrt(dx**2 + dy**2)
-        rmax = np.sqrt((xout**2).max() + (yout**2).max())
-        dr_ideal = np.sqrt((self.wavelength / n)**2 + rmax**2 + 2 *
-                           (self.wavelength / n) * np.sqrt(rmax**2 + z**2)) - rmax
-        self.quality = dr_ideal / dr_real
+        # x - varsigma and y - eta for all pairs (Shen 2006, Eqs. 13-14)
+        xext = np.concatenate((xout[0] - self.x[:0:-1], xout - self.x[0]))
+        yext = np.concatenate((yout[0] - self.y[:0:-1], yout - self.y[0]))
+
+        rho_max = np.sqrt(np.abs(xext).max()**2 + np.abs(yext).max()**2)
+        self.quality = RS_quality(rho_max, z, self.wavelength / n, max(dx, dy))
 
         if verbose is True:
-            if (self.quality.min() >= 0.99):
-                print('Good result: factor {:2.2f}'.format(self.quality),
-                      end='\r')
+            if self.quality > 1:
+                print('Good result: factor {:2.2f}'.format(self.quality), end='\r')
             else:
-                print('- Needs denser sampling: factor {:2.2f}\n'.format(
-                    self.quality))
-        
-        # could not make work properly           
-        precise = 0 
-        if precise:
-            a = [4, 2]
-            num_repx = int(round((nx)/2) - 1)
-            num_repy = int(round((ny)/2) - 1)
-            bx = np.array(a * num_repx)
-            by = np.array(a * num_repy)
-            cx = np.concatenate(((1, ), bx, (2, 1))) / 3.
-            cy = np.concatenate(((1, ), by, (2, 1))) / 3.
-
-            if float(nx)/2 == round(nx/2):  # es par
-                i_centralx = num_repx + 1
-                cx = np.concatenate((cx[:i_centralx], cx[i_centralx + 1:]))
-            if float(ny)/2 == round(ny/2):  # es par
-                i_centraly = num_repy + 1
-                cy = np.concatenate((cy[:i_centraly], cy[i_centraly + 1:]))
-
-            W = (cx[:, np.newaxis] * cy[np.newaxis, :]).T
-
-        else:
-            W = 1
+                print('- Needs denser sampling: factor {:2.2f}\n'.format(self.quality))
 
         U = np.zeros((2 * ny - 1, 2 * nx - 1), dtype=complex)
-        U[0:ny, 0:nx] = np.array(W * self.u)
-
-        xext = self.x[0] - xout[::-1]
-        xext = xext[0:-1]
-        xext = np.concatenate((xext, self.x - xout[0]))
-
-        yext = self.y[0] - yout[::-1]
-        yext = yext[0:-1]
-        yext = np.concatenate((yext, self.y - yout[0]))
+        U[0:ny, 0:nx] = self.u
 
         Xext, Yext = np.meshgrid(xext, yext)
 
@@ -1144,135 +1117,100 @@ class Scalar_field_XY():
             H = kernelRSinverse(Xext, Yext, self.wavelength, z, n, kind=kind)
 
         S = ifft2(fft2(U) * fft2(H)) * dx * dy
-        Usalida = S[ny - 1:, nx - 1:]  
+        u_out = S[ny - 1:, nx - 1:]
 
         if out_matrix is True:
-            return Usalida
+            return u_out
 
         if new_field is True:
-            field_output = Scalar_field_XY(self.x, self.y, self.wavelength)
-            field_output.u = Usalida
+            field_output = Scalar_field_XY(xout, yout, self.wavelength)
+            field_output.u = u_out
             field_output.quality = self.quality
             return field_output
         else:
-            self.u = Usalida
+            self.x = xout
+            self.y = yout
+            self.X, self.Y = np.meshgrid(self.x, self.y)
+            self.u = u_out
 
     @check_none('x', 'y', raise_exception=bool_raise_exception)
     def RS(self, z: float, amplification: tuple[int, int] = (1, 1), n: float = 1.,
-            new_field: bool = True, matrix: bool = False,
-            xout: float | None = None, yout: float | None = None,
-            kind: str = 'z', verbose: bool = False):
-        """Fast-Fourier-Transform  method for numerical integration of diffraction Rayleigh-Sommerfeld formula. Is we have a field of size N*M, the result of propagation is also a field N*M. Nevertheless, there is a parameter `amplification` which allows us to determine the field in greater observation planes (jN)x(jM).
+           new_field: bool = True, matrix: bool = False,
+           xout: float | None = None, yout: float | None = None,
+           kind: str = 'z', verbose: bool = False):
+        """Fast-Fourier-Transform method for numerical integration of diffraction Rayleigh-Sommerfeld formula.
+
+        If the field has N*M points, the result also has N*M points with the same steps.
+        With `amplification` = (i, j) the output window has (i*N)*(j*M) points with the same steps,
+        computed as i*j windows of N*M points (Shen and Wang 2006, Sec. 4.D).
 
         Args:
-            amplification (int, int): number of frames in x and y direction
             z (float): distance to observation plane. if z<0 inverse propagation is executed
+            amplification (int, int): number of windows in x and y direction
             n (float): refractive index
             new_field (bool): if False the computation goes to self.u, if True a new instance is produced.
             matrix(Bool): if True returns a matrix, else a Scalar_field_XY
-            xout (float): If not None, the sampling area is moved. This is the left position
-            yout (float): If not None, the sampling area y moved. This is the lower position.
-            kind (str):
+            xout (float): first (left) position of the output window in x. If None, the output
+                window is centred on the input window.
+            yout (float): first (lower) position of the output window in y. If None, the output
+                window is centred on the input window.
+            kind (str): 'z', 'x', 'y' or '0': kernel (see kernelRS)
             verbose (bool): if True it writes to shell
 
         Returns:
-            if New_field is True: Scalar_field_X, else None.
+            If matrix is True: numpy.array
+            If new_field is True: Scalar_field_XY
+            Else: None
 
         Note:
-            One advantage of this approach is that it returns a quality parameter: if self.quality>1, propagation is right.
+            self.quality > 1 means that the sampling is fine enough (one value per window).
 
         References:
-            F. Shen and A. Wang, “Fast-Fourier-transform based numerical integration method for the Rayleigh-Sommerfeld diffraction formula,” Appl. Opt., vol. 45, no. 6, pp. 1102–1110, 2006.
+            F. Shen and A. Wang, "Fast-Fourier-transform based numerical integration method for the Rayleigh-Sommerfeld diffraction formula," Appl. Opt., vol. 45, no. 6, pp. 1102-1110, 2006.
         """
 
         amplification_x, amplification_y = amplification
-        width_x = self.x[-1] - self.x[0]
-        width_y = self.y[-1] - self.y[0]
         num_pixels_x = len(self.x)
         num_pixels_y = len(self.y)
+        dx = self.x[1] - self.x[0]
+        dy = self.y[1] - self.y[0]
+        num_total_x = amplification_x * num_pixels_x
+        num_total_y = amplification_y * num_pixels_y
 
-        if amplification_x * amplification_y > 1:
+        if xout is None:
+            xout = (self.x[0] + self.x[-1]) / 2 - (num_total_x - 1) / 2 * dx
+        if yout is None:
+            yout = (self.y[0] + self.y[-1]) / 2 - (num_total_y - 1) / 2 * dy
 
-            posiciones_x = -amplification_x * width_x/2 + np.array(
-                list(range(amplification_x))) * width_x
-            posiciones_y = -amplification_y * width_y/2 + np.array(
-                list(range(amplification_y))) * width_y
+        x0 = xout + np.arange(num_total_x) * dx
+        y0 = yout + np.arange(num_total_y) * dy
 
-            X0 = np.linspace(-amplification_x * width_x/2,
-                             amplification_x * width_x/2,
-                             num_pixels_x * amplification_x)
-            Y0 = np.linspace(-amplification_y * width_y/2,
-                             amplification_y * width_y/2,
-                             num_pixels_y * amplification_y)
+        u_field = np.zeros((num_total_y, num_total_x), dtype=complex)
+        qualities = np.zeros((amplification_y, amplification_x))
+        for i in range(amplification_x):
+            xshape = slice(i * num_pixels_x, (i + 1) * num_pixels_x)
+            for j in range(amplification_y):
+                yshape = slice(j * num_pixels_y, (j + 1) * num_pixels_y)
+                u_field[yshape, xshape] = self._RS_(z=z, n=n, out_matrix=True, kind=kind,
+                                                    xout=x0[i * num_pixels_x],
+                                                    yout=y0[j * num_pixels_y],
+                                                    verbose=verbose)
+                qualities[j, i] = self.quality
 
-            U_final = Scalar_field_XY(x=X0, y=Y0, wavelength=self.wavelength)
+        if matrix is True:
+            return u_field
 
-            for i, xi in zip(list(range(len(posiciones_x))),
-                             np.flipud(posiciones_x)):
-                for j, yi in zip(list(range(len(posiciones_y))),
-                                 np.flipud(posiciones_y)):
-                    # num_ventana = j * amplification_x + i + 1
-                    u3 = self._RS_(z=z,
-                                   n=n,
-                                   new_field=False,
-                                   kind=kind,
-                                   xout=xi,
-                                   yout=yi,
-                                   out_matrix=True,
-                                   verbose=verbose)
-                    xshape = slice(i * num_pixels_x, (i + 1) * num_pixels_x)
-                    yshape = slice(j * num_pixels_y, (j + 1) * num_pixels_y)
-                    U_final.u[yshape, xshape] = u3
-
-            if matrix is True:
-                return U_final.u
-            else:
-                if new_field is True:
-                    return U_final
-                else:
-                    self.u = U_final.u
-                    self.x = X0
-                    self.y = Y0
+        if new_field is True:
+            field_output = Scalar_field_XY(x=x0, y=y0, wavelength=self.wavelength)
+            field_output.u = u_field
+            field_output.quality = qualities
+            return field_output
         else:
-
-            if xout is None:
-                u_s = self._RS_(z,
-                                n,
-                                new_field=new_field,
-                                out_matrix=True,
-                                kind=kind,
-                                xout=xout,
-                                yout=yout,
-                                verbose=verbose)
-            else:
-                u_s = self._RS_(z,
-                                n,
-                                new_field=new_field,
-                                out_matrix=True,
-                                kind=kind,
-                                xout=-xout + self.x[0] - width_x/2,
-                                yout=-yout + self.y[0] - width_y/2,
-                                verbose=verbose)
-
-            if matrix is True:
-                return u_s
-
-            if new_field is True:
-                U_final = Scalar_field_XY(x=self.x,
-                                          y=self.y,
-                                          wavelength=self.wavelength)
-                U_final.u = u_s
-                if xout is not None:
-                    U_final.x = self.x + xout - self.x[0]
-                    U_final.y = self.y + yout - self.y[0]
-                    U_final.X, U_final.Y = np.meshgrid(self.x, self.y)
-
-                return U_final
-            else:
-                self.u = u_s
-                self.x = self.x + xout - self.x[0]
-                self.y = self.y + yout - self.y[0]
-                self.X, self.Y = np.meshgrid(self.x, self.y)
+            self.x = x0
+            self.y = y0
+            self.X, self.Y = np.meshgrid(self.x, self.y)
+            self.u = u_field
+            self.quality = qualities
 
     @check_none('x', 'y', raise_exception=bool_raise_exception)
     def WPM(self,

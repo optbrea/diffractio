@@ -58,11 +58,19 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Scalar_field_Z.size and Vector_field_Z.get: missing imports. Vector_field_Z did not store n_background.
 
+  - RS in scalar X and XY, checked against Shen and Wang (2006): a shifted output window (xout, yout) gave the field at the mirrored position; with amplification the output coordinates did not keep the original step (up to one pixel off); on a grid not centred at 0 the result was given on other coordinates; new_field=False failed in XY.
+
+  - RS in scalar XZ: wrong Simpson weights, a ValueError when len(x) = 3 (mod 4), and a 1 % difference with Scalar_field_X.RS at the same z. Now it is the same Riemann sum as X.RS.
+
+  - RS quality parameter: same criterion in X, XY and XZ (Shen and Wang 2006, Eq. 22), using the largest distance between input and output points. Before it could give meaningless values for a shifted window.
+
 * Changes in behaviour:
 
   - oversampling: the new coordinates reach the real edges of the pixels (16 pixels of 16 um: from +-120 um to +-127.5 um). Before, the mask was slightly stretched.
 
   - Diffractio(...) raises ValueError for combinations that do not exist.
+
+  - RS: xout and yout are the first (left, lower) position of the output window in X and XY. Without them the output window is centred on the input window and keeps its step. RS in XZ ignores xout.
 
 * Documentation and tests:
 
@@ -71,6 +79,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - Rewritten with the Diffractio API: multiprocessing (1 vs N processes), oversampling_xy, external_qt.
 
   - New tests for the Diffractio factory, parallel propagation, execute_multiprocessing and oversampling. Tests never open windows (tests/conftest.py).
+
+  - tests/test_RS.py: RS compared with the direct Riemann sum of the Rayleigh-Sommerfeld integral and with the exact on-axis field of a circular aperture.
 
 
 1.1.0 (2025-08-07)

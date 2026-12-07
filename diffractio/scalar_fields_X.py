@@ -67,7 +67,7 @@ import multiprocessing
 import time
 
 
-from numpy import angle, array, concatenate, exp, linspace, pi, shape, sqrt, zeros
+from numpy import angle, concatenate, exp, linspace, pi, shape, sqrt, zeros
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fftshift, ifft
 from scipy.interpolate import interp1d
@@ -793,31 +793,35 @@ class Scalar_field_X():
     @check_none('x', 'u', raise_exception=bool_raise_exception)
     def _RS_(self, z: float, n: float, matrix: bool = False,
              new_field: bool = True, fast: bool = False, kind: str = "z",
-             xout: None | NDArrayFloat = None, verbose: bool = True):
-        r"""Fast-Fourier-Transform  method for numerical integration of diffraction Rayleigh-Sommerfeld formula. `Thin Element Approximation` is considered for determining the field just after the mask:
+             xout: float | None = None, verbose: bool = True):
+        r"""Rayleigh-Sommerfeld propagation to one output window of the same size as the input.
 
-        :math:`\mathbf{E}_{0}(\zeta,\eta)=t(\zeta,\eta)\mathbf{E}_{inc}(\zeta,\eta)`
+        The Rayleigh-Sommerfeld integral :math:`U(x,z)=\int U(\varsigma,0)\,h(x-\varsigma,z)\,d\varsigma`,
+        with :math:`h(x,z)=\frac{ikz}{2r}H_1^{(1)}(kr)`, is computed as a Riemann sum by means of
+        a linear convolution with FFT (Shen and Wang 2006, Eqs. 30-35). No Fresnel or paraxial
+        approximation is made.
 
-        The near field approach is performed according to  :math:`\mathbf{E}(x,y,z) = \frac{1}{i\lambda z}e^{i k z}\iint\mathbf{E}_{0}(\zeta,\eta)e^{i\frac{k}{2z}\left[\left(x-\zeta\right)^{2}+\left(y-\eta\right)^{2}\right]}d\zeta d\eta`
-
-        If we have a field of size N*M, the result of propagation is also a field N*M. Nevertheless, there is a parameter `amplification` which allows us to determine the field in greater observation planes (jN)x(jM).
-
-        One adventage of this approach is that it returns a quality parameter: if self.quality>1, propagation is right.
+        The output window has the same number of points and the same step as self.x.
+        It starts at `xout`.
 
         Args:
-            z (float): distance to observation plane. I z<0 inverse propagation is executed
+            z (float): distance to observation plane. If z<0 inverse propagation is executed.
             n (float): refractive index
-            matrix (bool): if True returns a matrix with result. It is much faster than new_field=True
+            matrix (bool): if True returns a numpy.array with the result.
             new_field (bool): if False the computation goes to self.u. If True a new instance is produced
-            fast (bool): Instead of using Hankle function for RS kernel uses exponential
-            xout (numpy.array): for amplification
+            fast (bool): Instead of using Hankel function for RS kernel uses its asymptotic expression
+            kind (str): 'z', 'x' or '0': kernel (see kernelRS)
+            xout (float): first position of the output window. If None, self.x[0].
             verbose (bool): if True it writes to shell
 
         Returns:
-            (Scalar_field_X or None): if New_field is True Scalar_field_X, else None
+            (Scalar_field_X or numpy.array or None)
+
+        Note:
+            self.quality > 1 means that the sampling is fine enough (see RS_quality).
 
         References:
-                F. Shen and A. Wang, “Fast-Fourier-transform based numerical integration method for the Rayleigh-Sommerfeld diffraction formula,” Appl. Opt., vol. 45, no. 6, pp. 1102–1110, 2006.
+            F. Shen and A. Wang, "Fast-Fourier-transform based numerical integration method for the Rayleigh-Sommerfeld diffraction formula," Appl. Opt., vol. 45, no. 6, pp. 1102-1110, 2006.
         """
 
         if xout is None:
@@ -826,130 +830,92 @@ class Scalar_field_X():
         xout = self.x + xout - self.x[0]
 
         nx = len(xout)
-        dx = xout[1] - xout[0]
+        dx = self.x[1] - self.x[0]
 
-        # parametro de quality
-        dr_real = dx
-        rmax = xout.max()
-        dr_ideal = (
-            sqrt(
-                (self.wavelength / n) ** 2 +
-                rmax**2 +
-                2 * (self.wavelength / n) * sqrt(rmax**2 + z**2)
-            ) -
-            rmax
-        )
-        self.quality = dr_ideal / dr_real/2
+        # x - varsigma for all pairs (Shen 2006, Eq. 35)
+        xext = concatenate((xout[0] - self.x[:0:-1], xout - self.x[0]))
+
+        self.quality = RS_quality(np.abs(xext).max(), z, self.wavelength / n, dx)
 
         if verbose is True:
-            if self.quality.min() > 1:
+            if self.quality > 1:
                 print("Good result: factor {:2.2f}".format(self.quality))
             else:
                 print("- Needs denser sampling: factor {:2.2f}".format(self.quality))
 
-        precise = False
-
-        if precise:
-            # matrix W para integracion simpson
-            a = [2, 4]
-            num_rep = int(round((nx)/2) - 1)
-
-            b = array(a * num_rep)
-            W = concatenate(((1,), b, (2, 1))) / 3.0
-
-            if float(nx)/2 == round(nx/2):  # es par
-                i_central = num_rep + 1
-                W = concatenate((W[:i_central], W[i_central + 1:]))
-        else:
-            W = 1
-
-        # field
         U = zeros(2 * nx - 1, dtype=complex)
-        U[0:nx] = array(W * self.u)
+        U[0:nx] = self.u
 
-        xext = self.x[0] - xout[::-1]  # da la vuelta
-        xext = xext[0:-1]
-        xext = concatenate((xext, self.x - xout[0]))
         if z > 0:
             H = kernelRS(xext, self.wavelength, z, n, kind=kind, fast=fast)
         else:
             H = kernelRSinverse(xext, self.wavelength, z, n, kind=kind, fast=fast)
 
-        # calculo de la transformada de Fourier
         S = ifft(fft(U) * fft(H)) * dx
-        Usalida = S[nx - 1:]
+        u_out = S[nx - 1:]
 
-        # los calculos se pueden dejar en la instancia o crear un new field
         if matrix is True:
-            return Usalida
+            return u_out
 
         if new_field is True:
-            field_output = Scalar_field_X(self.x, self.wavelength)
-            field_output.u = Usalida
+            field_output = Scalar_field_X(xout, self.wavelength)
+            field_output.u = u_out
             field_output.quality = self.quality
             return field_output
         else:
-            self.u = Usalida
+            self.x = xout
+            self.u = u_out
 
     @check_none('x', 'u', raise_exception=bool_raise_exception)
     def RS(self, z: float, amplification: int = 1, n: float = 1.,
-           new_field: bool = True, matrix: bool = False, xout: None | NDArrayFloat = None,
+           new_field: bool = True, matrix: bool = False, xout: None | float = None,
            fast: bool = False, kind: str = "z", verbose: bool = True):
-        """Fast-Fourier-Transform  method for numerical integration of diffraction Rayleigh-Sommerfeld formula. Is we have a field of size N*M, the result of propagation is also a field N*M. Nevertheless, there is a parameter `amplification` which allows us to determine the field in greater observation planes (jN)x(jM).
+        """Fast-Fourier-Transform method for numerical integration of diffraction Rayleigh-Sommerfeld formula.
+
+        If the field has N points, the result also has N points with the same step.
+        With `amplification` = j the output window has j*N points with the same step,
+        computed as j windows of N points (Shen and Wang 2006, Sec. 4.D).
 
         Args:
             z (float): Distance to observation plane. if z<0 inverse propagation is executed
+            amplification (int): number of windows in x direction
             n (float): refractive index
             new_field (bool): if False the computation goes to self.u, if True a new instance is produced
             matrix (bool): If True, the result of the function is a numpy.array
-            fast (bool): Instead of using Hankle function for RS kernel uses expotential
-            amplification (int): number of frames in x direction
+            xout (float): first (left) position of the output window. If None, the output window
+                is centred on the input window.
+            fast (bool): Instead of using Hankel function for RS kernel uses its asymptotic expression
             kind (str): 'z'. In some circunstamces the function is used for other integrals
             verbose (bool): if True it writes to shell
 
         Returns:
-            If New_field is True:  Scalar_field_X,
-            If matrix is True: numpy.array()
+            If matrix is True: numpy.array
+            If new_field is True: Scalar_field_X
             Else: None
-            
-        Info:
-            This approach a quality parameter: If self.quality>1, propagation is right.
+
+        Note:
+            self.quality > 1 means that the sampling is fine enough (one value per window).
+
+        References:
+            F. Shen and A. Wang, "Fast-Fourier-transform based numerical integration method for the Rayleigh-Sommerfeld diffraction formula," Appl. Opt., vol. 45, no. 6, pp. 1102-1110, 2006.
         """
 
-
-        width_x = self.x[-1] - self.x[0]
         num_pixels = len(self.x)
+        dx = self.x[1] - self.x[0]
+        num_total = amplification * num_pixels
 
-        positions_x = (
-            -amplification * width_x/2 + array(list(range(amplification))) * width_x
-        )
+        if xout is None:
+            xout = (self.x[0] + self.x[-1]) / 2 - (num_total - 1) / 2 * dx
 
-        x0 = linspace(
-            -amplification * width_x/2,
-            amplification * width_x/2,
-            num_pixels * amplification,
-        )
-
-        if xout is not None:
-            positions_x = positions_x + xout
-            x0 = x0 + xout - width_x/2
+        x0 = xout + np.arange(num_total) * dx
 
         u_field = np.zeros_like(x0, dtype=complex)
-        qualities = np.zeros((amplification))
-        for i, xi in zip(list(range(len(positions_x))), np.flipud(positions_x)):
-            u3 = self._RS_(
-                z=z,
-                n=n,
-                matrix=False,
-                new_field=True,
-                fast=fast,
-                kind=kind,
-                xout=xi,
-                verbose=verbose,
-            )
+        qualities = np.zeros(amplification)
+        for i in range(amplification):
             xshape = slice(i * num_pixels, (i + 1) * num_pixels)
-            u_field[xshape] = u3.u
-            qualities[i] = u3.quality
+            u_field[xshape] = self._RS_(z=z, n=n, matrix=True, fast=fast, kind=kind,
+                                        xout=x0[i * num_pixels], verbose=verbose)
+            qualities[i] = self.quality
 
         if matrix is True:
             return u_field
@@ -1706,6 +1672,26 @@ class Scalar_field_X():
             plt.ylim(bottom=0)
         elif kind == "phase":
             plt.ylim(-pi, pi)
+
+
+def RS_quality(rho_max: float, z: float, wavelength: float, dx: float) -> float:
+    r"""Sampling quality of Rayleigh-Sommerfeld propagation (Shen and Wang 2006, Eq. 22).
+
+    The shortest period of the RS kernel at distance :math:`\rho` from the axis is
+    :math:`\Delta\rho=\sqrt{\lambda^2+\rho^2+2\lambda\sqrt{\rho^2+z^2}}-\rho`,
+    and the sampling step must be smaller than :math:`\Delta\rho/2`.
+
+    Args:
+        rho_max (float): largest distance between an input and an output point
+        z (float): propagation distance
+        wavelength (float): wavelength in the medium (wavelength / n)
+        dx (float): sampling step (the largest one in 2D)
+
+    Returns:
+        float: quality = Delta rho / (2 dx). Values > 1 mean that the sampling is fine enough.
+    """
+    d_rho = sqrt(wavelength**2 + rho_max**2 + 2 * wavelength * sqrt(rho_max**2 + z**2)) - rho_max
+    return float(d_rho / (2 * dx))
 
 
 def kernelRS(x: NDArrayFloat, wavelength: float, z: float,

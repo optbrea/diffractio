@@ -25,6 +25,7 @@ test_results/
 
 # Visual studio
 .vscode/*
+!.vscode/extensions.json
 
 # Distribution / packaging
 .Python

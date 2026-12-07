@@ -1,0 +1,31 @@
+{
+    // Extensions recommended for working on diffractio.
+    // VS Code offers to install them when the project is opened.
+    "recommendations": [
+        // Python and notebooks
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.debugpy",
+        "ms-toolsai.jupyter",
+        "ms-toolsai.jupyter-renderers",
+        // Code style (the project uses ruff)
+        "charliermarsh.ruff",
+        "njpwerner.autodocstring",
+        "streetsidesoftware.code-spell-checker",
+        // Git
+        "mhutchie.git-graph",
+        // Qt / PySide6 windows
+        "seanwu.vscode-qt-for-python",
+        // LaTeX (papers) and Markdown (notes)
+        "james-yu.latex-workshop",
+        "tecosaur.latex-utilities",
+        "yzhang.markdown-all-in-one",
+        "davidanson.vscode-markdownlint",
+        "shd101wyy.markdown-preview-enhanced",
+        // reStructuredText (HISTORY.rst, docs)
+        "trond-snekvik.simple-rst",
+        // Spanish interface and Claude
+        "ms-ceintl.vscode-language-pack-es",
+        "anthropic.claude-code"
+    ]
+}

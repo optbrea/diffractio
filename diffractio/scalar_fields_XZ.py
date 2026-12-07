@@ -81,7 +81,7 @@ from .__init__ import np, plt
 from .__init__ import num_max_processors, degrees, mm, seconds, um
 from .config import (bool_raise_exception, Draw_X_Options, Draw_XZ_Options, Draw_interactive_Options, 
                      Draw_refractive_index_Options, CONF_DRAWING, get_scalar_options)
-from .utils_typing import NDArrayFloat
+from .utils_typing import NDArrayComplex, NDArrayFloat
 from .utils_common import add, get_date, load_data_common, save_data_common, check_none, oversampling, get_scalar, rmul
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, prepare_drawing
@@ -754,6 +754,24 @@ class Scalar_field_XZ():
         return data
  
 
+    def _BPM_filters(self, has_edges, pow_edge: float):
+        """Internal: for each z, whether the absorbing edges are used (0 or 1), and the edge filter."""
+        if has_edges is False:
+            has_filter = np.zeros_like(self.z)
+        elif has_edges is True:
+            has_filter = np.ones_like(self.z)
+        elif isinstance(has_edges, (int, float)):
+            has_filter = np.zeros_like(self.z)
+            iz, _, _ = nearest(self.z, has_edges)
+            has_filter[iz:] = 1
+        else:
+            has_filter = np.asarray(has_edges)
+
+        width_edge = 0.9*(self.x[-1]-self.x[0])/2
+        x_center = (self.x[-1]+self.x[0])/2
+        filter_function = np.exp(-(np.abs(self.x - x_center) / width_edge)**pow_edge)
+        return has_filter, filter_function
+
     @check_none('x', 'z', 'n')
     def __BPM__(self,
                 has_edges: bool = True,
@@ -762,8 +780,13 @@ class Scalar_field_XZ():
                 verbose: bool = False):
         """Beam propagation method (BPM).
 
+        Paraxial split-step method, with free space as reference for the diffraction step.
+        u[0] is the incident field u0. Fields already in u (incident_field with z0) are added at
+        their planes and propagated, as in WPM.
+
         Args:
-            has_edges (bool): If True absorbing edges are used.
+            has_edges (bool, float or np.array): If True absorbing edges are used. If float, from
+                this z on. If np.array, 0 or 1 for each z.
             pow_edge (float): If has_edges, power of the supergaussian
             matrix (bool): if True returns matrix, else goes to self.u
             verbose (bool): shows data process by screen
@@ -780,64 +803,32 @@ class Scalar_field_XZ():
         self.quality = q1
 
         k0 = 2 * np.pi / self.wavelength
+        num_z = len(self.z)
 
-        numz = len(self.z)  # distance en z
-        numx = len(self.x)  # distance en x
-        deltaz = self.z[1] - self.z[0]  # Tamaño del sampling
-        rangox = self.x[-1] - self.x[0]
+        # kx in the order of the FFT (no shifts), for even and odd numbers of points
+        kx = get_k(self.x, flavour='-')
+        # paraxial transfer function of free space for one step dz
+        phase1 = np.exp(-1j * dz * kx**2 / (2 * k0))
 
-        pixelx = np.linspace(-int(numx/2), int(numx/2), numx)
-        # initial field
-        field_z = self.u0.u
-        
-        # Calculo de la phase 1 normalizada -------------------
-        kx1 = np.linspace(0, int(numx/2) + 1, int(numx/2))
-        kx2 = np.linspace(-int(numx/2), -1, int(numx/2))
-        # Número de ondas del material en una dimensión
-        kx = (2 * np.pi / rangox) * np.concatenate((kx1, kx2))
-        # Función de transferencia para la propagación que es identica
-        # a la respuesta de frecuencia espacial en óptica de Fourier
-        # incorporando el termino (-j k0 z).
-        phase1 = np.exp((-1j * deltaz * kx**2) / (2 * k0))
-        # Campo en el índice de refracción
-        field = np.zeros(np.shape(self.n), dtype=complex)
+        has_filter, filter_function = self._BPM_filters(has_edges, pow_edge)
 
-        if has_edges is False:
-            has_filter = np.zeros_like(self.z)
-        elif has_edges is True:
-            has_filter = np.ones_like(self.z)
-        elif isinstance(has_edges, (int, float)):
-            has_filter = np.zeros_like(self.z)
-            iz, _, _ = nearest(self.z, has_edges)
-            has_filter[iz:] = 1
-        else:
-            has_filter = has_edges
-
-        width_edge = 0.9*(self.x[-1]-self.x[0])/2
-        x_center = (self.x[-1]+self.x[0])/2
-
-        filter_function = np.exp(-(np.abs(self.x -
-                                 x_center) / width_edge)**pow_edge)
-
-        field[0, :] = field_z
-        for k in range(0, numz):
-            
-            if has_filter[k] == 0:
+        self.u[0, :] = self.u0.u
+        for j in range(1, num_z):
+            if has_filter[j] == 0:
                 filter_edge = 1
             else:
                 filter_edge = filter_function
 
             if verbose is True:
-                print("BPM: {}/{}".format(k, numz), sep="\r", end="\r")
+                print("BPM: {}/{}".format(j, num_z), sep="\r", end="\r")
 
-            phase2 = np.exp(1j * self.n[k, :] * k0 * deltaz)
-            field_z = ifft((fft(field_z) * phase1)) * phase2
-            self.u[k, :] = self.u[k, :] + field_z * filter_edge
+            phase2 = np.exp(1j * self.n[j - 1, :] * k0 * dz)
+            field = ifft(fft(self.u[j - 1, :]) * phase1) * phase2
+            # the filter acts on the field that goes on propagating
+            self.u[j, :] = self.u[j, :] + field * filter_edge
 
         if matrix is True:
             return self.u
-
-
 
     @check_none('x', 'z', 'n')
     def BPM(self, has_edges: bool = True, pow_edge: int = 80, division: bool = False, matrix: bool = False,
@@ -845,9 +836,9 @@ class Scalar_field_XZ():
         """Beam propagation method (BPM).
 
             Args:
-                has_edges (bool or np.array): If True absorbing edges are used. If np.array, they are 0 or 1 depending if at this z position filtering is performed.
+                has_edges (bool, float or np.array): If True absorbing edges are used. If float, from this z on. If np.array, they are 0 or 1 depending if at this z position filtering is performed.
                 pow_edge (float): If has_edges, power of the supergaussian
-                division (False, int): If False nothing, else divides the BPM algorithm in several different executions. To avoid RAM problems
+                division (False, int): If False nothing, else divides the BPM algorithm in executions of `division` steps. Same result as without division.
                 matrix (bool): if True returns a matrix else
                 verbose (bool): shows data process by screen
 
@@ -858,84 +849,111 @@ class Scalar_field_XZ():
         t1 = time.time()
 
         if division is False:
-            self.__BPM__(has_edges, pow_edge, matrix, verbose)
+            self.__BPM__(has_edges, pow_edge, False, verbose)
 
         else:
-            # Here is the division of self.z in parts
-            num_executions = int(np.ceil(len(self.z) / division))
-            uf = self.u0
-            for i in range(num_executions):
+            has_filter, _ = self._BPM_filters(has_edges, pow_edge)
+            num_z = len(self.z)
+            start = 0
+            while start < num_z - 1:
+                # each part starts at the last plane of the previous one
+                stop = min(start + division, num_z - 1)
                 if verbose is True:
-                    print("{}/{}".format(i, num_executions),
-                          sep="\r",
-                          end="\r")
+                    print("{}/{}".format(stop, num_z - 1), sep="\r", end="\r")
 
-                sl = slice(i * division, (i + 1) * division)
+                sl = slice(start, stop + 1)
                 ui = Scalar_field_XZ(x=self.x,
                                      z=self.z[sl],
                                      wavelength=self.wavelength,
                                      n_background=self.n_background)
                 ui.n = self.n[sl, :]
-                ui.u0 = uf
+                ui.u = self.u[sl, :].copy()
+                if start == 0:
+                    ui.u0 = self.u0
+                else:
+                    ui.u0 = Scalar_field_X(x=self.x, wavelength=self.wavelength,
+                                           n_background=self.n_background)
+                    ui.u0.u = self.u[start, :].copy()
 
-                ui = self.__BPM__(ui, has_edges, pow_edge, matrix, verbose)  # BPM -> __BPM__ (240925)
-                uf = ui.final_field().u
+                ui.__BPM__(has_filter[sl], pow_edge, False, False)
                 self.u[sl, :] = ui.u
+                start = stop
 
-            if matrix is True:
-                return self.u
         if verbose is True:
             t2 = time.time()
             print("Time = {:2.2f} s, time/loop = {:2.4} ms".format(
                 t2 - t1, (t2 - t1) / len(self.z) * 1000))
 
+        if matrix is True:
+            return self.u
+
+    def _reversed(self, u: NDArrayComplex):
+        """Internal: field with phase conjugation and z reversed, and refractive index of each step.
+
+        Forward step j - 1 -> j uses n[j - 1]: the reversed step k - 1 -> k uses n[N - k].
+        """
+        c_reversed = Scalar_field_XZ(x=self.x,
+                                     z=self.z,
+                                     wavelength=self.wavelength,
+                                     n_background=self.n_background)
+        c_reversed.n = np.roll(np.flipud(self.n), -1, axis=0)
+        c_reversed.u = np.conjugate(np.flipud(u))
+        c_reversed.u0 = Scalar_field_X(x=self.x, wavelength=self.wavelength,
+                                       n_background=self.n_background)
+        c_reversed.u0.u = c_reversed.u[0, :].copy()
+        return c_reversed
+
+    def _from_reversed(self, c_reversed):
+        """Internal: undoes _reversed after the propagation."""
+        c_reversed.n = self.n.copy()
+        c_reversed.u = np.conjugate(np.flipud(c_reversed.u))
+        c_reversed.u0 = Scalar_field_X(x=self.x, wavelength=self.wavelength,
+                                       n_background=self.n_background)
+        c_reversed.u0.u = c_reversed.u[0, :].copy()
+        return c_reversed
+
     @check_none('x', 'z', 'n')
     def BPM_inverse(self, verbose: bool = False):
         """
-        Beam propagation method (BPM) in inverse mode.
+        Beam propagation method (BPM) in inverse mode: from the field at the last plane, the field
+        that produces it is obtained (phase conjugation and propagation from the last plane to the
+        first one). For a refractive index without absorption that changes only with z it gives
+        the forward field.
 
         Args:
             verbose (bool): shows data process by screen
+
+        Returns:
+            Scalar_field_XZ: field in the same orientation as the forward propagation.
 
         References:
             Algorithm in "Engineering optics with matlab" pag 119
         """
 
-        c_inverse = Scalar_field_XZ(x=self.x,
-                                    z=self.z,
-                                    wavelength=self.wavelength,
-                                    n_background=self.n_background)
-        c_inverse.n = np.fliplr(self.n)
-        c_inverse.u0.u = np.conjugate(self.u[-1, :])
-        c_inverse.u = np.zeros_like(self.u)
-        c_inverse.BPM(verbose)
-
-        # ATENCIÓN, HAGO LA INVERSA Y LA REPRESENTACIÓN ES IGUAL QUE LA DIRECTA
-        c_inverse.n = (np.fliplr(c_inverse.n))
-        c_inverse.u = (np.fliplr(c_inverse.u))
-        return c_inverse
+        u_last = np.zeros_like(self.u)
+        u_last[-1, :] = self.u[-1, :]
+        c_inverse = self._reversed(u_last)
+        c_inverse.BPM(has_edges=False, verbose=verbose)
+        return self._from_reversed(c_inverse)
 
     def BPM_back_propagation(self, verbose: bool = False):
         """
-        Beam propagation method (BPM). The field that generates the final field is obtained.
+        Beam propagation method (BPM). The fields in self.u (for example placed with
+        incident_field(u0, z0)) are propagated backwards: the field that generates them is obtained.
 
         Args:
             verbose (bool): shows data process by screen
+
+        Returns:
+            Scalar_field_XZ: field in the same orientation as the forward propagation.
 
         References:
             Algorithm in "Engineering optics with matlab" pag 119
         """
 
-        c_backpropagation = Scalar_field_XZ(x=self.x,
-                                            z=self.z,
-                                            wavelength=self.wavelength,
-                                            n_background=self.n_background)
-        c_backpropagation.n = np.fliplr(self.n)
-        c_backpropagation.u = np.fliplr(self.u)
-        c_backpropagation.BPM(verbose)
-        c_backpropagation.n = (np.fliplr(c_backpropagation.n))
-        c_backpropagation.u = (np.fliplr(c_backpropagation.u))
-        return c_backpropagation
+        c_backpropagation = self._reversed(self.u)
+        c_backpropagation.BPM(has_edges=False, verbose=verbose)
+        return self._from_reversed(c_backpropagation)
 
 
     def _RS_single_z(self, i: int):

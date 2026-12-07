@@ -878,8 +878,11 @@ class Scalar_field_XYZ():
     def BPM(self, has_edges: bool = True, pow_edge: int = 80, verbose: bool = False):
         """3D Beam propagation method (BPM).
 
+        Paraxial split-step method, with free space as reference for the diffraction step.
+        u[:, :, 0] is the incident field u0, as in WPM.
+
         Args:
-            has_edges (bool): If True absorbing edges are used.
+            has_edges (bool or np.array): If True absorbing edges are used. If np.array, 0 or 1 for each z.
             pow_edge (float): If has_edges, power of the supergaussian
             verbose (bool): shows data process by screen
 
@@ -889,30 +892,16 @@ class Scalar_field_XYZ():
         """
 
         k0 = 2 * np.pi / self.wavelength
-        numx = len(self.x)
-        numy = len(self.y)
-        numz = len(self.z)
+        num_z = len(self.z)
+        dz = self.z[1] - self.z[0]
 
-        deltax = self.x[-1] - self.x[0]
-        deltay = self.y[-1] - self.y[0]
-        deltaz = self.z[1] - self.z[0]
-        # pixelx = np.linspace(-int(numx/2), int(numx/2), numx)
-        # pixely = np.linspace(-numy/2, numy/2, numy)
-
-        modo = self.u0.u
-
-        kx1 = np.linspace(0, int(numx/2) + 1, int(numx/2))
-        kx2 = np.linspace(-int(numx/2), -1, int(numx/2))
-        kx = (2 * np.pi / deltax) * np.concatenate((kx1, kx2))
-
-        ky1 = np.linspace(0, numy/2 + 1, int(numy/2))
-        ky2 = np.linspace(-numy/2, -1, int(numy/2))
-        ky = (2 * np.pi / deltay) * np.concatenate((ky1, ky2))
-
+        # kx, ky in the order of the FFT (no shifts), for even and odd numbers of points
+        kx = get_k(self.x, flavour='-')
+        ky = get_k(self.y, flavour='-')
         KX, KY = np.meshgrid(kx, ky)
 
-        phase1 = np.exp((1j * deltaz * (KX**2 + KY**2)) / (2 * k0))
-        field = np.zeros(np.shape(self.n), dtype=complex)
+        # paraxial transfer function of free space for one step dz
+        phase1 = np.exp(-1j * dz * (KX**2 + KY**2) / (2 * k0))
 
         if has_edges is False:
             has_filter = np.zeros_like(self.z)
@@ -929,21 +918,21 @@ class Scalar_field_XYZ():
         filter_y = np.exp(-(np.abs(self.Y[:, :, 0]-y_center) / width_edge)**pow_edge)
         filter_function = filter_x*filter_y
 
-        field[:, :, 0] = modo
-        for k in range(0, numz):
+        self.u[:, :, 0] = self.u0.u
+        for j in range(1, num_z):
 
-            if has_filter[k] == 0:
+            if has_filter[j] == 0:
                 filter_edge = 1
             else:
                 filter_edge = filter_function
 
             if verbose is True:
-                print("BPM 3D: {}/{}".format(k, numz), end="\r")
-            phase2 = np.exp(-1j * self.n[:, :, k] * k0 * deltaz)
-            # Aplicamos la Transformada Inversa
-            modo = ifft2((fft2(modo) * phase1)) * phase2
-            field[:, :, k] = field[:, :, k] + modo * filter_edge
-            self.u = field
+                print("BPM 3D: {}/{}".format(j, num_z), end="\r")
+
+            phase2 = np.exp(1j * self.n[:, :, j - 1] * k0 * dz)
+            field = ifft2(fft2(self.u[:, :, j - 1]) * phase1) * phase2
+            # the filter acts on the field that goes on propagating
+            self.u[:, :, j] = self.u[:, :, j] + field * filter_edge
 
     @check_none('x', 'y', 'z', raise_exception=bool_raise_exception)
     def PWD(self, n: float | None = None, matrix: bool = False, verbose: bool = False):

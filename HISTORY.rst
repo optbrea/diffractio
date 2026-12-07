@@ -78,6 +78,12 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Scalar_field_XY.WPM (without storing) failed with its default values: num_sampling=(512, 512) and ROI=(None, None) were unpacked as (x, y, z), and has_edges=True called np.ones_line. Now num_sampling and ROI are None by default (nothing stored), as in Scalar_field_X.WPM, and has_edges always refers to zs. The last plane is the same as Scalar_field_XYZ.WPM.
 
+  - BPM (scalar XZ and XYZ), see PR #7: the kx axis was wrong (positive frequencies stretched, step from (N-1) dx; error with an odd number of points), so results were asymmetric. u[0] was the field after one step dz instead of the incident field, so the whole result was shifted dz in z. The absorbing edges only filtered the stored field, not the propagated one. Now a tilted plane wave in vacuum is exact (1e-10) and u[0] = u0, as in WPM.
+
+  - BPM in scalar XYZ had the conjugate sign (exp(-ikz)): a converging lens defocused. The first plane was u0 plus the propagated field.
+
+  - Scalar_field_XZ: BPM(division=...) failed (wrong arguments); BPM_inverse and BPM_back_propagation flipped x instead of z (written for the old (x, z) layout of u) and did not propagate. Now BPM_inverse gives the forward field from the last plane (phase conjugation), and BPM_back_propagation propagates backwards the fields placed in u.
+
 * Changes in behaviour:
 
   - oversampling: the new coordinates reach the real edges of the pixels (16 pixels of 16 um: from +-120 um to +-127.5 um). Before, the mask was slightly stretched.
@@ -87,6 +93,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - Vector fields (X, Z, XY, XZ, XYZ): get(kind, is_matrix=False) returns scalar fields of the same frame instead of matrices, for any kind (for example get('E', is_matrix=False) gives Ex, Ey, Ez ready to draw). Before it only worked in XZ.
 
   - RS: xout and yout are the first (left, lower) position of the output window in X and XY. Without them the output window is centred on the input window and keeps its step. RS in XZ ignores xout.
+
+  - BPM (scalar XZ and XYZ): u[0] is the incident field and the result is no longer shifted dz in z; fields placed in u with incident_field(u0, z0) are propagated, as in WPM.
 
   - utils_math.get_k: the default flavour is now '+' (centred axis, the only one used in diffractio), written with numpy fftfreq. '-' gives the order of the FFT. Other values raise ValueError.
 
@@ -105,6 +113,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - tests/test_RS.py: RS compared with the direct Riemann sum of the Rayleigh-Sommerfeld integral and with the exact on-axis field of a circular aperture.
 
   - tests/test_WPM.py: WPM kernel (X and XY, with and without threads) compared with the original implementation; PWD and WPM with odd numbers of points (dz = 0 and exact tilted plane wave); get_k; warning for many refractive indexes; Scalar_field_XY.WPM against Scalar_field_XYZ.WPM.
+
+  - tests/test_BPM.py: BPM in XZ and XYZ with exact tilted plane waves (even and odd numbers of points), layers in z, paraxial focus of a converging beam, absorbing edges, division, BPM_inverse and BPM_back_propagation.
 
 
 1.1.0 (2025-08-07)

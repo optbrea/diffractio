@@ -12,9 +12,9 @@
 
 
 """
-This module generates Scalar_mask_XYZ class for definingn masks. Its parent is scalar_fields_XYZ.
+This module generates Scalar_mask_XYZ class for defining masks. Its parent is scalar_fields_XYZ.
 
-The main atributes are:
+The main attributes are:
     * self.x - x positions of the field
     * self.y - y positions of the field
     * self.z - z positions of the field
@@ -110,7 +110,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         Args:
             r0 (float, float, float): location of the mask
             refractive_index (float, str): can be a number or a function n(x, y,z)
-            Fs (tuple): condtions as str that will be computed using eval
+            Fs (tuple): conditions as str that will be computed using eval
             array1 (numpy.array): array (x,y,z) that delimits the second surface
             v_globals (dict): dict with global variables
         """
@@ -447,7 +447,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             r0 (float, float): position x,z of lens
             refractive_index (float, str): refractive index , for example: 1.5 + 1.0j
             thickness  (float, float): distance of the apex
-            diamater (float |None): diameter of the lens
+            diameter (float |None): diameter of the lens
             mask (tuple): mask to apply to the surface (thickness, refractive_index)
             cx (float, float): curvature radii
             Qx (float, float): Conic constant
@@ -635,7 +635,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             thickness (float): thickness of the lens at the central axis.
             refractive_index (float): refractive index of the lens.
             angles (float, optional): angles of the lens. Defaults to 0*degrees.
-            mask (tuple | None, optional): If not None, (thicknes, refractive index) of the pupil. Defaults to (50 * um, 1 + 2.05j).
+            mask (tuple | None, optional): If not None, (thickness, refractive index) of the pupil. Defaults to (50 * um, 1 + 2.05j).
 
         Reference:
             https://en.wikipedia.org/wiki/Focal_length

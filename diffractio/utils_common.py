@@ -514,7 +514,7 @@ def add(self, other, kind: Options_add = "source"):
 
 
 def sub(self, other, kind: Options_sub = "source"):
-    """substracts two fields. For example two light sources or two masks. The fields are added as complex numbers and then normalized so that the maximum amplitude is 1.
+    """subtracts two fields. For example two light sources or two masks. The fields are added as complex numbers and then normalized so that the maximum amplitude is 1.
 
     Args:
         other (Other field): 2nd field to add
@@ -525,7 +525,7 @@ def sub(self, other, kind: Options_sub = "source"):
             - 'np_overlap': adds the fields as they are. If the sum of the amplitudes is greater than 1, an error is produced
 
     Returns:
-        Substraction of the two fields.
+        Subtraction of the two fields.
     """
 
     from diffractio.scalar_sources_X import Scalar_source_X
@@ -782,7 +782,7 @@ def save_data_common(cls, filename: str, add_name: str = "", description: str = 
 
     Args:
         filename(str): filename
-        add_name = (str): sufix to the name, if 'date' includes a date
+        add_name = (str): suffix to the name, if 'date' includes a date
         description(str): text to be stored in the dictionary to save.
         verbose(bool): If verbose prints filename.
 

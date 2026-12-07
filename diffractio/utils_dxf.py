@@ -2,7 +2,7 @@
 
 # ----------------------------------------------------------------------
 # Name:        utils_dxf.py
-# Purpose:     Common functions to dxf files. It mainly uses ezdxf pachage
+# Purpose:     Common functions to dxf files. It mainly uses ezdxf package
 #
 #
 # Author:      Luis Miguel Sanchez Brea

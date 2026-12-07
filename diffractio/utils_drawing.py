@@ -280,7 +280,7 @@ def extract_image_from_video(
 ):
     """Extract images form a video using imageMagick.
 
-    convert 'animacion.avi[15,]' animacion_frame.png. Extracts frame 15 (ony 15)
+    convert 'animacion.avi[15,]' animacion_frame.png. Extracts frame 15 (only 15)
     convert 'animacion.avi[15]' animacion_frame.png. Extracts the first 15
     convert 'animacion.avi[5,10]' animacion_frame.png. Extracts frame 5 and 10
     """
@@ -292,7 +292,7 @@ def extract_image_from_video(
 
 def normalize_draw(u, logarithm: float | bool = False, normalize: bool = False, cut_value: float | None = None):
     """
-    Gets a field and changes its caracteristics for drawing
+    Gets a field and changes its characteristics for drawing
 
     Args:
         u (field): field

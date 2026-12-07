@@ -13,9 +13,9 @@
 
 
 """
-This module generates Scalar_mask_XY class for definingn masks. Its parent is Scalar_field_X.
+This module generates Scalar_mask_XY class for defining masks. Its parent is Scalar_field_X.
 
-The main atributes are:
+The main attributes are:
     * self.x - x positions of the field
     * self.z - z positions of the field
     * self.u - field XZ
@@ -75,7 +75,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
     Attributes:
         self.x (numpy.array): linear array with equidistant positions. The number of data is preferibly :math:`2^n` .
-        self.y (numpy.array): linear array wit equidistant positions for y values
+        self.y (numpy.array): linear array with equidistant positions for y values
         self.wavelength (float): wavelength of the incident field.
         self.u (numpy.array): (x,z) complex field
         self.info (str): String with info about the simulation
@@ -236,7 +236,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         Args:
             mask (diffractio.Scalar_mask_XY): filter
-            new_field (bool): If True, develope new Field
+            new_field (bool): If True, develop new Field
             binarize (bool, float): If False nothing, else binarize in level
             normalize (bool): If True divides the mask by sum.
         """
@@ -1603,7 +1603,7 @@ class Scalar_mask_XY(Scalar_field_XY):
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def lens_spherical(self, r0: tuple[float, float], focal: float, refractive_index: float = 1.5, radius: float = 0.0):
         """Spherical lens, without paraxial approximation. The focal distance and the refractive index are used for the definition.
-        When the refractive index decreases, the radius of curvature decrases and less paraxial.
+        When the refractive index decreases, the radius of curvature decreases and less paraxial.
         Now, only one focal.
 
         Args:
@@ -1695,7 +1695,7 @@ class Scalar_mask_XY(Scalar_field_XY):
     def lens_cylindrical(
         self, x0: float, focal: float, refractive_index: float = 1.5, radius: float = 0, angle: float = 0 * degrees
     ):
-        """Cylindrical lens, without paraxial approximation. The focal distance and the refractive index are used for the definition. When the refractive index decreases, the radius of curvature decrases and less paraxial. When refractive_index is None or 0, then the paraxial approximation is used
+        """Cylindrical lens, without paraxial approximation. The focal distance and the refractive index are used for the definition. When the refractive index decreases, the radius of curvature decreases and less paraxial. When refractive_index is None or 0, then the paraxial approximation is used
 
         Args:
             x0 (float): center of lens
@@ -1966,7 +1966,7 @@ class Scalar_mask_XY(Scalar_field_XY):
     @check_none("X", "Y", raise_exception=bool_raise_exception)
     def arrow(self, r0, length, width, percent=0.5, angle_arrow=45 * degrees, has_draw=False, verbose=False):
         """
-        arrow. Geneates an arrow in the plane of the mask. The arrow is filled.
+        arrow. Generates an arrow in the plane of the mask. The arrow is filled.
 
         Args:
             r0 (float, float): position of the arrow. starting at the center of the shaft
@@ -2014,7 +2014,7 @@ class Scalar_mask_XY(Scalar_field_XY):
     @check_none("X", "Y", raise_exception=bool_raise_exception)
     def arrow_thin(self, r0, length, width, length_lateral, angle_arrow=45 * degrees, has_draw=False, verbose=False):
         """
-        arrow. Geneates an arrow in the plane of the mask. The arrow is filled.
+        arrow. Generates an arrow in the plane of the mask. The arrow is filled.
 
         Args:
             r0 (float, float): position of the arrow. starting at the center of the shaft
@@ -2228,7 +2228,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         Args:
             r0 (float, float): (x0,y0) - center of forked grating
-            period (float): basic period of teh grating
+            period (float): basic period of the grating
             l (int): *
             alpha (int): *
             kind (str): 'amplitude' or 'phase'
@@ -2265,7 +2265,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             x0 (float): phase shift
             period (float): period of the grating
             amp_min (float): minimum amplitude
-            amp_max (float): maximum amplitud
+            amp_max (float): maximum amplitude
             angle (float): angle of the grating in radians
 
         Example:

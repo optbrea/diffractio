@@ -16,7 +16,7 @@
 
 """
 This module generates Vector_field_Z class. It is required also for generating masks and fields.
-The main atributes are:
+The main attributes are:
     * self.z - z positions of the field
     * self.Ex - x component of electric field
     * self.Ey - y component of electric field
@@ -32,7 +32,7 @@ The magnitude is related to microns: `micron = 1.`
 *Class for X vector fields*
 
 *Definition of a scalar field*
-    * add, substract fields
+    * add, subtract fields
     * save, load data, clean, get, normalize
     * cut_resample
 
@@ -150,7 +150,7 @@ class Vector_field_Z:
 
         Args:
             filename (str): filename
-            add_name= (str): sufix to the name, if 'date' includes a date
+            add_name= (str): suffix to the name, if 'date' includes a date
             description (str): text to be stored in the dictionary to save.
             verbose (bool): If verbose prints filename.
 
@@ -320,7 +320,7 @@ class Vector_field_Z:
         return h1
 
     def __draw_intensities__(self, logarithm, normalize, cut_value):
-        """internal funcion: draws phase
+        """internal function: draws phase
 
         Args:
             logarithm (float): If >0, intensity is scaled in logarithm
@@ -379,7 +379,7 @@ class Vector_field_Z:
             return h1, h2, h3
 
     def __draw_phases__(self):
-        """internal funcion: draws phase
+        """internal function: draws phase
 
         Args:
             logarithm (float): If >0, intensity is scaled in logarithm

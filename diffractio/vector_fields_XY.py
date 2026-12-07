@@ -16,7 +16,7 @@
 
 """
 This module generates Vector_field_XY class. It is required also for generating masks and fields.
-The main atributes are:
+The main attributes are:
     * self.Ex - x component of electric field
     * self.Ey - y component of electric field
     * self.Ez - z component of electric field
@@ -36,7 +36,7 @@ The magnitude is related to microns: `micron = 1.`
 *Class for XY vector fields*
 
 *Definition of a scalar field*
-    * add, substract fields
+    * add, subtract fields
     * save, load data, clean, get, normalize
     * cut_resample
     * appy_mask
@@ -197,7 +197,7 @@ class Vector_field_XY:
 
         Args:
             filename (str): filename
-            add_name= (str): sufix to the name, if 'date' includes a date
+            add_name= (str): suffix to the name, if 'date' includes a date
             description (str): text to be stored in the dictionary to save.
             verbose (bool): If verbose prints filename.
 
@@ -418,7 +418,7 @@ class Vector_field_XY:
     #         if New_field is True: Scalar_field_X, else None
 
     #     Note:
-    #         One adventage of this approach is that it returns a quality parameter: if self.quality>1, propagation is right.
+    #         One advantage of this approach is that it returns a quality parameter: if self.quality>1, propagation is right.
 
     #     References:
     #         From Applied Optics vol 45 num 6 pp. 1102-1110 (2006)
@@ -789,7 +789,7 @@ class Vector_field_XY:
     def VCZT(self, z, xout=None, yout=None, verbose: bool = False):
         """Vector Z Chirped Transform algorithm (VCZT)
 
-        The code for this algoritm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
+        The code for this algorithm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
         vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
 
         However, the convolution Kernel has been changed to Rayleigh-Sommerfeld.
@@ -1209,7 +1209,7 @@ class Vector_field_XY:
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def __draw_phases__(self, color_phase: str = CONF_DRAWING["color_phase"], draw_borders: bool = False, **kwargs):
-        """internal funcion: draws intensity X,Y.
+        """internal function: draws intensity X,Y.
 
         Args:
             logarithm (float): If >0, intensity is scaled in logarithm
@@ -1311,7 +1311,7 @@ class Vector_field_XY:
         color_intensity: str = CONF_DRAWING["color_intensity"],
         **kwargs,
     ):
-        """internal funcion: draws phase X,Y, Z.
+        """internal function: draws phase X,Y, Z.
 
         Args:
             logarithm (float): If >0, intensity is scaled in logarithm
@@ -1394,7 +1394,7 @@ class Vector_field_XY:
         color_intensity: str = CONF_DRAWING["color_intensity"],
         **kwargs,
     ):
-        """internal funcion: draws intensity X,Y.
+        """internal function: draws intensity X,Y.
 
         Args:
             logarithm (float): If >0, intensity is scaled in logarithm

@@ -3,7 +3,7 @@ Algorithms
 
 The algorithms implemented for vector propagation are:
 
-* Vector Fast Fourier Tranform (VFFT).
+* Vector Fast Fourier Transform (VFFT).
 * Vector Rayleigh-Sommerfeld (VRS).
 * Vector Chirped z-transform (VCZT).
 * Fast Polarized Wave Propagation Method (FPWPM).

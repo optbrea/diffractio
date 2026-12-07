@@ -24,7 +24,7 @@ It is required also for generating masks and fields.
 
 
 
-The main atributes are:
+The main attributes are:
     * self.x - x positions of the field
     * self.y - y positions of the field
     * self.wavelength - wavdelength of the incident field. The field is monochromatic
@@ -41,7 +41,7 @@ The magnitude is related to microns: `micron = 1.`
 *Class for XY scalar fields*
 
 *Definition of a scalar field*
-    * instatiation, duplicate
+    * instantiation, duplicate
     * save, load data
     * cut_resample, binarize, discretize
     * get_phase, get_amplitude, remove_amplitude, remove_phase, amplitude2phase, phase2amplitude
@@ -51,7 +51,7 @@ The magnitude is related to microns: `micron = 1.`
 
 *Drawing functions*
     * draw, draw_profile,
-    * video, progresion
+    * video, progression
 
 *Parameters*
     * profile
@@ -114,13 +114,13 @@ class Scalar_field_XY:
 
     Args:
         x (numpy.np.array): linear np.array with equidistant positions. The number of data is preferibly :math:`2^n` .
-        y (numpy.np.array): linear np.array wit equidistant positions for y values
+        y (numpy.np.array): linear np.array with equidistant positions for y values
         wavelength (float): wavelength of the incident field
         info (str): String with info about the simulation
 
     Attributes:
         self.x (numpy.np.array): linear np.array with equidistant positions. The number of data is preferibly :math:`2^n` .
-        self.y (numpy.np.array): linear np.array wit equidistant positions for y values
+        self.y (numpy.np.array): linear np.array with equidistant positions for y values
         self.wavelength (float): wavelength of the incident field.
         self.u (numpy.np.array): (x,z) complex field
         self.info (str): String with info about the simulation
@@ -160,7 +160,7 @@ class Scalar_field_XY:
 
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def __str__(self):
-        """Represents main data of the atributes"""
+        """Represents main data of the attributes"""
 
         Imin = (np.abs(self.u) ** 2).min()
         Imax = (np.abs(self.u) ** 2).max()
@@ -229,10 +229,10 @@ class Scalar_field_XY:
 
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def __sub__(self, other):
-        """Substract two Scalar_field_XY. For example two light sources or two masks
+        """Subtract two Scalar_field_XY. For example two light sources or two masks
 
         Args:
-            other (Scalar_field_X): field to substract
+            other (Scalar_field_X): field to subtract
 
         Returns:
             Scalar_field_X: `u3 = u1 - u2`
@@ -424,7 +424,7 @@ class Scalar_field_XY:
 
         Args:
             filename (str): filename
-            add_name= (str): sufix to the name, if 'date' includes a date
+            add_name= (str): suffix to the name, if 'date' includes a date
             description (str): text to be stored in the dictionary to save.
             verbose (bool): If verbose prints filename.
 
@@ -730,7 +730,7 @@ class Scalar_field_XY:
             r0 (float, float): center of circle/ellipse
             radius (float, float) or (float): radius of circle/ellipse
             angle (float): angle of rotation in radians
-            kind (str): 'direct' or 'inverse'. If direct, the pupil is dark. If inverse, the pupil is clear (removes everyting outside radius, but tranmission is 1).
+            kind (str): 'direct' or 'inverse'. If direct, the pupil is dark. If inverse, the pupil is clear (removes everything outside radius, but transmission is 1).
         """
 
         if r0 is None:
@@ -1434,7 +1434,7 @@ class Scalar_field_XY:
         """Chirped Z Transform algorithm for XY Scheme. z, xout, and yout parameters can be numbers or arrays.
         The output Scheme depends on this input parameters.
 
-        The code for this algoritm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
+        The code for this algorithm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
         vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
 
         However, the convolution Kernel has been changed to Rayleigh-Sommerfeld.
@@ -1929,7 +1929,7 @@ class Scalar_field_XY:
             min_step: minimum step for consider a transition
 
         Returns:
-            type_transition: np.array with +1, -1 with rasing or falling edges
+            type_transition: np.array with +1, -1 with raising or falling edges
             pos_transition: positions x of transitions
             raising: positions of raising
             falling: positions of falling
@@ -2491,7 +2491,7 @@ class Scalar_field_XY:
         new_field: bool = False,
         matrix: bool = False,
     ):
-        """Changes the number of points in field, mantaining the area.
+        """Changes the number of points in field, maintaining the area.
 
         Args:
             kind (str): 'amplitude' or 'phase'
@@ -2499,7 +2499,7 @@ class Scalar_field_XY:
             level0 (float): minimum value. If None, minimum value of field
             level1 (float): maximum value. If None, maximum value of field
             new_field (bool): if True returns new field
-            matrix (bool): if True it returs a matrix
+            matrix (bool): if True it returns a matrix
 
         Returns:
             Scalar_field_XY: if new_field is True returns Scalar_field_XY
@@ -2570,7 +2570,7 @@ class Scalar_field_XY:
             factor (float): from the level, how area is binarized. if 1 everything is binarized,
             phaseInicial (float): *
             new_field (bool): if True returns new field
-            matrix (bool): if True it returs a matrix
+            matrix (bool): if True it returns a matrix
 
         Returns:
             Scalar_field_XY: if new_field is True returns Scalar_field_XY

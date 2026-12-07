@@ -11,9 +11,9 @@
 # ----------------------------------------------------------------------
 
 
-"""Generates Scalar_mask_XZ class for definingn masks. Its parent is Scalar_field_XZ.
+"""Generates Scalar_mask_XZ class for defining masks. Its parent is Scalar_field_XZ.
 
-The main atributes are:
+The main attributes are:
     * self.x - x positions of the field
     * self.z - z positions of the field
     * self.u - field XZ
@@ -66,14 +66,14 @@ class Scalar_mask_XZ(Scalar_field_XZ):
     Args:
         x (numpy.array): linear array with equidistant positions.
             The number of data is preferibly :math:`2^n` .
-        z (numpy.array): linear array wit equidistant positions for z values
+        z (numpy.array): linear array with equidistant positions for z values
         wavelength (float): wavelength of the incident field
         n_background (float): refractive index of background
         info (str): String with info about the simulation
 
     Attributes:
         self.x (numpy.array): linear array with equidistant positions. The number of data is preferibly :math:`2^n`.
-        self.z (numpy.array): linear array wit equidistant positions for z values
+        self.z (numpy.array): linear array with equidistant positions for z values
         self.wavelength (float): wavelength of the incident field.
         self.u0 (numpy.array): (x) size x - field at the last z position
         self.u (numpy.array): (x,z) complex field
@@ -156,9 +156,9 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         Args:
             rotation_point (float, float): location of the mask
             refractive_index (float, str): can be a number or a function n(x,z)
-            Fs (tuple): condtions as str that will be computed using eval
+            Fs (tuple): conditions as str that will be computed using eval
             angle (float): angle of rotation (radians)
-            v_globals (dict): dict with global variables -> TODO perphaps it is not necessary
+            v_globals (dict): dict with global variables -> TODO perhaps it is not necessary
             verbose (bool): shows data if true
         """
         import numexpr as ne
@@ -305,7 +305,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             array2 (numpy.array): array (x,z) that delimits the second surface
             x_sides (float, float): limiting upper and lower values in x,
             angle (float): angle of rotation (radians): TODO -> not working
-            v_globals (dict): dict with global variables -> TODO perphaps it is not necessary
+            v_globals (dict): dict with global variables -> TODO perhaps it is not necessary
             interp_kind: 'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic'
         """
 
@@ -380,7 +380,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
     #         array2 (numpy.array): array (x,z) that delimits the second surface
     #         x_sides (float, float): limiting upper and lower values in x,
     #         angle (float): angle of rotation (radians): TODO -> not working
-    #         v_globals (dict): dict with global variables -> TODO perphaps it is not necessary
+    #         v_globals (dict): dict with global variables -> TODO perhaps it is not necessary
     #         interp_kind: 'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic'
     #     """
 
@@ -715,7 +715,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
     def image(self, filename: str, n_max: float, n_min: float, angle: float = 0 * degrees, invert: bool = False):
         """Converts an image file in an xz-refractive index matrix.
-        If the image is gray-scale the refractive index is gradual betwee n_min and n_max.
+        If the image is gray-scale the refractive index is gradual between n_min and n_max.
         If the image is color, we get the first Red frame
 
         Args:
@@ -1007,7 +1007,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
                 n1 = n2 = 0.5: for a superellipse
 
         To do:
-            Add the posibility to rotate the slit and modify the location of the aperture in x axis.
+            Add the possibility to rotate the slit and modify the location of the aperture in x axis.
 
         Returns:
             t0 : slit mask with triangular edges.
@@ -1059,7 +1059,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             refractive_index (complex): refractive index of the slit material.
 
         To do:
-            Add the posibility to rotate the slit and modify the location of the aperture in x axis.
+            Add the possibility to rotate the slit and modify the location of the aperture in x axis.
 
         Returns:
             t0 : slit mask with triangular edges.
@@ -1068,7 +1068,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         half_separation = aperture / 2
         value = (vertex_percentage * depth) / 100
 
-        # Definition of the coordenates (top part):
+        # Definition of the coordinates (top part):
 
         p1 = (z0, (self.x[-1]))
         p2 = (z0, (half_separation + vertex))
@@ -1078,7 +1078,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         top_vertex_position = np.array([p1, p2, p3, p4, p5])
 
-        # Definition of the coordenates (bottom part):
+        # Definition of the coordinates (bottom part):
 
         q1 = (z0, (self.x[-0]))
         q2 = (z0, (-half_separation - vertex))
@@ -1416,7 +1416,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             thickness (float): thickness of the lens at the central axis.
             refractive_index (float): refractive index of the lens.
             angle (float, optional): angle of the lens. Defaults to 0*degrees.
-            mask (tuple | None, optional): If not None, (thicknes, refractive index) of the pupil. Defaults to (50 * um, 1 + 2.05j).
+            mask (tuple | None, optional): If not None, (thickness, refractive index) of the pupil. Defaults to (50 * um, 1 + 2.05j).
 
         Reference:
             https://en.wikipedia.org/wiki/Focal_length
@@ -1483,7 +1483,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         angle: float = 0 * degrees,
         rotation_point: tuple[float, float] | None = None,
     ):
-        """Similar to wedge but the use is different. Also the angle is usually different. One of the sides is paralel to x=x0.
+        """Similar to wedge but the use is different. Also the angle is usually different. One of the sides is parallel to x=x0.
 
         Args:
             r0 (float, float): (x0,z0) Location of the square, for example (0*um, 20*um)

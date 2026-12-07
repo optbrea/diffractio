@@ -554,7 +554,7 @@ def discretize(
         factor (float): from the level, how area is binarized. if 1 everything is binarized,
         phase0 (float): *
         new_field (bool): if True returns new field
-        matrix (bool): if True it returs a matrix
+        matrix (bool): if True it returns a matrix
 
     Returns:
         scalar_fields_XY: if new_field is True returns scalar_fields_XY
@@ -719,7 +719,7 @@ def get_edges(
         filename (str): If not '', saves the data on files. filename is the file name.
 
     Returns:
-        type_transition (numpy.np.array): np.array with +1, -1 with rasing or falling edges
+        type_transition (numpy.np.array): np.array with +1, -1 with raising or falling edges
         pos_transition (numpy.np.array): positions x of transitions
         raising (numpy.np.array): positions of raising
         falling (numpy.np.array): positions of falling
@@ -775,7 +775,7 @@ def cut_function(x: NDArrayFloat, y: NDArrayFloat, length: float, x_center: floa
         x_center (float or None, optional): position of center of Range. If None, the center is x_center.
 
     Returns:
-        y cutted (np.array): values in range.
+        y cut (np.array): values in range.
     """
 
     if x_center in ("", None, []):
@@ -901,7 +901,7 @@ def cart2pol(x: NDArrayFloat, y: NDArrayFloat):
 
     Args:
         x (np.array): x coordinate
-        y (np.aray): y coordinate
+        y (np.array): y coordinate
 
     Returns:
         numpy.np.array: rho
@@ -918,7 +918,7 @@ def pol2cart(rho: NDArrayFloat, phi: NDArrayFloat):
 
     Args:
         rho (np.array): rho coordinate
-        rho (np.aray): rho coordinate
+        rho (np.array): rho coordinate
 
     Returns:
         numpy.np.array: x
@@ -942,7 +942,7 @@ def fZernike(X: NDArrayFloat, Y: NDArrayFloat, n: int, m: int, radius: float):
         radius (_type_, optional): _description_. Defaults to 5*mm.
 
     Returns:
-        zernike polinomial: _description_
+        zernike polynomial: _description_
 
     Note:
         k>=l
@@ -950,7 +950,7 @@ def fZernike(X: NDArrayFloat, Y: NDArrayFloat, n: int, m: int, radius: float):
         if k is even then l is even.
         if k is  odd then l is  odd.
 
-        The first polinomial is the real part and the second de imaginary part.
+        The first polynomial is the real part and the second the imaginary part.
 
         * n m aberration
         * 0 0 piston
@@ -1001,7 +1001,7 @@ def fZernike(X: NDArrayFloat, Y: NDArrayFloat, n: int, m: int, radius: float):
 
 
 def laguerre_polynomial_nk(x: NDArrayFloat, n: int, k: int):
-    """Auxiliar laguerre polinomial of orders n and k.
+    """Auxiliary laguerre polynomial of orders n and k.
     Calculates the utilsized Laguerre polynomial L{n, alpha}
     This function computes the utilsized Laguerre polynomial L{n,alpha}.
     If no alpha is supplied, alpha is set to zero and this function
@@ -1010,11 +1010,11 @@ def laguerre_polynomial_nk(x: NDArrayFloat, n: int, k: int):
     Calculation is done recursively using matrix operations for very fast execution time.
 
     Args:
-        - x (nd.array): position
+        - x (np.array): position
         - n (int): nonnegative integer as degree level
         - alpha (float): >= -1 real number (input is optional)
 
-    The output is formated as a polynomial vector of degree (n+1)
+    The output is formatted as a polynomial vector of degree (n+1)
     corresponding to MatLab norms (that is the highest coefficient
     is the first element).
 

@@ -15,7 +15,7 @@
 
 """
 This module generates Vector_source_XY class for defining sources. Its parent is Vector_field_XY.
-The main atributes are:
+The main attributes are:
     * x (numpy.array): linear array with equidistant positions. The number of data is preferibly 2**n.
     * y (numpy.array): linear array with equidistant positions. The number of data is preferibly 2**n.
     * wavelength (float): wavelength of the incident field

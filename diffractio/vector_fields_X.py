@@ -15,7 +15,7 @@
 
 """
 This module generates Vector_field_X class. It is required also for generating masks and fields.
-The main atributes are:
+The main attributes are:
     * self.x - x positions of the field
     * self.Ex - x component of electric field
     * self.Ey - y component of electric field
@@ -31,7 +31,7 @@ The magnitude is related to microns: `micron = 1.`
 *Class for X vector fields*
 
 *Definition of a scalar field*
-    * add, substract fields
+    * add, subtract fields
     * save, load data, clean, get, normalize
     * cut_resample
 
@@ -153,7 +153,7 @@ class Vector_field_X:
 
         Args:
             filename (str): filename
-            add_name= (str): sufix to the name, if 'date' includes a date
+            add_name= (str): suffix to the name, if 'date' includes a date
             description (str): text to be stored in the dictionary to save.
             verbose (bool): If verbose prints filename.
 
@@ -272,7 +272,7 @@ class Vector_field_X:
     def VCZT(self, z, xout=None, yout=None, verbose: bool = False):
         """Vector Z Chirped Transform algorithm (VCZT)
 
-        The code for this algoritm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
+        The code for this algorithm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
         vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
 
         However, the convolution Kernel has been changed to Rayleigh-Sommerfeld.
@@ -519,7 +519,7 @@ class Vector_field_X:
 
     @check_none("x", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def __draw_intensities__(self, logarithm: float, normalize: bool, cut_value: float):
-        """internal funcion: draws phase
+        """internal function: draws phase
 
         Args:
             logarithm (float): If >0, intensity is scaled in logarithm
@@ -579,7 +579,7 @@ class Vector_field_X:
 
     @check_none("x", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def __draw_phases__(self):
-        """internal funcion: draws phase
+        """internal function: draws phase
 
         Args:
             logarithm (float): If >0, intensity is scaled in logarithm

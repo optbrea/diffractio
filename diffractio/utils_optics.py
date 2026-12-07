@@ -55,13 +55,13 @@ def roughness_1D(x: NDArrayFloat, t: float, s: float, kind: str = "normal"):
     desp_width = np.arange(-M, M + 1)
 
     desp_width = desp_width * dx
-    weigths = np.exp(-2 * (desp_width**2 / t**2))
+    weights = np.exp(-2 * (desp_width**2 / t**2))
 
-    weigths = np.abs(weigths / np.sqrt((weigths**2).sum()))
+    weights = np.abs(weights / np.sqrt((weights**2).sum()))
 
     if kind == "normal":
         h_no_corr = s * np.random.randn(2 * N_width + 2)
-        h_corr = fft_convolution1d(h_no_corr, weigths)
+        h_corr = fft_convolution1d(h_no_corr, weights)
         h_corr = h_corr[0 : len(x)]
     elif kind == "uniform":
         h_corr = s * (np.random.rand(len(x)) - 0.5)
@@ -110,11 +110,11 @@ def roughness_2D(x: NDArrayFloat, y: tuple[float, float], t: float, s: float):
     desp_width = desp_width * dx
     desp_length = desp_length * dy
 
-    weigths = np.exp(-2 * (desp_width**2 / tx**2 + desp_length**2 / ty**2))
-    weigths = np.abs(weigths / np.sqrt((weigths**2).sum()))
+    weights = np.exp(-2 * (desp_width**2 / tx**2 + desp_length**2 / ty**2))
+    weights = np.abs(weights / np.sqrt((weights**2).sum()))
 
     h_no_corr = s * np.random.randn(2 * N_width + 2, 2 * N_length + 2)
-    h_corr = fft_convolution2d(h_no_corr, weigths)
+    h_corr = fft_convolution2d(h_no_corr, weights)
     h_corr = h_corr[0 : len(x), 0 : len(y)]
 
     return h_corr
@@ -346,7 +346,7 @@ def FWHM1D(
     Args:
         x (NDArrayFloat): x array
         intensity (NDArrayFloat): intensity array
-        percentage (float, optional): heigth of peak to measure. Defaults to 0.5.
+        percentage (float, optional): height of peak to measure. Defaults to 0.5.
         remove_background (str | None, optional): 'min', 'mean', None. Defaults to None.
         has_draw (bool, optional): It draws. Defaults to False.
 
@@ -426,7 +426,7 @@ def FWHM2D(
         x (NDArrayFloat): x array
         y (NDArrayFloat): y array
         intensity (NDArrayFloat): intensity
-        percentage (float, optional): heigth of peak to measure. Defaults to 0.5.
+        percentage (float, optional): height of peak to measure. Defaults to 0.5.
         remove_background (bool, optional): 'min', 'mean', None. Defaults to False.
         has_draw (bool, optional): if True it draws. Defaults to False.
         xlim (tuple[float] | None, optional): xlim in drawing. Defaults to None.
@@ -484,7 +484,7 @@ def DOF(
 
         (float): Depth of focus
         (float): beam waist
-        (float, float, float): postions (z_min, z_0, z_max) of the depth of focus
+        (float, float, float): positions (z_min, z_0, z_max) of the depth of focus
     """
 
     if w_fixed == 0:
@@ -773,7 +773,7 @@ def MTF_parameters(MTF: NDArrayFloat, MTF_ideal: NDArrayFloat, lines_mm: float =
 
 def gauss_spectrum(wavelengths: NDArrayFloat, w_central: float, Dw: float, normalize: bool = True):
     """
-    Returns weigths for a gaussian spectrum
+    Returns weights for a gaussian spectrum
 
     Args:
         wavelengths (NDArrayFloat): array with wavelengths
@@ -785,17 +785,17 @@ def gauss_spectrum(wavelengths: NDArrayFloat, w_central: float, Dw: float, norma
         weights (float): gaussian spectrum
     """
 
-    weigths = np.exp(-((wavelengths - w_central) ** 2) / (2 * Dw**2))
+    weights = np.exp(-((wavelengths - w_central) ** 2) / (2 * Dw**2))
 
     if normalize is True:
-        weights = weigths / weigths.sum()
+        weights = weights / weights.sum()
 
     return weights
 
 
 def lorentz_spectrum(wavelengths: NDArrayFloat, w_central: float, Dw: float, normalize: bool = True):
     """
-    Returns weigths for a Lorentz spectrum
+    Returns weights for a Lorentz spectrum
 
     Args:
         wavelengths (NDArrayFloat): array with wavelengths
@@ -807,16 +807,16 @@ def lorentz_spectrum(wavelengths: NDArrayFloat, w_central: float, Dw: float, nor
         weights (float): Lorentz spectrum
     """
 
-    weigths = 1 / (1 + ((wavelengths - w_central) / (Dw / 2)) ** 2)
+    weights = 1 / (1 + ((wavelengths - w_central) / (Dw / 2)) ** 2)
 
     if normalize is True:
-        weights = weigths / weigths.sum()
+        weights = weights / weights.sum()
 
     return weights
 
 
 def uniform_spectrum(wavelengths: NDArrayFloat, normalize: bool = True):
-    """returns weigths for a gaussian spectrum
+    """returns weights for a gaussian spectrum
 
     Args:
         wavelengths: array with wavelengths
@@ -825,10 +825,10 @@ def uniform_spectrum(wavelengths: NDArrayFloat, normalize: bool = True):
         normalize: if True sum of weights is 1
     """
 
-    weigths = np.ones_like(wavelengths, dtype=float)
+    weights = np.ones_like(wavelengths, dtype=float)
 
     if normalize is True:
-        weights = weigths / weigths.sum()
+        weights = weights / weights.sum()
 
     return weights
 

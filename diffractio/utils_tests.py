@@ -106,7 +106,7 @@ def comparison(proposal: NDArrayFloat, solution: NDArrayFloat, maximum_diff: flo
         maximum_diff (float): maximum difference allowed.
 
     Returns:
-        (bool): True if comparison is possitive, else False.
+        (bool): True if comparison is positive, else False.
     """
 
     comparison1 = np.linalg.norm(proposal - solution) < maximum_diff

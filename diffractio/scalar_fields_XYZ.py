@@ -15,7 +15,7 @@
 """
 This module generates Scalar_field_XYZ class and several functions for multiprocessing.
 It is required also for generating masks and fields.
-The main atributes are:
+The main attributes are:
     * self.u - field XYZ
     * self.x - x positions of the field
     * self.y - y positions of the fieldalgorithm
@@ -256,15 +256,15 @@ class Scalar_field_XYZ:
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def __sub__(self, other):
-        """Substract two Scalar_field_XYZ For example two light sources or two masks.
+        """Subtract two Scalar_field_XYZ For example two light sources or two masks.
 
         Args:
-            other (Scalar_field_XYZ): field to substract
+            other (Scalar_field_XYZ): field to subtract
 
         Returns:
             Scalar_field_X: `u3 = u1 - u2`
 
-        # TODO: It can be improved for maks (not having less than 1)
+        # TODO: It can be improved for masks (not having less than 1)
         """
 
         if self.type == "Scalar_mask_XYZ":
@@ -456,7 +456,7 @@ class Scalar_field_XYZ:
 
     @check_none("u", raise_exception=bool_raise_exception)
     def conjugate(self, new_field: bool = True):
-        """Congugates the field.
+        """Conjugates the field.
 
         Args:
             new_field (bool, optional): Generates a new field. Defaults to True.
@@ -521,7 +521,7 @@ class Scalar_field_XYZ:
 
         Args:
             filename (str): filename
-            add_name= (str): sufix to the name, if 'date' includes a date
+            add_name= (str): suffix to the name, if 'date' includes a date
             description (str): text to be stored in the dictionary to save.
             verbose (bool): If verbose prints filename.
 
@@ -950,7 +950,7 @@ class Scalar_field_XYZ:
     @check_none("x", "y", "z", raise_exception=bool_raise_exception)
     def PWD(self, n: float | None = None, matrix: bool = False, verbose: bool = False):
         """
-        Plane wave decompostion algorithm.
+        Plane wave decomposition algorithm.
 
         Args:
             n (np. array): refractive index, If None, it is n_background

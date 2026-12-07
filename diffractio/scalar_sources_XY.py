@@ -16,7 +16,7 @@
 This module generates Scalar_source_XY class for defining sources.
 Its parent is Scalar_field_XY.
 
-The main atributes are:
+The main attributes are:
     * self.x - x positions of the field
     * self.y - y positions of the field
     * self.u - field XY
@@ -66,13 +66,13 @@ class Scalar_source_XY(Scalar_field_XY):
 
     Args:
         x (numpy.array): linear array with equidistant positions. The number of data is preferibly :math:`2^n` .
-        y (numpy.array): linear array wit equidistant positions for y values
+        y (numpy.array): linear array with equidistant positions for y values
         wavelength (float): wavelength of the incident field
         info (str): String with info about the simulation
 
     Attributes:
         self.x (numpy.array): linear array with equidistant positions. The number of data is preferibly :math:`2^n` .
-        self.y (numpy.array): linear array wit equidistant positions for y values
+        self.y (numpy.array): linear array with equidistant positions for y values
         self.wavelength (float): wavelength of the incident field.
         self.u (numpy.array): (x,z) complex field
         self.info (str): String with info about the simulation
@@ -682,7 +682,7 @@ class Scalar_source_XY(Scalar_field_XY):
     def plane_waves_several_inclined(
         self, A: float, num_beams: tuple[int, int], max_angle: tuple[float, float], z0: float = 0
     ):
-        """Several paralel plane waves.
+        """Several parallel plane waves.
 
         Args:
                 A (float): maximum amplitude

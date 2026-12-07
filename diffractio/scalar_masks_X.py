@@ -12,9 +12,9 @@
 
 
 """
-This module generates Scalar_mask_X class for definingn masks. Its parent is Scalar_field_X.
+This module generates Scalar_mask_X class for defining masks. Its parent is Scalar_field_X.
 
-The main atributes are:
+The main attributes are:
     * self.u - field
     * self.x - x positions of the field
     * self.wavelength - wavelength of the incident field. The field is monocromatic
@@ -78,7 +78,7 @@ class Scalar_mask_X(Scalar_field_X):
 
         Args:
             mask (diffractio.Scalar_mask_X): filter
-            new_field (bool): If True, develope new Field
+            new_field (bool): If True, develop new Field
             binarize (bool, float): If False nothing, else binarize in level
             normalize (bool): If True divides the mask by sum:
         """
@@ -304,7 +304,7 @@ class Scalar_mask_X(Scalar_field_X):
         xp = self.x > x0
         xn = self.x <= x0
 
-        # heigth
+        # height
         h = np.zeros_like(self.x)
         h[xp] = -np.sin(angle) * (self.x[xp] - x0)
         h[xn] = np.sin(angle) * (self.x[xn] - x0)
@@ -339,7 +339,7 @@ class Scalar_mask_X(Scalar_field_X):
         xp = self.x > 0
         xn = self.x <= 0
 
-        # heigth
+        # height
         h = np.zeros_like(self.x)
         h[xp] = -2 * height / width * (self.x[xp] - x0) + 2 * height
         h[xn] = 2 * height / width * (self.x[xn] - x0) + 2 * height
@@ -384,7 +384,7 @@ class Scalar_mask_X(Scalar_field_X):
 
     def lens_spherical(self, x0: float, radius: float, focal: float, refractive_index: float = 1.5):
         """Spherical lens, without paraxial approximation. The focal distance and the refractive index are used for the definition.
-        When the refractive index decreases, the radius of curvature decrases and less paraxial.
+        When the refractive index decreases, the radius of curvature decreases and less paraxial.
 
         Args:
             r0 (float, float): (x0,y0) - center of lens
@@ -542,7 +542,7 @@ class Scalar_mask_X(Scalar_field_X):
         """Mask with dust particles of different sizes.
 
         Args:
-            percentage (float): percentage of area afected by noise
+            percentage (float): percentage of area affected by noise
             size (float): mean size of dust
             std (float): std for size of dust
 
@@ -582,7 +582,7 @@ class Scalar_mask_X(Scalar_field_X):
         """Mask with dust particles of equal sizes.
 
         Args:
-            percentage (float): percentage of area afected by noise
+            percentage (float): percentage of area affected by noise
             size (float): size of dust
             value (float): value included when there is noise
 
@@ -697,7 +697,7 @@ class Scalar_mask_X(Scalar_field_X):
         return t.u
 
     def blazed_grating(self, x0: float, period: float, phase_max: float):
-        """Phase, blazed grating. The phase shift is determined by heigth and refractive index.
+        """Phase, blazed grating. The phase shift is determined by height and refractive index.
 
         Args:
             x0 (float): shift of the grating
@@ -968,7 +968,7 @@ class Scalar_mask_X(Scalar_field_X):
 
     def binary_code_positions(self, x_transitions: NDArrayFloat, start: str = "down", has_draw: bool = True):
         """
-        Genenerates a binary code, using the positions given in x_transitions
+        Generates a binary code, using the positions given in x_transitions
 
         Args:
             x_transitions (numpy.array): positions where transitions are placed
@@ -1015,7 +1015,7 @@ class Scalar_mask_X(Scalar_field_X):
         """Binary code in form of 1's and 0's.
 
         Args:
-            kind (str): there are serveral types of codes
+            kind (str): there are several types of codes
                 'standard' - normal
                 'abs_fag' -  used in some abs encoders
             code (numpy.array): array with values of code

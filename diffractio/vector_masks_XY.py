@@ -14,7 +14,7 @@
 
 """
 This module generates Vector_mask_XY class for defining vector masks. Its parent is Vector_field_XY.
-The main atributes are:
+The main attributes are:
         self.x (numpy.array): linear array with equidistant positions. The number of data is preferibly 2**n.
         self.y (numpy.array): linear array with equidistant positions. The number of data is preferibly 2**n.
         self.wavelength (float): wavelength of the incident field.
@@ -121,7 +121,7 @@ class Vector_mask_XY(Vector_field_XY):
     @check_none("x", "y")
     def __mul__(self, other):
         """
-        Multilies the Vector_mask_XY matrix by another Vector_mask_XY.
+        Multiplies the Vector_mask_XY matrix by another Vector_mask_XY.
 
         Args:
             other (Vector_mask_XY): 2nd object to multiply.
@@ -153,7 +153,7 @@ class Vector_mask_XY(Vector_field_XY):
     @check_none("x", "y")
     def __rmul__(self, other):
         """
-        Multilies the Vector_mask_XY matrix by another Vector_mask_XY.
+        Multiplies the Vector_mask_XY matrix by another Vector_mask_XY.
 
         Args:
             other (Vector_mask_XY): 2nd object to multiply.
@@ -527,7 +527,7 @@ class Vector_mask_XY(Vector_field_XY):
         Each pixel of the mask is converted to a Jones_matrix, according to its value
 
         Args:
-            mask (Scalar_mask_XY): (0-1) Scalar_mask_XY to send to the SLM. It is a 2D array with values between 0 and 1. The function discretizes the values in the number of levels equal to the lenght of states_jones.
+            mask (Scalar_mask_XY): (0-1) Scalar_mask_XY to send to the SLM. It is a 2D array with values between 0 and 1. The function discretizes the values in the number of levels equal to the length of states_jones.
             states_jones (Jones_matrix): Jones matrix calibration of the SLM. It is a LUT with the Jones matrices of the SLM for each level of the mask.
 
         Returns:
@@ -551,7 +551,7 @@ class Vector_mask_XY(Vector_field_XY):
             kind (str): 'amplitudes', 'phases', 'jones', 'jones_ap'.
 
             'jones' is for real and imaginary parts.
-            'jones_ap' is for amplitud and phase.
+            'jones_ap' is for amplitude and phase.
         """
         xsize, ysize = rcParams["figure.figsize"]
 

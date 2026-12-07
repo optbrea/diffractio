@@ -14,12 +14,12 @@
 """
 This module generates Scalar_field_Z class
 
-The main atributes are:
+The main attributes are:
     * self.z (numpy.array): linear array with equidistant positions. The number of data is preferibly :math:`2^n` .
     * self.wavelength (float): wavelength of the incident field.
     * self.u (numpy.array): equal size than  x. complex field
 
-There are also some secondary atributes:
+There are also some secondary attributes:
     * self.quality (float): quality of RS algorithm
     * self.info (str): description of data
     * self.type (str): Class of the field
@@ -110,7 +110,7 @@ class Scalar_field_Z:
 
     @check_none("z", "u", raise_exception=bool_raise_exception)
     def __str__(self):
-        """Represents main data of the atributes."""
+        """Represents main data of the attributes."""
 
         Imin = (np.abs(self.u) ** 2).min()
         Imax = (np.abs(self.u) ** 2).max()
@@ -148,10 +148,10 @@ class Scalar_field_Z:
 
     @check_none("z", "u", raise_exception=bool_raise_exception)
     def __sub__(self, other):
-        """Substract two Scalar_field_x. For example two light sources or two masks.
+        """Subtract two Scalar_field_x. For example two light sources or two masks.
 
         Args:
-            other (Scalar_field_X): field to substract
+            other (Scalar_field_X): field to subtract
 
         Returns:
             Scalar_field_X: `u3 = u1 - u2`
@@ -250,7 +250,7 @@ class Scalar_field_Z:
 
         Args:
             filename (str): filename
-            add_name= (str): sufix to the name, if 'date' includes a date
+            add_name= (str): suffix to the name, if 'date' includes a date
             description (str): text to be stored in the dictionary to save.
             verbose (bool): If verbose prints filename.
 
@@ -457,7 +457,7 @@ class Scalar_field_Z:
 
             (float): Depth of focus
             (float): beam waist
-            (float, float, float): postions (z_min, z_0, z_max) of the depth of focus
+            (float, float, float): positions (z_min, z_0, z_max) of the depth of focus
         """
 
         return self.FWHM1D(percentage, remove_background, has_draw)

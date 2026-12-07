@@ -25,7 +25,7 @@ import numpy as np
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 
 
-# Funcion inversa a la anterior
+# Function inversa a la anterior
 def separate_from_iterable(iterable, shape=0):
     """This function does somehow the opposite of the previous one, it takes an iterable made of lists and separates each one in a different variable, reshaped with the desired shape"""
     # Averiguar el numero de variables diferentes que habra
@@ -113,7 +113,7 @@ def execute_multiprocessing(__function_process__, dict_Parameters, num_processor
         verbose, prints processing time
 
     Returns:
-        data: reults of multiprocessing
+        data: results of multiprocessing
         processing time
 
     Examples:

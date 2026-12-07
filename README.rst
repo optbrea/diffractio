@@ -157,7 +157,7 @@ Other features
 
 * Intensity, MTF and other parameters are obtained from the optical fields.
 
-* Fields can be added simply with the + signe, and interference is produced. Masks can be multiplied, added and substracted in order to make complex structures
+* Fields can be added simply with the + signe, and interference is produced. Masks can be multiplied, added and subtracted in order to make complex structures
 
 * Resampling fields in order to analyze only areas of interest.
 
@@ -225,7 +225,7 @@ Propagation algorithms
 
 The main algorithms for Vector propagation are:
 
-* **Vector Fast Fourier Tranform (VFFT)**, which allows to determine the (Ex, Ey, Ez) fields at the far field.
+* **Vector Fast Fourier Transform (VFFT)**, which allows to determine the (Ex, Ey, Ez) fields at the far field.
 
 * **Vector Rayleigh-Sommerfeld (VRS)**. The VRS method [Laser Phys. Lett. 10(6) 065004 (2013)] allows to propagate (Ex,Ey,Ez) fields offering the advantage of significant reduction in computation, from flat diffractive elements (Thin Element Approximation) with full control of polarization. It addresses simultaneously both longitudinal polarization. This approach offers the advantage of significant reduction in computation.
 

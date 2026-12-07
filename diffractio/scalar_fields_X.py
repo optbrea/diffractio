@@ -14,12 +14,12 @@
 """
 This module generates Scalar_field_X class and several functions for multiprocessing. It is required also for generating masks and fields.
 
-The main atributes are:
+The main attributes are:
     * self.x (numpy.array): linear array with equidistant positions. The number of data is preferibly :math:`2^n` .
     * self.wavelength (float): wavelength of the incident field.
     * self.u (numpy.array): equal size than  x. complex field
 
-There are also some secondary atributes:
+There are also some secondary attributes:
     * self.quality (float): quality of RS algorithm
     * self.info (str): description of data
     * self.type (str): Class of the field
@@ -30,7 +30,7 @@ There are also some secondary atributes:
 
 *Definition of a scalar field*
     * instantiation, duplicate,  clear_field, print
-    * add, substract sources
+    * add, subtract sources
     * multiply masks and sources
     * save and load data
 
@@ -132,7 +132,7 @@ class Scalar_field_X:
 
     @check_none("x", "u", raise_exception=bool_raise_exception)
     def __str__(self):
-        """Represents main data of the atributes."""
+        """Represents main data of the attributes."""
 
         Imin = (np.abs(self.u) ** 2).min()
         Imax = (np.abs(self.u) ** 2).max()
@@ -200,10 +200,10 @@ class Scalar_field_X:
 
     @check_none("x", "u", raise_exception=bool_raise_exception)
     def __sub__(self, other):
-        """Substract two Scalar_field_x. For example two light sources or two masks.
+        """Subtract two Scalar_field_x. For example two light sources or two masks.
 
         Args:
-            other (Scalar_field_X): field to substract
+            other (Scalar_field_X): field to subtract
 
         Returns:
             Scalar_field_X: `u3 = u1 - u2`
@@ -354,7 +354,7 @@ class Scalar_field_X:
 
         Args:
             filename (str): filename
-            add_name= (str): sufix to the name, if 'date' includes a date
+            add_name= (str): suffix to the name, if 'date' includes a date
             description (str): text to be stored in the dictionary to save.
             verbose (bool): If verbose prints filename.
 
@@ -602,7 +602,7 @@ class Scalar_field_X:
         Args:
             t1 (Scalar_field_X): mask to insert.
             x_pos (numpy.array): array with locations.
-            clean (bool): elliminate preview fields in self.
+            clean (bool): eliminate preview fields in self.
             kind_position (str): 'left', 'center': positions are at left or center.
         """
 
@@ -932,7 +932,7 @@ class Scalar_field_X:
     def CZT(self, z: float | NDArrayFloat, xout: float | NDArrayFloat | None, verbose: float = False):
         """Chirped z-transform.
 
-        The code for this algoritm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
+        The code for this algorithm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
         vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
 
         However, the convolution Kernel has been changed to Rayleigh-Sommerfeld.
@@ -1069,7 +1069,7 @@ class Scalar_field_X:
     ) -> NDArrayFloat:
         """Chirped z-transform for arrays of points z = f(x)
 
-        The code for this algoritm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
+        The code for this algorithm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
         vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
 
         However, the convolution Kernel has been changed to Rayleigh-Sommerfeld.
@@ -1156,7 +1156,7 @@ class Scalar_field_X:
     ):
         """Chirped z-transform for arrays of points R = f(theta)
 
-        The code for this algoritm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
+        The code for this algorithm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
         vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020)."
 
 
@@ -1526,7 +1526,7 @@ class Scalar_field_X:
             min_step: minimum step for consider a transition
 
         Returns:
-            type_transition: array with +1, -1 with rasing or falling edges
+            type_transition: array with +1, -1 with raising or falling edges
             pos_transition: positions x of transitions
             raising: positions of raising
             falling: positions of falling
@@ -1641,7 +1641,7 @@ class Scalar_field_X:
             plt.ylabel(kind)
 
         elif kind == "fill":
-            # this is for binary maks, as gratings and I0s.
+            # this is for binary masks, as gratings and I0s.
             plt.fill_between(self.x, 0, amplitude)
             plt.xlabel(r"$x\,(\mu m)$")
             plt.ylabel(kind)
@@ -1680,7 +1680,7 @@ def RS_quality(rho_max: float, z: float, wavelength: float, dx: float) -> float:
 
 
 def kernelRS(x: NDArrayFloat, wavelength: float, z: float, n: float = 1.0, kind: str = "z", fast: bool = False):
-    r"""Kernel for RS propagation. It uses the hankel tansform.
+    r"""Kernel for RS propagation. It uses the hankel transform.
 
     There is a 'fast' version based on :math:`hk_1 = \sqrt{2/(\pi \, k \, R)}  e^{i  (k \, R - 3  \pi / 4)}` which approximates the result.
 

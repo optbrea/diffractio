@@ -25,7 +25,7 @@ Nevertheless, for BPM method, intermediate computations are required. In this cl
 X,Z fields are defined using ndgrid (not with meshgrid, it is different).
 
 It is required also for generating masks and fields.
-The main atributes are:
+The main attributes are:
     * self.x - x positions of the field
     * self.z - z positions of the field
     * self.u - field XZ
@@ -37,7 +37,7 @@ The magnitude is related to microns: `micron = 1.`
 *Class for XZ scalar fields*
 
 *Definition of a scalar field*
-    * instatiation, duplicate, clean_refractive_index
+    * instantiation, duplicate, clean_refractive_index
     * save, load data
     * rotate_field, cut_resample,
 
@@ -117,7 +117,7 @@ class Scalar_field_XZ:
     Args:
         x (numpy.array): linear array with equidistant positions.
             The number of data is preferibly :math:`2^n` .
-        z (numpy.array): linear array wit equidistant positions for z values
+        z (numpy.array): linear array with equidistant positions for z values
         wavelength (float): wavelength of the incident field
         n_background (float): refractive index of background
         info (str): String with info about the simulation
@@ -125,12 +125,12 @@ class Scalar_field_XZ:
     Attributes:
         self.x (numpy.array): linear array with equidistant positions.
             The number of data is preferibly :math:`2^n` .
-        self.z (numpy.array): linear array wit equidistant positions for z values
+        self.z (numpy.array): linear array with equidistant positions for z values
         self.wavelength (float): wavelength of the incident field.
         self.u0 (numpy.array): (x) size x - field at the last z position
         self.u (numpy.array): (x,z) complex field
         self.n_background (numpy.array): (x,z) refractive index
-        self.fast (bool): if True fast algoritm (approx. Hankle function)
+        self.fast (bool): if True fast algorithm (approx. Hankle function)
         self.info (str): String with info about the simulation
     """
 
@@ -172,7 +172,7 @@ class Scalar_field_XZ:
 
     @check_none("x", "z", "u", raise_exception=bool_raise_exception)
     def __str__(self):
-        """Represents main data of the atributes"""
+        """Represents main data of the attributes"""
 
         Imin = (np.abs(self.u) ** 2).min()
         Imax = (np.abs(self.u) ** 2).max()
@@ -228,15 +228,15 @@ class Scalar_field_XZ:
 
     @check_none("x", "z", "u", raise_exception=bool_raise_exception)
     def __sub__(self, other):
-        """Substract two Scalar_field_x. For example two light sources or two masks.
+        """Subtract two Scalar_field_x. For example two light sources or two masks.
 
         Args:
-            other (Scalar_field_X): field to substract
+            other (Scalar_field_X): field to subtract
 
         Returns:
             Scalar_field_X: `u3 = u1 - u2`
 
-        TODO: It can be improved for maks (not having less than 1)
+        TODO: It can be improved for masks (not having less than 1)
         """
 
         u3 = Scalar_field_XZ(self.x, self.z, self.wavelength, self.n_background)
@@ -537,7 +537,7 @@ class Scalar_field_XZ:
 
         Args:
             filename (str): filename
-            add_name= (str): sufix to the name, if 'date' includes a date
+            add_name= (str): suffix to the name, if 'date' includes a date
             description (str): text to be stored in the dictionary to save.
             verbose (bool): If verbose prints filename.
 
@@ -1348,7 +1348,7 @@ class Scalar_field_XZ:
     def detect_index_variations(self, n_edge: float, incr_n: float = 0.1):
         """In a XZ masks, detects refractive index variations.
 
-        Parameteres:
+        Parameters:
             n_edge (float):
             incr_n (float): refractive index variation to detect
 

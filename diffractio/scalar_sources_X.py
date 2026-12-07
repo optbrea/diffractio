@@ -15,7 +15,7 @@
 This module generates Scalar_field_X class for defining sources.
 Its parent is Scalar_field_X.
 
-The main atributes are:
+The main attributes are:
     * self.u - field
     * self.x - x positions of the field
     * self.wavelength - wavelength of the incident field. The field is monocromatic
@@ -289,7 +289,7 @@ class Scalar_source_X(Scalar_field_X):
 
     @check_none("x", raise_exception=bool_raise_exception)
     def plane_waves_several_inclined(self, A: float, num_beams: int, max_angle: float):
-        """Several paralel plane waves.
+        """Several parallel plane waves.
 
         Args:
             A (float): maximum amplitude

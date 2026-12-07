@@ -15,7 +15,7 @@
 
 """
 This module generates Vector_field_XYZ class. It is required also for generating masks and fields.
-The main atributes are:
+The main attributes are:
     * self.Ex - x component of electric field
     * self.Ey - y component of electric field
     * self.Ez - z component of electric field
@@ -37,7 +37,7 @@ The magnitude is related to microns: `micron = 1.`
 *Class for XY vector fields*
 
 *Definition of a scalar field*
-    * add, substract fields
+    * add, subtract fields
     * save, load data, clean, get, normalize
     * cut_resample
     * appy_mask
@@ -224,7 +224,7 @@ class Vector_field_XYZ:
 
         Args:
             filename (str): filename
-            add_name= (str): sufix to the name, if 'date' includes a date
+            add_name= (str): suffix to the name, if 'date' includes a date
             description (str): text to be stored in the dictionary to save.
             verbose (bool): If verbose prints filename.
 

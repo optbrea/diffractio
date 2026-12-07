@@ -212,7 +212,7 @@ Beta state
   
   - ndgrid -> meshgrid (this produced a lot of minor bugs)
 
-  - bug in scalar_x field: kernelRSinverse and CZT when z<0. (bakcward propagation).
+  - bug in scalar_x field: kernelRSinverse and CZT when z<0. (backward propagation).
   
 
 * Refactoring:
@@ -297,10 +297,10 @@ Beta state
 
 * Vector fields are not longer paraxial.
 
-  - The propagation algorithms implemented (VRS, VFFT and VCZT) provide :E_z: field. This allows to analyze longitudinal fields.The modules and classes elliminate changes their name. For example vector_paraxial_fields_X is now vector_fields_X.
+  - The propagation algorithms implemented (VRS, VFFT and VCZT) provide :E_z: field. This allows to analyze longitudinal fields.The modules and classes eliminate changes their name. For example vector_paraxial_fields_X is now vector_fields_X.
 
 
-* New propagation algorithm Chirped Z-Transform (CZT) is avaliable for X and XY fields.
+* New propagation algorithm Chirped Z-Transform (CZT) is available for X and XY fields.
 
   - This algorithms produce similar results to RS and VRS fields, but there are significant advantages:
 

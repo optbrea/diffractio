@@ -756,22 +756,20 @@ class Scalar_field_XYZ():
 
 
     def incident_field(self, u0, z0: float | None = None):
-        """Incident field for the experiment. It takes a Scalar_source_XYZ field.
+        """Incident field for the experiment, as in Scalar_field_XZ.
 
         Args:
-            u0 (Scalar_source_X): field produced by Scalar_source_XYZ (or a XYZ field)
-            z0 (float): position of the incident field. if None, '', [], is at the beginning
+            u0 (Scalar_field_XY): incident field (source, mask or XY field)
+            z0 (float): if None, '', []: u0 is the field at the first plane (self.u0), used by
+                RS, WPM, BPM and PWD. Otherwise u0 is a source placed at z0: it is added to u at
+                that plane and WPM and BPM propagate it from there.
         """
 
-        self.u0 = u0
-
-        if u0.x.shape == self.x.shape:
-            if z0 in (None, '', []):
-                self.u[:, :, 0] = self.u[:, :, 0] + u0.u
-
-            else:
-                iz, _, _ = nearest(self.z, z0)
-                self.u[:, :, iz] = self.u[:, :, iz] + u0.u
+        if z0 in (None, '', []):
+            self.u0 = u0
+        else:
+            iz, _, _ = nearest(self.z, z0)
+            self.u[:, :, iz] = self.u[:, :, iz] + u0.u
 
 
     @check_none('x', 'y', 'u', raise_exception=bool_raise_exception)

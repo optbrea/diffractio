@@ -88,6 +88,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - voxelize_volume_diffractio (masks from STL files) swapped x and y.
 
+  - Scalar_field_XYZ.incident_field(u0, z0): u0 was also stored as the field at the first plane, so WPM and BPM emitted it twice (at z = 0 and at z0), and without z0 it was added to u[:, :, 0]. Now as in Scalar_field_XZ: without z0 it is the incident field (self.u0); with z0 it is a source added to u at z0.
+
   - Rotations of XYZ masks (rotation=dict(kind='axis' | 'point', ...) in sphere, cube, cylinder, aspheric_lens, mask_from_function, object_by_surfaces): with kind='point' the matrix of Euler angles used cos(phi) instead of sin(phi), so it was not a rotation; both kinds returned coordinates relative to the point, which the masks compared again with r0, so rotated objects were shifted (often out of the window). The dict was modified (point = r0 of the first object). Now kind='axis' rotates angle around axis (right-hand rule), kind='point' uses Euler angles z-x-z (psi, phi, theta), and point=None is the centre of the object.
 
   - Sliders of draw_XYZ ('slider', and 'projections' with sliders=True): the plane disappeared when it was moved far from its initial position (out of the clipping range of the camera, until the mouse moved the view), and at the lower end of the slider the cut was empty.
@@ -141,6 +143,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - New notebook sliders_xyz: masks and fields explored with sliders ('slider', 'isovalue') and a pyvista plane widget.
 
   - Notebook sliders_xyz rewritten: table with all the parameters of draw_XYZ, rotations of masks, scale, sliders in planes and projections, isosurfaces, borders of the mask, camera and background, save_html. tutorial_xyz, masks_xyz, masks_xyz_procedures and drawing_xyz_interactive executed again with the corrected rotations (the tilted cylinders are now tilted).
+
+  - tests/test_incident_field_XYZ.py: incident field at the beginning and source at z0 with WPM and BPM (zero before z0, same propagation as a field that starts at z0), as in XZ.
 
   - tests/test_masks_XYZ_rotation.py: rotations around the axis of a cylinder keep it, tilted cylinders (axis and Euler angles), the rotation dict is not modified, sphere and cube rotated around their centre.
 

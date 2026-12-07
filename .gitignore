@@ -30,6 +30,8 @@ test_results/
 # Distribution / packaging
 .Python
 docs/_build/
+# html files written by the notebooks (save_html)
+docs/source/**/figures/
 env/
 build/
 develop-eggs/

@@ -90,7 +90,8 @@ from .utils_typing import npt, Any, NDArray,  NDArrayFloat, NDArrayComplex
 from .utils_common import get_date, load_data_common, save_data_common, add, check_none, oversampling, get_scalar, rmul
 from .utils_drawing import (draw2D, normalize_draw, prepare_drawing,
                             reduce_matrix_size)
-from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, Bluestein_dft_xy
+from .utils_math import (get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, Bluestein_dft_xy,
+                         warn_WPM_cost)
 from .utils_optics import beam_width_2D, field_parameters, normalize_field
 from .scalar_fields_X import RS_quality, Scalar_field_X
 from .scalar_fields_XZ import Scalar_field_XZ
@@ -1381,6 +1382,9 @@ class Scalar_field_XY():
             refractive_index = fn(x, y, np.array([
                 zs[j - 1],
             ]), self.wavelength)
+            if j == 1:
+                # estimated with the first plane
+                warn_WPM_cost(np.full(num_steps - 1, np.unique(refractive_index).size), x.size * y.size)
 
             u_iter.u = WPM_schmidt_kernel(u_iter.u, refractive_index, k0,
                                           k_perp2, dz) * filter_edge

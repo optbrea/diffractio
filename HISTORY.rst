@@ -14,6 +14,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - WPM (scalar XZ and XYZ) faster when the refractive index has many different values: one forward FFT per plane instead of one per index, and in XY/XYZ the indexes are propagated with threads (num_threads in WPM_schmidt_kernel). Same field as before; up to 4.8x faster in XYZ with 121 indexes per plane, 1.3x in XZ with a continuous index. The cost still grows with the number of indexes (Brenner 2017): discretize continuous indexes.
 
+  - WPM (scalar X, XY, XZ, XYZ) warns before propagating when the estimated time is longer than 30 s (one thread of a normal computer) and some plane has more than 16 different refractive indexes, suggesting discretize_refractive_index. New utils_math.num_refractive_indexes and warn_WPM_cost.
+
   - execute_multiprocessing: on Linux, functions defined in a notebook also work with Python 3.14. If a worker process dies, a clear RuntimeError is raised instead of hanging.
 
   - oversampling works in all scalar frames (X, Z, XY, XZ, XYZ), with one factor per axis and new_field. Each pixel is divided into subpixels centred inside it.
@@ -100,7 +102,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - tests/test_RS.py: RS compared with the direct Riemann sum of the Rayleigh-Sommerfeld integral and with the exact on-axis field of a circular aperture.
 
-  - tests/test_WPM.py: WPM kernel (X and XY, with and without threads) compared with the original implementation; PWD and WPM with odd numbers of points (dz = 0 and exact tilted plane wave); get_k.
+  - tests/test_WPM.py: WPM kernel (X and XY, with and without threads) compared with the original implementation; PWD and WPM with odd numbers of points (dz = 0 and exact tilted plane wave); get_k; warning for many refractive indexes.
 
 
 1.1.0 (2025-08-07)

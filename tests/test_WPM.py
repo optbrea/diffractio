@@ -6,12 +6,14 @@ The reference functions below are the original implementation of the kernel,
 kept here so that any optimisation of the kernel must give the same field.
 """
 
+import warnings
+
 import numpy as np
 import pytest
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fft2, fftshift, ifft, ifft2, ifftshift
 
-from diffractio import um
+from diffractio import um, utils_math
 from diffractio.diffractio import Diffractio
 from diffractio.scalar_fields_X import PWD_kernel as PWD_X
 from diffractio.scalar_fields_X import WPM_schmidt_kernel as kernel_X
@@ -178,3 +180,126 @@ def test_get_k(num_x):
 def test_get_k_wrong_flavour():
     with pytest.raises(ValueError, match="flavour"):
         get_k(np.linspace(0, 1, 8), flavour='+-')
+
+
+def test_num_refractive_indexes():
+    n = np.array([[1., 1., 1.5, 2.], [1.33, 1.33, 1.33, 1.33], [1., 1. + 0.1j, 1., 1.]])
+    assert np.array_equal(utils_math.num_refractive_indexes(n, axis=0), [3, 1, 2])
+    assert np.array_equal(utils_math.num_refractive_indexes(n.T, axis=1), [3, 1, 2])
+    n3 = np.ones((4, 5, 3))
+    n3[:, :, 1] = np.arange(20).reshape(4, 5)
+    assert np.array_equal(utils_math.num_refractive_indexes(n3, axis=-1), [1, 20, 1])
+
+
+@pytest.mark.parametrize("num_indexes, num_pixels, warns", [
+    ([64] * 200, 512 * 512, True),     # ~3 min with many indexes
+    ([3] * 2000, 1024 * 1024, False),  # long, but few indexes: discretizing does not help
+    ([500] * 200, 4096, False),        # many indexes, but fast
+])
+def test_warn_WPM_cost(num_indexes, num_pixels, warns):
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        seconds = utils_math.warn_WPM_cost(num_indexes, num_pixels)
+    assert seconds == pytest.approx(sum(num_indexes) * num_pixels * utils_math.WPM_SECONDS_PER_INDEX_PIXEL)
+    assert (len(record) == 1) == warns
+    if warns:
+        assert "discretize" in str(record[0].message)
+
+
+def xz_mask(continuous):
+    x = np.linspace(-40 * um, 40 * um, 128)
+    z = np.linspace(0, 20 * um, 11)
+    u0 = Diffractio('scalar', 'source', x=x, wavelength=wavelength)
+    u0.plane_wave()
+    u = Diffractio('scalar', 'mask', x=x, z=z, wavelength=wavelength)
+    u.incident_field(u0)
+    if continuous:
+        u.n = 1 + 0.5 * np.random.default_rng(3).uniform(0, 1, u.n.shape)
+    else:
+        u.n[3:8, np.abs(x) < 20 * um] = 1.5
+    return u
+
+
+@pytest.mark.parametrize("continuous", [False, True])
+def test_WPM_XZ_warns_with_many_indexes(continuous, monkeypatch):
+    monkeypatch.setattr(utils_math, "WPM_WARNING_SECONDS", 0.)
+    u = xz_mask(continuous)
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        u.WPM(has_edges=False, verbose=False)
+    discretize = [w for w in record if "discretize" in str(w.message)]
+    assert bool(discretize) == continuous
+    if continuous:  # the warning points to the user's code, not to diffractio
+        assert discretize[0].filename == __file__
+
+
+@pytest.mark.parametrize("continuous", [False, True])
+def test_WPM_XYZ_warns_with_many_indexes(continuous, monkeypatch):
+    monkeypatch.setattr(utils_math, "WPM_WARNING_SECONDS", 0.)
+    x = np.linspace(-20 * um, 20 * um, 32)
+    z = np.linspace(0, 10 * um, 6)
+    u0 = Diffractio('scalar', 'source', x=x, y=x, wavelength=wavelength)
+    u0.plane_wave()
+    u = Diffractio('scalar', 'mask', x=x, y=x, z=z, wavelength=wavelength)
+    u.incident_field(u0)
+    if continuous:
+        u.n = 1 + 0.5 * np.random.default_rng(4).uniform(0, 1, u.n.shape)
+    else:
+        u.n[:, :, 2:4] = 1.5
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        u.WPM(has_edges=False, verbose=False)
+    discretize = [w for w in record if "discretize" in str(w.message)]
+    assert bool(discretize) == continuous
+    if continuous:  # the warning points to the user's code, not to diffractio
+        assert discretize[0].filename == __file__
+
+
+@pytest.mark.parametrize("continuous", [False, True])
+def test_WPM_X_without_storing_warns_with_many_indexes(continuous, monkeypatch):
+    """Scalar_field_X.WPM with a function for the refractive index."""
+    monkeypatch.setattr(utils_math, "WPM_WARNING_SECONDS", 0.)
+    x = np.linspace(-40 * um, 40 * um, 128)
+    zs = np.linspace(0, 20 * um, 11)
+
+    def fn(x, z, wavelength):
+        if continuous:
+            return 1 + 0.5 * (x - x.min()) / (x.max() - x.min())
+        return np.where(np.abs(x) < 20 * um, 1.5, 1.)
+
+    u0 = Diffractio('scalar', 'source', x=x, wavelength=wavelength)
+    u0.plane_wave()
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        u0.WPM(fn, zs, has_edges=False, verbose=False)
+    discretize = [w for w in record if "discretize" in str(w.message)]
+    assert bool(discretize) == continuous
+    if continuous:  # the warning points to the user's code, not to diffractio
+        assert discretize[0].filename == __file__
+
+
+@pytest.mark.parametrize("continuous", [False, True])
+def test_WPM_XY_without_storing_warns_with_many_indexes(continuous, monkeypatch):
+    """Scalar_field_XY.WPM with a function for the refractive index."""
+    monkeypatch.setattr(utils_math, "WPM_WARNING_SECONDS", 0.)
+    x = np.linspace(-20 * um, 20 * um, 32)
+    zs = np.linspace(0, 10 * um, 6)
+
+    def fn(x, y, z, wavelength):
+        # shape (len(y), len(x), len(z)), squeezed, as Scalar_mask_XYZ.n
+        X, Y, _ = np.meshgrid(x, y, z)
+        if continuous:
+            n = 1 + 0.5 * (X - x.min()) / (x.max() - x.min())
+        else:
+            n = np.where(X**2 + Y**2 < (10 * um)**2, 1.5, 1.)
+        return np.squeeze(n)
+
+    u0 = Diffractio('scalar', 'source', x=x, y=x, wavelength=wavelength)
+    u0.plane_wave()
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        u0.WPM(fn, zs, num_sampling=(16, 16, 6), ROI=None, has_edges=False, verbose=False)
+    discretize = [w for w in record if "discretize" in str(w.message)]
+    assert bool(discretize) == continuous
+    if continuous:  # the warning points to the user's code, not to diffractio
+        assert discretize[0].filename == __file__

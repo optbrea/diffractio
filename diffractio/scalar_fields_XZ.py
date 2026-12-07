@@ -85,7 +85,7 @@ from .utils_typing import NDArrayFloat
 from .utils_common import add, get_date, load_data_common, save_data_common, check_none, oversampling, get_scalar, rmul
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, prepare_drawing
-from .utils_math import get_k, nearest, reduce_to_1, rotate_image
+from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rotate_image, warn_WPM_cost
 from .utils_optics import FWHM1D, beam_width_1D, field_parameters, normalize_field
 from .scalar_fields_X import (PWD_kernel, RS_quality, Scalar_field_X, WPM_schmidt_kernel,
                             kernelRS, kernelRSinverse)
@@ -1139,6 +1139,9 @@ class Scalar_field_XZ():
 
         filter_function = np.exp(-(np.abs(self.x -
                                  x_center) / width_edge)**pow_edge)
+
+        if kind == 'schmidt':
+            warn_WPM_cost(num_refractive_indexes(self.n[:-1], axis=0), len(self.x))
 
         t1 = time.time()
 

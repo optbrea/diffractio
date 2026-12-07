@@ -15,6 +15,9 @@
 # flake8: noqa
 
 
+import os
+import sys
+import warnings
 from copy import deepcopy
 from math import factorial
 import numpy as np
@@ -1059,6 +1062,71 @@ def get_k(x: NDArrayFloat, flavour: str = '+') -> NDArrayFloat:
     if flavour == '+':
         kx = np.fft.fftshift(kx)
     return kx
+
+
+# WPM cost: time of one inverse FFT per refractive index and pixel, with one thread of a normal computer
+WPM_SECONDS_PER_INDEX_PIXEL = 50e-9
+WPM_WARNING_SECONDS = 30.
+WPM_WARNING_INDEXES = 16
+
+
+def num_refractive_indexes(n: NDArrayComplex, axis: int = -1) -> NDArray:
+    """Number of different refractive indexes in each plane of n perpendicular to axis.
+
+    Args:
+        n (np.array): refractive index.
+        axis (int): axis of propagation (z).
+
+    Returns:
+        np.array: number of different values of n at each position along axis.
+    """
+    n = np.asarray(n)
+    planes = np.moveaxis(n, axis, 0).reshape(n.shape[axis], -1)
+    planes = np.sort(planes, axis=1)
+    return 1 + (planes[:, 1:] != planes[:, :-1]).sum(axis=1)
+
+
+def warn_WPM_cost(num_indexes: NDArray | list[int], num_pixels: int) -> float:
+    """Estimates the time of WPM_schmidt_kernel and warns if it is long due to many refractive indexes.
+
+    The kernel computes one inverse FFT per different refractive index in each plane. A warning is
+    given when the estimated time is longer than WPM_WARNING_SECONDS and some plane has more than
+    WPM_WARNING_INDEXES refractive indexes (then discretizing the refractive index helps).
+
+    Args:
+        num_indexes (np.array): number of different refractive indexes in each plane.
+        num_pixels (int): pixels of each plane.
+
+    Returns:
+        float: estimated time (s) with one thread.
+    """
+    num_indexes = np.atleast_1d(num_indexes)
+    seconds = float(num_indexes.sum() * num_pixels * WPM_SECONDS_PER_INDEX_PIXEL)
+
+    if seconds > WPM_WARNING_SECONDS and num_indexes.max() > WPM_WARNING_INDEXES:
+        if seconds < 120:
+            text_time = f"{seconds:.0f} s"
+        elif seconds < 7200:
+            text_time = f"{seconds / 60:.0f} min"
+        else:
+            text_time = f"{seconds / 3600:.1f} h"
+        warnings.warn(
+            f"WPM: up to {num_indexes.max()} different refractive indexes in a plane, estimated time "
+            f"~{text_time}. The cost grows with the number of indexes: discretize the refractive "
+            "index (discretize_refractive_index).", stacklevel=_stacklevel_outside_diffractio())
+    return seconds
+
+
+def _stacklevel_outside_diffractio() -> int:
+    """stacklevel for warnings.warn, called from this function's caller, that points to the first
+    line outside the diffractio package (the user's code), whatever the decorators in between."""
+    package = os.path.dirname(os.path.abspath(__file__))
+    frame = sys._getframe(1)
+    level = 1
+    while frame is not None and os.path.abspath(frame.f_code.co_filename).startswith(package):
+        frame = frame.f_back
+        level += 1
+    return level
 
 
 def filter_edge_1D(x: NDArrayFloat, size: float = 1.1, exponent: float = 32):

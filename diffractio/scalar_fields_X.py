@@ -80,7 +80,8 @@ from .utils_typing import npt, Any, NDArray,  NDArrayFloat, NDArrayComplex
 from .utils_common import (get_date, load_data_common, save_data_common, check_none, add, rmul,
                            oversampling, get_scalar, get_instance_size_MB)
 from .utils_drawing import normalize_draw
-from .utils_math import (fft_filter, get_edges, nearest, reduce_to_1, Bluestein_dft_x, get_k, nearest2)
+from .utils_math import (fft_filter, get_edges, nearest, reduce_to_1, Bluestein_dft_x, get_k, nearest2,
+                         warn_WPM_cost)
 from .utils_multiprocessing import execute_multiprocessing
 from .utils_optics import field_parameters, normalize_field
 
@@ -1371,6 +1372,10 @@ class Scalar_field_X():
                 ),
                 self.wavelength,
             )
+            if j == 1:
+                # estimated with the first plane
+                warn_WPM_cost(np.full(num_steps - 1, np.unique(refractive_index).size), self.x.size)
+
             u_iter.u = (
                 WPM_schmidt_kernel(u_iter.u, refractive_index, k0, k_perp2, dz) *
                 filter_edge

@@ -76,6 +76,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - WPM and PWD (scalar X, XY, XZ, XYZ) with an odd number of points in x or y: fftshift instead of ifftshift before the inverse FFT added a linear phase at each step, so the beam was tilted (with dz = 0 the field changed by up to 2). Even numbers of points were correct.
 
+  - Scalar_field_XY.WPM (without storing) failed with its default values: num_sampling=(512, 512) and ROI=(None, None) were unpacked as (x, y, z), and has_edges=True called np.ones_line. Now num_sampling and ROI are None by default (nothing stored), as in Scalar_field_X.WPM, and has_edges always refers to zs. The last plane is the same as Scalar_field_XYZ.WPM.
+
 * Changes in behaviour:
 
   - oversampling: the new coordinates reach the real edges of the pixels (16 pixels of 16 um: from +-120 um to +-127.5 um). Before, the mask was slightly stretched.
@@ -102,7 +104,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - tests/test_RS.py: RS compared with the direct Riemann sum of the Rayleigh-Sommerfeld integral and with the exact on-axis field of a circular aperture.
 
-  - tests/test_WPM.py: WPM kernel (X and XY, with and without threads) compared with the original implementation; PWD and WPM with odd numbers of points (dz = 0 and exact tilted plane wave); get_k; warning for many refractive indexes.
+  - tests/test_WPM.py: WPM kernel (X and XY, with and without threads) compared with the original implementation; PWD and WPM with odd numbers of points (dz = 0 and exact tilted plane wave); get_k; warning for many refractive indexes; Scalar_field_XY.WPM against Scalar_field_XYZ.WPM.
 
 
 1.1.0 (2025-08-07)

@@ -303,3 +303,45 @@ def test_WPM_XY_without_storing_warns_with_many_indexes(continuous, monkeypatch)
     assert bool(discretize) == continuous
     if continuous:  # the warning points to the user's code, not to diffractio
         assert discretize[0].filename == __file__
+
+
+def lens_fn(x, y, z, wavelength):
+    """Refractive index of a cylinder along z (shape (len(y), len(x), len(z)), squeezed)."""
+    X, Y, Z = np.meshgrid(x, y, z)
+    n = np.where((X**2 + Y**2 < (8 * um)**2) & (Z > 2 * um) & (Z < 12 * um), 1.5, 1.)
+    return np.squeeze(n)
+
+
+def xy_source():
+    x = np.linspace(-20 * um, 20 * um, 48)
+    y = np.linspace(-15 * um, 15 * um, 40)
+    u0 = Diffractio('scalar', 'source', x=x, y=y, wavelength=wavelength)
+    u0.gauss_beam(r0=(0, 0), w0=10 * um, z0=0)
+    return u0
+
+
+@pytest.mark.parametrize("has_edges", [True, False])
+def test_WPM_XY_without_storing_defaults(has_edges):
+    """Only fn and zs: no global view, no ROI (B45). has_edges=True failed (np.ones_line)."""
+    u0 = xy_source()
+    zs = np.linspace(0, 16 * um, 17)
+    u_iter, u_out_gv, u_out_roi, u_axis_x, u_axis_z, u_max, z_max = u0.WPM(
+        lens_fn, zs, has_edges=has_edges)
+    assert u_out_gv is None and u_out_roi is None
+    assert np.isfinite(u_iter.u).all() and np.abs(u_iter.u).max() > 0
+
+
+@pytest.mark.parametrize("has_edges", [True, False])
+def test_WPM_XY_without_storing_same_as_XYZ(has_edges):
+    """The last plane is the same as Scalar_field_XYZ.WPM with the same refractive index."""
+    u0 = xy_source()
+    zs = np.linspace(0, 16 * um, 17)
+    u_iter, u_out_gv, *_ = u0.WPM(lens_fn, zs, num_sampling=(24, 20, 9), has_edges=has_edges)
+
+    u3 = Diffractio('scalar', 'mask', x=u0.x, y=u0.y, z=zs, wavelength=wavelength)
+    u3.incident_field(u0)
+    u3.n = lens_fn(u0.x, u0.y, zs, wavelength)
+    u3.WPM(has_edges=has_edges, verbose=False)
+
+    assert max_rel_error(u_iter.u, u3.u[:, :, -1]) < 1e-12
+    assert u_out_gv.u.shape == (20, 24, 9)

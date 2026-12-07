@@ -1218,8 +1218,8 @@ class Scalar_field_XY():
     def WPM(self,
             fn,
             zs: NDArrayFloat,
-            num_sampling: list = (512, 512),
-            ROI: tuple[NDArrayFloat] | None = (None, None),
+            num_sampling: tuple[int, int, int] | None = None,
+            ROI: tuple[NDArrayFloat, NDArrayFloat, NDArrayFloat] | None = None,
             r_pos: float | None = None,
             z_pos: float | None = None,
             get_u_max: bool = True,
@@ -1234,16 +1234,30 @@ class Scalar_field_XY():
             - Region of interest given by ROI.
 
         Args:
-            fn (function): Function that returns the refractive index at a plane in a numpy.np.array
+            fn (function): fn(x, y, z, wavelength) returns the refractive index with shape
+                (len(y), len(x), len(z)), squeezed (as Scalar_mask_XYZ.n).
             zs (np.array): np.linspace with positions z where to evaluate the field.
-            num_sampling (int, int) or None: If None, it does not storage intermediate data. Otherwise, it stores a small XZ matrix which size in num_sampling.
-            ROI (np.array, np.array) or None: x and z arrays with positions and sampling to store. It is used when we need to store with a high density a small area of the total field.
-            r_pos (float or None): If not None, a high density longitudinal np.array with the field at x_pos position is stored.
-            z_pos (float or None): If not None, a high density transversal np.array with the field at z_pos is stored.
+            num_sampling (int, int, int) or None: (len_x, len_y, len_z) of the global view, a small
+                XYZ field stored during the propagation. If None, it is not stored.
+            ROI (np.array, np.array, np.array) or None: x, y and z positions of a region of interest
+                stored with high density. If None, it is not stored.
+            r_pos (float, float) or None: If not None, the field along z at (x, y) = r_pos is stored.
+            z_pos (float or None): If not None, the field at the plane z_pos is stored.
             get_u_max (bool): If True, returns field at z position with maximum intensity.
-            has_edges (bool): If True absorbing edges are used.
+            has_edges (bool or np.array): If True absorbing edges are used. An array of len(zs)
+                gives, for each z, whether the edges are used.
             pow_edge (float): If has_edges, power of the supergaussian.
+            matrix (bool): not used.
             verbose (bool): If True prints information.
+
+        Returns:
+            u_iter (Scalar_field_XY): field at the last plane
+            u_out_gv (Scalar_field_XYZ or None): global view
+            u_out_roi (Scalar_field_XYZ or None): field at ROI positions
+            u_axis_x (Scalar_field_Z or None): field along z at r_pos
+            u_axis_z (Scalar_field_XY or None): field at z_pos
+            u_max (Scalar_field_XY or None): field at the plane with maximum intensity
+            z_max (float or None): position with maximum intensity
 
         References:
 
@@ -1274,15 +1288,9 @@ class Scalar_field_XY():
         k_perp = np.sqrt(k_perp2)
 
         if has_edges is False:
-            if hasattr(self, 'z'):
-                has_filter = np.zeros_like(self.z)
-            else:
-                has_filter = np.zeros_like(zs)
+            has_filter = np.zeros_like(zs)
         elif isinstance(has_edges, int):
-            if hasattr(self, 'z'):
-                has_filter = np.ones_like(self.z)
-            else:
-                has_filter = np.ones_line(zs)
+            has_filter = np.ones_like(zs)
         else:
             has_filter = has_edges
 

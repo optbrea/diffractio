@@ -1054,7 +1054,7 @@ class Scalar_field_X:
                 from diffractio.scalar_fields_Z import Scalar_field_Z
 
                 u_out = Scalar_field_Z(z=z, wavelength=self.wavelength)
-                u_out.u = 1j * u_zs
+                u_out.u = 1j * u_zs[:, 0]  # one x position: u has shape (num_z,)
                 return u_out
             else:
                 from diffractio.scalar_fields_XZ import Scalar_field_XZ

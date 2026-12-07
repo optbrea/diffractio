@@ -72,6 +72,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Vector X, XY and Z: draw('intensities') returned 2 or 3 axes depending on Ez; now always (h1, h2, h3), with h3 = None when Ez is not drawn.
 
+  - WPM and PWD (scalar X, XY, XZ, XYZ) with an odd number of points in x or y: fftshift instead of ifftshift before the inverse FFT added a linear phase at each step, so the beam was tilted (with dz = 0 the field changed by up to 2). Even numbers of points were correct.
+
 * Changes in behaviour:
 
   - oversampling: the new coordinates reach the real edges of the pixels (16 pixels of 16 um: from +-120 um to +-127.5 um). Before, the mask was slightly stretched.
@@ -81,6 +83,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - Vector fields (X, Z, XY, XZ, XYZ): get(kind, is_matrix=False) returns scalar fields of the same frame instead of matrices, for any kind (for example get('E', is_matrix=False) gives Ex, Ey, Ez ready to draw). Before it only worked in XZ.
 
   - RS: xout and yout are the first (left, lower) position of the output window in X and XY. Without them the output window is centred on the input window and keeps its step. RS in XZ ignores xout.
+
+  - utils_math.get_k: the default flavour is now '+' (centred axis, the only one used in diffractio), written with numpy fftfreq. '-' gives the order of the FFT. Other values raise ValueError.
 
 * Documentation and tests:
 
@@ -96,7 +100,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - tests/test_RS.py: RS compared with the direct Riemann sum of the Rayleigh-Sommerfeld integral and with the exact on-axis field of a circular aperture.
 
-  - tests/test_WPM.py: WPM kernel (X and XY, with and without threads) compared with the original implementation.
+  - tests/test_WPM.py: WPM kernel (X and XY, with and without threads) compared with the original implementation; PWD and WPM with odd numbers of points (dz = 0 and exact tilted plane wave); get_k.
 
 
 1.1.0 (2025-08-07)

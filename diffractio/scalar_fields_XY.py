@@ -76,7 +76,7 @@ import scipy.ndimage
 from matplotlib import rcParams
 from numpy import gradient
 from numpy.lib.scimath import sqrt as csqrt
-from scipy.fftpack import fft2, fftshift, ifft2
+from scipy.fftpack import fft2, fftshift, ifft2, ifftshift
 from scipy.interpolate import RectBivariateSpline
 from scipy.signal import czt
 
@@ -3183,7 +3183,7 @@ def PWD_kernel(u: NDArrayComplex, n: float, k0: float, k_perp2: NDArrayComplex, 
     Ek = fftshift(fft2(u))
     H = np.exp(1j * dz * csqrt(n**2 * k0**2 - k_perp2) - absorption)
 
-    result = (ifft2(fftshift(H * Ek)))
+    result = (ifft2(ifftshift(H * Ek)))
     return result
 
 
@@ -3228,7 +3228,7 @@ def WPM_schmidt_kernel(u: NDArrayComplex, n: NDArrayComplex, k0: float, k_perp2:
         for m in indexes:
             H = np.exp(1j * dz * csqrt(values[m]**2 * k0**2 - k_perp2))
             pixels = order[starts[m]:starts[m + 1]]
-            u_final[pixels] = ifft2(fftshift(H * Ek)).ravel()[pixels]
+            u_final[pixels] = ifft2(ifftshift(H * Ek)).ravel()[pixels]
 
     if num_threads is None:
         many = values.size >= 16 and u.size >= 128 * 128

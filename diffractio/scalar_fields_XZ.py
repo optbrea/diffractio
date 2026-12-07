@@ -1071,7 +1071,7 @@ class Scalar_field_XZ():
         if n is None:
             n = self.n_background
 
-        kx = get_k(self.x, '+')
+        kx = get_k(self.x, flavour='+')
 
         K_perp2 = kx**2
         num_steps = len(self.z)

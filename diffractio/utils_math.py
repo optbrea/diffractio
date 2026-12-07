@@ -1036,29 +1036,29 @@ def laguerre_polynomial_nk(x: NDArrayFloat, n: int, k: int):
     return summation
 
 
-def get_k(x: NDArrayComplex, flavour: str = '-'):
-    """Provides k vector from x vector. With flavour set to "-", the axis will be inverse-fftshifted,
-        thus its DC part being the first index. 
+def get_k(x: NDArrayFloat, flavour: str = '+') -> NDArrayFloat:
+    """Wave vector axis (kx) of the FFT of a field sampled at x.
 
     Args:
-        x (np.array): x np.array
-        flavour (str): '-' (for ifftshifted axis)
+        x (np.array): equally spaced positions.
+        flavour (str): order of the axis:
+            '+' (default): centred axis, from negative to positive frequencies, with k = 0 at index
+            len(x) // 2. Same order as fftshift(fft(u)): use it with ifftshift before the inverse FFT.
+            '-': order of the FFT, with k = 0 at index 0. Same order as fft(u), without shifts.
 
     Returns:
-        kx (np.array): k vector
+        kx (np.array): 2 pi fftfreq(len(x), dx), centred if flavour is '+'.
 
-    Fixed by Bob-Swinkels
+    Fixed by Bob-Swinkels; rewritten with numpy fftfreq (same values).
     """
 
-    num_x = x.size
-    integerFrom = int(np.floor((1-num_x)/2))
-    integerTo = int(np.floor((num_x-1)/2))
-    intRange = np.linspace(integerFrom, integerTo, num_x)  # ordered k axis, DC is at int(np.floor(num_x/2))
-    if flavour == '-':
-        intRange = np.fft.ifftshift(intRange)  # leading zero (DC) frequency
-    dx = x[1] - x[0]
-    dk = 2 * np.pi / (num_x * dx)
-    return dk * intRange
+    if flavour not in ('+', '-'):
+        raise ValueError(f"flavour must be '+' or '-', not {flavour!r}")
+
+    kx = 2 * np.pi * np.fft.fftfreq(x.size, x[1] - x[0])
+    if flavour == '+':
+        kx = np.fft.fftshift(kx)
+    return kx
 
 
 def filter_edge_1D(x: NDArrayFloat, size: float = 1.1, exponent: float = 32):

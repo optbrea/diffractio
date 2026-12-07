@@ -69,7 +69,7 @@ import time
 
 from numpy import angle, concatenate, exp, linspace, pi, shape, sqrt, zeros
 from numpy.lib.scimath import sqrt as csqrt
-from scipy.fftpack import fft, fftshift, ifft
+from scipy.fftpack import fft, fftshift, ifft, ifftshift
 from scipy.interpolate import interp1d
 from scipy.special import hankel1
 
@@ -1802,7 +1802,7 @@ def PWD_kernel(u: NDArrayComplex, n: NDArrayComplex, k0: float, k_perp2: NDArray
     Ek = fftshift(fft(u))
     H = np.exp(1j * dz * csqrt(n**2 * k0**2 - k_perp2))
 
-    return ifft(fftshift(H * Ek))
+    return ifft(ifftshift(H * Ek))
 
 
 def WPM_schmidt_kernel(u, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex, dz: float):
@@ -1833,7 +1833,7 @@ def WPM_schmidt_kernel(u, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex,
     for n_m in np.unique(n):
         H = np.exp(1j * dz * csqrt(n_m**2 * k0**2 - k_perp2))
         mask = n == n_m
-        u_final[mask] = ifft(fftshift(H * Ek))[mask]
+        u_final[mask] = ifft(ifftshift(H * Ek))[mask]
     return u_final
 
 

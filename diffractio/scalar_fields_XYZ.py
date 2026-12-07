@@ -973,8 +973,8 @@ class Scalar_field_XYZ():
         if n is None:
             n = self.n_background
 
-        kx = get_k(self.x, '+')
-        ky = get_k(self.y, '+')
+        kx = get_k(self.x, flavour='+')
+        ky = get_k(self.y, flavour='+')
         Kx, Ky = np.meshgrid(kx, ky)
         K_perp2 = Kx**2 + Ky**2
 

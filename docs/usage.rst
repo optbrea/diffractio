@@ -59,11 +59,11 @@ X fields
   u2.draw(filename='usage3.png')
 
 
-.. figure:: usage1.png
+.. figure:: images/usage1.png
   :width: 600
-.. figure:: usage2.png
+.. figure:: images/usage2.png
   :width: 600
-.. figure:: usage3.png
+.. figure:: images/usage3.png
   :width: 600
 
 
@@ -97,11 +97,11 @@ XZ fields
   u1.WPM(verbose=False)
   u1.draw(logarithm=True, normalize='maximum', draw_borders=True, filename='usage6.png', scale='scaled');
 
-.. figure:: usage4.png
+.. figure:: images/usage4.png
   :width: 600
-.. figure:: usage5.png
+.. figure:: images/usage5.png
   :width: 600
-.. figure:: usage6.png
+.. figure:: images/usage6.png
   :width: 600
 
 XY fields
@@ -148,11 +148,11 @@ XY fields
   u2.draw(kind='intensity', logarithm=True, filename='usage9.png')
 
 
-.. figure:: usage7.png
+.. figure:: images/usage7.png
   :width: 600
-.. figure:: usage8.png
+.. figure:: images/usage8.png
   :width: 600
-.. figure:: usage9.png
+.. figure:: images/usage9.png
   :width: 600
 
 XYZ fields
@@ -184,10 +184,10 @@ XYZ fields
   uxyz.draw_XYZ(y0=0*mm, logarithm=True, normalize='maximum',filename='xyz_RS.png')
 
 
-.. figure:: usage10.png
+.. figure:: images/usage10.png
   :width: 600
 
-.. figure:: xyz_RS.png
+.. figure:: images/xyz_RS.png
   :width: 600
 
 
@@ -245,11 +245,11 @@ XY Vector fields
   plt.title('After propagation')
   plt.savefig('usage14.png')
 
-.. figure:: usage12.png
+.. figure:: images/usage12.png
     :width: 600
-.. figure:: usage13.png
+.. figure:: images/usage13.png
     :width: 600
-.. figure:: usage14.png
+.. figure:: images/usage14.png
     :width: 600
 
 
@@ -285,10 +285,3 @@ XZ Vector fields
   EH_xz.draw('EH', draw_z = True, draw_borders=True, scale='scaled')
 
   Sx, Sy, Sz = EH_xz.Poynting_vector_averaged(has_draw=True, draw_borders=True, scale='scaled')
-
-.. figure:: usage12.png
-    :width: 600
-.. figure:: usage13.png
-    :width: 600
-.. figure:: usage14.png
-    :width: 600

@@ -21,7 +21,7 @@ Python Diffraction-Interference module
 * Diffractio package has been moved to github: https://github.com/optbrea/diffractio/
 
 
-.. image:: logo.png
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/logo.png
    :width: 75
    :align: right
 
@@ -93,7 +93,7 @@ One main part of this software is the generation of optical fields such as:
 * Zernike beams
 * ...
 
-.. image:: readme1.png
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme1.png
    :width: 400
 
 
@@ -109,7 +109,7 @@ Another important part of Diffractio is the generation of masks and Diffractive 
 * From files: Masks can also be loaded (.png, .dxf for 2D and .stl for 3D).
 * ...
 
-.. image:: readme2.png
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme2.png
    :height: 400
 
 In the XZ scheme there is also a number of masks:
@@ -119,7 +119,7 @@ In the XZ scheme there is also a number of masks:
 * Masks from functions.
 * Surfaces can be added to objects.
 
-.. image:: readme3.png
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme3.png
    :height: 400
 
 
@@ -168,7 +168,7 @@ Other features
 * Polychromatic and extended source problems can also be analyzed using multiprocessing.
 
 
-.. image:: readme6.png
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme6.png
    :width: 600
 
 
@@ -211,12 +211,12 @@ Also, simple and complex polarizing masks can be created.
 
 **Intensity of vector field**
 
-.. image:: readme4.png
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme4.png
    :width: 700
 
 **Polarization: Stokes parameters**
 
-.. image:: readme5.png
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme5.png
    :width: 700
 
 
@@ -279,7 +279,7 @@ Authors
    Plaza de las ciencias 1
    ES-28040 Madrid (Spain)
 
-.. image:: logoUCM.png
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/logoUCM.png
    :width: 125
    :align: right
 

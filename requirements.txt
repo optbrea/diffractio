@@ -11,7 +11,7 @@ pandas
 ipywidgets
 ipympl>=0.9.3
 ezdxf 
-pyvista
+pyvista[jupyter]
 python-ffmpeg
 PySide6
 opencv-python

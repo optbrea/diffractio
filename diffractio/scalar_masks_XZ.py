@@ -1222,13 +1222,16 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         Args:
             r0 (float, float): position x,z of lens
             angle (float): rotation angle of lens + r0_rot
-            cx (float, float): curvature radii
-            Qx (float, float): Conic constant
-            depth  (float, float): distance of the apex
+            refractive_index (float, complex, str): refractive index of the lens
+            cx (float, float): curvatures (1/radius) of the two surfaces
+            thickness (float): distance between the apexes of the two surfaces
             size (float): diameter of lens
+            Qx (float, float): conic constants
+            a2, a3, a4, a5, a6, a7 (float, float): aspheric coefficients of x**4, x**6, ..., x**14
 
         Returns:
-            numpy.array   : Bool array with positions inside the surface
+            focal (float): focal length (thick lens formula)
+            ipasa (numpy.array): bool array with positions inside the lens
         """
         x0, z0 = r0
         if isinstance(angle, (float, int, complex)):

@@ -94,7 +94,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - New tests for the Diffractio factory, parallel propagation, execute_multiprocessing and oversampling. Tests never open windows (tests/conftest.py).
 
-  - Notebooks updated to the current API: lenses (MTF), VRS_paper, vector_double_slit_experiment and vector_grating_xy (get('E', is_matrix=False)).
+  - Notebooks updated to the current API: lenses (MTF), VRS_paper, vector_double_slit_experiment and vector_grating_xy (get('E', is_matrix=False)), WPM and WPM_vs_BPM (aspheric_lens thickness instead of depth), sources_x and sources_xy (super_gauss_beam power instead of pow). Docstring of Scalar_mask_XZ.aspheric_lens updated.
 
   - tests/test_vector_get_draw.py: get with is_matrix in all vector frames and draw('intensities'). New tests for nearest and nearest2.
 

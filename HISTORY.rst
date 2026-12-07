@@ -84,6 +84,12 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Scalar_field_XZ: BPM(division=...) failed (wrong arguments); BPM_inverse and BPM_back_propagation flipped x instead of z (written for the old (x, z) layout of u) and did not propagate. Now BPM_inverse gives the forward field from the last plane (phase conjugation), and BPM_back_propagation propagates backwards the fields placed in u.
 
+  - 3D drawings with pyvista (Scalar_field_XYZ.draw_XYZ): the grid had the axes mixed (dimensions (ny, nz, nx), spacing (dy, dx, dz), no origin) and the data were reordered by trial and error, different in each kind of drawing, so masks and fields appeared rotated or mirrored, and the planes of 'projections' did not go through the field. Now x, y and z of the drawing are x, y and z of the field, with their real coordinates (new utils_drawing3D.pyvista_grid). The axes are scaled so that the three have the same length (scale='equal' for the real proportions) and the grid labels show real coordinates. The 'iso' view of pyvista looked along z when z was much longer than x and y; now it is isometric on the scaled axes.
+
+  - voxelize_volume_diffractio (masks from STL files) swapped x and y.
+
+  - Scalar_field_XYZ.video: the .mp4 files used the mpeg4 codec, which browsers do not play, and a bitrate of 1e6 kbit/s at 300 dpi (24 MB for 250 frames). Now H.264 (yuv420p) with the bitrate chosen by ffmpeg, and a new option dpi (100 by default): 390 kB, playable in notebooks and readthedocs.
+
 * Changes in behaviour:
 
   - oversampling: the new coordinates reach the real edges of the pixels (16 pixels of 16 um: from +-120 um to +-127.5 um). Before, the mask was slightly stretched.
@@ -95,6 +101,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - RS: xout and yout are the first (left, lower) position of the output window in X and XY. Without them the output window is centred on the input window and keeps its step. RS in XZ ignores xout.
 
   - BPM (scalar XZ and XYZ): u[0] is the incident field and the result is no longer shifted dz in z; fields placed in u with incident_field(u0, z0) are propagated, as in WPM.
+
+  - draw_XYZ: new options scale, slice_center (None: centre; 'max': maximum of the data; or a point) and jupyter_backend ('static', 'html' or 'trame'). 'projections' draws the planes XY, ZY and ZX through slice_center and the three of them in 3D, with the same colour scale. The default camera is 'iso' instead of 'xy'. The options dimensions and spacing are no longer used: they come from x, y and z.
 
   - utils_math.get_k: the default flavour is now '+' (centred axis, the only one used in diffractio), written with numpy fftfreq. '-' gives the order of the FFT. Other values raise ValueError.
 
@@ -115,6 +123,12 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - tests/test_WPM.py: WPM kernel (X and XY, with and without threads) compared with the original implementation; PWD and WPM with odd numbers of points (dz = 0 and exact tilted plane wave); get_k; warning for many refractive indexes; Scalar_field_XY.WPM against Scalar_field_XYZ.WPM.
 
   - tests/test_BPM.py: BPM in XZ and XYZ with exact tilted plane waves (even and odd numbers of points), layers in z, paraxial focus of a converging beam, absorbing edges, division, BPM_inverse and BPM_back_propagation.
+
+  - New notebook drawing_xyz_interactive: interactive 3D drawings (rotate, move and zoom with the mouse) with the 'html' backend of pyvista, also kept in the saved notebook; isosurfaces with pyvista_grid. Needs pip install "pyvista[jupyter]".
+
+  - Notebooks with pyvista drawings executed again with the corrected drawings: masks_xyz, masks_xyz_procedures, tutorial_xyz, wpm-bpm 3d, WPM_ws, lens_astigmatic. tutorial_xyz, masks_xyz, wpm-bpm 3d and WPM_ws use the Diffractio API. tutorial_xyz embeds the video as .mp4 (IPython.display.Video) instead of an .avi that could not be played.
+
+  - tests/test_drawing3D.py: coordinates of the pyvista grid with an off-centre sphere on a grid with different numbers of points in x, y, z; voxelize of an asymmetric box; all the drawings off screen; isometric view with z much longer than x, y; mp4 videos in H.264.
 
 
 1.1.0 (2025-08-07)

@@ -14,13 +14,18 @@
 
 
 import numpy as np
-
 import pyvista
 import pyvista as pv
 from pyvista.core.utilities.helpers import wrap
 
-from .config import CONF_DRAWING, Draw_XYZ_Options, Draw_pyvista_Options, video_isovalue_Options
+from .config import (
+    CONF_DRAWING,
+    Draw_pyvista_Options,
+    Draw_XYZ_Options,
+    video_isovalue_Options,
+)
 from .utils_drawing import normalize_draw
+from .utils_typing import NDArray
 
 
 def load_stl(filename: str, has_draw: bool = False, verbose: bool = False):  # -> tuple[MultiBlock | UnstructuredGrid | DataSet | pyvista_n...:
@@ -54,35 +59,94 @@ def load_stl(filename: str, has_draw: bool = False, verbose: bool = False):  # -
     return mesh
 
 
+def pyvista_grid(self, data: NDArray) -> pv.ImageData:
+    """Grid of pyvista with the coordinates of a XYZ field.
+
+    x, y and z of pyvista are x, y and z of the field: positions, steps and origin are the same.
+
+    Args:
+        self (Scalar_field_XYZ): field with x, y, z.
+        data (np.array): values with shape (len(y), len(x), len(z)), as self.u and self.n.
+
+    Returns:
+        pv.ImageData: grid with the values in 'scalars'.
+    """
+    num_x, num_y, num_z = len(self.x), len(self.y), len(self.z)
+    grid = pv.ImageData(dimensions=(num_x, num_y, num_z),
+                        spacing=(self.x[1] - self.x[0], self.y[1] - self.y[0], self.z[1] - self.z[0]),
+                        origin=(self.x[0], self.y[0], self.z[0]))
+    # pyvista runs x first, then y, then z: shape (len(z), len(y), len(x)) in C order
+    data = np.asarray(data).reshape(num_y, num_x, num_z)
+    grid['scalars'] = np.transpose(data, axes=(2, 0, 1)).ravel()
+    return grid
+
+
+def _display_scale(self, scale) -> tuple[float, float, float]:
+    """Scale of x, y, z in the drawing.
+
+    None or 'auto': the three axes are drawn with the same length. 'equal': real proportions.
+    (sx, sy, sz): given scales.
+    """
+    if scale is None or (isinstance(scale, str) and scale == 'auto'):
+        lengths = np.array([self.x[-1] - self.x[0], self.y[-1] - self.y[0], self.z[-1] - self.z[0]])
+        return tuple(float(s) for s in lengths.max() / lengths)
+    if isinstance(scale, str) and scale == 'equal':
+        return (1., 1., 1.)
+    return tuple(scale)
+
+
+def _view_isometric(pl):
+    """Isometric camera on the scaled bounds of the renderer.
+
+    camera_position = 'iso' of pyvista does not take into account set_scale, and for boxes much
+    longer in z than in x, y (usual in diffractio) it looks along z.
+    """
+    bounds = np.array(pl.renderer.bounds).reshape(3, 2)
+    center = bounds.mean(axis=1)
+    diagonal = np.linalg.norm(bounds[:, 1] - bounds[:, 0])
+    pl.camera.focal_point = center
+    pl.camera.position = center + diagonal * np.ones(3) / np.sqrt(3)
+    pl.camera.up = (0, 0, 1)
+
+
+def _isovalue_gif(grid, filename: str, opacity, cmap):
+    """Saves a gif with isovalue surfaces of the grid, from low to high values and back."""
+    data_max = grid['scalars'].max()
+    values = np.linspace(0.05 * data_max, data_max, num=25)
+    surfaces = [grid.contour([v]) for v in values]
+    surface = surfaces[0].copy()
+
+    plotter = pv.Plotter(off_screen=True)
+    plotter.open_gif(filename)
+    plotter.add_mesh(surface, opacity=opacity, cmap=cmap, clim=grid.get_data_range(),
+                     show_scalar_bar=False)
+    plotter.add_mesh(grid.outline_corners(), color="r")
+    plotter.show(auto_close=False)
+
+    for surf in surfaces + surfaces[::-1]:
+        surface.copy_from(surf)
+        plotter.write_frame()
+    plotter.close()
+
+
 def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True):
-    """Voxelize mesh to create a RectilinearGrid voxel volume.
+    """Voxelize mesh into the refractive index of a XYZ mask.
 
-    Creates a voxel volume that encloses the input mesh and discretizes the cells
-    within the volume that intersect or are contained within the input mesh.
-    ``InsideMesh``, an array in ``cell_data``, is ``1`` for cells inside and ``0`` outside.
+    Points of the grid (x, y, z) inside the mesh get refractive_index; the others n_background.
+    The x, y, z coordinates of the mesh are the x, y, z of the mask.
 
-    Parameters
-    ----------
-    mesh : pyvista.DataSet
-        Mesh to voxelize.
+    Args:
+        self (Scalar_mask_XYZ): mask with x, y, z.
+        mesh (pyvista.DataSet): mesh to voxelize.
+        refractive_index (float): refractive index inside the mesh.
+        check_surface (bool): check that the surface is closed and manifold. Default True.
 
+    Returns:
+        self (Scalar_mask_XYZ): mask with the new refractive index.
+        voi (pyvista.RectilinearGrid): grid with 'InsideMesh' in its cells.
 
-    check_surface : bool, default: True
-        Specify whether to check the surface for closure. If on, then the
-        algorithm first checks to see if the surface is closed and
-        manifold. If the surface is not closed and manifold, a runtime
-        error is raised.
-
-    Returns
-    -------
-    pyvista.RectilinearGrid
-        RectilinearGrid as voxelized volume with discretized cells.
-
-    See Also
-    --------
-    pyvista.voxelize
-    pyvista.DataSetFilters.select_enclosed_points
-
+    See Also:
+        pyvista.voxelize, pyvista.DataSetFilters.select_enclosed_points
     """
 
     mesh = wrap(mesh)
@@ -96,29 +160,23 @@ def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True)
         # reduce chance for artifacts, see gh-1743
         surface.triangulate(inplace=True)
 
-    # Create a RectilinearGrid
-    voi = pyvista.RectilinearGrid(self.y, self.x, self.z)
+    # grid with the coordinates of the mask: pyvista runs x first, then y, then z
+    voi = pyvista.RectilinearGrid(self.x, self.y, self.z)
 
-    # get part of the mesh within the mesh's bounding surface.
     selection = voi.select_enclosed_points(surface, tolerance=0.0, check_surface=check_surface)
-    mask_vol = selection.point_data['SelectedPoints'].view(np.bool_)
+    inside = selection.point_data['SelectedPoints'].view(np.bool_)
+    inside = inside.reshape(len(self.z), len(self.y), len(self.x))
+    # to the shape of diffractio: (len(y), len(x), len(z))
+    inside = np.transpose(inside, axes=(1, 2, 0))
 
-    data = np.array(mask_vol.tolist())
-    data = data.reshape(len(self.z), len(self.y), len(self.x))
-
-    # Get voxels that fall within input mesh boundaries
-    cell_ids = np.unique(voi.extract_points(np.argwhere(mask_vol))["vtkOriginalCellIds"])
-    # Create new element of grid where all cells _within_ mesh boundary are
-    # given new name 'MeshCells' and a discrete value of 1
+    # cells within the mesh get refractive_index
+    cell_ids = np.unique(voi.extract_points(np.argwhere(selection.point_data['SelectedPoints']))["vtkOriginalCellIds"])
     voi['InsideMesh'] = self.n_background*np.ones(voi.n_cells)
     voi['InsideMesh'][cell_ids] = refractive_index
 
-    volume_n = self.n_background + (refractive_index-self.n_background)*data
-    self.n = volume_n.reshape(len(self.z), len(self.x), len(self.y))
+    self.n = self.n_background + (refractive_index - self.n_background) * inside
 
-    self.n = np.transpose(self.n, axes=(2, 1, 0))
-
-    return self, voi  # , selection, mask_vol, cell_ids, volume_n
+    return self, voi
 
 
 def draw(
@@ -130,407 +188,152 @@ def draw(
     logarithm: float = 0.,
     **kwargs
 ):
-    """_summary_
+    """Draws the intensity or the refractive index of a XYZ field with pyvista.
+
+    x, y and z of the drawing are x, y and z of the field.
 
     Args:
-        kind (str, optional): "intensity" or "refractive_index". Defaults to 'refractive_index'.
-        drawing (str, optional): volume, clip, slices, projections. Defaults to 'volume'.
+        kind (str, optional): "intensity" or "refractive_index". Defaults to 'intensity'.
+        drawing (str, optional): 'volume', 'clip', 'slices', 'projections' (planes XY, ZY and ZX
+            through the centre, and the three of them in 3D) or 'video_isovalue' (gif in filename).
+            Defaults to 'volume'.
         has_grid (bool, optional): add grid. Defaults to False.
         filename (str, optional): saves images: html, png or svg. Defaults to ''.
+        logarithm (float): logarithm of the intensity.
+        **kwargs: opacity ('sigmoid'), cmap, background_color, camera_position ('iso'),
+            scale (None or 'auto': same length of the three axes; 'equal': real proportions;
+            or (sx, sy, sz)), slice_center (position (x, y, z) of the planes of 'slices' and
+            'projections'; None: centre of the field; 'max': position of the maximum),
+            jupyter_backend (None: pyvista default, see pv.set_jupyter_backend; 'static': png;
+            'html': interactive, kept when the notebook is saved; 'trame': interactive, needs
+            the kernel running).
+
+    Returns:
+        pyvista.Plotter
     """
 
-    x_center = (self.x[-1]+self.x[0])/2
-    y_center = (self.y[-1]+self.y[0])/2
-    z_center = (self.z[-1]+self.z[0])/2
-
-    len_x = len(self.x)
-    len_y = len(self.y)
-    len_z = len(self.z)
-
-    delta_x = self.x[1]-self.x[0]
-    delta_y = self.y[1]-self.y[0]
-    delta_z = self.z[1]-self.z[0]
-
-    if 'opacity' in kwargs.keys():
-        opacity = kwargs["opacity"]
-    else:
-        opacity = 'sigmoid'
-
-    if 'dimensions' in kwargs.keys():
-        dimensions = kwargs["dimensions"]
-    else:
-        dimensions = (len_y, len_z, len_x)
-
-    if 'scale' in kwargs.keys():
-        scale = kwargs["scale"]
-    else:
-        scale = (len_y, len_z, len_x)
-
-    if 'cmap' in kwargs.keys():
-        cmap = kwargs["cmap"]
-    else:
-        cmap = 'gist_heat'
-
-    if 'spacing' in kwargs.keys():
-        spacing = kwargs["spacing"]
-    else:
-        spacing = np.array((delta_y, delta_x, delta_z))
-
-    if 'cpos' in kwargs.keys():
-        cpos = kwargs["cpos"]
-    else:
-        cpos = [(540, -617, 180),
-                (128, 126., 111.),
-                (-0, 0, 0)]
-
-    if 'background_color' in kwargs.keys():
-        background_color = kwargs["background_color"]
-    else:
-        background_color = (1., 1., 1.)
-
-    if 'camera_position' in kwargs.keys():
-        camera_position = kwargs["camera_position"]
-    else:
-        camera_position = 'xy'
-
-    grid = pv.ImageData(dimensions=dimensions, spacing=spacing)
+    opacity = kwargs.get("opacity", 'sigmoid')
+    background_color = kwargs.get("background_color", (1., 1., 1.))
+    camera_position = kwargs.get("camera_position", 'iso')
+    scale = _display_scale(self, kwargs.get("scale", None))
 
     if kind == "intensity":
         intensity = self.intensity()
         intensity = intensity/intensity.max()
-        intensity = normalize_draw(intensity, logarithm)
-
-        data = intensity
+        data = normalize_draw(intensity, logarithm)
+        cmap = kwargs.get("cmap", 'gist_heat')
 
     elif kind == "refractive_index":
         data = np.abs(self.n)
-        cmap = CONF_DRAWING['color_n']
+        cmap = kwargs.get("cmap", CONF_DRAWING['color_n'])
 
     else:
-        print("bad kind in draw_XYZ")
+        raise ValueError(f"kind must be 'intensity' or 'refractive_index', not {kind!r}")
 
-    data = data.reshape((len(self.y), len(self.x), len(self.z)))
+    # text and grid in black over light backgrounds, in white over dark ones
+    text_color = 'black' if np.mean(pv.Color(background_color).float_rgb) > 0.5 else 'white'
+
+    grid = pyvista_grid(self, data)
+    bounds = (self.x[0], self.x[-1], self.y[0], self.y[-1], self.z[0], self.z[-1])
+
+    slice_center = kwargs.get("slice_center", None)
+    if slice_center is None:
+        center = ((self.x[-1] + self.x[0])/2, (self.y[-1] + self.y[0])/2, (self.z[-1] + self.z[0])/2)
+    elif isinstance(slice_center, str) and slice_center == 'max':
+        iy, ix, iz = np.unravel_index(np.argmax(data), np.shape(data))
+        center = (self.x[ix], self.y[iy], self.z[iz])
+    else:
+        center = tuple(slice_center)
+
+    def set_view(pl, camera, ranges=bounds, parallel=False):
+        pl.set_scale(*scale, reset_camera=False)
+        if has_grid is True:
+            # labels with the real coordinates, also when the axes are scaled
+            pl.show_grid(axes_ranges=list(ranges), xtitle='x (um)', ytitle='y (um)', ztitle='z (um)',
+                         color=text_color)
+        if camera == 'iso':
+            _view_isometric(pl)
+        else:
+            pl.camera_position = camera
+        if parallel:
+            pl.enable_parallel_projection()
+        pl.reset_camera()
 
     if drawing == "volume":
-        data = np.transpose(data, axes=(2, 0, 1))
-
-        pl = pyvista.Plotter()
-
-        vol = pl.add_volume(data, cmap=cmap, opacity=opacity, shade=False)
-
-        pl.set_scale(
-            xscale=1/scale[2],
-            yscale=1/scale[0],
-            zscale=1/scale[1],
-            reset_camera=True,
-            render=True)
-        pl.set_position((1, 1, 1))
-        pl.reset_camera(self)
+        pl = pv.Plotter()
+        pl.add_volume(grid, cmap=cmap, opacity=opacity, shade=False)
+        set_view(pl, camera_position)
 
     elif drawing == "clip":
-
-        grid["scalars"] = np.transpose(data, axes=(2, 0, 1)).flatten()
-
-        pl = pyvista.Plotter()
-        pl.add_volume_clip_plane(grid, normal="y", opacity=opacity, cmap=cmap)
+        pl = pv.Plotter()
         pl.add_volume_clip_plane(grid, normal="z", opacity=opacity, cmap=cmap)
-        pl.add_volume_clip_plane(grid, normal="x", opacity=opacity, cmap=cmap)
-        pl.set_scale(
-            xscale=1/scale[2],
-            yscale=1/scale[0],
-            zscale=1/scale[1],
-            reset_camera=True,
-            render=True)
-        pl.camera_position = camera_position
+        set_view(pl, camera_position)
 
     elif drawing == "slices":
-
-        grid["scalars"] = np.transpose(data, axes=(2, 0, 1)).flatten()
-
-        pl = pyvista.Plotter()
-        slice = grid.slice_orthogonal()
-        dargs = dict(cmap=cmap)
-        pl.set_scale(
-            xscale=1/scale[2],
-            yscale=1/scale[0],
-            zscale=1/scale[1],
-            reset_camera=True,
-            render=True,
-        )
-        pl.add_mesh(slice, **dargs)
-        # pl.camera_position = camera_position
+        pl = pv.Plotter()
+        pl.add_mesh(grid.slice_orthogonal(*center), cmap=cmap)
+        set_view(pl, camera_position)
 
     elif drawing == "projections":
-        data = np.transpose(data, axes=(0, 1, 2))  # prueba y error - bien en volume
-        # data = np.transpose(data, axes=(0,1,2)) # prueba y error - bien en volume
-
-        grid["scalars"] = np.transpose(data, axes=(2, 0, 1)).flatten()
-
-        pl = pyvista.Plotter(shape=(2, 2))
-        dargs = dict(cmap=cmap)
-        slice1 = grid.slice_orthogonal(x=0, y=0)
-        slice2 = grid.slice_orthogonal(x=0, z=0)
-        slice3 = grid.slice_orthogonal(y=0, z=0)
-        slice4 = grid.slice_orthogonal()
-
-        # XYZ - show 3D scene first
-        pl.subplot(1, 1)
-        pl.add_mesh(slice4, **dargs)
-        pl.set_scale(
-            xscale=1/scale[2],
-            yscale=1/scale[0],
-            zscale=1/scale[1],
-            reset_camera=True,
-            render=True,
-        )
-        # XY
-        pl.subplot(0, 0)
-        pl.add_mesh(slice1, **dargs)
-        pl.set_scale(
-            xscale=1/scale[2],
-            yscale=1/scale[0],
-            zscale=1/scale[1],
-            reset_camera=True,
-            render=True,
-        )
-
-        if has_grid is True:
-            pl.show_grid()
-        pl.camera_position = "xy"
-        pl.enable_parallel_projection()
-        # ZY
-        pl.subplot(0, 1)
-        pl.add_mesh(slice2, **dargs)
-        pl.set_scale(
-            xscale=1/scale[2],
-            yscale=1/scale[0],
-            zscale=1/scale[1],
-            reset_camera=True,
-            render=True,
-        )
-        if has_grid is True:
-            pl.show_grid()
-        pl.camera_position = "zx"
-        pl.enable_parallel_projection()
-        # XZ
-        pl.subplot(1, 0)
-        pl.add_mesh(slice3, **dargs)
-        pl.set_scale(
-            xscale=1/scale[2],
-            yscale=1/scale[0],
-            zscale=1/scale[1],
-            reset_camera=True,
-            render=True,
-        )
-        if has_grid is True:
-            pl.show_grid()
-        pl.camera_position = "zy"
-        pl.enable_parallel_projection()
+        pl = pv.Plotter(shape=(2, 2))
+        clim = (float(np.min(data)), float(np.max(data)))
+        panels = (((0, 0), "XY", grid.slice(normal='z', origin=center), 'xy'),
+                  ((0, 1), "ZY", grid.slice(normal='x', origin=center), 'zy'),
+                  ((1, 0), "ZX", grid.slice(normal='y', origin=center), 'zx'),
+                  ((1, 1), "XYZ", grid.slice_orthogonal(*center), 'iso'))
+        for (row, column), title, mesh, camera in panels:
+            pl.subplot(row, column)
+            pl.add_mesh(mesh, cmap=cmap, clim=clim, show_scalar_bar=(title == "XYZ"))
+            pl.add_text(title, font_size=10, color=text_color)
+            flat = camera != 'iso'
+            set_view(pl, camera, mesh.bounds if flat else bounds, parallel=flat)
 
     elif drawing == 'video_isovalue':
-        # data = np.transpose(data, axes=(0,1,2)) # prueba y error - bien en volume
+        _isovalue_gif(grid, filename, opacity, cmap)
+        return None
 
-        grid["scalars"] = np.transpose(data, axes=(2, 0, 1)).flatten()
+    else:
+        raise ValueError(f"drawing must be 'volume', 'clip', 'slices', 'projections' or 'video_isovalue', not {drawing!r}")
 
-        pl = pv.Plotter()
-        pl.set_scale(
-            xscale=scale[1],
-            yscale=scale[0],
-            zscale=scale[2],
-            reset_camera=True,
-            render=True,
-        )
+    pl.set_background(background_color, all_renderers=True)
 
-        vol = pl.add_volume(grid, opacity=opacity, cmap=cmap)
-        vol.prop.interpolation_type = "linear"
+    if filename[-4:] == "html":
+        pl.export_html(filename)
 
-        values = np.linspace(0.05 * data.max(), data.max(), num=25)
-        surface = grid.contour(values[:1])
+    # the png is taken while showing: a screenshot after show loses texts and background
+    pl.show(screenshot=filename if filename[-3:] == "png" else None, auto_close=False,
+            jupyter_backend=kwargs.get("jupyter_backend", None))
 
-        surfaces = [grid.contour([v]) for v in values]
-
-        surface = surfaces[0].copy()
-        plotter = pv.Plotter(off_screen=True)
-
-        # Open a movie file
-        plotter.open_gif(filename)
-
-        # Add initial mesh
-        plotter.add_mesh(
-            surface,
-            opacity=opacity,
-            cmap=cmap,
-            clim=grid.get_data_range(),
-            show_scalar_bar=False,
-        )
-        # Add outline for reference
-        plotter.add_mesh(grid.outline_corners(), color="r")
-
-        # print('Orient the view, then press "q" to close window and produce movie')
-
-        # initial render and do NOT close
-        plotter.show(auto_close=True)
-
-        # Run through each frame
-        for surf in surfaces:
-            surface.copy_from(surf)
-            plotter.write_frame()  # Write this frame
-        # Run through backwards
-        for surf in surfaces[::-1]:
-            surface.copy_from(surf)
-            plotter.write_frame()  # Write this frame
-
-        # Be sure to close the plotter when finished
-        plotter.close()
-
-    # pl.view_isometric()
-    # pl.show_axes()
-    # pl.show_bounds()
-    pl.background_color = background_color
-
-    if has_grid is True:
-        pl.show_grid()
-
-    pl.show()
-
-    if filename != "":
-        if filename[-3:] == "svg":
-            pl.save_graphic(filename)
-        elif filename[-4:] == "html":
-            pl.export_html(filename)
-        elif filename[-3:] == "png":
-            pl.screenshot(filename)
+    if filename[-3:] == "svg":
+        pl.save_graphic(filename)
 
     return pl
 
 
 def video_isovalue(self, filename: str, kind: video_isovalue_Options = "refractive_index", **kwargs):
-    """_summary_
+    """Saves a gif with isovalue surfaces of the intensity or the refractive index.
 
     Args:
-        filename (str): filename. Defaults to ''.
+        filename (str): filename of the gif.
         kind (str, optional): "intensity" or "refractive_index". Defaults to 'refractive_index'.
+        **kwargs: opacity ('sigmoid'), cmap.
     """
 
-    x_center = (self.x[-1]+self.x[0])/2
-    y_center = (self.y[-1]+self.y[0])/2
-    z_center = (self.z[-1]+self.z[0])/2
-
-    len_x = len(self.x)
-    len_y = len(self.y)
-    len_z = len(self.z)
-
-    delta_x = self.x[1]-self.x[0]
-    delta_y = self.y[1]-self.y[0]
-    delta_z = self.z[1]-self.z[0]
-
-    if 'opacity' in kwargs.keys():
-        opacity = kwargs["opacity"]
-    else:
-        opacity = 'sigmoid'
-
-    if 'dimensions' in kwargs.keys():
-        dimensions = kwargs["dimensions"]
-    else:
-        dimensions = (len_y, len_z, len_x)
-
-    if 'scale' in kwargs.keys():
-        scale = kwargs["scale"]
-    else:
-        scale = (len_y, len_z, len_x)
-
-    if 'cmap' in kwargs.keys():
-        cmap = kwargs["cmap"]
-    else:
-        cmap = 'hot'
-
-    if 'spacing' in kwargs.keys():
-        spacing = kwargs["spacing"]
-    else:
-        spacing = np.array((delta_y, delta_x, delta_z))
-
-    if 'cpos' in kwargs.keys():
-        cpos = kwargs["cpos"]
-    else:
-        cpos = [(540, -617, 180),
-                (128, 126., 111.),
-                (-0, 0, 0)]
-
-    if 'background_color' in kwargs.keys():
-        background_color = kwargs["background_color"]
-    else:
-        background_color = (1., 1., 1.)
-
-    if 'camera_position' in kwargs.keys():
-        camera_position = kwargs["camera_position"]
-    else:
-        camera_position = "xy"
-
-    grid = pv.ImageData(dimensions=dimensions, spacing=spacing)
+    opacity = kwargs.get("opacity", 'sigmoid')
 
     if kind == "intensity":
-        intensity = self.intensity()
-        intensity /= intensity.max()
-        data = intensity
-
-        data = intensity
+        data = self.intensity()
+        data = data / data.max()
+        cmap = kwargs.get("cmap", 'hot')
     elif kind == "refractive_index":
-        data = self.n
-        data = data-data.min()
-        data /= data.max()
-        cmap = CONF_DRAWING['color_n']
-        print("refractive_index")
+        data = np.abs(self.n)
+        data = data - data.min()
+        data = data / data.max()
+        cmap = kwargs.get("cmap", CONF_DRAWING['color_n'])
+    else:
+        raise ValueError(f"kind must be 'intensity' or 'refractive_index', not {kind!r}")
 
-    print(data.min(), data.max())
-
-    grid["scalars"] = data.flatten()
-
-    pl = pv.Plotter()
-    pl.set_scale(xscale=scale[1], yscale=scale[0], zscale=scale[2], reset_camera=True, render=True)
-
-    vol = pl.add_volume(grid, opacity=opacity, cmap=cmap)
-    vol.prop.interpolation_type = "linear"
-
-    values = np.linspace(0.05 * data.max(), data.max(), num=25)
-    surface = grid.contour(values[:1])
-
-    surfaces = [grid.contour([v]) for v in values]
-
-    surface = surfaces[0].copy()
-    print(surface)
-    plotter = pv.Plotter(off_screen=True)
-
-    # Open a movie file
-    plotter.open_gif(filename)
-
-    # Add initial mesh
-    plotter.add_mesh(
-        surface,
-        opacity=opacity,
-        cmap=cmap,
-        clim=grid.get_data_range(),
-        show_scalar_bar=False,
-    )
-    # Add outline for reference
-    plotter.add_mesh(grid.outline_corners(), color="r")
-
-    # print('Orient the view, then press "q" to close window and produce movie')
-
-    # initial render and do NOT close
-    plotter.show(auto_close=True)
-
-    # Run through each frame
-    for surf in surfaces:
-        surface.copy_from(surf)
-        plotter.write_frame()  # Write this frame
-    # Run through backwards
-    for surf in surfaces[::-1]:
-        surface.copy_from(surf)
-        plotter.write_frame()  # Write this frame
-
-    # Be sure to close the plotter when finished
-    plotter.close()
-    pl.close()
+    _isovalue_gif(pyvista_grid(self, data), filename, opacity, cmap)
 
 
 def show_stl(filename):

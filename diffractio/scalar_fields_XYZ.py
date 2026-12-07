@@ -1574,16 +1574,19 @@ class Scalar_field_XYZ():
 
     @check_none('x', 'y', 'z', 'u', raise_exception=bool_raise_exception)
     def draw_XYZ(self, kind: Draw_XYZ_Options = 'intensity', drawing: Draw_pyvista_Options = 'volume', has_grid: bool=False,  filename: str = '', **kwargs):
-        """Draws the intensity distribution or the refractive index. There are serveral procedures:
+        """Draws the intensity distribution or the refractive index with pyvista.
 
         Args:
-            kind (str, optional): "intensity" or "refractive_index". Defaults to 'refractive_index'.
+            kind (str, optional): "intensity" or "refractive_index". Defaults to 'intensity'.
             drawing (str, optional): volume, clip, slices, projections. Defaults to 'volume'.
             has_grid (bool, optional): add grid. Defaults to False.
             filename (str, optional): saves images: html, png or svg. Defaults to ''.
-            
-            TODO: not drawing properly.
-        """        
+            **kwargs: options of utils_drawing3D.draw (opacity, cmap, scale, slice_center,
+                camera_position, jupyter_backend...).
+
+        Returns:
+            pyvista.Plotter
+        """
         pl = draw(self, kind, drawing, has_grid,  filename, **kwargs)
         return pl
 
@@ -1606,15 +1609,18 @@ class Scalar_field_XYZ():
               frame: bool = True,
               axis: str = 'auto',
               verbose: bool = False,
-              directory_name: str = 'new_video'):
+              directory_name: str = 'new_video',
+              dpi: int = 100):
         """Makes a video in the range given by self.z.
 
         Args:
-            filename (str): filename (.avi, .mp4)
+            filename (str): filename (.mp4 plays in browsers, notebooks and readthedocs; .avi does not)
             kind (str): type of drawing:  'intensity', 'phase'.
             fps (int): frames per second
             frame (bool): figure with or without axis.
             verbose (bool): If True prints
+            directory_name (str): directory for the frames when filename is .png
+            dpi (int): resolution of the frames (100: 640x480 pixels)
 
         TODO: include logarithm and normalize
         """
@@ -1652,8 +1658,8 @@ class Scalar_field_XYZ():
             writer = Writer(fps=fps)  # codec='ffv1'
         elif extension == '.mp4':
             Writer = anim.writers['ffmpeg']
-            writer = Writer(fps=fps, bitrate=1e6,
-                            codec='mpeg4')  # codec='mpeg4',
+            # h264 with yuv420p (matplotlib default): the format that browsers play
+            writer = Writer(fps=fps, codec='h264')
         else:
             print("file needs to be .avi or .mp4")
             print("No writer is available. is .png? Then correct.")
@@ -1723,7 +1729,7 @@ class Scalar_field_XYZ():
             os.chdir(current_directory)
 
         elif extension == '.avi' or extension == '.mp4':
-            with writer.saving(fig, filename, 300):
+            with writer.saving(fig, filename, dpi):
                 for i_prog in range(n_frames):
                     frame = self.to_Scalar_field_XY(iz0=i_prog,
                                                     z0=None,

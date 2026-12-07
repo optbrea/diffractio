@@ -1,0 +1,8 @@
+# Code style for diffractio (used by VS Code "Format Cell/Document" and `ruff format`).
+line-length = 120
+
+[format]
+skip-magic-trailing-comma = true  # join arguments in one line when they fit
+
+[lint.isort]
+split-on-trailing-comma = false  # consistent with skip-magic-trailing-comma

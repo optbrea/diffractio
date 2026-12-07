@@ -95,6 +95,12 @@ def _display_scale(self, scale) -> tuple[float, float, float]:
     return tuple(scale)
 
 
+# sliders at the bottom (the toolbar of the 'trame' backend covers the top of the view) and
+# vertical scalar bar on the right
+SLIDER_POINTS = ((0.1, 0.1), (0.7, 0.1))
+SLIDER_SCALAR_BAR = {"vertical": True, "position_x": 0.85, "position_y": 0.25, "height": 0.6, "width": 0.06}
+
+
 def _view_isometric(pl):
     """Isometric camera on the scaled bounds of the renderer.
 
@@ -195,15 +201,18 @@ def draw(
     Args:
         kind (str, optional): "intensity" or "refractive_index". Defaults to 'intensity'.
         drawing (str, optional): 'volume', 'clip', 'slices', 'projections' (planes XY, ZY and ZX
-            through the centre, and the three of them in 3D) or 'video_isovalue' (gif in filename).
-            Defaults to 'volume'.
+            through the centre, and the three of them in 3D), 'slider' (plane moved with a
+            slider, normal to the axis given by normal), 'isovalue' (isosurface with a slider for
+            the value) or 'video_isovalue' (gif in filename). Defaults to 'volume'.
+            The sliders need an interactive window or the 'trame' backend with the kernel running.
         has_grid (bool, optional): add grid. Defaults to False.
         filename (str, optional): saves images: html, png or svg. Defaults to ''.
         logarithm (float): logarithm of the intensity.
         **kwargs: opacity ('sigmoid'), cmap, background_color, camera_position ('iso'),
             scale (None or 'auto': same length of the three axes; 'equal': real proportions;
             or (sx, sy, sz)), slice_center (position (x, y, z) of the planes of 'slices' and
-            'projections'; None: centre of the field; 'max': position of the maximum),
+            'projections', and initial position of 'slider'; None: centre of the field; 'max':
+            position of the maximum), normal ('x', 'y' or 'z': plane of 'slider'; 'z'),
             jupyter_backend (None: pyvista default, see pv.set_jupyter_backend; 'static': png;
             'html': interactive, kept when the notebook is saved; 'trame': interactive, needs
             the kernel running).
@@ -288,12 +297,43 @@ def draw(
             flat = camera != 'iso'
             set_view(pl, camera, mesh.bounds if flat else bounds, parallel=flat)
 
+    elif drawing == "slider":
+        normal = kwargs.get("normal", "z")
+        axis = 'xyz'.index(normal)
+        coordinates = (self.x, self.y, self.z)[axis]
+        clim = (float(np.min(data)), float(np.max(data)))
+
+        pl = pv.Plotter()
+        pl.add_mesh(grid.outline(), color=text_color)
+        plane = grid.slice(normal=normal, origin=center)
+        pl.add_mesh(plane, cmap=cmap, clim=clim, scalar_bar_args=SLIDER_SCALAR_BAR)
+
+        def move_plane(value):
+            origin = list(center)
+            origin[axis] = value
+            plane.copy_from(grid.slice(normal=normal, origin=origin))
+
+        pl.add_slider_widget(move_plane, [coordinates[0], coordinates[-1]], value=center[axis],
+                             title=f"{normal} (um)", fmt="%.1f", color=text_color,
+                             pointa=SLIDER_POINTS[0], pointb=SLIDER_POINTS[1], style='modern',
+                             interaction_event='always')  # while dragging, not only on release
+        set_view(pl, camera_position)
+
+    elif drawing == "isovalue":
+        pl = pv.Plotter()
+        pl.add_mesh(grid.outline(), color=text_color)
+        pl.add_mesh_isovalue(grid, scalars='scalars', cmap=cmap, title='isovalue',
+                             pointa=SLIDER_POINTS[0], pointb=SLIDER_POINTS[1],
+                             scalar_bar_args=SLIDER_SCALAR_BAR)
+        set_view(pl, camera_position)
+
     elif drawing == 'video_isovalue':
         _isovalue_gif(grid, filename, opacity, cmap)
         return None
 
     else:
-        raise ValueError(f"drawing must be 'volume', 'clip', 'slices', 'projections' or 'video_isovalue', not {drawing!r}")
+        raise ValueError("drawing must be 'volume', 'clip', 'slices', 'projections', 'slider', "
+                         f"'isovalue' or 'video_isovalue', not {drawing!r}")
 
     pl.set_background(background_color, all_renderers=True)
 

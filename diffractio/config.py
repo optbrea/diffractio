@@ -16,8 +16,9 @@ Configuration file. Standard diffractio units are um: um = 1.
 """
 
 from typing import Literal
-from matplotlib import cm
+
 import numpy as np
+from matplotlib import cm
 
 bool_raise_exception = True
 
@@ -48,7 +49,7 @@ Draw_XYZ_Options = Literal['intensity', 'refractive_index']
 Draw_Vector_X_Options = Literal[ 'intensity', 'intensities', 'intensities_rz', 'phases', 'fields', 'stokes']
 Draw_Vector_XY_Options = Literal['intensity', 'intensities', 'intensities_rz', 'phases', 'fields', 'stokes', ' param_ellipse', 'ellipses']
 Draw_Vector_XZ_Options = Literal[ 'intensity', 'intensities', 'intensities_rz', 'phases', 'fields', 'E', 'EH', 'E2H2', 'poynting_vector', 'poynting_vector_averaged', 'poynting_total', 'energy_density', 'irradiance', 'stokes', 'param_ellipses', 'directions', 'arrows']
-Draw_pyvista_Options = Literal['volume', 'clip', 'slices', 'projections']
+Draw_pyvista_Options = Literal['volume', 'clip', 'slices', 'projections', 'slider', 'isovalue', 'video_isovalue']
 Draw_interactive_Options = Literal['intensity', 'amplitude', 'phase']
 
 # Options for pupil in Scalar_XY

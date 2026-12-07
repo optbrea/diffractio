@@ -17,3 +17,5 @@ Scalar_XYZ
    masks_xyz_procedures.ipynb
 
    drawing_xyz_interactive.ipynb
+
+   sliders_xyz.ipynb

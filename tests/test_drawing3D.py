@@ -106,3 +106,46 @@ def test_video_mp4_plays_in_browsers(tmp_path):
     assert probe.stdout.strip() == "h264,yuv420p"
     # the bitrate was 1e6 kbit/s: tens of MB for a short video
     assert os.path.getsize(filename) < 1_000_000
+
+
+@pytest.mark.parametrize("normal", ["x", "y", "z"])
+def test_draw_XYZ_slider_moves_plane(normal, monkeypatch):
+    """drawing='slider': the slider moves the plane along its normal, in real coordinates."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    u = sphere_mask()
+    pl = u.draw_XYZ(kind='refractive_index', drawing='slider', normal=normal)
+    axis = 'xyz'.index(normal)
+    coordinates = (x, y, z)[axis]
+    assert len(pl.slider_widgets) == 1
+    widget = pl.slider_widgets[0]
+    representation = widget.GetRepresentation()
+    assert representation.GetMinimumValue() == coordinates[0]
+    assert representation.GetMaximumValue() == coordinates[-1]
+
+    # the plane follows the slider while it is dragged, not only when it is released
+    value = coordinates[len(coordinates) // 3]
+    representation.SetValue(value)
+    widget.InvokeEvent('InteractionEvent')
+    plane = pl.meshes[-1]  # the plane is the last mesh
+    assert np.allclose(plane.bounds[2 * axis:2 * axis + 2], value)
+    pl.close()
+
+
+def test_draw_XYZ_isovalue(monkeypatch):
+    """drawing='isovalue': isosurface with a slider in the range of the data."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    u = sphere_mask()
+    pl = u.draw_XYZ(kind='refractive_index', drawing='isovalue')
+    assert len(pl.slider_widgets) == 1
+    widget = pl.slider_widgets[0]
+    representation = widget.GetRepresentation()
+    assert np.isclose(representation.GetMinimumValue(), 1)
+    assert np.isclose(representation.GetMaximumValue(), 1.5)
+
+    # the isosurface follows the slider while it is dragged: at 1.2 it is the sphere
+    representation.SetValue(1.2)
+    widget.InvokeEvent('InteractionEvent')
+    surface = pl.meshes[-1]
+    assert surface.n_points > 0
+    assert np.allclose(np.mean(surface.points, axis=0), center, atol=0.5 * um)
+    pl.close()

@@ -104,3 +104,41 @@ def test_internal_source_same_as_incident():
     u_first.u = u_first.u[2:]
     u_first.WPM(has_edges=False, verbose=False)
     np.testing.assert_allclose(u_inner.u[2:], u_first.u, atol=1e-12)
+
+
+
+def half_space_BWPM(theta):
+    """BWPM of a plane wave (Ex) on a half space n = 1.5 starting at z = 5 um."""
+    xs = np.linspace(-20 * um, 20 * um, 64)
+    zs = np.linspace(0, 10 * um, 201)
+    u0 = Diffractio("scalar", "source", x=xs, wavelength=wavelength)
+    u0.plane_wave(theta=theta)
+    E0 = Diffractio("vector", "field", x=xs, wavelength=wavelength)
+    E0.Ex = u0.u
+    E0.Ey = np.zeros_like(u0.u)
+    E = Diffractio("vector", "field", x=xs, z=zs, wavelength=wavelength)
+    E.incident_field(E0)
+    E.n[zs > 5 * um, :] = 1.5
+    back = E.BWPM(has_edges=False, verbose=False)
+    before = (zs > 1 * um) & (zs < 4 * um)
+    return E, back, before
+
+
+def test_BWPM_keeps_reflected_field():
+    """B71 regression: BWPM propagates the reflected field with FP_WPM from inner sources.
+
+    With the reset of FP_WPM the reflected field was lost (it was zero everywhere).
+    """
+    theta = np.arcsin(2 * wavelength / (40 * um))  # a plane wave of the FFT grid
+    E, back, before = half_space_BWPM(theta)
+    assert np.abs(back.Ex[before, 32]).min() > 0.1
+    assert np.abs(E.Ex[before, 32]).max() - np.abs(E.Ex[before, 32]).min() > 0.2
+
+
+@pytest.mark.xfail(reason="B84: BWPM kernel loses the mean component and the TM factor is wrong", strict=True)
+def test_BWPM_reflection_normal_incidence():
+    """Normal incidence on n = 1.5 (r = -0.2): before the interface |Ex| oscillates in [0.8, 1.2]."""
+    E, _, before = half_space_BWPM(0)
+    r = (1 - 1.5) / (1 + 1.5)
+    np.testing.assert_allclose(np.abs(E.Ex[before, 32]).max(), 1 + abs(r), atol=0.02)
+    np.testing.assert_allclose(np.abs(E.Ex[before, 32]).min(), 1 - abs(r), atol=0.02)

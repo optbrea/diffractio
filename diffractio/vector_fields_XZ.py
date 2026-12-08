@@ -666,6 +666,8 @@ class Vector_field_XZ:
         EH_xz_back.Hy = np.flipud(field_back.Hy_back)
         EH_xz_back.Hz = np.flipud(field_back.Hz_back)
         EH_xz_back.n = np.flipud(field_back.n)
+        # the reflected fields are inner sources of the propagation (B71)
+        EH_xz_back.E_sources = (EH_xz_back.Ex.copy(), EH_xz_back.Ey.copy())
 
         EH_xz_back.FP_WPM(has_edges=has_edges)
 

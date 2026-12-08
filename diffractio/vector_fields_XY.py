@@ -63,6 +63,7 @@ from .__init__ import degrees, eps, mm, np, plt, um
 from .config import bool_raise_exception, CONF_DRAWING, Draw_Vector_XY_Options, get_vector_options
 from .utils_typing import NDArrayFloat
 from .utils_optics import degree_of_paraxiality
+from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .utils_common import (
     load_data_common,
     save_data_common,
@@ -306,6 +307,45 @@ class Vector_field_XY:
             vector=True,
             evanescent=evanescent,
         )
+
+    def encircled_energy(
+        self,
+        radii: NDArrayFloat | None = None,
+        r0: float | tuple[float, float] | str | None = None,
+        power=None,
+        shape: str = "circle",
+    ):
+        """Fraction of the power of the beam inside a circle (or square) of each radius.
+
+        Args:
+            radii (np.array or None): radii. None: 256 radii up to the size of the window.
+            r0: center. None: centroid of the intensity; 'max': maximum of the intensity.
+            power (float, field or None): power of the whole beam, for instance the field before focusing.
+                None: the power inside the window, which overestimates the encircled energy when part of the
+                light is outside the window.
+            shape (str): 'circle' or 'square' (ensquared energy).
+
+        Returns:
+            radii (np.array), encircled energy (np.array): fraction of the power, in [0, 1].
+        """
+        return _encircled_energy(self.intensity(), self.x, self.y, radii, r0, power, shape)
+
+    def radius_encircled_energy(
+        self,
+        fractions: float | NDArrayFloat = 0.5,
+        r0: float | tuple[float, float] | str | None = None,
+        power=None,
+        shape: str = "circle",
+    ):
+        """Radius that encloses a fraction of the power of the beam (see encircled_energy).
+
+        For a Gaussian beam the radius of 86.5 % (1 - exp(-2)) is its 1/e^2 radius w; the first dark ring of the
+        Airy pattern encloses 83.8 %.
+
+        Returns:
+            float or np.array: radii for the fractions, nan if a fraction is not reached in the window.
+        """
+        return _radius_encircled_energy(self.intensity(), self.x, self.y, fractions, r0, power, shape)
 
     def get(self, kind: get_vector_options, mode: str = "modulus", is_matrix: bool = True, **kwargs):
         """Takes the vector field and gives the magnitude requested.

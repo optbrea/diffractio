@@ -21,6 +21,7 @@ examples_scalar/coherence.ipynb                                     13         2
 examples_scalar/diffraction_objects.ipynb                           21         303
 examples_scalar/diffraction_slit.ipynb                              20          60
 examples_scalar/double_grating.ipynb                                13          53
+examples_scalar/encircled_energy.ipynb                              14          78
 examples_scalar/far_near_field.ipynb                                 9          31
 examples_scalar/focal_shift.ipynb                                   16          40
 examples_scalar/fresnel_biprism.ipynb                               18          49

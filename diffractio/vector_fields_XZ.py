@@ -75,6 +75,7 @@ from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, reduce_matrix_size, draw_edges, draw2D
 from .utils_math import get_k, nearest
 from .utils_optics import normalize_field, fresnel_equations_kx
+from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .scalar_fields_X import Scalar_field_X
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_masks_XZ import Scalar_mask_XZ
@@ -522,6 +523,39 @@ class Vector_field_XZ:
         W_z = epsilon * np.abs(self.Ez) ** 2 + mu_0 * np.abs(self.Hz) ** 2
         W_t, W_z = W_t.sum(axis=1), W_z.sum(axis=1)
         return (W_t - W_z) / W_t
+
+    def encircled_energy(self, radii: NDArrayFloat | None = None, r0=None, power=None):
+        """Encircled energy at each plane z (see the method of the fields of one plane).
+
+        Args:
+            radii (np.array or None): radii. None: 256 radii up to the size of the window.
+            r0: center, the same for every plane. None: centroid of each plane; 'max': maximum of each plane.
+            power (float, field or None): power of the whole beam (e.g. the incident field). None: the power
+                inside the window at each plane.
+
+        Returns:
+            radii (np.array), encircled energy (np.array of shape (len(z), len(radii))).
+        """
+        intensity = self.intensity()
+        energies = []
+        for j in range(len(self.z)):
+            radii_j, energy = _encircled_energy(intensity[j], self.x, None, radii, r0, power, "circle")
+            energies.append(energy)
+        return radii_j, np.array(energies)
+
+    def radius_encircled_energy(self, fractions: float | NDArrayFloat = 0.5, r0=None, power=None):
+        """Radius that encloses a fraction of the power at each plane z (see encircled_energy).
+
+        Returns:
+            np.array: radii, of shape (len(z),) or (len(z), len(fractions)).
+        """
+        intensity = self.intensity()
+        return np.array(
+            [
+                _radius_encircled_energy(intensity[j], self.x, None, fractions, r0, power, "circle")
+                for j in range(len(self.z))
+            ]
+        )
 
     def get(self, kind: get_vector_options, mode: str = "modulus", is_matrix: bool = True, **kwargs):
         """Takes the vector field and gives the magnitude requested.

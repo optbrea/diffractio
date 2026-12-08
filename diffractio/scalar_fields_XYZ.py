@@ -87,6 +87,7 @@ from .utils_common import (
 from .utils_drawing import normalize_draw
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
 from .utils_optics import FWHM2D, beam_width_2D, field_parameters, normalize_field
+from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .utils_typing import NDArrayFloat
 from .scalar_fields_XY import PWD_kernel, Scalar_field_XY, WPM_schmidt_kernel
 from .scalar_fields_XZ import Scalar_field_XZ
@@ -554,6 +555,46 @@ class Scalar_field_XYZ:
                 raise Exception("no dictionary in load_data")
 
     @check_none("u", raise_exception=bool_raise_exception)
+    def encircled_energy(self, radii: NDArrayFloat | None = None, r0=None, power=None, shape: str = "circle"):
+        """Encircled energy at each plane z (see the method of the fields of one plane).
+
+        Args:
+            radii (np.array or None): radii. None: 256 radii up to the size of the window.
+            r0: center, the same for every plane. None: centroid of each plane; 'max': maximum of each plane.
+            power (float, field or None): power of the whole beam (e.g. the incident field). None: the power
+                inside the window at each plane.
+            shape (str): 'circle' or 'square' (ensquared energy).
+
+        Returns:
+            radii (np.array), encircled energy (np.array of shape (len(z), len(radii))).
+        """
+        intensity = self.intensity()
+        energies = []
+        for j in range(len(self.z)):
+            radii_j, energy = _encircled_energy(intensity[:, :, j], self.x, self.y, radii, r0, power, shape)
+            energies.append(energy)
+        return radii_j, np.array(energies)
+
+    def radius_encircled_energy(
+        self,
+        fractions: float | NDArrayFloat = 0.5,
+        r0=None,
+        power=None,
+        shape: str = "circle",
+    ):
+        """Radius that encloses a fraction of the power at each plane z (see encircled_energy).
+
+        Returns:
+            np.array: radii, of shape (len(z),) or (len(z), len(fractions)).
+        """
+        intensity = self.intensity()
+        return np.array(
+            [
+                _radius_encircled_energy(intensity[:, :, j], self.x, self.y, fractions, r0, power, shape)
+                for j in range(len(self.z))
+            ]
+        )
+
     def get(self, kind: get_scalar_options):
         """Get parameters from Scalar field.
 

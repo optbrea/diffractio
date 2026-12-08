@@ -91,6 +91,7 @@ from .utils_drawing import normalize_draw
 from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, Bluestein_dft_x, get_k, nearest2, warn_WPM_cost
 from .utils_multiprocessing import execute_multiprocessing
 from .utils_optics import degree_of_paraxiality, field_parameters, normalize_field
+from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 
 num_max_processors = multiprocessing.cpu_count()
 
@@ -467,6 +468,32 @@ class Scalar_field_X:
         return degree_of_paraxiality(
             [self.u], self.x, None, self.wavelength, self.n_background, kind, vector=False, evanescent=evanescent
         )
+
+    def encircled_energy(self, radii: NDArrayFloat | None = None, r0: float | str | None = None, power=None):
+        """Fraction of the power of the beam inside a slit |x - x0| < radius of each radius.
+
+        Args:
+            radii (np.array or None): radii. None: 256 radii up to the size of the window.
+            r0: center. None: centroid of the intensity; 'max': maximum of the intensity.
+            power (float, field or None): power of the whole beam, for instance the field before focusing.
+                None: the power inside the window, which overestimates the encircled energy when part of the
+                light is outside the window.
+
+        Returns:
+            radii (np.array), encircled energy (np.array): fraction of the power, in [0, 1].
+        """
+        return _encircled_energy(self.intensity(), self.x, None, radii, r0, power, "circle")
+
+    def radius_encircled_energy(self, fractions: float | NDArrayFloat = 0.5, r0: float | str | None = None, power=None):
+        """Radius that encloses a fraction of the power of the beam (see encircled_energy).
+
+        For a Gaussian beam the radius of 86.5 % (1 - exp(-2)) is its 1/e^2 radius w; the first dark ring of the
+        Airy pattern encloses 83.8 %.
+
+        Returns:
+            float or np.array: radii for the fractions, nan if a fraction is not reached in the window.
+        """
+        return _radius_encircled_energy(self.intensity(), self.x, None, fractions, r0, power, "circle")
 
     def get(self, kind: get_scalar_options):
         """Get parameters from Scalar field.

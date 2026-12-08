@@ -20,6 +20,7 @@ Examples for scalar propagation
    source/examples_scalar/babinet_principle.ipynb
    source/examples_scalar/fresnel_lens.ipynb
    source/examples_scalar/focal_shift.ipynb
+   source/examples_scalar/encircled_energy.ipynb
    source/examples_scalar/photon_sieve.ipynb
    source/examples_scalar/talbot_effect.ipynb
    source/examples_scalar/blazed_grating.ipynb

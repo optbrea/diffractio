@@ -1621,3 +1621,136 @@ def degree_of_paraxiality(
 
     cos2 = (weights * cos**2)[propagating].sum() / weights[propagating].sum()
     return float(2 * cos2 / (1 + cos2))
+
+
+def _total_power(field) -> float:
+    """Total power (integral of the intensity) of a field with x (and y) coordinates."""
+    intensity = field.intensity()
+    area = field.x[1] - field.x[0]
+    if intensity.ndim == 2:
+        area = area * (field.y[1] - field.y[0])
+    return float(intensity.sum() * area)
+
+
+def _cumulative_energy(
+    intensity: NDArrayFloat,
+    x: NDArrayFloat,
+    y: NDArrayFloat | None = None,
+    r0: float | tuple[float, float] | str | None = None,
+    power: float | Any | None = None,
+    shape: str = "circle",
+):
+    """Fraction of the power inside each distance to the center (trapezoidal rule).
+
+    The points at the same distance count half before and half after it, and the curve is linear between
+    distances: the error is of second order in the size of the pixel, not of first.
+    """
+    if shape not in ("circle", "square"):
+        raise ValueError(f"shape must be 'circle' or 'square', not {shape!r}")
+
+    intensity = np.asarray(intensity, dtype=float)
+    area = x[1] - x[0]
+    if y is None:
+        X = x
+        if r0 is None:
+            r0 = (x * intensity).sum() / intensity.sum()
+        elif isinstance(r0, str) and r0 == "max":
+            r0 = x[np.argmax(intensity)]
+        distances = np.abs(X - r0)
+    else:
+        area = area * (y[1] - y[0])
+        X, Y = np.meshgrid(x, y)
+        if r0 is None:
+            r0 = ((X * intensity).sum() / intensity.sum(), (Y * intensity).sum() / intensity.sum())
+        elif isinstance(r0, str) and r0 == "max":
+            i_max = np.unravel_index(np.argmax(intensity), intensity.shape)
+            r0 = (X[i_max], Y[i_max])
+        if shape == "circle":
+            distances = np.sqrt((X - r0[0]) ** 2 + (Y - r0[1]) ** 2)
+        else:
+            distances = np.maximum(np.abs(X - r0[0]), np.abs(Y - r0[1]))
+
+    order = np.argsort(distances, axis=None)
+    sorted_distances = distances.ravel()[order]
+    cumulative = np.cumsum(intensity.ravel()[order]) * area
+
+    unique_distances, first = np.unique(sorted_distances, return_index=True)
+    last = np.r_[first[1:], len(sorted_distances)] - 1
+    before = np.r_[0.0, cumulative][first]
+    middle = (before + cumulative[last]) / 2
+
+    if power is None:
+        power = cumulative[-1]
+    elif hasattr(power, "intensity"):
+        power = _total_power(power)
+    if unique_distances[0] > 0:
+        unique_distances, middle = np.r_[0.0, unique_distances], np.r_[0.0, middle]
+    else:
+        middle[0] = 0.0  # nothing inside a circle of radius 0
+    return unique_distances, middle / power, cumulative[-1] / power
+
+
+def encircled_energy(
+    intensity: NDArrayFloat,
+    x: NDArrayFloat,
+    y: NDArrayFloat | None = None,
+    radii: NDArrayFloat | None = None,
+    r0: float | tuple[float, float] | str | None = None,
+    power: float | Any | None = None,
+    shape: str = "circle",
+):
+    """Fraction of the power of a beam inside a circle (2D), a square (2D) or a slit (1D) of each radius.
+
+    Args:
+        intensity (np.array): intensity, 1D (x) or 2D (y, x).
+        x (np.array): x coordinates (uniform).
+        y (np.array or None): y coordinates, None for 1D.
+        radii (np.array or None): radii (half widths for the slit and the square). None: 256 radii up to the
+            size of the window.
+        r0 (float, (float, float), 'max' or None): center. None: centroid of the intensity; 'max': maximum.
+        power (float, field or None): power of the whole beam, for instance a field before focusing (its total
+            power is used). None: the power inside the window, which overestimates the encircled energy when
+            part of the light is outside the window.
+        shape (str): 'circle' or 'square' (ensquared energy), for 2D.
+
+    Returns:
+        radii (np.array), encircled energy (np.array): fraction of the power in [0, 1].
+
+    The circle is made of pixels: radii of a few pixels have errors of some %, so the beam should be sampled
+    with ten pixels or more in the radii of interest.
+    """
+    distances, fraction, _ = _cumulative_energy(intensity, x, y, r0, power, shape)
+    if radii is None:
+        size = x[-1] - x[0] if y is None else max(x[-1] - x[0], y[-1] - y[0])
+        radii = np.linspace(0, size, 256)
+    radii = np.atleast_1d(np.asarray(radii, dtype=float))
+    return radii, np.interp(radii, distances, fraction)
+
+
+def radius_encircled_energy(
+    intensity: NDArrayFloat,
+    x: NDArrayFloat,
+    y: NDArrayFloat | None = None,
+    fractions: float | NDArrayFloat = 0.5,
+    r0: float | tuple[float, float] | str | None = None,
+    power: float | Any | None = None,
+    shape: str = "circle",
+):
+    """Radius (half width for the slit and the square) that encloses a fraction of the power of the beam.
+
+    For a Gaussian beam the radius of 86.5 % (1 - exp(-2)) is the 1/e^2 radius w (D86 width of ISO 11146).
+    For the Airy pattern the first dark ring encloses 83.8 %.
+
+    Args:
+        intensity, x, y, r0, power, shape: as in encircled_energy.
+        fractions (float or np.array): fractions of the power, in [0, 1].
+
+    Returns:
+        float or np.array: radii, interpolated between the points of the grid. nan for fractions that are not
+            reached inside the window.
+    """
+    distances, fraction, reached = _cumulative_energy(intensity, x, y, r0, power, shape)
+    increasing = np.diff(fraction, prepend=-np.inf) > 0
+    radii = np.interp(fractions, fraction[increasing], distances[increasing])
+    radii = np.where(np.asarray(fractions) > min(fraction[-1], reached), np.nan, radii)
+    return float(radii) if np.ndim(radii) == 0 else radii

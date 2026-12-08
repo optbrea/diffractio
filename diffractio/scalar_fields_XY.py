@@ -101,6 +101,7 @@ from .utils_common import (
 from .utils_drawing import draw2D, normalize_draw, prepare_drawing, reduce_matrix_size
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, Bluestein_dft_xy, warn_WPM_cost
 from .utils_optics import beam_width_2D, degree_of_paraxiality, field_parameters, normalize_field
+from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .scalar_fields_X import RS_quality, Scalar_field_X
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
@@ -651,6 +652,45 @@ class Scalar_field_XY:
         return degree_of_paraxiality(
             [self.u], self.x, self.y, self.wavelength, self.n_background, kind, vector=False, evanescent=evanescent
         )
+
+    def encircled_energy(
+        self,
+        radii: NDArrayFloat | None = None,
+        r0: float | tuple[float, float] | str | None = None,
+        power=None,
+        shape: str = "circle",
+    ):
+        """Fraction of the power of the beam inside a circle (or square) of each radius.
+
+        Args:
+            radii (np.array or None): radii. None: 256 radii up to the size of the window.
+            r0: center. None: centroid of the intensity; 'max': maximum of the intensity.
+            power (float, field or None): power of the whole beam, for instance the field before focusing.
+                None: the power inside the window, which overestimates the encircled energy when part of the
+                light is outside the window.
+            shape (str): 'circle' or 'square' (ensquared energy).
+
+        Returns:
+            radii (np.array), encircled energy (np.array): fraction of the power, in [0, 1].
+        """
+        return _encircled_energy(self.intensity(), self.x, self.y, radii, r0, power, shape)
+
+    def radius_encircled_energy(
+        self,
+        fractions: float | NDArrayFloat = 0.5,
+        r0: float | tuple[float, float] | str | None = None,
+        power=None,
+        shape: str = "circle",
+    ):
+        """Radius that encloses a fraction of the power of the beam (see encircled_energy).
+
+        For a Gaussian beam the radius of 86.5 % (1 - exp(-2)) is its 1/e^2 radius w; the first dark ring of the
+        Airy pattern encloses 83.8 %.
+
+        Returns:
+            float or np.array: radii for the fractions, nan if a fraction is not reached in the window.
+        """
+        return _radius_encircled_energy(self.intensity(), self.x, self.y, fractions, r0, power, shape)
 
     def get(self, kind: get_scalar_options):
         """Get parameters from Scalar field.

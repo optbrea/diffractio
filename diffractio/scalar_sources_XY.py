@@ -400,7 +400,7 @@ class Scalar_source_XY(Scalar_field_XY):
         TODO: change roughness parameters for degree of coherence.
 
         References:
-            JA Oglivy "Theory of wave scattering from random surfaces" Adam Hilger p.224.
+            J.A. Ogilvy "Theory of wave scattering from random rough surfaces" Adam Hilger (1991) p.224.
         """
 
         k = 2 * np.pi / self.wavelength
@@ -627,7 +627,7 @@ class Scalar_source_XY(Scalar_field_XY):
 
         References:
             J. Durnin, J. Miceli, and J. H. Eberly, Phys. Rev. Lett. 58, 1499 (1987).
-            F. Courvoisier, et al. "Surface nanoprocesnp.sing with nondiffracting femtosecond Bessel beams" Optics Letters Vol. 34, No. 20 3163 (2009)
+            F. Courvoisier, et al. "Surface nanoprocessing with nondiffracting femtosecond Bessel beams" Optics Letters Vol. 34, No. 20 3163 (2009)
         """
 
         k = 2 * np.pi / self.wavelength

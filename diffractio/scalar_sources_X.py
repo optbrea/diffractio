@@ -248,7 +248,7 @@ class Scalar_source_X(Scalar_field_X):
         TODO: change roughness parameters for degree of coherence.
 
         References:
-            JA Oglivy "Theory of wave scattering from random surfaces" Adam Hilger p.224.
+            J.A. Ogilvy "Theory of wave scattering from random rough surfaces" Adam Hilger (1991) p.224.
         """
 
         k = 2 * np.pi / self.wavelength

@@ -845,12 +845,19 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz):
     kz_r = np.sqrt(kr**2 - Kperp2)  # first layer
     kz_s = np.sqrt(ks**2 - Kperp2)  # second layer
 
+    # a grazing plane wave (kz = 0, k_perp = n k0, e.g. a window of a whole number of wavelengths) carries
+    # no flux along z: it is removed, instead of 0/0 and x/0, which the FFT spreads to the whole plane. B91
+    grazing = (kz_r == 0) | (kz_s == 0)
+    kz_r = np.where(grazing, 1, kz_r)
+    kz_s = np.where(grazing, 1, kz_s)
+
     P = np.exp(1j * kz_s * dz)
     # Gamma / (kr ks) of Wende 2022 (eqs. 5-7), with Gamma = kz_s kr**2 / kz_r
     a = kr * kz_s / (ks * kz_r)
 
     # Fresnel coefficients for the angle of each plane wave, given by k_perp (not kx). B66
-    t_TM, t_TE, _, _ = fresnel_equations_kx(Kperp, wavelength, n1, n2, [1, 1, 0, 0], has_draw=False)
+    with np.errstate(invalid="ignore", divide="ignore"):  # 0/0 only for the grazing wave, removed (B91)
+        t_TM, t_TE, _, _ = fresnel_equations_kx(Kperp, wavelength, n1, n2, [1, 1, 0, 0], has_draw=False)
 
     # Unit vector along k_perp. At k_perp = 0 any direction gives the same matrix, since there
     # t_TM a = t_TE (normal incidence): the mean component is propagated, not deleted. B65
@@ -865,8 +872,8 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz):
     T10 = T01
     T11 = P * (t_TM * a * uy**2 + t_TE * ux**2)
 
-    ex0 = T00 * Exk + T01 * Eyk
-    ey0 = T10 * Exk + T11 * Eyk
+    ex0 = np.where(grazing, 0, T00 * Exk + T01 * Eyk)
+    ey0 = np.where(grazing, 0, T10 * Exk + T11 * Eyk)
     ez0 = -(KX * ex0 + KY * ey0) / (kz_s)
 
     # thesis Fertig 2011 (3.40) pág 66 I do not feel confident yet

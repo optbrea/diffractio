@@ -134,6 +134,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Vector_field_XZ.BWPM: reflection matrix of Wende et al. 2023 (eqs. 8-9, Gamma_r = kr²), written with the unit vector along k_perp; it used the Gamma of the transmission (|r| = 0.36 instead of 0.20 for 1 -> 1.5) and gave no reflection at normal incidence. The reflected field is stored at the plane where it is generated (P = 1, Table 1), with Ez and H of a backward wave, and when it returns to the global coordinates only Ez, Hx and Hy change their sign (Ey and Hz changed it before) (B84).
 
+  - FP_WPM (XZ, XYZ) and BWPM gave NaN in the whole field when a frequency of the FFT grid has kz = 0 exactly (k_perp = n k0, e.g. a window of a whole number of wavelengths): the kernels divided by kz. The grazing wave carries no flux along z and is removed (B91).
+
 * Changes in behaviour:
 
   - logarithm in the drawings: log(1 + logarithm |u| / max|u|) / log(1 + logarithm), with the sign of u, so the drawing does not depend on the units and is in [-1, 1]. Before it was log(logarithm |u| + 1): for the vector quantities in SI units (irradiance ~1e-3 W/m², energy density ~1e-11 J/m³) it did almost nothing, and differently for each quantity (B83).

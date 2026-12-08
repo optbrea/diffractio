@@ -2677,6 +2677,12 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     kz_r = np.sqrt(kr**2 - k_perp2)  # first layer
     kz_s = np.sqrt(ks**2 - k_perp2)  # second layer
 
+    # a grazing plane wave (kz = 0, k_perp = n k0, e.g. a window of a whole number of wavelengths) carries
+    # no flux along z: it is removed, instead of 0/0 and x/0, which the FFT spreads to the whole plane. B91
+    grazing = (kz_r == 0) | (kz_s == 0)
+    kz_r = np.where(grazing, 1, kz_r)
+    kz_s = np.where(grazing, 1, kz_s)
+
     kr = kr.astype(np.complex128)
     ks = ks.astype(np.complex128)
 
@@ -2685,7 +2691,8 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     a = kr * kz_s / (ks * kz_r)
 
     # Fresnel coefficients
-    t_TM, t_TE, _, _ = fresnel_equations_kx(kx, wavelength, n1, n2, [1, 1, 0, 0], has_draw=False)
+    with np.errstate(invalid="ignore", divide="ignore"):  # 0/0 only for the grazing wave, removed (B91)
+        t_TM, t_TE, _, _ = fresnel_equations_kx(kx, wavelength, n1, n2, [1, 1, 0, 0], has_draw=False)
 
     t_TM = t_TM.astype(np.complex128)
     t_TE = t_TE.astype(np.complex128)
@@ -2697,8 +2704,8 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     T01 = np.zeros_like(T00)
     T10 = np.zeros_like(T00)
 
-    ex0 = T00 * Exk + T01 * Eyk
-    ey0 = T10 * Exk + T11 * Eyk
+    ex0 = np.where(grazing, 0, T00 * Exk + T01 * Eyk)
+    ey0 = np.where(grazing, 0, T10 * Exk + T11 * Eyk)
     ez0 = -(kx * ex0 + ky * ey0) / (kz_s)
 
     # ex0 = T00 * Exk
@@ -2989,10 +2996,17 @@ def BWPM_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     kz_r = np.sqrt(kr**2 - k_perp2)  # first layer
     kz_s = np.sqrt(ks**2 - k_perp2)  # second layer
 
+    # a grazing plane wave (kz = 0, k_perp = n k0, e.g. a window of a whole number of wavelengths) carries
+    # no flux along z: it is removed, instead of 0/0 and x/0, which the FFT spreads to the whole plane. B91
+    grazing = (kz_r == 0) | (kz_s == 0)
+    kz_r = np.where(grazing, 1, kz_r)
+    kz_s = np.where(grazing, 1, kz_s)
+
     # Wende et al. 2023 (eqs. 8-9) with Gamma_r = kz_r**2 + k_perp**2 = kr**2, written with the unit
     # vector along k_perp (no 0/0 at k_perp = 0). The reflected field is stored at the plane where it is
     # generated: P = 1 (Table 1, i = 2). B84
-    _, _, r_TM, r_TE = fresnel_equations_kx(kx, wavelength, n1, n2, [0, 0, 1, 1], has_draw=False)
+    with np.errstate(invalid="ignore", divide="ignore"):  # 0/0 only for the grazing wave, removed (B91)
+        _, _, r_TM, r_TE = fresnel_equations_kx(kx, wavelength, n1, n2, [0, 0, 1, 1], has_draw=False)
     r_TM = np.asarray(r_TM, dtype=np.complex128)
     r_TE = np.asarray(r_TE, dtype=np.complex128)
 
@@ -3007,8 +3021,8 @@ def BWPM_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     R10 = R01
     R11 = -r_TM * uy**2 + r_TE * ux**2
 
-    ex0 = R00 * Exk + R01 * Eyk
-    ey0 = R10 * Exk + R11 * Eyk
+    ex0 = np.where(grazing, 0, R00 * Exk + R01 * Eyk)
+    ey0 = np.where(grazing, 0, R10 * Exk + R11 * Eyk)
     # the reflected wave goes backwards in the first medium: k = (kx, ky, -kz_r), k . E = 0
     ez0 = (kx * ex0 + ky * ey0) / kz_r
 

@@ -1062,6 +1062,68 @@ def warn_WPM_cost(num_indexes: NDArray | list[int], num_pixels: int) -> float:
     return seconds
 
 
+# WPM in structures of high contrast narrower than a few wavelengths (B74)
+WPM_POWER_TOLERANCE_SCALAR = 0.10  # growth of sum |u|^2 that gives a warning
+WPM_POWER_TOLERANCE_VECTOR = 0.05  # growth of the Poynting flux that gives a warning
+WPM_KAPPA_BAND = 0.15  # relative half width of the band damped by kappa, around the cut-off n_min k0
+
+
+def WPM_damping(k_perp: NDArray, n: NDArray, k0: float, dz: float, kappa: float) -> NDArray | float:
+    """Damping exp(-kappa k0 dz) of the plane waves close to the cut-off of the lowest refractive index of
+    the plane, |k_perp| = n_min k0 (Schmidt et al. 2016, sec. 2.2: kz -> kz + i kappa).
+
+    In structures of high contrast narrower than a few wavelengths (a glass rod or waveguide in air), WPM
+    has a spurious mode at the boundaries, with |k_perp| close to the cut-off of the cladding, which grows
+    along z. kappa removes it, but it also damps the light that really travels with these k_perp (in air,
+    close to grazing incidence; in glass, about 35-50 degrees for n = 1.5).
+
+    Args:
+        k_perp (np.array): transversal wavenumber |k_perp|, in the order used by the kernel.
+        n (np.array): refractive index of the plane.
+        k0 (float): wavenumber in vacuum.
+        dz (float): step.
+        kappa (float): damping in units of k0 (per unit length). 0: no damping.
+
+    Returns:
+        np.array or 1: factor that multiplies the propagator.
+    """
+    if not kappa:
+        return 1.0
+    k_cut = np.min(np.real(n)) * k0
+    band = np.abs(np.abs(k_perp) - k_cut) < WPM_KAPPA_BAND * k_cut
+    return np.where(band, np.exp(-kappa * k0 * dz), 1.0)
+
+
+def warn_WPM_power(power: NDArray, reference: float, tolerance: float, method: str) -> float:
+    """Warns if the power of a WPM propagation grows: WPM is not valid there (B74).
+
+    In a passive medium the power cannot grow along z. With WPM it grows in structures of high contrast
+    narrower than a few wavelengths (a glass rod or waveguide in air), due to a spurious mode at their
+    boundaries.
+
+    Args:
+        power (np.array): power at each plane (sum |u|^2 for scalar fields, Poynting flux for vector fields).
+        reference (float): incident power.
+        tolerance (float): relative growth allowed.
+        method (str): name of the method, for the message.
+
+    Returns:
+        float: relative growth max(power) / reference - 1.
+    """
+    if not reference > 0 or np.size(power) == 0:
+        return 0.0
+    growth = float(np.max(np.abs(power)) / reference - 1)
+    if growth > tolerance:
+        warnings.warn(
+            f"{method}: the power grows {100 * growth:.0f}% along z, which is not physical. WPM is not valid "
+            "in structures of high contrast narrower than a few wavelengths (e.g. a glass rod or waveguide in "
+            "air), where a spurious mode grows at their boundaries. Use a lower contrast or a wider structure, "
+            "or damp this mode with kappa (e.g. kappa=0.2), which also removes part of the light at high angles.",
+            stacklevel=_stacklevel_outside_diffractio(),
+        )
+    return growth
+
+
 def _stacklevel_outside_diffractio() -> int:
     """stacklevel for warnings.warn, called from this function's caller, that points to the first
     line outside the diffractio package (the user's code), whatever the decorators in between."""

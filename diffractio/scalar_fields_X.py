@@ -89,6 +89,7 @@ from .utils_common import (
 )
 from .utils_drawing import normalize_draw
 from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, Bluestein_dft_x, get_k, nearest2, warn_WPM_cost
+from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
 from .utils_multiprocessing import execute_multiprocessing
 from .utils_optics import degree_of_paraxiality, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
@@ -1282,6 +1283,7 @@ class Scalar_field_X:
         has_edges: bool = True,
         pow_edge: int = 80,
         verbose: bool = False,
+        kappa: float = 0.0,
     ):
         """WPM method used for very dense sampling. It does not storages the intensity distribution at propagation, but only selected areas. The areas to be stored are:
             - global view with a desired sampling given by num_sampling.
@@ -1300,6 +1302,9 @@ class Scalar_field_X:
             has_edges (bool): If True absorbing edges are used.
             pow_edge (float): If has_edges, power of the supergaussian.
             verbose (bool): If True prints information.
+            kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
+                refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
+                than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
 
         Returns:
             u_iter (Scalar_field_X): final field
@@ -1389,6 +1394,8 @@ class Scalar_field_X:
 
         t1 = time.time()
         num_steps = len(zs)
+        power_0 = np.sum(np.abs(self.u) ** 2)
+        power = power_0
         iz_out_gv = 0
         iz_out_roi = 0
 
@@ -1403,7 +1410,9 @@ class Scalar_field_X:
                 # estimated with the first plane
                 warn_WPM_cost(np.full(num_steps - 1, np.unique(refractive_index).size), self.x.size)
 
-            u_iter.u = WPM_schmidt_kernel(u_iter.u, refractive_index, k0, k_perp2, dz) * filter_edge
+            damping = WPM_damping(kx, refractive_index, k0, dz, kappa)
+            u_iter.u = WPM_schmidt_kernel(u_iter.u, refractive_index, k0, k_perp2, dz, damping) * filter_edge
+            power = max(power, np.sum(np.abs(u_iter.u) ** 2))
 
             if x_pos is not None:
                 u_axis_x.u[j] = u_iter.u[index_x_axis]
@@ -1435,6 +1444,8 @@ class Scalar_field_X:
         t2 = time.time()
         if verbose is True:
             print("Time = {:2.2f} s, time/loop = {:2.4} ms".format(t2 - t1, (t2 - t1) / len(zs) * 1000))
+
+        warn_WPM_power(np.array([power]), power_0, WPM_POWER_TOLERANCE_SCALAR, "WPM")
 
         return u_iter, u_out_gv, u_out_roi, u_axis_x, u_axis_z, u_max, z_max
 
@@ -1829,7 +1840,7 @@ def PWD_kernel(u: NDArrayComplex, n: NDArrayComplex, k0: float, k_perp2: NDArray
     return ifft(ifftshift(H * Ek))
 
 
-def WPM_schmidt_kernel(u, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex, dz: float):
+def WPM_schmidt_kernel(u, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex, dz: float, damping=1.0):
     """
     Kernel for fast propagation of WPM method (Schmidt et al. 2016).
 
@@ -1845,6 +1856,7 @@ def WPM_schmidt_kernel(u, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex,
         k0 (float): wavenumber
         k_perp2 (np.array): transversal k**2
         dz (float): increment in distances
+        damping (np.array or float): factor of the propagator, from WPM_damping (kappa). Defaults to 1.
 
     References:
 
@@ -1852,7 +1864,7 @@ def WPM_schmidt_kernel(u, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex,
 
         2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
     """
-    Ek = fftshift(fft(u))
+    Ek = fftshift(fft(u)) * damping
     u_final = np.zeros_like(u, dtype=complex)
     for n_m in np.unique(n):
         H = np.exp(1j * dz * csqrt(n_m**2 * k0**2 - k_perp2))

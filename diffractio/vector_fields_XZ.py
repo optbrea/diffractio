@@ -75,6 +75,7 @@ from .utils_common import (
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, reduce_matrix_size, draw_edges, draw2D
 from .utils_math import get_k, nearest
+from .utils_math import WPM_POWER_TOLERANCE_VECTOR, WPM_damping, warn_WPM_power
 from .utils_optics import normalize_field, fresnel_equations_kx
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .scalar_fields_X import Scalar_field_X
@@ -613,7 +614,14 @@ class Vector_field_XZ:
             self.Ey = sources[1].copy()
 
     @check_none("x", "z", raise_exception=bool_raise_exception)
-    def FP_WPM(self, has_edges: bool = True, pow_edge: int = 80, matrix: bool = False, verbose: bool = False):
+    def FP_WPM(
+        self,
+        has_edges: bool = True,
+        pow_edge: int = 80,
+        matrix: bool = False,
+        verbose: bool = False,
+        kappa: float = 0.0,
+    ):
         """
         WPM Method. 'schmidt methodTrue is very fast, only needs discrete number of refractive indexes'
 
@@ -622,6 +630,11 @@ class Vector_field_XZ:
             pow_edge (float): If has_edges, power of the supergaussian
             matrix (bool): if True returns a matrix else
             verbose (bool): If True prints information
+            kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
+                refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
+                than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
+
+        A warning is given if the flux of the Poynting vector grows along z, which happens in these structures.
 
         References:
             - 1. M. W. Fertig and K.-H. Brenner, “Vector wave propagation method,” J. Opt. Soc. Am. A, vol. 27, no. 4, p. 709, 2010.
@@ -639,6 +652,7 @@ class Vector_field_XZ:
         self._restart_from_sources()
         self.Ex[0, :] = self.Ex0
         self.Ey[0, :] = self.Ey0
+        has_sources = np.any(self.Ex[1:] != 0) or np.any(self.Ey[1:] != 0)
 
         self.Hx = np.zeros_like(self.Ex)
         self.Hy = np.zeros_like(self.Ex)
@@ -674,7 +688,15 @@ class Vector_field_XZ:
 
             E_step, H_step = (
                 FP_WPM_schmidt_kernel(
-                    self.Ex[j - 1, :], self.Ey[j - 1, :], self.n[j - 1, :], self.n[j, :], k0, kx, self.wavelength, dz
+                    self.Ex[j - 1, :],
+                    self.Ey[j - 1, :],
+                    self.n[j - 1, :],
+                    self.n[j, :],
+                    k0,
+                    kx,
+                    self.wavelength,
+                    dz,
+                    WPM_damping(kx, self.n[j, :], k0, dz, kappa),
                 )
                 * filter_edge
             )
@@ -700,6 +722,9 @@ class Vector_field_XZ:
         if verbose is True:
             print("Time = {:2.2f} s, time/loop = {:2.4} ms".format((t2 - t1) / 1e9, (t2 - t1) / len(self.z) / 1e6))
 
+        if not has_sources:  # sources inside add power
+            _warn_WPM_flux((self.Ex, self.Ey), (self.Hx, self.Hy), self.n, 0, "FP_WPM")
+
         if matrix is True:
             return (self.Ex, self.Ey, self.Ez), (self.Hx, self.Hy, self.Hz)
 
@@ -722,7 +747,15 @@ class Vector_field_XZ:
         return has_filter, filter_function
 
     def _wpm_pass(
-        self, Ex, Ey, n, has_filter, filter_function, reflect: bool = True, propagate_first: bool = False
+        self,
+        Ex,
+        Ey,
+        n,
+        has_filter,
+        filter_function,
+        reflect: bool = True,
+        propagate_first: bool = False,
+        kappa: float = 0.0,
     ):
         """Internal: one pass of FPWPM through the index n, from the sources Ex, Ey (arrays (z, x)), which are
         modified. Each plane z[j] has the field at the left of the interface between n[j] and n[j + 1] (the
@@ -750,7 +783,8 @@ class Vector_field_XZ:
             interface = np.any(n[j - 1, :] != n[j, :])
 
             if propagate_first and interface:  # backward pass: propagate dz and then cross the interface
-                E_arriving = _propagate_in_layer(Ex[j - 1, :], Ey[j - 1, :], n[j - 1, :], k0, kx, dz)
+                damping = WPM_damping(kx, n[j - 1, :], k0, dz, kappa)
+                E_arriving = _propagate_in_layer(Ex[j - 1, :], Ey[j - 1, :], n[j - 1, :], k0, kx, dz, damping)
                 E_step, H_step = (
                     FP_WPM_schmidt_kernel(*E_arriving, n[j - 1, :], n[j, :], k0, kx, self.wavelength, 0) * filter_edge
                 )
@@ -758,7 +792,15 @@ class Vector_field_XZ:
                 E_arriving = (Ex[j - 1, :], Ey[j - 1, :])
                 E_step, H_step = (
                     FP_WPM_schmidt_kernel(
-                        Ex[j - 1, :], Ey[j - 1, :], n[j - 1, :], n[j, :], k0, kx, self.wavelength, dz
+                        Ex[j - 1, :],
+                        Ey[j - 1, :],
+                        n[j - 1, :],
+                        n[j, :],
+                        k0,
+                        kx,
+                        self.wavelength,
+                        dz,
+                        WPM_damping(kx, n[j, :], k0, dz, kappa),
                     )
                     * filter_edge
                 )
@@ -792,6 +834,7 @@ class Vector_field_XZ:
         tolerance: float | None = None,
         solver: str = "series",
         verbose: bool = False,
+        kappa: float = 0.0,
     ):
         """Bidirectional Wave Propagation Method (BWPM), with multiple reflections.
 
@@ -813,6 +856,12 @@ class Vector_field_XZ:
                 reflections add in phase (a Bragg mirror). 'gmres': (I - K) s = s_inc solved with GMRES, which
                 also converges in these cases with a similar number of passes.
             verbose (bool, optional): If True prints information. Defaults to False.
+            kappa (float, optional): damping, in units of k0, of the plane waves close to the cut-off of the
+                lowest refractive index, which removes a spurious mode of WPM in structures of high contrast
+                narrower than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
+
+        A warning is given if the net flux of the Poynting vector is larger than the incident one, which
+        happens in these structures.
 
         Returns:
             Vector_field_XZ: the field propagated backwards, unless matrix. The number of iterations is stored
@@ -832,14 +881,21 @@ class Vector_field_XZ:
         def forward(sources, reflect=True):
             """Forward pass: field and the waves reflected backwards at each interface."""
             Ex, Ey = sources[0].copy(), sources[1].copy()
-            return self._wpm_pass(Ex, Ey, self.n, has_filter, filter_function, reflect)
+            return self._wpm_pass(Ex, Ey, self.n, has_filter, filter_function, reflect, kappa=kappa)
 
         def backward(sources, reflect=True):
             """Backward pass, as a forward pass in the mirror z -> -z (the sources Ex, Ey do not change, B84).
             Returns the fields in the mirrored coordinates and the waves reflected forwards in the global ones."""
             Ex, Ey = np.flipud(sources[0]).copy(), np.flipud(sources[1]).copy()
             E, H, reflected = self._wpm_pass(
-                Ex, Ey, np.flipud(self.n), np.flipud(has_filter), filter_function, reflect, propagate_first=True
+                Ex,
+                Ey,
+                np.flipud(self.n),
+                np.flipud(has_filter),
+                filter_function,
+                reflect,
+                propagate_first=True,
+                kappa=kappa,
             )
             if reflected is not None:
                 reflected = (np.flipud(reflected[0]), np.flipud(reflected[1]))
@@ -856,6 +912,7 @@ class Vector_field_XZ:
         self.Ex[0, :] = self.Ex0
         self.Ey[0, :] = self.Ey0
         incident_sources = (self.Ex.copy(), self.Ey.copy())
+        has_sources = np.any(self.Ex[1:] != 0) or np.any(self.Ey[1:] != 0)
 
         # 2. Add the waves reflected forwards in the round trips: forward_sources = incident + round_trip(...)
         if solver == "series":
@@ -879,6 +936,15 @@ class Vector_field_XZ:
         self.Ex, self.Ey, self.Ez = (E[i] + E_back[i] for i in range(3))
         self.Hx, self.Hy, self.Hz = (H[i] + H_back[i] for i in range(3))
         self.BWPM_iterations = iterations
+
+        if not has_sources:  # the net flux cannot be larger than the incident one
+            k0 = 2 * np.pi / self.wavelength
+            kx = get_k(self.x, flavour="+")
+            dz = self.z[1] - self.z[0]
+            E1, H1 = FP_WPM_schmidt_kernel(self.Ex0, self.Ey0, self.n[0], self.n[1], k0, kx, self.wavelength, dz)
+            reference = _poynting_flux(E1, H1)
+            fields = (self.Ex, self.Ey), (self.Hx, self.Hy)
+            _warn_WPM_flux(*fields, self.n, 0, "BWPM", reference, check_energy=False)
 
         if verbose is True:
             print(f"Time = {(time.time_ns() - t1) / 1e9:2.2f} s, iterations = {iterations}")
@@ -2742,7 +2808,7 @@ class Vector_field_XZ:
         return h
 
 
-def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
+def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0):
     """Step for Plane wave decomposition (PWD) algorithm.
 
     Args:
@@ -2754,6 +2820,7 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
         kx (np.array): transversal wavenumber
         wavelength (float): wavelength
         dz (float): increment in distances: z[1]-z[0]
+        damping (np.array or float): factor of the propagator, from WPM_damping (kappa). Defaults to 1.
 
     Returns:
         E  list(Ex, Ey, Ez): Field E(z+dz) at at distance dz from the incident field.
@@ -2783,7 +2850,7 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     kr = kr.astype(np.complex128)
     ks = ks.astype(np.complex128)
 
-    P = np.exp(1j * kz_s * dz)
+    P = np.exp(1j * kz_s * dz) * damping
     # Gamma / (kr ks) of Wende 2022 (eqs. 5-7), with Gamma = kz_s kr**2 / kz_r
     a = kr * kz_s / (ks * kz_r)
 
@@ -2927,7 +2994,7 @@ def FP_PWD_kernel_simple_proposal(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     return (Ex_final, Ey_final, Ez_final), (Hx_final, Hy_final, Hz_final)
 
 
-def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
+def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0):
     """
     Kernel for fast propagation of WPM method
 
@@ -2940,6 +3007,7 @@ def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
         kx (np.array): transversal wavenumber
         wavelength (float): wavelength
         dz (float): increment in distances: z[1]-z[0]
+        damping (np.array or float): factor of the propagator, from WPM_damping (kappa). Defaults to 1.
 
     Returns:
         E  list(Ex, Ey, Ez): Field E(z+dz) at at distance dz from the incident field.
@@ -2965,7 +3033,7 @@ def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     for r, n_r in enumerate(Nr):
         for s, n_s in enumerate(Ns):
             Imz = np.array(np.logical_and(n1 == n_r, n2 == n_s))
-            E, H = FP_PWD_kernel_simple(Ex, Ey, n_r, n_s, k0, kx, wavelength, dz)
+            E, H = FP_PWD_kernel_simple(Ex, Ey, n_r, n_s, k0, kx, wavelength, dz, damping)
 
             Ex_final = Ex_final + Imz * E[0]
             Ey_final = Ey_final + Imz * E[1]
@@ -3058,6 +3126,45 @@ def draw2D_xz(
     return id_fig, ax, IDimage
 
 
+def _poynting_flux(E, H, axis=-1):
+    """Flux of the Poynting vector along z at each plane: sum of Re(Ex Hy* - Ey Hx*), without constants."""
+    return np.sum(np.real(E[0] * np.conj(H[1]) - E[1] * np.conj(H[0])), axis=axis)
+
+
+def _warn_WPM_flux(E, H, n, z_axis: int, method: str, reference=None, check_energy: bool = True):
+    """Warns if the power of a WPM propagation grows along z (B74).
+
+    - Flux of the Poynting vector at the homogeneous planes (also their neighbours): it cannot be larger than
+      the incident one. In the planes with several refractive indexes H is not accurate enough for this.
+    - If check_energy, sum Re(n) |E_perp|^2 at every plane, with a large tolerance (x2): it detects the growth
+      inside structures that reach the end of the window. Not for BWPM, since |E|^2 grows in a resonator.
+
+    Args:
+        E, H: (Ex, Ey, ...), (Hx, Hy, ...) arrays with z at z_axis.
+        n (np.array): refractive index.
+        z_axis (int): axis of z.
+        method (str): name of the method, for the message.
+        reference (float): incident flux. If None, the flux at the second plane.
+    """
+    planes = np.moveaxis(n, z_axis, -1).reshape(-1, n.shape[z_axis])
+    homogeneous = np.all(planes == planes[:1], axis=0)
+    same_next = np.all(planes[:, 1:] == planes[:, :-1], axis=0)
+    homogeneous[1:] &= same_next
+    homogeneous[:-1] &= same_next
+
+    other_axes = tuple(axis for axis in range(n.ndim) if axis != z_axis)
+    flux = _poynting_flux(E, H, axis=other_axes)
+    if reference is None and homogeneous[0] and homogeneous[1]:
+        reference = flux[1]
+    growth = 0.0
+    if reference is not None and homogeneous[0]:
+        growth = warn_WPM_power(flux[homogeneous], reference, WPM_POWER_TOLERANCE_VECTOR, method)
+
+    if check_energy and growth <= WPM_POWER_TOLERANCE_VECTOR:
+        energy = np.sum(np.real(n) * (np.abs(E[0]) ** 2 + np.abs(E[1]) ** 2), axis=other_axes)
+        warn_WPM_power(energy, energy[1], 1.0, method)
+
+
 def _series_of_reflections(round_trip, incident, num_iterations: int, tolerance: float | None):
     """Sources of BWPM with the multiple reflections, adding round trips (Wende 2023):
     s = incident + round_trip(s), iterated from s = incident. It converges when a round trip reflects little.
@@ -3134,10 +3241,10 @@ def _gmres_of_reflections(round_trip, incident, num_iterations: int, tolerance: 
     return to_fields(solution), counter[0] + 1
 
 
-def _propagate_in_layer(Ex, Ey, n, k0, kx, dz):
+def _propagate_in_layer(Ex, Ey, n, k0, kx, dz, damping=1.0):
     """Propagates the transverse field a distance dz in the index n(x) of the plane (WPM, without interfaces)."""
-    Exk = fftshift(fft(Ex))
-    Eyk = fftshift(fft(Ey))
+    Exk = fftshift(fft(Ex)) * damping
+    Eyk = fftshift(fft(Ey)) * damping
     Ex_final = np.zeros_like(Ex, dtype=complex)
     Ey_final = np.zeros_like(Ex, dtype=complex)
     for n_r in np.unique(n):

@@ -86,6 +86,7 @@ from .utils_common import (
 )
 from .utils_drawing import normalize_draw
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
+from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
 from .utils_optics import FWHM2D, beam_width_2D, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .utils_typing import NDArrayFloat
@@ -1055,7 +1056,7 @@ class Scalar_field_XYZ:
             return self.u
 
     @check_none("x", "y", "z", raise_exception=bool_raise_exception)
-    def WPM(self, has_edges: bool = True, pow_edge: int = 80, verbose: bool = False):
+    def WPM(self, has_edges: bool = True, pow_edge: int = 80, verbose: bool = False, kappa: float = 0.0):
         """
         WPM Methods.
         'schmidt method is very fast, only needs discrete number of refractive indexes'
@@ -1065,6 +1066,11 @@ class Scalar_field_XYZ:
             has_edges (bool): If True absorbing edges are used.
             pow_edge (float): If has_edges, power of the supergaussian
             verbose (bool): If True prints information
+            kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
+                refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
+                than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
+
+        A warning is given if the power sum |u|^2 grows along z, which happens in these structures.
 
         References:
 
@@ -1084,6 +1090,7 @@ class Scalar_field_XYZ:
 
         self._restart_from_sources()
         self.u[:, :, 0] = self.u0.u
+        has_sources = np.any(self.u[:, :, 1:] != 0)
         kx = get_k(x, flavour="+")
         ky = get_k(y, flavour="+")
 
@@ -1119,9 +1126,11 @@ class Scalar_field_XYZ:
             else:
                 filter_edge = filter_function
 
+            damping = WPM_damping(np.sqrt(k_perp2), self.n[:, :, j - 1], k0, dz, kappa)
             self.u[:, :, j] = (
                 self.u[:, :, j]
-                + WPM_schmidt_kernel(self.u[:, :, j - 1], self.n[:, :, j - 1], k0, k_perp2, dz) * filter_edge
+                + WPM_schmidt_kernel(self.u[:, :, j - 1], self.n[:, :, j - 1], k0, k_perp2, dz, damping=damping)
+                * filter_edge
             )
 
             if verbose is True:
@@ -1131,6 +1140,10 @@ class Scalar_field_XYZ:
 
         if verbose is True:
             print("Time = {:2.2f} s, time/loop = {:2.4} ms".format(t2 - t1, (t2 - t1) / len(self.z) * 1000))
+
+        if not has_sources:  # sources inside add power
+            power = np.sum(np.abs(self.u) ** 2, axis=(0, 1))
+            warn_WPM_power(power, power[0], WPM_POWER_TOLERANCE_SCALAR, "WPM")
 
         return (t2 - t1) / len(self.z) * 1000
 

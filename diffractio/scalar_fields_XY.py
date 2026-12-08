@@ -100,6 +100,7 @@ from .utils_common import (
 )
 from .utils_drawing import draw2D, normalize_draw, prepare_drawing, reduce_matrix_size
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, Bluestein_dft_xy, warn_WPM_cost
+from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
 from .utils_optics import beam_width_2D, degree_of_paraxiality, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .scalar_fields_X import RS_quality, Scalar_field_X
@@ -1282,6 +1283,7 @@ class Scalar_field_XY:
         pow_edge: int = 80,
         matrix: bool = False,
         verbose: bool = False,
+        kappa: float = 0.0,
     ):
         """WPM method used for very dense sampling. It does not storages the intensity distribution at propagation, but only selected areas. The areas to be stored are:
             - global view with a desired sampling given by num_sampling.
@@ -1305,6 +1307,9 @@ class Scalar_field_XY:
             pow_edge (float): If has_edges, power of the supergaussian.
             matrix (bool): not used.
             verbose (bool): If True prints information.
+            kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
+                refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
+                than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
 
         Returns:
             u_iter (Scalar_field_XY): field at the last plane
@@ -1427,6 +1432,8 @@ class Scalar_field_XY:
 
         t1 = time.time()
         num_steps = len(zs)
+        power_0 = np.sum(np.abs(self.u) ** 2)
+        power = power_0
         iz_out_gv = 0
         iz_out_roi = 0
 
@@ -1441,7 +1448,9 @@ class Scalar_field_XY:
                 # estimated with the first plane
                 warn_WPM_cost(np.full(num_steps - 1, np.unique(refractive_index).size), x.size * y.size)
 
-            u_iter.u = WPM_schmidt_kernel(u_iter.u, refractive_index, k0, k_perp2, dz) * filter_edge
+            damping = WPM_damping(np.sqrt(k_perp2), refractive_index, k0, dz, kappa)
+            u_iter.u = WPM_schmidt_kernel(u_iter.u, refractive_index, k0, k_perp2, dz, damping=damping) * filter_edge
+            power = max(power, np.sum(np.abs(u_iter.u) ** 2))
 
             current_intensity = np.max(np.abs(u_iter.u) ** 2)
             intensities[j] = u_iter.intensity().transpose()[index_x_axis, index_y_axis]
@@ -1482,6 +1491,8 @@ class Scalar_field_XY:
         if verbose is True:
             print("Time = {:2.2f} s, time/loop = {:2.4} ms".format(t2 - t1, (t2 - t1) / num_steps * 1000))
             get_instance_size_MB(self, verbose)
+
+        warn_WPM_power(np.array([power]), power_0, WPM_POWER_TOLERANCE_SCALAR, "WPM")
 
         return u_iter, u_out_gv, u_out_roi, u_axis_x, u_axis_z, u_max, z_max
 
@@ -3246,7 +3257,13 @@ def PWD_kernel(u: NDArrayComplex, n: float, k0: float, k_perp2: NDArrayComplex, 
 
 
 def WPM_schmidt_kernel(
-    u: NDArrayComplex, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex, dz: float, num_threads: int | None = None
+    u: NDArrayComplex,
+    n: NDArrayComplex,
+    k0: float,
+    k_perp2: NDArrayComplex,
+    dz: float,
+    num_threads: int | None = None,
+    damping=1.0,
 ):
     """
     Kernel for fast propagation of WPM method (Schmidt et al. 2016).
@@ -3266,6 +3283,7 @@ def WPM_schmidt_kernel(
         dz (float): increment in distances
         num_threads (int | None): threads for the refractive indexes. If None, chosen automatically:
             1 for few indexes (< 16) or small fields (< 128 x 128), else up to 8.
+        damping (np.array or float): factor of the propagator, from WPM_damping (kappa). Defaults to 1.
 
     References:
 
@@ -3273,7 +3291,7 @@ def WPM_schmidt_kernel(
 
         2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
     """
-    Ek = fftshift(fft2(u))
+    Ek = fftshift(fft2(u)) * damping
     values, inverse = np.unique(n, return_inverse=True)
 
     # pixels of each refractive index, grouped once

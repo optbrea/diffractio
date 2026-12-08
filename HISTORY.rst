@@ -36,6 +36,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Vector_field_XYZ.BWPM: bidirectional propagation in 3D, with the 2x2 reflection matrix of Wende et al. 2023 (eqs. 8-9), which couples Ex and Ey when the plane of incidence is not xz or yz, and the same multiple reflections (num_iterations, tolerance, solver) as in XZ. The round trips do not keep Ez and H, to save memory.
 
+  - WPM in structures of high contrast narrower than a few wavelengths (a glass rod or waveguide in air): WPM has a spurious mode at their boundaries, which grows along z (B74). The propagation methods warn when the power grows, which is not physical: scalar WPM (X, XY, XZ, XYZ) with sum |u|^2, and vector FP_WPM and BWPM (XZ, XYZ) with the flux of the Poynting vector at the homogeneous planes. New argument kappa (default 0): damping of the plane waves close to the cut-off of the lowest refractive index (Schmidt et al. 2016, sec. 2.2), which removes this mode but also part of the light at high angles. Tests in tests/test_WPM_stability.py.
+
   - Vector_field_XZ.BWPM with multiple reflections: num_iterations round trips (forward and backward passes), tolerance, and solver='series' (Wende et al. 2023) or 'gmres', which also converges when many reflections add in phase (Bragg mirrors), where the series diverges. E.BWPM_iterations gives the number of iterations done. num_iterations=1 (default) is one reflection at each interface.
 
   - Vector X: VCZT (chirped z-transform).

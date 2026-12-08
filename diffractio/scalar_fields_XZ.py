@@ -103,6 +103,7 @@ from .utils_common import (
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, prepare_drawing
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rotate_image, warn_WPM_cost
+from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
 from .utils_optics import FWHM1D, beam_width_1D, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .scalar_fields_X import PWD_kernel, RS_quality, Scalar_field_X, WPM_schmidt_kernel, kernelRS, kernelRSinverse
@@ -1095,6 +1096,7 @@ class Scalar_field_XZ:
         pow_edge: int = 80,
         matrix: bool = False,
         verbose: bool = False,
+        kappa: float = 0.0,
     ):
         """
         WPM Method. 'schmidt method is very fast, only needs discrete number of refractive indexes'
@@ -1107,6 +1109,11 @@ class Scalar_field_XZ:
             pow_edge (float): If has_edges, power of the supergaussian
             matrix (bool): if True returns a matrix else
             verbose (bool): If True prints information
+            kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
+                refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
+                than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
+
+        A warning is given if the power sum |u|^2 grows along z, which happens in these structures.
 
         References:
 
@@ -1124,6 +1131,7 @@ class Scalar_field_XZ:
 
         self._restart_from_sources()
         self.u[0, :] = self.u0.u
+        has_sources = np.any(self.u[1:] != 0)
         kx = get_k(x, flavour="+")
         k_perp2 = kx**2
         k_perp = kx
@@ -1158,13 +1166,15 @@ class Scalar_field_XZ:
             else:
                 filter_edge = filter_function
 
+            damping = WPM_damping(kx, self.n[j - 1, :], k0, dz, kappa)
             if kind == "schmidt":
                 self.u[j, :] = (
-                    self.u[j, :] + WPM_schmidt_kernel(self.u[j - 1, :], self.n[j - 1, :], k0, k_perp2, dz) * filter_edge
+                    self.u[j, :]
+                    + WPM_schmidt_kernel(self.u[j - 1, :], self.n[j - 1, :], k0, k_perp2, dz, damping) * filter_edge
                 )
             elif kind == "scalar":
                 Nj, KP = np.meshgrid(self.n[j - 1, :], k_perp)
-                X, UJ = np.meshgrid(x, fftshift(fft(self.u[j - 1, :])))
+                X, UJ = np.meshgrid(x, fftshift(fft(self.u[j - 1, :])) * damping)
 
                 kz = csqrt((Nj * k0) ** 2 - KP**2)
                 Pj = np.exp(1j * kz * dz)
@@ -1181,6 +1191,10 @@ class Scalar_field_XZ:
         if verbose is True:
             print("Time = {:2.2f} s, time/loop = {:2.4} ms".format(t2 - t1, (t2 - t1) / len(self.z) * 1000))
             get_instance_size_MB(self, verbose)
+
+        if not has_sources:  # sources inside add power
+            power = np.sum(np.abs(self.u) ** 2, axis=1)
+            warn_WPM_power(power, power[0], WPM_POWER_TOLERANCE_SCALAR, "WPM")
 
         if matrix is True:
             return self.u

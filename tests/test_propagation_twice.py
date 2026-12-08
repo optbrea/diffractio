@@ -135,7 +135,6 @@ def test_BWPM_keeps_reflected_field():
     assert np.abs(E.Ex[before, 32]).max() - np.abs(E.Ex[before, 32]).min() > 0.2
 
 
-@pytest.mark.xfail(reason="B84: BWPM kernel loses the mean component and the TM factor is wrong", strict=True)
 def test_BWPM_reflection_normal_incidence():
     """Normal incidence on n = 1.5 (r = -0.2): before the interface |Ex| oscillates in [0.8, 1.2]."""
     E, _, before = half_space_BWPM(0)

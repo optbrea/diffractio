@@ -671,12 +671,14 @@ class Vector_field_XZ:
 
         EH_xz_back.FP_WPM(has_edges=has_edges)
 
+        # mirror z -> -z back to the global coordinates: E is a polar vector (only Ez changes its sign)
+        # and H is an axial vector (Hx and Hy change their sign). B84
         EH_xz_back.Ex = np.flipud(EH_xz_back.Ex)
-        EH_xz_back.Ey = -np.flipud(EH_xz_back.Ey)
+        EH_xz_back.Ey = np.flipud(EH_xz_back.Ey)
         EH_xz_back.Ez = -np.flipud(EH_xz_back.Ez)
-        EH_xz_back.Hx = np.flipud(EH_xz_back.Hx)
+        EH_xz_back.Hx = -np.flipud(EH_xz_back.Hx)
         EH_xz_back.Hy = -np.flipud(EH_xz_back.Hy)
-        EH_xz_back.Hz = -np.flipud(EH_xz_back.Hz)
+        EH_xz_back.Hz = np.flipud(EH_xz_back.Hz)
         EH_xz_back.n = np.flipud(EH_xz_back.n)
 
         # Se suman los campos incidentes y reflejados, que se da la vuelta porque va hacia atrás
@@ -775,13 +777,15 @@ class Vector_field_XZ:
             self.Hy[j, :] = H_step[1] * filter_edge
             self.Hz[j, :] = H_step[2] * filter_edge
 
-            Ex_back[j, :] = E_step_back[0] * filter_edge
-            Ey_back[j, :] = E_step_back[1] * filter_edge
-            Ez_back[j, :] = E_step_back[2] * filter_edge
+            # the field reflected at the interface between j - 1 and j starts at z[j - 1] (Wende 2023,
+            # Table 1: P = 1 for the storage of the reflected field). B84
+            Ex_back[j - 1, :] = E_step_back[0]
+            Ey_back[j - 1, :] = E_step_back[1]
+            Ez_back[j - 1, :] = E_step_back[2]
 
-            Hx_back[j, :] = H_step_back[0] * filter_edge
-            Hy_back[j, :] = H_step_back[1] * filter_edge
-            Hz_back[j, :] = H_step_back[2] * filter_edge
+            Hx_back[j - 1, :] = H_step_back[0]
+            Hy_back[j - 1, :] = H_step_back[1]
+            Hz_back[j - 1, :] = H_step_back[2]
 
         # at the initial point the Ez field is not computed.
 
@@ -793,13 +797,6 @@ class Vector_field_XZ:
         self.Hy[0, :] = self.Hy[1, :]
         self.Hz[0, :] = self.Hz[1, :]
 
-        Ex_back[0, :] = Ex_back[1, :]
-        Ey_back[0, :] = Ey_back[1, :]
-        Ez_back[0, :] = Ez_back[1, :]
-
-        Hx_back[0, :] = Hx_back[1, :]
-        Hy_back[0, :] = Hy_back[1, :]
-        Hz_back[0, :] = Hz_back[1, :]
 
         t2 = time.time_ns()
         if verbose is True:
@@ -1077,7 +1074,7 @@ class Vector_field_XZ:
         plt.show()
         self.draw("directions")
         plt.show()
-        self.draw("arrows", size_arrow=2, sep_x=4, sep_z=2)
+        self.draw("arrows", size_arrow=1)
         plt.show()
         # self.draw('param_ellipses', **params_black); plt.show()
 
@@ -2983,56 +2980,34 @@ def BWPM_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     kz_r = np.sqrt(kr**2 - k_perp2)  # first layer
     kz_s = np.sqrt(ks**2 - k_perp2)  # second layer
 
-    P = np.exp(1j * kz_s * dz)
-    P_factor = P / (k_perp2 * kr**2)
-    Gamma = kz_r * kz_s + kz_s * k_perp2 / kz_r
-
-    # Fresnel coefficients
+    # Wende et al. 2023 (eqs. 8-9) with Gamma_r = kz_r**2 + k_perp**2 = kr**2, written with the unit
+    # vector along k_perp (no 0/0 at k_perp = 0). The reflected field is stored at the plane where it is
+    # generated: P = 1 (Table 1, i = 2). B84
     _, _, r_TM, r_TE = fresnel_equations_kx(kx, wavelength, n1, n2, [0, 0, 1, 1], has_draw=False)
+    r_TM = np.asarray(r_TM, dtype=np.complex128)
+    r_TE = np.asarray(r_TE, dtype=np.complex128)
 
-    R00 = P_factor * (-r_TM * kx**2 * Gamma + r_TE * ky**2 * kr**2)
-    R01 = P_factor * (-r_TM * kx * ky * Gamma - r_TE * kx * ky * kr**2)
-    R10 = P_factor * (-r_TM * kx * ky * Gamma - r_TE * kx * ky * kr**2)
-    R11 = P_factor * (-r_TM * ky**2 * Gamma + r_TE * kx**2 * kr**2)
+    k_perp = np.sqrt(k_perp2)
+    is_zero = k_perp2 == 0
+    k_perp_safe = np.where(is_zero, 1, k_perp)
+    ux = np.where(is_zero, 1, kx / k_perp_safe)
+    uy = np.where(is_zero, 0, ky / k_perp_safe)
 
-    # Simpler since ky = 0, but keep to translate to 3D
-
-    # R00 = P * (r_TM*kx**2*Gamma) / (k_perp2*kr**2)
-    # R01 = np.zeros_like(kx)
-    # R10 = np.zeros_like(kx)
-    # R11 = P * (r_TE*kx**2*kr**2) / (k_perp2*kr**2)
-
-    nan_indices = np.where(np.isnan(R00))
-
-    if len(nan_indices) > 0:
-        R00_b = P * (-r_TM * kx**2 * Gamma + r_TE * ky**2 * kr**2) / (k_perp2 * kr**2 + 1e-10)
-        R01_b = P * (-r_TM * kx * ky * Gamma - r_TE * kx * ky * kr**2) / (k_perp2 * kr**2 + 1e-10)
-        R10_b = P * (-r_TM * kx * ky * Gamma - r_TE * kx * ky * kr**2) / (k_perp2 * kr**2 + 1e-10)
-        R11_b = P * (-r_TM * ky**2 * Gamma + r_TE * kx**2 * kr**2) / (k_perp2 * kr**2 + 1e-10)
-
-        R00[nan_indices] = R00_b[nan_indices]
-        R01[nan_indices] = R01_b[nan_indices]
-        R10[nan_indices] = R10_b[nan_indices]
-        R11[nan_indices] = R11_b[nan_indices]
+    R00 = -r_TM * ux**2 + r_TE * uy**2
+    R01 = -(r_TM + r_TE) * ux * uy
+    R10 = R01
+    R11 = -r_TM * uy**2 + r_TE * ux**2
 
     ex0 = R00 * Exk + R01 * Eyk
     ey0 = R10 * Exk + R11 * Eyk
-    ez0 = -(kx * ex0 + ky * ey0) / (kz_s)
+    # the reflected wave goes backwards in the first medium: k = (kx, ky, -kz_r), k . E = 0
+    ez0 = (kx * ex0 + ky * ey0) / kz_r
 
-    # H = k x E / (k0 Z0), with Ez = -(kx Ex + ky Ey) / kz_s (Fertig 2010, eq. 27). B64
-    TM00 = -kx * ky
-    TM01 = -(ky * ky + kz_s**2)
-    TM10 = +(kx * kx + kz_s**2)
-    TM11 = +kx * ky
-    TM20 = -ky * kz_s
-    TM21 = +kx * kz_s
-
+    # H = k x E / (k0 Z0)
     Z0 = np.sqrt(mu_0 / epsilon_0)  # ohms (impedance of free space)
-    H_factor = n2 / (ks * kz_s * Z0)
-
-    hx0 = (TM00 * ex0 + TM01 * ey0) * H_factor
-    hy0 = (TM10 * ex0 + TM11 * ey0) * H_factor
-    hz0 = (TM20 * ex0 + TM21 * ey0) * H_factor
+    hx0 = (ky * ez0 + kz_r * ey0) / (k0 * Z0)
+    hy0 = (-kz_r * ex0 - kx * ez0) / (k0 * Z0)
+    hz0 = (kx * ey0 - ky * ex0) / (k0 * Z0)
 
     Ex_final = ifft(ifftshift(ex0))
     Ey_final = ifft(ifftshift(ey0))

@@ -140,3 +140,44 @@ def test_arrows_do_not_depend_on_units(field, proportional):
     np.testing.assert_allclose(U1, U2, atol=1e-12)
     np.testing.assert_allclose(V1, V2, atol=1e-12)
     plt.close("all")
+
+
+# B89: the density of the arrows could not be controlled as before B87 (sep_x, sep_z were lost),
+#      num_arrows only accepted a tuple and percentage_intensity was swallowed by draw().
+
+
+def count_arrows(field, **kwargs):
+    field.draw("arrows", **kwargs)
+    q = [c for ax in plt.gcf().axes for c in ax.collections if isinstance(c, matplotlib.quiver.Quiver)][0]
+    visible = (~np.broadcast_to(q.Umask, q.U.shape)).sum()
+    plt.close("all")
+    return q.N, visible
+
+
+def test_num_arrows_int(field):
+    """B89: num_arrows=10 is 10 arrows along z and along x."""
+    assert count_arrows(field, num_arrows=10)[0] == count_arrows(field, num_arrows=(10, 10))[0]
+
+
+@pytest.mark.parametrize("num", [(5, 5), (10, 8), (30, 30)])
+def test_num_arrows_controls_density(field, num):
+    N, _ = count_arrows(field, num_arrows=num)
+    assert 0.5 * num[0] * num[1] <= N <= num[0] * num[1]
+
+
+def test_sep_x_sep_z(field):
+    """B89: sep_z, sep_x (one arrow every sep pixels) as before B87."""
+    N, _ = count_arrows(field, sep_z=8, sep_x=16)
+    assert N == len(range(4, len(field.z), 8)) * len(range(8, len(field.x), 16))
+
+
+def test_percentage_intensity_reaches_arrows(field):
+    """B89: draw('arrows', percentage_intensity=...) hides the arrows of low irradiance."""
+    _, many = count_arrows(field, percentage_intensity=0.01)
+    _, few = count_arrows(field, percentage_intensity=0.9)
+    assert few < many
+
+
+def test_arrows_default_threshold(field):
+    """B89: without percentage_intensity the arrows keep their 5 % threshold (not the 1e-6 of the phases)."""
+    assert count_arrows(field)[1] == count_arrows(field, percentage_intensity=0.05)[1]

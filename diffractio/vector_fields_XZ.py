@@ -934,10 +934,14 @@ class Vector_field_XZ:
             scale (str): 'scaled', 'physical'
             percentage_intensity (None or number): If None it takes from CONF_DRAWING['percentage_intensity'], else uses this value
             draw (bool): If True, it draws the field. Defaults to True.
+            **kwargs: options of each kind. For 'arrows': num_arrows (int or (int, int)) or sep_z, sep_x (pixels
+                between arrows), size_arrow, proportional, color_arrows, cmap.
 
 
         """
 
+        if kind == "arrows" and percentage_intensity is not None:
+            kwargs["percentage_intensity"] = percentage_intensity  # the arrows have their own default
         if percentage_intensity is None:
             percentage_intensity = percentage_intensity_config
 
@@ -2386,7 +2390,9 @@ class Vector_field_XZ:
         scale: str = "scaled",
         cmap=CONF_DRAWING["color_intensity"],
         color_arrows: str = "w",
-        num_arrows: tuple[int, int] = (25, 25),
+        num_arrows: int | tuple[int, int] = (25, 25),
+        sep_z: int | None = None,
+        sep_x: int | None = None,
         percentage_intensity: float = 0.05,
         size_arrow: float = 0.8,
         proportional: bool = False,
@@ -2406,7 +2412,8 @@ class Vector_field_XZ:
             scale (str): '', 'scaled', 'equal', scales the XZ drawing
             cmap (str): colormap of the irradiance
             color_arrows (str): color of the arrows (color and ms are those of the borders)
-            num_arrows (int, int): approximate number of arrows along z and x
+            num_arrows (int or (int, int)): approximate number of arrows along z and x
+            sep_z, sep_x (int): if given, one arrow every sep_z (sep_x) pixels along z (x), instead of num_arrows
             percentage_intensity (float): arrows are not drawn where |<S>| is below this fraction of its maximum
             size_arrow (float): length of the arrows (of the maximum |<S>| if proportional), in units of the
                 separation between arrows
@@ -2419,8 +2426,10 @@ class Vector_field_XZ:
         S = np.sqrt(Sx**2 + Sz**2)
         S_max = S.max()
 
-        step_z = max(1, int(np.ceil(len(self.z) / num_arrows[0])))
-        step_x = max(1, int(np.ceil(len(self.x) / num_arrows[1])))
+        if np.isscalar(num_arrows):
+            num_arrows = (num_arrows, num_arrows)
+        step_z = sep_z if sep_z else max(1, int(np.ceil(len(self.z) / num_arrows[0])))
+        step_x = sep_x if sep_x else max(1, int(np.ceil(len(self.x) / num_arrows[1])))
         sl = (slice(step_z // 2, None, step_z), slice(step_x // 2, None, step_x))
 
         norm = S[sl] if not proportional else S_max

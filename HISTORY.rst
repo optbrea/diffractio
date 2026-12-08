@@ -128,7 +128,13 @@ Development branch v2. It includes the changes published in main after 1.1.0.
     - 'energy_density2' (with incoherent units) is removed; an unknown kind, or an unknown mode of 'irradiance', raises ValueError.
     - Vector_field_XZ.check_energy returns also the curve of the energy density and labels z in um.
 
+  - Vector_field_XZ drawings: the colorbars were built from None (fig.colorbar(id_fig) with id_fig = None) and did not show the range of the data (0...1 for signed fields). Now each colorbar is that of its images, and draw('EH') has one colorbar for E and another for H, symmetric (B85).
+
+  - Vector_field_XZ.draw('directions'): the axes are z and x (they were labelled x and y) (B86).
+
 * Changes in behaviour:
+
+  - Vector_field_XZ.draw('arrows'): arrows of the time averaged Poynting vector over the irradiance |<S>|, not drawn where |<S>| is below percentage_intensity (5 %) of its maximum. By default all the arrows have the same length; with proportional=True it is |<S>| relative to its maximum. New arguments num_arrows, percentage_intensity, size_arrow, proportional and color_arrows; sep_x and sep_z are removed. Before, the length was S * size_arrow in absolute units, so the arrows depended on the units and were tiny (B87).
 
   - Diffractio(kind, frame, ...): x, y, z, wavelength and the rest are keyword-only. Diffractio('scalar', 'source', x, wavelength) created an XY source with y = wavelength and wavelength = 0 without any error; now it raises TypeError (B55).
 

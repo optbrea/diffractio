@@ -867,7 +867,7 @@ class Vector_field_XZ:
             if kind == "all" or kind == "Stot":
                 plt.plot(self.z, energy_z2, "g", label="S$_{tot}$")
             if kind == "all" or kind == "U":
-                plt.plot(self.z, energy_z4, "b", label="u/n")
+                plt.plot(self.z, energy_z4, "b", label=r"$\langle u \rangle c/n$")
 
             plt.xlim(self.z[0], self.z[-1])
             plt.grid("on")
@@ -1015,7 +1015,8 @@ class Vector_field_XZ:
                 print("not good kind parameter in vector_fields_XZ.draw()")
                 id_fig = None
 
-            plt.tight_layout()
+            if plt.gcf().get_layout_engine() is None:  # figures with constrained layout keep it
+                plt.tight_layout()
 
             if filename != "":
                 plt.savefig(filename, dpi=300, bbox_inches="tight", pad_inches=0.1)
@@ -1121,7 +1122,7 @@ class Vector_field_XZ:
 
         IDimage.set_clim(vmin=0)
         cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
+        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
         plt.tight_layout()
 
         return id_fig, ax, IDimage
@@ -1181,7 +1182,7 @@ class Vector_field_XZ:
             IDimage.set_clim(0, intensity_max)
 
             cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-            cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
+            cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
 
         else:
             fig, axs = plt.subplots(nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
@@ -1210,7 +1211,7 @@ class Vector_field_XZ:
             IDimage.set_clim(0, intensity_max)
 
             cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-            cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
+            cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
 
         return fig, axs
 
@@ -1280,7 +1281,7 @@ class Vector_field_XZ:
             IDimage.set_clim(-180, 180)
 
             cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-            cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
+            cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
 
         else:
             fig, axs = plt.subplots(nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
@@ -1309,7 +1310,7 @@ class Vector_field_XZ:
             IDimage.set_clim(-180, 180)
 
             cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-            cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", fraction=0.046, shrink=0.5)
+            cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", fraction=0.046, shrink=0.5)
 
         return fig, axs
 
@@ -1457,7 +1458,7 @@ class Vector_field_XZ:
             IDimage.set_clim(-E_max, E_max)
 
         cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-        cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
+        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
 
         plt.tight_layout()
         return fig, axs
@@ -1505,11 +1506,12 @@ class Vector_field_XZ:
 
         tx, ty = rcParams["figure.figsize"]
 
-        E_max = np.max((E_x.max(), E_y.max(), E_z.max()))
-        H_max = np.max((H_x.max(), H_y.max(), H_z.max()))
+        # symmetric limits: the fields have sign (B85)
+        E_max = np.max(np.abs((E_x, E_y, E_z)))
+        H_max = np.max(np.abs((H_x, H_y, H_z)))
 
         if draw_z is True:
-            fig, axs = plt.subplots(nrows=2, ncols=3, sharex=True, sharey=True, figsize=(2 * tx, 2 * ty))
+            fig, axs = plt.subplots(nrows=2, ncols=3, sharex=True, sharey=True, layout="constrained", figsize=(2 * tx, 2 * ty))
 
             id_fig, ax, IDimage = draw2D_xz(
                 E_x,
@@ -1576,7 +1578,7 @@ class Vector_field_XZ:
             IDimage.set_clim(-H_max, H_max)
 
         else:
-            fig, axs = plt.subplots(nrows=2, ncols=2, sharex=True, sharey=True, figsize=(1.5 * tx, 2 * ty))
+            fig, axs = plt.subplots(nrows=2, ncols=2, sharex=True, sharey=True, layout="constrained", figsize=(1.5 * tx, 2 * ty))
 
             id_fig, ax, IDimage = draw2D_xz(
                 E_x,
@@ -1626,11 +1628,9 @@ class Vector_field_XZ:
             draw_edges(self, axs[1, 1], draw_borders, **kwargs)
             IDimage.set_clim(-H_max, H_max)
 
-        fig.subplots_adjust(right=1.25)
-        cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
-
-        plt.tight_layout()
+        # one colorbar for E and another for H, which have different scales (B85)
+        fig.colorbar(axs[0, 0].images[0], ax=axs[0, :], orientation="vertical", shrink=0.9, label="E")
+        fig.colorbar(axs[1, 0].images[0], ax=axs[1, :], orientation="vertical", shrink=0.9, label="H")
 
         return fig, axs
 
@@ -1800,7 +1800,7 @@ class Vector_field_XZ:
 
         fig.subplots_adjust(right=1.25)
         cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
+        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
         plt.tight_layout()
 
         return fig, axs
@@ -1859,7 +1859,7 @@ class Vector_field_XZ:
         # axes[2].set_axis_off()
 
         cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-        cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
+        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
 
         plt.tight_layout()
         return fig, axs
@@ -1929,7 +1929,7 @@ class Vector_field_XZ:
         # axes[2].set_axis_off()
 
         cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-        cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
+        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
 
         plt.tight_layout()
         return fig, axs
@@ -1971,7 +1971,7 @@ class Vector_field_XZ:
 
         IDimage.set_clim(vmin=0)
         cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
+        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
         plt.tight_layout()
         return fig, axs
 
@@ -2013,7 +2013,7 @@ class Vector_field_XZ:
 
         IDimage.set_clim(vmin=0)
         cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
+        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
         plt.tight_layout()
         return fig, axs
 
@@ -2056,7 +2056,7 @@ class Vector_field_XZ:
 
         IDimage.set_clim(vmin=0)
         cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(id_fig, cmap=cmap, cax=cb_ax, orientation="horizontal", shrink=0.5)
+        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
         plt.tight_layout()
         return fig, axs
 
@@ -2226,7 +2226,7 @@ class Vector_field_XZ:
 
         fig.subplots_adjust(right=1.25)
         cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(id_fig, cmap=cmap_intensity, cax=cb_ax, orientation="horizontal", shrink=0.5)
+        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
         plt.tight_layout()
         return fig, axs
 
@@ -2370,6 +2370,8 @@ class Vector_field_XZ:
             drawing.transpose(), x=self.z, y=self.x, color=CONF_DRAWING["color_directions"], scale=scale
         )
         plt.title("Direction of Poynting vector")
+        plt.xlabel(r"z $(\mu m)$")  # B86
+        plt.ylabel(r"x $(\mu m)$")
         ax_bar = plt.colorbar(orientation="vertical")
         plt.clim(-180, 180)
         ax_bar.set_ticks(np.arange(-180, 181, 45))
@@ -2380,63 +2382,93 @@ class Vector_field_XZ:
 
     def __draw_arrows__(
         self,
-        logarithm: bool = False,
+        logarithm: float = 0,
         normalize: bool = False,
-        cut_value: float = 0,
+        cut_value: float | None = None,
         draw_borders: bool = True,
         scale: str = "scaled",
-        cmap=CONF_DRAWING["color_arrows"],
-        colorbar_kind="vertical",
-        sep_x: int = 1,
-        sep_z: int = 1,
-        size_arrow: float = 10,
+        cmap=CONF_DRAWING["color_intensity"],
+        color_arrows: str = "w",
+        num_arrows: tuple[int, int] = (25, 25),
+        percentage_intensity: float = 0.05,
+        size_arrow: float = 0.8,
+        proportional: bool = False,
         **kwargs,
     ):
-        """Draws directions of the fields.
+        """Draws the time averaged Poynting vector <S> as arrows over the irradiance |<S>| (B87).
+
+        By default all the arrows have the same length (direction of <S>) and the background gives |<S>|.
+        With proportional=True their length is |<S>| relative to its maximum. In both cases they do not
+        depend on the units of the fields.
+
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
-            normalize (bool): If True, max(intensity)=1
-            cut_value (float): If not None, cuts the maximum intensity to this value
+            logarithm (float): If >0, the irradiance of the background is scaled in logarithm
+            normalize (bool): If True, max(irradiance)=1 in the background
+            cut_value (float): If not None, cuts the maximum irradiance of the background to this value
             draw_borders (bool): If True draw edges of objects
-            scale (str): '', 'scaled', 'equal', scales the XY drawing
-            percentage_intensity (float): minimum intensity to draw directions, relative to maximum intensity
+            scale (str): '', 'scaled', 'equal', scales the XZ drawing
+            cmap (str): colormap of the irradiance
+            color_arrows (str): color of the arrows (color and ms are those of the borders)
+            num_arrows (int, int): approximate number of arrows along z and x
+            percentage_intensity (float): arrows are not drawn where |<S>| is below this fraction of its maximum
+            size_arrow (float): length of the arrows (of the maximum |<S>| if proportional), in units of the
+                separation between arrows
+            proportional (bool): If True, the length of the arrows is proportional to |<S>|
+
+        Returns:
+            fig, ax, the Quiver of the arrows
         """
+        Sx, _, Sz = self.get("poynting_vector_averaged")
+        S = np.sqrt(Sx**2 + Sz**2)
+        S_max = S.max()
 
-        Sx, Sy, Sz = self.get("poynting_vector_averaged")
+        step_z = max(1, int(np.ceil(len(self.z) / num_arrows[0])))
+        step_x = max(1, int(np.ceil(len(self.x) / num_arrows[1])))
+        sl = (slice(step_z // 2, None, step_z), slice(step_x // 2, None, step_x))
 
-        direction = np.arctan2(Sx, Sz)
+        norm = S[sl] if not proportional else S_max
+        with np.errstate(invalid="ignore", divide="ignore"):
+            U = np.where(S[sl] > 0, Sz[sl] / norm, 0)
+            V = np.where(S[sl] > 0, Sx[sl] / norm, 0)
+        hidden = S[sl] < percentage_intensity * S_max
+        U = np.ma.masked_where(hidden, U)
+        V = np.ma.masked_where(hidden, V)
 
-        fig1, ax1 = plt.subplots()
-
-        SZ_final = Sz * size_arrow
-        SX_final = Sx * size_arrow
-
-        Q = ax1.quiver(
-            self.Z[::sep_z, ::sep_x],
-            self.X[::sep_z, ::sep_x],
-            SZ_final[::sep_z, ::sep_x],
-            SX_final[::sep_z, ::sep_x],
-            direction[::sep_z, ::sep_x],
+        background = normalize_draw(S, logarithm, normalize, cut_value)
+        fig, ax = plt.subplots()
+        _, _, IDimage = draw2D_xz(
+            background,
+            self.z,
+            self.x,
+            ax=ax,
+            xlabel=r"z $(\mu m)$",
+            ylabel=r"x $(\mu m)$",
             cmap=cmap,
-            scale=0.5,
+            title=r"$\langle \vec{S} \rangle$",
+        )
+        IDimage.set_clim(vmin=0)
+        fig.colorbar(IDimage, ax=ax, orientation="vertical", label=r"$|\langle S \rangle|$")
+
+        # length of the arrows in data units: the maximum one is size_arrow times their separation
+        separation = min(step_z * (self.z[1] - self.z[0]), step_x * (self.x[1] - self.x[0]))
+        Q = ax.quiver(
+            self.Z[sl],
+            self.X[sl],
+            U,
+            V,
+            color=color_arrows,
+            angles="xy",
+            scale_units="xy",
+            scale=1 / (size_arrow * separation),
+            pivot="mid",
         )
 
-        factor = 180 / np.pi  # Example: convert radians to degrees
-        cbar = plt.colorbar(Q, ax=ax1, orientation=colorbar_kind)
-        tick_vals = np.array([-np.pi, -np.pi / 2, 0, np.pi / 2, np.pi])  # in radians
-        cbar.set_ticks(tick_vals)
-        cbar.set_ticklabels([f"{tick * factor:.1f}" for tick in tick_vals])
-
         if scale not in ("", None, []):
-            plt.axis(scale)
+            ax.axis(scale)
+        draw_edges(self, ax, draw_borders, **kwargs)
 
-        draw_edges(self, plt, draw_borders, **kwargs)
-        plt.xlabel(r"z ($\mu m$)")
-        plt.ylabel(r"x ($\mu m$)")
+        return fig, ax, Q
 
-        return fig1, ax1
-
-    @check_none("x", "z", "n")
     def __draw_refractive_index__(
         self,
         logarithm: bool = False,

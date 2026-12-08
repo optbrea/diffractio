@@ -1,0 +1,142 @@
+"""Drawings of Vector_field_XZ.
+
+B85: the colorbars were built from None (fig.colorbar(id_fig) with id_fig = None): they did not show the
+     range of the data (0...1 for signed fields) and E and H shared one colorbar.
+B86: draw('directions') labelled the axes x, y instead of z, x.
+B87: draw('arrows') had the length of the arrows in absolute units (W/m^2), so they depended on the units
+     and were tiny; now the arrows of <S> are drawn over the irradiance, relative to its maximum.
+"""
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pytest
+
+from diffractio import um
+from diffractio.diffractio import Diffractio
+
+wavelength = 0.6328 * um
+
+
+@pytest.fixture(scope="module")
+def field():
+    x = np.linspace(-5 * um, 5 * um, 128)
+    z = np.linspace(0, 8 * um, 96)
+    u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
+    u0.plane_wave()
+    E0 = Diffractio("vector", "field", x=x, wavelength=wavelength)
+    E0.Ex = 0.7 * u0.u
+    E0.Ey = 0.7 * u0.u
+    mask = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
+    mask.cylinder(r0=(0, 4 * um), radius=2.5 * um, angle=0, refractive_index=1.5)
+    E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
+    E.incident_field(E0)
+    E.refractive_index_from_scalarXZ(mask)
+    E.FP_WPM(has_edges=False, verbose=False)
+    yield E
+    plt.close("all")
+
+
+def colorbar_ranges(fig):
+    """(vmin, vmax) of every colorbar of the figure."""
+    ranges = []
+    for ax in fig.axes:
+        cb = getattr(ax, "_colorbar", None)
+        if cb is not None:
+            ranges.append((cb.vmin, cb.vmax))
+    return ranges
+
+
+def test_EH_colorbars(field):
+    """B85: one colorbar for E and another for H, symmetric, with the maxima of the fields."""
+    field.draw("EH")
+    fig = plt.gcf()
+    E_max = max(np.abs(np.real(c)).max() for c in (field.Ex, field.Ey, field.Ez))
+    H_max = max(np.abs(np.real(c)).max() for c in (field.Hx, field.Hy, field.Hz))
+    ranges = colorbar_ranges(fig)
+    assert len(ranges) == 2
+    np.testing.assert_allclose(ranges[0], (-E_max, E_max), rtol=1e-6)
+    np.testing.assert_allclose(ranges[1], (-H_max, H_max), rtol=1e-6)
+    plt.close("all")
+
+
+@pytest.mark.parametrize("kind", ["poynting_vector_averaged", "poynting_vector"])
+def test_poynting_colorbar(field, kind):
+    """B85: signed components with a symmetric colorbar at the maximum of |S|."""
+    field.draw(kind)
+    S = field.get(kind)
+    S_max = max(np.abs(c).max() for c in S)
+    (vmin, vmax), = colorbar_ranges(plt.gcf())
+    np.testing.assert_allclose((vmin, vmax), (-S_max, S_max), rtol=1e-6)
+    plt.close("all")
+
+
+@pytest.mark.parametrize("kind, getter", [("intensity", "intensity"), ("irradiance", "irradiance"),
+                                          ("energy_density", "energy_density")])
+def test_positive_colorbar(field, kind, getter):
+    """B85: positive magnitudes with a colorbar from 0 to their maximum."""
+    field.draw(kind)
+    data = field.get(getter)
+    (vmin, vmax), = colorbar_ranges(plt.gcf())
+    assert vmin == 0
+    np.testing.assert_allclose(vmax, data.max(), rtol=1e-6)
+    plt.close("all")
+
+
+def test_directions_labels(field):
+    """B86: the horizontal axis is z and the vertical one is x."""
+    field.draw("directions")
+    ax = plt.gcf().axes[0]
+    assert "z" in ax.get_xlabel() and "x" in ax.get_ylabel()
+    plt.close("all")
+
+
+def arrows(field, **kwargs):
+    field.draw("arrows", num_arrows=(20, 16), percentage_intensity=0.05, **kwargs)
+    fig = plt.gcf()
+    quivers = [c for ax in fig.axes for c in ax.collections if isinstance(c, matplotlib.quiver.Quiver)]
+    assert len(quivers) == 1
+    images = [im for ax in fig.axes for im in ax.images]
+    assert len(images) >= 1  # irradiance as background
+    q = quivers[0]
+    visible = ~np.broadcast_to(q.Umask, q.U.shape)  # quiver keeps the mask apart and puts 1 in U, V
+    U = np.where(visible, q.U, 0)
+    V = np.where(visible, q.V, 0)
+    return U, V, q, visible
+
+
+def test_arrows(field):
+    """B87: by default arrows of the same length along <S>, none where there is no light."""
+    U, V, q, visible = arrows(field)
+    np.testing.assert_allclose(np.hypot(U, V)[visible], 1, rtol=1e-12)
+    assert 0 < visible.sum() < visible.size  # the dark regions have no arrows
+    assert q.N <= 20 * 16
+    Sx, _, Sz = field.get("poynting_vector_averaged")
+    assert np.mean(U[visible]) > 0.5  # light goes mainly along +z
+    plt.close("all")
+
+
+def test_arrows_proportional(field):
+    """B87: proportional=True: length |<S>| / max |<S>| (the grid of arrows may miss the maximum)."""
+    U, V, _, visible = arrows(field, proportional=True)
+    length = np.hypot(U, V)[visible]
+    assert 0.2 < length.max() <= 1 + 1e-12
+    assert length.min() >= 0.05 - 1e-12
+    plt.close("all")
+
+
+@pytest.mark.parametrize("proportional", [False, True])
+def test_arrows_do_not_depend_on_units(field, proportional):
+    """B87: multiplying E and H by 1000 gives the same arrows."""
+    U1, V1, *_ = arrows(field, proportional=proportional)
+    plt.close("all")
+    scaled = field.duplicate()
+    for name in ("Ex", "Ey", "Ez", "Hx", "Hy", "Hz"):
+        setattr(scaled, name, 1000 * getattr(field, name))
+    U2, V2, *_ = arrows(scaled, proportional=proportional)
+    np.testing.assert_allclose(U1, U2, atol=1e-12)
+    np.testing.assert_allclose(V1, V2, atol=1e-12)
+    plt.close("all")

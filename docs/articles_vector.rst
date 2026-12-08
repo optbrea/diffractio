@@ -8,3 +8,4 @@ Reproduction of articles with vector propagation
 
 
    source/articles_vector/diffraction_scattering_shadows.ipynb
+   source/articles_vector/bwpm_catadioptric_system.ipynb

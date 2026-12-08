@@ -62,6 +62,7 @@ from py_pol.jones_vector import Jones_vector
 from .__init__ import degrees, eps, mm, np, plt, um
 from .config import bool_raise_exception, CONF_DRAWING, Draw_Vector_XY_Options, get_vector_options
 from .utils_typing import NDArrayFloat
+from .utils_optics import degree_of_paraxiality
 from .utils_common import (
     load_data_common,
     save_data_common,
@@ -284,6 +285,28 @@ class Vector_field_XY:
         return new_field
 
     @check_none("Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
+    def degree_of_paraxiality(self, kind: str = "flux", evanescent: bool = True) -> float:
+        """Degree of paraxiality of the field, from its plane wave spectrum in the background medium.
+
+        Args:
+            kind (str): 'flux' (El Gawhary and Severini 2008): mean cosine of the plane waves, weighted with
+                their energy; 'energy' (Wang and Li 2012): (W_t - W_z) / W_t.
+            evanescent (bool): for kind='flux', if False the evanescent waves are left out.
+
+        Returns:
+            float: 1 for a plane wave along z, smaller when the spectrum widens.
+        """
+        return degree_of_paraxiality(
+            [self.Ex, self.Ey],
+            self.x,
+            self.y,
+            self.wavelength,
+            self.n_background,
+            kind,
+            vector=True,
+            evanescent=evanescent,
+        )
+
     def get(self, kind: get_vector_options, mode: str = "modulus", is_matrix: bool = True, **kwargs):
         """Takes the vector field and gives the magnitude requested.
 

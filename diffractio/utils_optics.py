@@ -1550,3 +1550,74 @@ def envelopes(angles: np.array, I_far: np.array, has_draw: bool = True, has_loga
         plt.ylabel("envelopes")
 
     return I_max_interpolated, I_min_interpolated, Contrast
+
+
+def degree_of_paraxiality(
+    fields: list[NDArrayComplex],
+    x: NDArrayFloat,
+    y: NDArrayFloat | None,
+    wavelength: float,
+    n: complex = 1.0,
+    kind: str = "flux",
+    vector: bool = False,
+    evanescent: bool = True,
+) -> float:
+    """Degree of paraxiality of a field from its plane wave spectrum in a homogeneous medium.
+
+    - kind='flux' (El Gawhary and Severini 2008, eq. 5): P = sum |A|^2 cos(theta) / sum |A|^2, the axial
+      energy flow relative to that of the same waves along z. The evanescent waves add to the denominator.
+    - kind='energy' (Wang and Li 2012): P = (W_t - W_z) / W_t = 2 <cos^2> / (1 + <cos^2>), with the energies of
+      the transverse and longitudinal components of E and H, over the propagating waves.
+
+    Both are 1 for a plane wave along z and decrease when the spectrum widens.
+
+    Args:
+        fields (list): [u] for a scalar field or [Ex, Ey] for a vector field (1D or 2D arrays).
+        x (np.array): x coordinates (uniform).
+        y (np.array or None): y coordinates, None for 1D fields.
+        wavelength (float): wavelength in vacuum.
+        n (complex): refractive index of the medium (its real part is used).
+        kind (str): 'flux' or 'energy'.
+        vector (bool): if True, Ez = -(kx Ex + ky Ey) / kz is added to the weights (|A_E|^2).
+        evanescent (bool): for kind='flux', if False the evanescent waves are left out (as in a plane far
+            enough from the source).
+
+    Returns:
+        float: degree of paraxiality, between 0 and 1.
+
+    References:
+        O. El Gawhary and S. Severini, "Degree of paraxiality for monochromatic light beams," Opt. Lett. 33,
+        1360 (2008).
+
+        T.-T. Wang and C.-F. Li, "A new definition of the degree of paraxiality for vector light beams,"
+        Phys. Lett. A 376, 1714 (2012).
+    """
+    if kind not in ("flux", "energy"):
+        raise ValueError(f"kind must be 'flux' or 'energy', not {kind!r}")
+
+    k = 2 * np.pi * np.real(n) / wavelength
+    kx = 2 * np.pi * np.fft.fftfreq(len(x), x[1] - x[0])
+    if y is None:
+        spectra = [np.fft.fft(f) for f in fields]
+        KX, KY = kx, np.zeros_like(kx)
+    else:
+        ky = 2 * np.pi * np.fft.fftfreq(len(y), y[1] - y[0])
+        spectra = [np.fft.fft2(f) for f in fields]
+        KX, KY = np.meshgrid(kx, ky)
+
+    kz = np.sqrt((k**2 - KX**2 - KY**2).astype(complex))
+    propagating = (np.real(kz) > 0) & (np.imag(kz) == 0)
+    grazing = kz == 0  # no flux along z and an infinite Ez for a given transverse field (B91)
+    weights = sum(np.abs(A) ** 2 for A in spectra)
+    if vector:
+        Az = -(KX * spectra[0] + KY * spectra[1]) / np.where(grazing, 1, kz)
+        weights = weights + np.abs(Az) ** 2
+    weights = np.where(grazing, 0, weights)
+
+    cos = np.where(propagating, np.real(kz) / k, 0)
+    if kind == "flux":
+        total = weights.sum() if evanescent else weights[propagating].sum()
+        return float((weights * cos).sum() / total)
+
+    cos2 = (weights * cos**2)[propagating].sum() / weights[propagating].sum()
+    return float(2 * cos2 / (1 + cos2))

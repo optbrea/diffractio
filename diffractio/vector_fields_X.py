@@ -46,6 +46,7 @@ from matplotlib import rcParams
 
 from .__init__ import degrees, eps, mm, np, plt
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
+from .utils_optics import degree_of_paraxiality
 from .config import bool_raise_exception, CONF_DRAWING, Draw_Vector_X_Options, get_vector_options
 from .scalar_fields_X import Scalar_field_X
 from .utils_common import get_date, load_data_common, save_data_common, check_none, get_vector, vector_to_scalar_fields
@@ -201,6 +202,28 @@ class Vector_field_X:
         return new_field
 
     @check_none("Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
+    def degree_of_paraxiality(self, kind: str = "flux", evanescent: bool = True) -> float:
+        """Degree of paraxiality of the field, from its plane wave spectrum in the background medium.
+
+        Args:
+            kind (str): 'flux' (El Gawhary and Severini 2008): mean cosine of the plane waves, weighted with
+                their energy; 'energy' (Wang and Li 2012): (W_t - W_z) / W_t.
+            evanescent (bool): for kind='flux', if False the evanescent waves are left out.
+
+        Returns:
+            float: 1 for a plane wave along z, smaller when the spectrum widens.
+        """
+        return degree_of_paraxiality(
+            [self.Ex, self.Ey],
+            self.x,
+            None,
+            self.wavelength,
+            self.n_background,
+            kind,
+            vector=True,
+            evanescent=evanescent,
+        )
+
     def get(self, kind: get_vector_options, mode: str = "modulus", is_matrix: bool = True, **kwargs):
         """Takes the vector field and gives the magnitude requested.
 

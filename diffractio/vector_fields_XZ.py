@@ -48,6 +48,7 @@ from matplotlib import cm, rcParams
 import time
 from numpy import gradient
 from scipy.constants import epsilon_0, mu_0
+from scipy.constants import c as speed_of_light
 from scipy.interpolate import RectBivariateSpline
 import cmath
 
@@ -487,6 +488,41 @@ class Vector_field_XZ:
         return edges
 
     @check_none("Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
+    def degree_of_paraxiality(self, kind: str = "flux") -> NDArrayFloat:
+        """Degree of paraxiality at each plane z, from E and H.
+
+        - kind='flux' (El Gawhary and Severini 2008): P(z) = int Sz / int (c/n) <u>, the mean cosine of the
+          plane waves weighted with their energy. It is the quotient of the curves of check_energy.
+        - kind='energy' (Wang and Li 2012): P(z) = (W_t - W_z) / W_t, with the energies of the transverse and
+          longitudinal components of E and H.
+
+        In a homogeneous medium it does not change with z (once the evanescent waves have decayed), and it is
+        the same as degree_of_paraxiality of the field at the first plane. Both definitions suppose a homogeneous
+        plane: where the plane crosses an object (e.g. the curved face of a lens) P(z) has no clear meaning.
+        It is meant for fields that travel forward: with reflected light (BWPM) its negative Sz lowers P.
+
+        Args:
+            kind (str): 'flux' or 'energy'.
+
+        Returns:
+            np.array: degree of paraxiality at each z.
+        """
+        if kind not in ("flux", "energy"):
+            raise ValueError(f"kind must be 'flux' or 'energy', not {kind!r}")
+
+        if kind == "flux":
+            Sz = self.get("poynting_vector_averaged")[2]
+            U = self.get("energy_density")
+            return Sz.sum(axis=1) / (speed_of_light / np.real(self.n) * U).sum(axis=1)
+
+        epsilon = epsilon_0 * np.real(self.n**2)
+        E_t2 = np.abs(self.Ex) ** 2 + np.abs(self.Ey) ** 2
+        H_t2 = np.abs(self.Hx) ** 2 + np.abs(self.Hy) ** 2
+        W_t = epsilon * E_t2 + mu_0 * H_t2
+        W_z = epsilon * np.abs(self.Ez) ** 2 + mu_0 * np.abs(self.Hz) ** 2
+        W_t, W_z = W_t.sum(axis=1), W_z.sum(axis=1)
+        return (W_t - W_z) / W_t
+
     def get(self, kind: get_vector_options, mode: str = "modulus", is_matrix: bool = True, **kwargs):
         """Takes the vector field and gives the magnitude requested.
 

@@ -90,7 +90,7 @@ from .utils_common import (
 from .utils_drawing import normalize_draw
 from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, Bluestein_dft_x, get_k, nearest2, warn_WPM_cost
 from .utils_multiprocessing import execute_multiprocessing
-from .utils_optics import field_parameters, normalize_field
+from .utils_optics import degree_of_paraxiality, field_parameters, normalize_field
 
 num_max_processors = multiprocessing.cpu_count()
 
@@ -453,6 +453,21 @@ class Scalar_field_X:
         self.u = u0.u
 
     @check_none("u", raise_exception=bool_raise_exception)
+    def degree_of_paraxiality(self, kind: str = "flux", evanescent: bool = True) -> float:
+        """Degree of paraxiality of the field, from its plane wave spectrum in the background medium.
+
+        Args:
+            kind (str): 'flux' (El Gawhary and Severini 2008): mean cosine of the plane waves, weighted with
+                their energy; 'energy' (Wang and Li 2012): (W_t - W_z) / W_t.
+            evanescent (bool): for kind='flux', if False the evanescent waves are left out.
+
+        Returns:
+            float: 1 for a plane wave along z, smaller when the spectrum widens.
+        """
+        return degree_of_paraxiality(
+            [self.u], self.x, None, self.wavelength, self.n_background, kind, vector=False, evanescent=evanescent
+        )
+
     def get(self, kind: get_scalar_options):
         """Get parameters from Scalar field.
 

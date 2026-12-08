@@ -100,7 +100,7 @@ from .utils_common import (
 )
 from .utils_drawing import draw2D, normalize_draw, prepare_drawing, reduce_matrix_size
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, Bluestein_dft_xy, warn_WPM_cost
-from .utils_optics import beam_width_2D, field_parameters, normalize_field
+from .utils_optics import beam_width_2D, degree_of_paraxiality, field_parameters, normalize_field
 from .scalar_fields_X import RS_quality, Scalar_field_X
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
@@ -637,6 +637,21 @@ class Scalar_field_XY:
         self.u = u0.u
 
     @check_none("u", raise_exception=bool_raise_exception)
+    def degree_of_paraxiality(self, kind: str = "flux", evanescent: bool = True) -> float:
+        """Degree of paraxiality of the field, from its plane wave spectrum in the background medium.
+
+        Args:
+            kind (str): 'flux' (El Gawhary and Severini 2008): mean cosine of the plane waves, weighted with
+                their energy; 'energy' (Wang and Li 2012): (W_t - W_z) / W_t.
+            evanescent (bool): for kind='flux', if False the evanescent waves are left out.
+
+        Returns:
+            float: 1 for a plane wave along z, smaller when the spectrum widens.
+        """
+        return degree_of_paraxiality(
+            [self.u], self.x, self.y, self.wavelength, self.n_background, kind, vector=False, evanescent=evanescent
+        )
+
     def get(self, kind: get_scalar_options):
         """Get parameters from Scalar field.
 

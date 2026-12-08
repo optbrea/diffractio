@@ -166,7 +166,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
 * Documentation and tests:
 
-  - Documentation folders: advanced_scalar and advanced_vector (instead of examples_advanced) and a new interactive section (ipywidgets, ipympl, external Qt windows) with far_field_sliders. New examples, partly from the Optics II course of UCM: interferometers (plate, Michelson, doublet, Fabry-Perot), babinet_principle, coherence (speckle, temporal and spatial coherence, visibility), polychromatic_and_random_gratings, rotating_objects_xz (videos of a rotating square and star with WPM) and spatial_filtering (4f system, low/high/band pass, phase contrast).
+  - Documentation folders: advanced_scalar and advanced_vector (instead of examples_advanced) and a new interactive section (ipywidgets, ipympl, external Qt windows) with far_field_sliders. New examples, partly from the Optics II course of UCM: interferometers (plate, Michelson, doublet, Fabry-Perot), babinet_principle, coherence (speckle, temporal and spatial coherence, visibility), polychromatic_and_random_gratings, rotating_objects_xz (videos of a rotating square and star with WPM) and spatial_filtering (4f system, low/high/band pass, phase contrast). New vector examples: brewster_angle (BWPM reflectance and transmittance against the Fresnel equations), half_plane_metallic (standing wave and edge diffraction with BWPM) and biprism_vector_effects (longitudinal component and loss of contrast of TM fringes).
 
   - New notebooks: parallel RS with threads, blazed grating, angular far field, BWPM, FPWPM.
 

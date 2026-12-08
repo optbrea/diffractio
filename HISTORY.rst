@@ -136,6 +136,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
 * Documentation and tests:
 
+  - Documentation folders: advanced_scalar and advanced_vector (instead of examples_advanced) and a new interactive section (ipywidgets, ipympl, external Qt windows) with far_field_sliders. New examples, partly from the Optics II course of UCM: interferometers (plate, Michelson, doublet, Fabry-Perot), babinet_principle, coherence (speckle, temporal and spatial coherence, visibility), polychromatic_and_random_gratings, rotating_objects_xz (videos of a rotating square and star with WPM) and spatial_filtering (4f system, low/high/band pass, phase contrast).
+
   - New notebooks: parallel RS with threads, blazed grating, angular far field, BWPM, FPWPM.
 
   - Rewritten with the Diffractio API: multiprocessing (1 vs N processes), oversampling_xy, external_qt.

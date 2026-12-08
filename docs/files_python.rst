@@ -6,7 +6,7 @@ Module                         Lines        Code
 ========================  ==========  ==========
 __init__.py                       74          41
 config.py                        108          80
-diffractio.py                    456         386
+diffractio.py                    476         406
 scalar_fields_X.py              1991        1509
 scalar_fields_XY.py             3379        2576
 scalar_fields_XYZ.py            1769        1408
@@ -34,7 +34,7 @@ vector_fields_XZ.py             3060        2409
 vector_fields_Z.py               597         434
 vector_masks_XY.py               706         528
 vector_sources_XY.py             396         289
-**Total**                      32049       24362
+**Total**                      32069       24382
 ========================  ==========  ==========
 
 Tests
@@ -51,7 +51,7 @@ test_CZT_negative_z.py                            37          25
 test_CZT_to_Z.py                                  24          18
 test_RS.py                                       213         176
 test_WPM.py                                      351         285
-test_diffractio.py                               124         103
+test_diffractio.py                               137         114
 test_diffractio_load_axes.py                      72          54
 test_drawing3D.py                                350         280
 test_import_diffractio.py                         28          19
@@ -80,5 +80,5 @@ test_vector_fields_Z.py                           37          24
 test_vector_get_draw.py                           75          56
 test_vector_masks_XY.py                          193         136
 test_vector_sources_XY.py                        234         160
-**Total**                                       8551        6290
+**Total**                                       8564        6301
 ========================================  ==========  ==========

@@ -1026,13 +1026,13 @@ class Scalar_field_X:
                 # calculating scalar diffraction below
 
                 R = np.sqrt(xout**2 + z_now**2)
-                if z.all() >= 0:
+                if z_now >= 0:
                     F0 = (0.5j * k * z_now / R) * hankel1(1, k * R)
                 else:
                     F0 = (-0.5j * k * z_now / R) * hankel1(1, k * R).conjugate()
 
                 R = np.sqrt(self.x**2 + z_now**2)
-                if z.all() >= 0:
+                if z_now >= 0:
                     F = (0.5j * k * z_now / R) * hankel1(1, k * R)
                 else:
                     F = (-0.5j * k * z_now / R) * hankel1(1, k * R).conjugate()

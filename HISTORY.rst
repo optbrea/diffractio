@@ -100,6 +100,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - voxelize_volume_diffractio (masks from STL files) swapped x and y.
 
+  - Scalar_field_X.CZT with an array of z: the condition z.all() >= 0 was always true, so negative z were propagated with the forward kernel. Now each z uses its own kernel, as with a single z (tests/test_CZT_negative_z.py).
+
   - Scalar_field_XYZ.incident_field(u0, z0): u0 was also stored as the field at the first plane, so WPM and BPM emitted it twice (at z = 0 and at z0), and without z0 it was added to u[:, :, 0]. Now as in Scalar_field_XZ: without z0 it is the incident field (self.u0); with z0 it is a source added to u at z0.
 
   - Rotations of XYZ masks (rotation=dict(kind='axis' | 'point', ...) in sphere, cube, cylinder, aspheric_lens, mask_from_function, object_by_surfaces): with kind='point' the matrix of Euler angles used cos(phi) instead of sin(phi), so it was not a rotation; both kinds returned coordinates relative to the point, which the masks compared again with r0, so rotated objects were shifted (often out of the window). The dict was modified (point = r0 of the first object). Now kind='axis' rotates angle around axis (right-hand rule), kind='point' uses Euler angles z-x-z (psi, phi, theta), and point=None is the centre of the object.

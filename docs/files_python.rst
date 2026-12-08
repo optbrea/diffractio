@@ -47,6 +47,7 @@ __init__.py                                        0           0
 _test_scalar_fields_XYZ.py                       455         340
 conftest.py                                       11           8
 test_BPM.py                                      184         143
+test_CZT_negative_z.py                            37          25
 test_CZT_to_Z.py                                  24          18
 test_RS.py                                       213         176
 test_WPM.py                                      351         285
@@ -79,5 +80,5 @@ test_vector_fields_Z.py                           37          24
 test_vector_get_draw.py                           75          56
 test_vector_masks_XY.py                          193         136
 test_vector_sources_XY.py                        234         160
-**Total**                                       8514        6265
+**Total**                                       8551        6290
 ========================================  ==========  ==========

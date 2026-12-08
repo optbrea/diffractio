@@ -16,7 +16,8 @@ Welcome to Diffractio: Python diffraction and interference's  documentation!
    tutorials_vector
    examples_scalar
    examples_vector
-   examples_advanced
+   advanced_scalar
+   advanced_vector
    functioning
    contributing
    authors

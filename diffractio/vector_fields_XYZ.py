@@ -89,6 +89,7 @@ from .scalar_fields_XYZ import Scalar_field_XYZ
 from .scalar_masks_XY import Scalar_mask_XY
 from .scalar_masks_XYZ import Scalar_mask_XYZ
 from .vector_fields_XY import Vector_field_XY
+from .vector_fields_XZ import _gmres_of_reflections, _series_of_reflections
 from .vector_masks_XY import Vector_mask_XY
 
 from py_pol.jones_vector import Jones_vector
@@ -569,6 +570,208 @@ class Vector_field_XYZ:
 
         return self
 
+    def _edge_filters(self, has_edges, pow_edge: int):
+        """Internal: for each plane z, 0 (no filter) or 1 (absorbing edges), and the supergaussian filter in x, y."""
+        if has_edges is False:
+            has_filter = np.zeros_like(self.z)
+        elif has_edges is True:
+            has_filter = np.ones_like(self.z)
+        elif isinstance(has_edges, (int, float)):
+            has_filter = np.zeros_like(self.z)
+            iz, _, _ = nearest(self.z, has_edges)
+            has_filter[iz:] = 1
+        else:
+            has_filter = np.asarray(has_edges)
+
+        width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
+        width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2
+        x_center = (self.x[-1] + self.x[0]) / 2
+        y_center = (self.y[-1] + self.y[0]) / 2
+        X, Y = np.meshgrid(self.x, self.y)
+        filter_x = np.exp(-((np.abs(X - x_center) / width_edge_x) ** pow_edge))
+        filter_y = np.exp(-((np.abs(Y - y_center) / width_edge_y) ** pow_edge))
+        return has_filter, filter_x * filter_y
+
+    def _wpm_pass(
+        self,
+        Ex,
+        Ey,
+        n,
+        has_filter,
+        filter_function,
+        reflect: bool = True,
+        propagate_first: bool = False,
+        store_fields: bool = True,
+    ):
+        """Internal: one pass of FPWPM through the index n, from the sources Ex, Ey (arrays (y, x, z)), which are
+        modified. As in Vector_field_XZ._wpm_pass: each plane z[j] has the field at the left of its interface.
+
+        - Forward pass (propagate_first=False): cross the interface and then propagate dz. The field reflected
+          backwards is stored at z[j - 1] (Wende 2023, Table 1: P = 1).
+        - Backward pass, with n and the sources flipped (propagate_first=True): propagate dz and then cross the
+          interface. The field reflected forwards is stored at z[j - 1] (P = exp(2 i kz dz)).
+
+        If store_fields is False, Ez and H are not kept (to save memory in the round trips).
+
+        Returns:
+            (Ex, Ey, Ez), (Hx, Hy, Hz), (Ex_reflected, Ey_reflected) or None. Ez and H are None if not stored.
+        """
+        k0 = 2 * np.pi / self.wavelength
+        dz = self.z[1] - self.z[0]
+        kx = get_k(self.x, flavour="+")
+        ky = get_k(self.y, flavour="+")
+
+        if store_fields:
+            Ez = np.zeros_like(Ex)
+            Hx, Hy, Hz = np.zeros_like(Ex), np.zeros_like(Ex), np.zeros_like(Ex)
+        else:
+            Ez = Hx = Hy = Hz = None
+        reflected = (np.zeros_like(Ex), np.zeros_like(Ex)) if reflect else None
+
+        for j in range(1, len(self.z)):
+            filter_edge = 1 if has_filter[j] == 0 else filter_function
+            filter2 = 1 if has_filter[j] == 0 else filter_function**2  # applied twice, as in FP_WPM
+            n1, n2 = n[:, :, j - 1], n[:, :, j]
+            interface = np.any(n1 != n2)
+
+            if propagate_first and interface:  # backward pass: propagate dz and then cross the interface
+                E_arriving = _propagate_in_layer(Ex[:, :, j - 1], Ey[:, :, j - 1], n1, k0, kx, ky, dz)
+                E_step, H_step = FP_WPM_schmidt_kernel(*E_arriving, n1, n2, k0, kx, ky, self.wavelength, 0)
+            else:  # forward pass: cross the interface and then propagate dz
+                E_arriving = (Ex[:, :, j - 1], Ey[:, :, j - 1])
+                E_step, H_step = FP_WPM_schmidt_kernel(*E_arriving, n1, n2, k0, kx, ky, self.wavelength, dz)
+
+            Ex[:, :, j] = Ex[:, :, j] + E_step[0] * filter2
+            Ey[:, :, j] = Ey[:, :, j] + E_step[1] * filter2
+            if store_fields:
+                Ez[:, :, j] = E_step[2] * filter2
+                Hx[:, :, j] = H_step[0] * filter2
+                Hy[:, :, j] = H_step[1] * filter2
+                Hz[:, :, j] = H_step[2] * filter2
+
+            if reflect and interface:
+                E_back = BWPM_schmidt_kernel(
+                    *E_arriving, n1, n2, k0, kx, ky, self.wavelength, dz, propagate=propagate_first
+                )
+                reflected[0][:, :, j - 1] = E_back[0] * filter_edge
+                reflected[1][:, :, j - 1] = E_back[1] * filter_edge
+
+        if store_fields:  # at the initial point Ez and H are not computed.
+            for field in (Ez, Hx, Hy, Hz):
+                field[:, :, 0] = field[:, :, 1]
+
+        return (Ex, Ey, Ez), (Hx, Hy, Hz), reflected
+
+    @check_none("x", "y", "z", raise_exception=bool_raise_exception)
+    def BWPM(
+        self,
+        has_edges: bool = True,
+        pow_edge: int = 80,
+        matrix: bool = False,
+        num_iterations: int = 1,
+        tolerance: float | None = None,
+        solver: str = "series",
+        verbose: bool = False,
+    ):
+        """Bidirectional Wave Propagation Method (BWPM), with multiple reflections. As Vector_field_XZ.BWPM, with
+        the 2x2 reflection matrix of Wende 2023 (eqs. 8-9), which couples Ex and Ey when ky is not 0.
+
+        Memory: the round trips keep 4 complex arrays as large as the field (and gmres two more for each
+        iteration, up to 30). The result keeps the forward and the backward fields.
+
+        Args:
+            has_edges (bool, optional): If True absorbing edges are used. Defaults to True.
+            pow_edge (int, optional): Power of the supergaussian. Defaults to 80.
+            matrix (bool, optional): If True returns ((Ex, Ey, Ez), (Hx, Hy, Hz)) of the whole field.
+            num_iterations (int, optional): maximum number of round trips (forward and backward passes). 1: one
+                reflection at each interface.
+            tolerance (float, optional): the iterations stop before when a round trip changes nothing (relative).
+            solver (str, optional): 'series' (Wende 2023) or 'gmres' (when many reflections add in phase).
+            verbose (bool, optional): If True prints information. Defaults to False.
+
+        Returns:
+            Vector_field_XYZ: the field propagated backwards, unless matrix. The number of iterations is stored
+            in self.BWPM_iterations.
+
+        References:
+            - M. Wende, J. Drozella, A. M. Herkommer, "Fast bidirectional vector wave propagation method
+              showcased on targeted noise reduction in imaging fiber bundles using 3D-printed micro optics",
+              Opt. Express 31, 28874 (2023), eqs. 6-11.
+        """
+        if solver not in ("series", "gmres"):
+            raise ValueError("solver must be 'series' or 'gmres'")
+
+        t1 = time.time_ns()
+        has_filter, filter_function = self._edge_filters(has_edges, pow_edge)
+
+        def flip(field):
+            return np.flip(field, axis=2)
+
+        def forward(sources, reflect=True, store_fields=False):
+            """Forward pass: field and the waves reflected backwards at each interface."""
+            Ex, Ey = sources[0].copy(), sources[1].copy()
+            return self._wpm_pass(Ex, Ey, self.n, has_filter, filter_function, reflect, False, store_fields)
+
+        def backward(sources, reflect=True, store_fields=False):
+            """Backward pass, as a forward pass in the mirror z -> -z (the sources Ex, Ey do not change).
+            Returns the fields in the mirrored coordinates and the waves reflected forwards in the global ones."""
+            Ex, Ey = flip(sources[0]).copy(), flip(sources[1]).copy()
+            E, H, reflected = self._wpm_pass(
+                Ex, Ey, flip(self.n), np.flip(has_filter), filter_function, reflect, True, store_fields
+            )
+            if reflected is not None:
+                reflected = (flip(reflected[0]), flip(reflected[1]))
+            return E, H, reflected
+
+        def round_trip(forward_sources):
+            """Waves reflected forwards after a forward and a backward pass."""
+            _, _, backward_sources = forward(forward_sources)
+            _, _, new_forward_sources = backward(backward_sources)
+            return new_forward_sources
+
+        # 1. Sources of the forward pass: the incident field and those of incident_field(E0, z0)
+        self._restart_from_sources()
+        self.Ex[:, :, 0] = self.Ex0
+        self.Ey[:, :, 0] = self.Ey0
+        incident_sources = (self.Ex, self.Ey)
+
+        # 2. Add the waves reflected forwards in the round trips: forward_sources = incident + round_trip(...)
+        if solver == "series":
+            forward_sources, iterations = _series_of_reflections(
+                round_trip, incident_sources, num_iterations, tolerance
+            )
+        else:
+            forward_sources, iterations = _gmres_of_reflections(
+                round_trip, incident_sources, num_iterations, tolerance
+            )
+
+        # 3. Last round trip, keeping the fields
+        E, H, backward_sources = forward(forward_sources, store_fields=True)
+        del forward_sources, incident_sources
+        E_back, H_back, _ = backward(backward_sources, reflect=False, store_fields=True)
+        del backward_sources
+        # back to the global coordinates: E is a polar vector (Ez changes its sign) and H is an axial vector
+        # (Hx and Hy change their sign)
+        E_back = [sign * flip(f) for f, sign in zip(E_back, (1, 1, -1))]
+        H_back = [sign * flip(f) for f, sign in zip(H_back, (-1, -1, 1))]
+
+        # 4. Total field
+        self.Ex, self.Ey, self.Ez = (E[i] + E_back[i] for i in range(3))
+        self.Hx, self.Hy, self.Hz = (H[i] + H_back[i] for i in range(3))
+        del E, H
+        self.BWPM_iterations = iterations
+
+        if verbose is True:
+            print(f"Time = {(time.time_ns() - t1) / 1e9:2.2f} s, iterations = {iterations}")
+
+        if matrix is True:
+            return (self.Ex, self.Ey, self.Ez), (self.Hx, self.Hy, self.Hz)
+
+        EH_back = self.duplicate(clear=True)
+        EH_back.Ex, EH_back.Ey, EH_back.Ez = E_back
+        EH_back.Hx, EH_back.Hy, EH_back.Hz = H_back
+        return EH_back
+
     @check_none("Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def intensity(self):
         """ "Returns intensity."""
@@ -838,6 +1041,102 @@ class Vector_field_XYZ:
         h1 = ufield.draw(kind, logarithm, normalize, draw_borders, filename, **kwargs)
 
         return h1
+
+
+def _propagate_in_layer(Ex, Ey, n, k0, kx, ky, dz):
+    """Propagates the transverse field a distance dz in the index n(x, y) of the plane (WPM, without interfaces)."""
+    Exk = fftshift(fft2(Ex))
+    Eyk = fftshift(fft2(Ey))
+    KX, KY = np.meshgrid(kx, ky)
+    K_perp2 = KX**2 + KY**2
+    Ex_final = np.zeros_like(Ex, dtype=complex)
+    Ey_final = np.zeros_like(Ex, dtype=complex)
+    for n_r in np.unique(n):
+        propagator = np.exp(1j * np.sqrt(complex(n_r * k0) ** 2 - K_perp2) * dz)
+        mask = n == n_r
+        Ex_final = Ex_final + mask * ifft2(ifftshift(Exk * propagator))
+        Ey_final = Ey_final + mask * ifft2(ifftshift(Eyk * propagator))
+    return Ex_final, Ey_final
+
+
+def BWPM_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate: bool = False):
+    """Field reflected backwards at the interface between two homogeneous media n1 -> n2 (Wende 2023, eqs. 8-9).
+
+    The 2x2 reflection matrix is -r_TM u u^T + r_TE v v^T, with u the unit vector along k_perp (TM) and v
+    perpendicular to it (TE): it couples Ex and Ey when kx and ky are not 0.
+
+    Args:
+        Ex (np.array): field Ex arriving at the interface
+        Ey (np.array): field Ey arriving at the interface
+        n1 (float): refractive index of the first medium
+        n2 (float): refractive index of the second medium
+        k0 (float): wavenumber
+        kx (np.array): transversal wavenumber
+        ky (np.array): transversal wavenumber
+        wavelength (float): wavelength
+        dz (float): increment in distances: z[1]-z[0]
+        propagate (bool): if True, the reflected field is propagated by dz backwards in the first medium
+
+    Returns:
+        (Ex, Ey): transverse reflected field (Ez and H are computed in the next pass).
+    """
+    Exk = fftshift(fft2(Ex))
+    Eyk = fftshift(fft2(Ey))
+
+    KX, KY = np.meshgrid(kx, ky)
+    K_perp2 = KX**2 + KY**2
+    K_perp = np.sqrt(K_perp2)
+
+    kz_r = np.sqrt(complex(n1 * k0) ** 2 - K_perp2)
+    kz_s = np.sqrt(complex(n2 * k0) ** 2 - K_perp2)
+    grazing = (kz_r == 0) | (kz_s == 0)  # no flux along z: removed (B91)
+
+    with np.errstate(invalid="ignore", divide="ignore"):
+        _, _, r_TM, r_TE = fresnel_equations_kx(K_perp, wavelength, n1, n2, [0, 0, 1, 1], has_draw=False)
+    r_TM = np.asarray(r_TM, dtype=np.complex128)
+    r_TE = np.asarray(r_TE, dtype=np.complex128)
+
+    # unit vector along k_perp; at k_perp = 0, r_TM = -r_TE and any direction gives the same matrix
+    is_zero = K_perp2 == 0
+    K_perp_safe = np.where(is_zero, 1, K_perp)
+    ux = np.where(is_zero, 1, KX / K_perp_safe)
+    uy = np.where(is_zero, 0, KY / K_perp_safe)
+
+    R00 = -r_TM * ux**2 + r_TE * uy**2
+    R01 = -(r_TM + r_TE) * ux * uy
+    R11 = -r_TM * uy**2 + r_TE * ux**2
+
+    ex0 = np.where(grazing, 0, R00 * Exk + R01 * Eyk)
+    ey0 = np.where(grazing, 0, R01 * Exk + R11 * Eyk)
+    if propagate:  # the reflected wave one step dz away from the interface, in the first medium
+        ex0 = ex0 * np.exp(1j * kz_r * dz)
+        ey0 = ey0 * np.exp(1j * kz_r * dz)
+
+    return ifft2(ifftshift(ex0)), ifft2(ifftshift(ey0))
+
+
+def BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate: bool = False):
+    """Field reflected backwards at the plane, for indexes n1(x, y) -> n2(x, y) (Schmidt 2016: one kernel for
+    each pair of indexes, applied where it is).
+
+    Args: as BWPM_kernel_simple, with n1 and n2 arrays.
+
+    Returns:
+        (Ex, Ey): transverse reflected field.
+    """
+    Ex_final = np.zeros_like(Ex, dtype=complex)
+    Ey_final = np.zeros_like(Ex, dtype=complex)
+    for n_r in np.unique(n1):
+        for n_s in np.unique(n2):
+            if n_r == n_s:
+                continue  # no reflection
+            mask = np.logical_and(n1 == n_r, n2 == n_s)
+            if not mask.any():
+                continue
+            ex, ey = BWPM_kernel_simple(Ex, Ey, n_r, n_s, k0, kx, ky, wavelength, dz, propagate)
+            Ex_final = Ex_final + mask * ex
+            Ey_final = Ey_final + mask * ey
+    return Ex_final, Ey_final
 
 
 def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz):

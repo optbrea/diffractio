@@ -34,6 +34,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Vector XZ: BWPM algorithm, FP_WPM revised, drawing of the electric field E.
 
+  - Vector_field_XYZ.BWPM: bidirectional propagation in 3D, with the 2x2 reflection matrix of Wende et al. 2023 (eqs. 8-9), which couples Ex and Ey when the plane of incidence is not xz or yz, and the same multiple reflections (num_iterations, tolerance, solver) as in XZ. The round trips do not keep Ez and H, to save memory.
+
   - Vector_field_XZ.BWPM with multiple reflections: num_iterations round trips (forward and backward passes), tolerance, and solver='series' (Wende et al. 2023) or 'gmres', which also converges when many reflections add in phase (Bragg mirrors), where the series diverges. E.BWPM_iterations gives the number of iterations done. num_iterations=1 (default) is one reflection at each interface.
 
   - Vector X: VCZT (chirped z-transform).

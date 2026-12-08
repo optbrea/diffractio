@@ -43,6 +43,7 @@ examples_vector/biprism_vector_effects.ipynb                        10          
 examples_vector/brewster_angle.ipynb                                 9          68
 examples_vector/degree_of_paraxiality.ipynb                         10          65
 examples_vector/diffraction_slit.ipynb                              16          34
+examples_vector/elliptical_rod_3D.ipynb                             18         116
 examples_vector/gauss_beam.ipynb                                    15          37
 examples_vector/half_plane_metallic.ipynb                            8          51
 examples_vector/lens.ipynb                                          26          62

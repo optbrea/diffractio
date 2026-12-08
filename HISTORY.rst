@@ -34,6 +34,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Vector XZ: BWPM algorithm, FP_WPM revised, drawing of the electric field E.
 
+  - Vector_field_XZ.BWPM with multiple reflections: num_iterations round trips (forward and backward passes), tolerance, and solver='series' (Wende et al. 2023) or 'gmres', which also converges when many reflections add in phase (Bragg mirrors), where the series diverges. E.BWPM_iterations gives the number of iterations done. num_iterations=1 (default) is one reflection at each interface.
+
   - Vector X: VCZT (chirped z-transform).
 
   - Scalar X: CZT_angular and CZT_points for angular far field, with linear or logarithmic representation.
@@ -138,6 +140,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Vector_field_XZ.BWPM: reflection matrix of Wende et al. 2023 (eqs. 8-9, Gamma_r = kr²), written with the unit vector along k_perp; it used the Gamma of the transmission (|r| = 0.36 instead of 0.20 for 1 -> 1.5) and gave no reflection at normal incidence. The reflected field is stored at the plane where it is generated (P = 1, Table 1), with Ez and H of a backward wave, and when it returns to the global coordinates only Ez, Hx and Hy change their sign (Ey and Hz changed it before) (B84).
 
+  - Vector_field_XZ.BWPM: the forward and backward passes placed each interface one step dz apart, so a slab was dz thicker for the light going back (wrong phase of the multiple reflections) and the reflected field had a residual phase of about 2 k dz. Now every plane has the field at the left of its interface: the forward pass crosses the interface and then propagates, the backward pass propagates and then crosses it (Wende et al. 2023, Table 1) (B92).
+
   - FP_WPM (XZ, XYZ) and BWPM gave NaN in the whole field when a frequency of the FFT grid has kz = 0 exactly (k_perp = n k0, e.g. a window of a whole number of wavelengths): the kernels divided by kz. The grazing wave carries no flux along z and is removed (B91).
 
 * Changes in behaviour:
@@ -172,7 +176,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
 * Documentation and tests:
 
-  - Documentation folders: advanced_scalar and advanced_vector (instead of examples_advanced) and a new interactive section (ipywidgets, ipympl, external Qt windows) with far_field_sliders. New examples, partly from the Optics II course of UCM: interferometers (plate, Michelson, doublet, Fabry-Perot), babinet_principle, coherence (speckle, temporal and spatial coherence, visibility), polychromatic_and_random_gratings, rotating_objects_xz (videos of a rotating square and star with WPM) and spatial_filtering (4f system, low/high/band pass, phase contrast). New vector examples: brewster_angle (BWPM reflectance and transmittance against the Fresnel equations), half_plane_metallic (standing wave and edge diffraction with BWPM) and biprism_vector_effects (longitudinal component and loss of contrast of TM fringes). reflection_refraction: the section 'At a layer' used n = 1 / arctan(pi/2 - angle), without physical meaning, and a beam at 65 degrees on faces almost parallel to z, out of the validity of FPWPM; now it shows the lateral displacement of a tilted plate against the theory (B90). New example degree_of_paraxiality (Gaussian beams TE and TM, focusing by a lens). New example encircled_energy (Airy pattern against Rayleigh, size of the spot along the focus, ensquared energy).
+  - Documentation folders: advanced_scalar and advanced_vector (instead of examples_advanced) and a new interactive section (ipywidgets, ipympl, external Qt windows) with far_field_sliders. New examples, partly from the Optics II course of UCM: interferometers (plate, Michelson, doublet, Fabry-Perot), babinet_principle, coherence (speckle, temporal and spatial coherence, visibility), polychromatic_and_random_gratings, rotating_objects_xz (videos of a rotating square and star with WPM) and spatial_filtering (4f system, low/high/band pass, phase contrast). New vector examples: brewster_angle (BWPM reflectance and transmittance against the Fresnel equations), half_plane_metallic (standing wave and edge diffraction with BWPM) and biprism_vector_effects (longitudinal component and loss of contrast of TM fringes). reflection_refraction: the section 'At a layer' used n = 1 / arctan(pi/2 - angle), without physical meaning, and a beam at 65 degrees on faces almost parallel to z, out of the validity of FPWPM; now it shows the lateral displacement of a tilted plate against the theory (B90). New example degree_of_paraxiality (Gaussian beams TE and TM, focusing by a lens). New example encircled_energy (Airy pattern against Rayleigh, size of the spot along the focus, ensquared energy). New example multiple_reflections (Fabry-Perot slab against Airy, Bragg mirror against the transfer matrices, multiple beams of an oblique Gaussian beam on a thick plate). New example antireflection_coating (quarter-wave MgF2 and ideal coatings, spectrum against the transfer matrices, standing wave in front of bare and coated glass). Tutorial vector XZ: section on multiple reflections and refractions.
 
   - New notebooks: parallel RS with threads, blazed grating, angular far field, BWPM, FPWPM.
 

@@ -79,3 +79,17 @@ def test_reflected_field_starts_at_interface():
     after = zs > z_interface + 0.1 * um
     assert np.abs(back.Ex[after, :]).max() < 1e-6
     assert np.abs(back.Ex[(zs < z_interface) & (zs > z_interface - 0.1 * um), 32]).min() > 0.15
+
+
+@pytest.mark.parametrize("polarization", ["x", "y"])
+def test_reflected_phase_at_interface(polarization):
+    """The step from z[j - 1] to z[j] crosses the interface just after z[j - 1]: before it the field is
+    exp(ikz) + r exp(-ik(z - 2 z[j - 1])), without a residual phase (it was about 2 k dz)."""
+    E, _ = half_space(0, polarization)
+    field = (E.Ex if polarization == "x" else E.Ey)[before, 32]
+    k = 2 * np.pi / wavelength
+    z = zs[before]
+    (A, B), *_ = np.linalg.lstsq(np.c_[np.exp(1j * k * z), np.exp(-1j * k * z)], field, rcond=None)
+    z_last_air = zs[np.argmax(zs > z_interface) - 1]
+    r = (1 - n2) / (1 + n2)
+    np.testing.assert_allclose(B / A, r * np.exp(2j * k * z_last_air), atol=1e-3)

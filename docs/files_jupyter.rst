@@ -36,6 +36,7 @@ examples_scalar/rotating_objects_xz.ipynb                           18         1
 examples_scalar/scattering_small_cylinders.ipynb                     6          19
 examples_scalar/talbot_effect.ipynb                                 15         115
 examples_scalar/variable_refractive_index.ipynb                     21          68
+examples_vector/antireflection_coating.ipynb                        16          98
 examples_vector/biprism_vector_effects.ipynb                        10          89
 examples_vector/brewster_angle.ipynb                                 9          68
 examples_vector/degree_of_paraxiality.ipynb                         10          65
@@ -44,6 +45,7 @@ examples_vector/gauss_beam.ipynb                                    15          
 examples_vector/half_plane_metallic.ipynb                            8          51
 examples_vector/lens.ipynb                                          26          62
 examples_vector/malus_law.ipynb                                      8          54
+examples_vector/multiple_reflections.ipynb                          36         168
 examples_vector/reflection_refraction.ipynb                         17          44
 examples_vector/vector FPZ.ipynb                                     8          36
 examples_vector/vector_double_slit_experiment.ipynb                 15          65
@@ -111,6 +113,6 @@ tutorial_vector/vector_XY/tutorial_vector_XY_draw.ipynb             10          
 tutorial_vector/vector_XY/tutorial_vector_masks_XY.ipynb            19         107
 tutorial_vector/vector_XY/tutorial_vector_sources_XY.ipynb          30         286
 tutorial_vector/vector_XYZ/tutorial_vector_XYZ.ipynb                10          35
-tutorial_vector/vector_XZ/tutorial_vector_XZ.ipynb                  24          53
+tutorial_vector/vector_XZ/tutorial_vector_XZ.ipynb                  40          77
 **Total**                                                         1769        9410
 ==========================================================  ==========  ==========

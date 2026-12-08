@@ -10,6 +10,8 @@ Examples for vector propagation
    source/examples_vector/gauss_beam.ipynb
    source/examples_vector/reflection_refraction.ipynb
    source/examples_vector/brewster_angle.ipynb
+   source/examples_vector/multiple_reflections.ipynb
+   source/examples_vector/antireflection_coating.ipynb
    source/examples_vector/diffraction_slit.ipynb
    source/examples_vector/half_plane_metallic.ipynb
    source/examples_vector/biprism_vector_effects.ipynb

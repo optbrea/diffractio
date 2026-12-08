@@ -14,6 +14,7 @@ About functiong
    source/functioning/oversampling_xy.ipynb
    source/functioning/surfaces.ipynb
    source/functioning/artifacts_bpm.ipynb
+   source/functioning/artifacts_wpm_ez.ipynb
    source/functioning/multiprocessing.ipynb
    source/functioning/parallel_RS_threads.ipynb
    source/functioning/power_z_propagation.ipynb

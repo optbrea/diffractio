@@ -14,7 +14,7 @@ advanced_scalar/spatial_filtering.ipynb                             18         1
 advanced_vector/SLM.ipynb                                           22          66
 advanced_vector/VRS_paper.ipynb                                     25         139
 articles_vector/bwpm_catadioptric_system.ipynb                      15         111
-articles_vector/diffraction_scattering_shadows.ipynb                16         178
+articles_vector/diffraction_scattering_shadows.ipynb                27         246
 examples_scalar/angular_far_field.ipynb                              7          25
 examples_scalar/arago_point.ipynb                                   24          49
 examples_scalar/babinet_principle.ipynb                             10         195
@@ -57,6 +57,7 @@ examples_vector/vector_grating_xz.ipynb                             15          
 functioning/WPM_ws.ipynb                                            29         129
 functioning/add_fields.ipynb                                        22          91
 functioning/artifacts_bpm.ipynb                                     19          88
+functioning/artifacts_wpm_ez.ipynb                                  15          54
 functioning/backpropagation.ipynb                                    8          68
 functioning/developing_new_functions.ipynb                           6          40
 functioning/dxf_XY.ipynb                                             8          44

@@ -13,6 +13,7 @@ advanced_scalar/lenses.ipynb                                        47         1
 advanced_scalar/spatial_filtering.ipynb                             18         189
 advanced_vector/SLM.ipynb                                           22          66
 advanced_vector/VRS_paper.ipynb                                     25         139
+articles_vector/diffraction_scattering_shadows.ipynb                16         178
 examples_scalar/angular_far_field.ipynb                              7          25
 examples_scalar/arago_point.ipynb                                   24          49
 examples_scalar/babinet_principle.ipynb                             10         195

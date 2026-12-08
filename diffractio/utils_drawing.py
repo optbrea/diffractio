@@ -227,7 +227,7 @@ def draw_several_fields(
             colormap = CONF_DRAWING["color_real"]
 
         if logarithm[i] != 0 and kind in ("intensity", "amplitude", "real"):
-            image = np.log(logarithm[i] * image + 1)
+            image = log_scale(image, logarithm[i])
 
         if normalize == "maximum" and kind in ("intensity", "amplitude", "real"):
             image = image / image.max()
@@ -290,23 +290,42 @@ def extract_image_from_video(
     os.system(texto)
 
 
+def log_scale(u, logarithm: float):
+    """Logarithmic scale for drawing, independent of the units of u (B83).
+
+    log(1 + logarithm |u| / max|u|) / log(1 + logarithm), with the sign of u: the result is in [-1, 1],
+    and logarithm sets how many orders of magnitude are seen (1e2: a value of 1 % of the maximum is
+    drawn at 15 %).
+
+    Args:
+        u (np.array): real data
+        logarithm (float): > 0
+
+    Returns:
+        np.array: data in logarithmic scale
+    """
+    u = np.real(u)
+    u_max = np.abs(u).max()
+    if u_max == 0:
+        return np.zeros_like(u, dtype=float)
+    return np.sign(u) * np.log1p(logarithm * np.abs(u) / u_max) / np.log1p(logarithm)
+
+
 def normalize_draw(u, logarithm: float | bool = False, normalize: bool = False, cut_value: float | None = None):
     """
     Gets a field and changes its characteristics for drawing
 
     Args:
         u (field): field
-        logarithm (float): logarithm to image: np.log(logarithm*u + 1)
+        logarithm (float): if > 0, logarithmic scale log(1 + logarithm |u| / max|u|) / log(1 + logarithm),
+            with the sign of u (see log_scale)
         normalize (str or bool): False, 'mean', 'intensity'
     """
 
     u = np.real(u)
 
     if logarithm > 0:
-        u_sign = u
-        u = np.log(logarithm * np.abs(u) + 1)
-        if np.any(u_sign < 0):
-            np.putmask(u, u_sign < 0, -1 * u)
+        u = log_scale(u, logarithm)
 
     if normalize is False:
         pass

@@ -134,6 +134,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
 * Changes in behaviour:
 
+  - logarithm in the drawings: log(1 + logarithm |u| / max|u|) / log(1 + logarithm), with the sign of u, so the drawing does not depend on the units and is in [-1, 1]. Before it was log(logarithm |u| + 1): for the vector quantities in SI units (irradiance ~1e-3 W/m², energy density ~1e-11 J/m³) it did almost nothing, and differently for each quantity (B83).
+
   - Vector_field_XZ.draw('arrows'): arrows of the time averaged Poynting vector over the irradiance |<S>|, not drawn where |<S>| is below percentage_intensity (5 %) of its maximum. By default all the arrows have the same length; with proportional=True it is |<S>| relative to its maximum. New arguments num_arrows, percentage_intensity, size_arrow, proportional and color_arrows; sep_x and sep_z are removed. Before, the length was S * size_arrow in absolute units, so the arrows depended on the units and were tiny (B87).
 
   - Diffractio(kind, frame, ...): x, y, z, wavelength and the rest are keyword-only. Diffractio('scalar', 'source', x, wavelength) created an XY source with y = wavelength and wavelength = 0 without any error; now it raises TypeError (B55).

@@ -20,8 +20,10 @@ import datetime
 import multiprocessing
 
 import sys
+from typing import get_args
 import numpy as np
 import psutil
+from scipy.constants import epsilon_0, mu_0
 from scipy.io import loadmat, savemat
 from scipy.ndimage import center_of_mass
 
@@ -166,15 +168,19 @@ def get_vector(cls, kind: get_vector_options, mode="modulus", **kwargs):
         return phase_x, phase_y, phase_z
 
     elif kind == "poynting_vector":
-        Sx = np.real(cls.Ey * cls.Hz - cls.Ez * cls.Hy)
-        Sy = np.real(cls.Ez * cls.Hx - cls.Ex * cls.Hz)
-        Sz = np.real(cls.Ex * cls.Hy - cls.Ey * cls.Hx)
+        # instantaneous Poynting vector at t = 0: Re(E) x Re(H) (B78)
+        Ex, Ey, Ez = np.real(cls.Ex), np.real(cls.Ey), np.real(cls.Ez)
+        Hx, Hy, Hz = np.real(cls.Hx), np.real(cls.Hy), np.real(cls.Hz)
+        Sx = Ey * Hz - Ez * Hy
+        Sy = Ez * Hx - Ex * Hz
+        Sz = Ex * Hy - Ey * Hx
         return Sx, Sy, Sz
 
     elif kind == "poynting_vector_averaged":
-        Sx = np.real(cls.Ey * cls.Hz.conjugate() - cls.Ez * cls.Hy.conjugate()).squeeze()
-        Sy = np.real(cls.Ez * cls.Hx.conjugate() - cls.Ex * cls.Hz.conjugate()).squeeze()
-        Sz = np.real(cls.Ex * cls.Hy.conjugate() - cls.Ey * cls.Hx.conjugate()).squeeze()
+        # time average of the Poynting vector: <S> = 1/2 Re(E x H*) (B77)
+        Sx = 0.5 * np.real(cls.Ey * cls.Hz.conjugate() - cls.Ez * cls.Hy.conjugate()).squeeze()
+        Sy = 0.5 * np.real(cls.Ez * cls.Hx.conjugate() - cls.Ex * cls.Hz.conjugate()).squeeze()
+        Sz = 0.5 * np.real(cls.Ex * cls.Hy.conjugate() - cls.Ey * cls.Hx.conjugate()).squeeze()
         return Sx, Sy, Sz
 
     elif kind == "poynting_total":
@@ -184,38 +190,27 @@ def get_vector(cls, kind: get_vector_options, mode="modulus", **kwargs):
         return S_total
 
     elif kind == "energy_density":
-        permeability = 4 * np.pi * 1e-7
-        epsilon = cls.n**2 * permeability
-        U = epsilon * np.real(np.abs(cls.Ex) ** 2 + np.abs(cls.Ey) ** 2 + np.abs(cls.Ez) ** 2) + permeability * (
-            np.abs(cls.Hx) ** 2 + np.abs(cls.Hy) ** 2 + np.abs(cls.Hz) ** 2
-        )
-        return U
-
-    elif kind == "energy_density2":
-        permeability = 4 * np.pi * 1e-7
-        c_light = 299792458 * 1e6
-        epsilon = cls.n**2 / (permeability * c_light**2)
-        U = epsilon * np.real(np.abs(cls.Ex) ** 2 + np.abs(cls.Ey) ** 2 + np.abs(cls.Ez) ** 2) + permeability * (
-            np.abs(cls.Hx) ** 2 + np.abs(cls.Hy) ** 2 + np.abs(cls.Hz) ** 2
-        )
-        return 0.5 * U * 1e8
+        # time average of the energy density (SI): <u> = 1/4 (eps0 Re(n^2) |E|^2 + mu0 |H|^2) (B76, B81)
+        E2 = np.abs(cls.Ex) ** 2 + np.abs(cls.Ey) ** 2 + np.abs(cls.Ez) ** 2
+        H2 = np.abs(cls.Hx) ** 2 + np.abs(cls.Hy) ** 2 + np.abs(cls.Hz) ** 2
+        epsilon = epsilon_0 * np.real(cls.n**2)
+        return 0.25 * (epsilon * E2 + mu_0 * H2)
 
     elif kind == "irradiance":
-        permeability = 4 * np.pi * 1e-7
-        epsilon = cls.n**2 * permeability
-
         Sx, Sy, Sz = cls.get("poynting_vector_averaged")
 
-        if mode == "modulus":
+        if isinstance(mode, str) and mode == "modulus":
             irradiance = np.sqrt(Sx**2 + Sy**2 + Sz**2)
 
-        elif mode == "Sz":
+        elif isinstance(mode, str) and mode == "Sz":
             irradiance = Sz
 
         elif isinstance(mode, (list, tuple, np.ndarray)):
             mode = np.array(mode)
             mode = mode / np.linalg.norm(mode)
             irradiance = mode[0] * Sx + mode[1] * Sy + mode[2] * Sz
+        else:
+            raise ValueError(f"irradiance: mode must be 'modulus', 'Sz' or a direction (3 values), not {mode!r}")
         return irradiance
 
     elif kind == "stokes":
@@ -244,7 +239,7 @@ def get_vector(cls, kind: get_vector_options, mode="modulus", **kwargs):
         return direction
 
     else:
-        print("The parameter '{}'' in .get(kind='') is wrong. Use one of this: {}".format(kind, get_vector_options))
+        raise ValueError(f"get: kind {kind!r} does not exist. Use one of {get_args(get_vector_options)}")
 
 
 def get_scalar(cls, kind: get_scalar_options):

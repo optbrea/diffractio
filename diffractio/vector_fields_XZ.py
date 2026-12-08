@@ -830,18 +830,19 @@ class Vector_field_XZ:
         """
         check_energy. Integrates the Sz field and checks the energy conservation.
 
-        We have used the z component of the Poynting vector.
+        Curves, each one the mean over x at each plane z, normalized:
+            Sz: z component of the time averaged Poynting vector <S> (to the first plane).
+            Stot: modulus of <S> (to the first plane).
+            Strans: modulus of the transversal components of <S> (to its maximum).
+            U: <u> c / n, which is |<S>| for a plane wave (to the first plane).
 
         Args:
             kind (str): 'all', 'Sz', 'Stot', 'Strans', 'U'
             has_draw (bool, optional): If True, it draws the energy at each plane z. Defaults to True.
 
         Returns:
-            np.array: normalized (to the first data) energy at each plane z.
+            (np.array, np.array, np.array, np.array): curves Sz, Stot, Strans and U at each plane z.
         """
-
-        # permeability = 4 * np.pi * 1e-7
-        # Z0 = 376.82
 
         Sx, Sy, Sz = self.get("poynting_vector_averaged")
         U = self.get("energy_density")
@@ -851,7 +852,9 @@ class Vector_field_XZ:
         energy_z1 = (Sz).mean(axis=1) / (Sz[0, :]).mean()
         energy_z2 = S_tot.mean(axis=1) / (S_tot[0, :]).mean()
         energy_z3 = S_trans.mean(axis=1) / (S_trans.mean(axis=1)).max()
-        energy_z4 = (U / self.n).mean(axis=1) / (U[0, :] / self.n[0, :]).mean()
+        # <u> v with v = c / n: |<S>| for a plane wave
+        U_v = U / np.real(self.n)
+        energy_z4 = U_v.mean(axis=1) / U_v[0, :].mean()
 
         if has_draw:
             plt.figure()
@@ -866,12 +869,12 @@ class Vector_field_XZ:
 
             plt.xlim(self.z[0], self.z[-1])
             plt.grid("on")
-            plt.xlabel(r"$z\,(mm)$")
+            plt.xlabel(r"$z\,(\mu m)$")
             plt.ylabel(r"$Check$")
             plt.ylim(bottom=0)
             plt.legend()
 
-        return energy_z1, energy_z2, energy_z3
+        return energy_z1, energy_z2, energy_z3, energy_z4  # B82
 
     @check_none("x", "z", "n")
     def surface_detection(

@@ -120,6 +120,14 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - WPM and BPM (Scalar_field_XZ, Scalar_field_XYZ), FP_WPM and BWPM (Vector_field_XZ, Vector_field_XYZ): a second call added its field to that of the first one. Now every propagation starts from the sources placed inside the volume with incident_field(u0, z0), which are kept in u_sources (E_sources) (B71).
 
+  - Electromagnetic quantities of the vector fields, get(...), in SI units with complex phasors (B76-B82):
+
+    - 'energy_density': <u> = 1/4 (eps0 Re(n²) |E|² + mu0 |H|²). It used eps = n² mu0 and no 1/4 (Z0² + 1 times larger), and it was complex with a complex n. Now <S> / <u> = c / n for a plane wave.
+    - 'poynting_vector_averaged' (and 'poynting_total', 'irradiance'): <S> = 1/2 Re(E x H*); the factor 1/2 was missing.
+    - 'poynting_vector': instantaneous Poynting vector at t = 0, Re(E) x Re(H). Before it was Re(E x H), which is zero for a plane wave.
+    - 'energy_density2' (with incoherent units) is removed; an unknown kind, or an unknown mode of 'irradiance', raises ValueError.
+    - Vector_field_XZ.check_energy returns also the curve of the energy density and labels z in um.
+
 * Changes in behaviour:
 
   - Diffractio(kind, frame, ...): x, y, z, wavelength and the rest are keyword-only. Diffractio('scalar', 'source', x, wavelength) created an XY source with y = wavelength and wavelength = 0 without any error; now it raises TypeError (B55).

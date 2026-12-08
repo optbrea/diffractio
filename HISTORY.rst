@@ -112,6 +112,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
 * Changes in behaviour:
 
+  - Diffractio(kind, frame, ...): x, y, z, wavelength and the rest are keyword-only. Diffractio('scalar', 'source', x, wavelength) created an XY source with y = wavelength and wavelength = 0 without any error; now it raises TypeError (B55).
+
   - oversampling: the new coordinates reach the real edges of the pixels (16 pixels of 16 um: from +-120 um to +-127.5 um). Before, the mask was slightly stretched.
 
   - Diffractio(...) raises ValueError for combinations that do not exist.

@@ -122,3 +122,16 @@ def test_usable_in_propagation():
     v.RS(num_processors=1)
 
     np.testing.assert_array_equal(u.u, v.u)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        (x, wavelength),  # old style Scalar_source_X(x, wavelength): wavelength would become y
+        (x, y, wavelength),  # wavelength would become z
+    ],
+)
+def test_coordinates_are_keyword_only(args):
+    """Coordinates and wavelength given by position raise TypeError instead of a wrong object (B55)."""
+    with pytest.raises(TypeError):
+        Diffractio("scalar", "source", *args)

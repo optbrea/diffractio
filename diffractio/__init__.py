@@ -28,6 +28,10 @@ import scipy as sp
 
 import os
 import sys
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # only for editors and type checkers: at run time Diffractio is loaded by __getattr__
+    from .diffractio import Diffractio
 
 __author__ = """Luis Miguel Sanchez Brea"""
 __email__ = "optbrea@ucm.es"

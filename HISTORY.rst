@@ -110,6 +110,12 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Scalar_field_XYZ.video: the .mp4 files used the mpeg4 codec, which browsers do not play, and a bitrate of 1e6 kbit/s at 300 dpi (24 MB for 250 frames). Now H.264 (yuv420p) with the bitrate chosen by ffmpeg, and a new option dpi (100 by default): 390 kB, playable in notebooks and readthedocs.
 
+  - FP_WPM and BWPM (Vector_field_XZ, Vector_field_XYZ): the magnetic field is H = k x E / (k0 Z0), with Ez = -(kx Ex + ky Ey) / kz. Hy had an error of 2 % for paraxial fields and of several times its value for non-paraxial ones. Z0 = sqrt(mu0 / eps0) from scipy.constants (it was 376.82 ohms) (B64).
+
+  - FP_WPM: the transmission matrix is that of Wende et al. 2022 (eqs. 5-7) for every plane wave, also for kx = 0; in Vector_field_XYZ the mean component (kx = ky = 0) was deleted, and in Vector_field_XZ it was approximated (B65).
+
+  - Vector_field_XYZ.FP_WPM: the Fresnel coefficients use k_perp = sqrt(kx² + ky²) and the TE/TM directions of each plane wave; before only kx was used, so a wave tilted in y was treated as at normal incidence (B66).
+
 * Changes in behaviour:
 
   - Diffractio(kind, frame, ...): x, y, z, wavelength and the rest are keyword-only. Diffractio('scalar', 'source', x, wavelength) created an XY source with y = wavelength and wavelength = 0 without any error; now it raises TypeError (B55).

@@ -47,6 +47,7 @@ import copy
 from matplotlib import cm, rcParams
 import time
 from numpy import gradient
+from scipy.constants import epsilon_0, mu_0
 from scipy.interpolate import RectBivariateSpline
 import cmath
 
@@ -2616,8 +2617,8 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     ks = ks.astype(np.complex128)
 
     P = np.exp(1j * kz_s * dz)
-    P_factor = P / (k_perp2 * kr * ks)
-    Gamma = kz_r * kz_s + kz_s * k_perp2 / kz_r
+    # Gamma / (kr ks) of Wende 2022 (eqs. 5-7), with Gamma = kz_s kr**2 / kz_r
+    a = kr * kz_s / (ks * kz_r)
 
     # Fresnel coefficients
     t_TM, t_TE, _, _ = fresnel_equations_kx(kx, wavelength, n1, n2, [1, 1, 0, 0], has_draw=False)
@@ -2625,39 +2626,12 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     t_TM = t_TM.astype(np.complex128)
     t_TE = t_TE.astype(np.complex128)
 
-    T00 = P_factor * (t_TM * kx**2 * Gamma + t_TE * ky**2 * kr * ks)
-    T01 = P_factor * (t_TM * kx * ky * Gamma - t_TE * kx * ky * kr * ks)
-    T10 = P_factor * (t_TM * kx * ky * Gamma - t_TE * kx * ky * kr * ks)
-    T11 = P_factor * (t_TM * ky**2 * Gamma + t_TE * kx**2 * kr * ks)
-
-    # Simpler since ky = 0, but keep to translate to 3D
-
-    # T00 = P * (t_TM*kx**2*Gamma) / (k_perp2*kr*ks)
-    # T01 = np.zeros_like(kx)
-    # T10 = np.zeros_like(kx)
-    # T11 = P * (t_TE*kx**2*kr*ks) / (k_perp2*kr*ks)
-
-    nan_indices = np.where(np.isnan(T00))
-
-    option = 1  # TODO: fix better
-
-    if option == 1:
-        T00[nan_indices] = T00[nan_indices[0] - 1]
-        T01[nan_indices] = T01[nan_indices[0] - 1]
-        T10[nan_indices] = T10[nan_indices[0] - 1]
-        T11[nan_indices] = T11[nan_indices[0] - 1]
-
-    elif option == 2:
-        if len(nan_indices) > 0:
-            T00_b = P * (t_TM * kx**2 * Gamma + t_TE * ky**2 * kr * ks) / (k_perp2 * kr * ks + 1e-10)
-            T01_b = P * (t_TM * kx * ky * Gamma - t_TE * kx * ky * kr * ks) / (k_perp2 * kr * ks + 1e-10)
-            T10_b = P * (t_TM * kx * ky * Gamma - t_TE * kx * ky * kr * ks) / (k_perp2 * kr * ks + 1e-10)
-            T11_b = P * (t_TM * ky**2 * Gamma + t_TE * kx**2 * kr * ks) / (k_perp2 * kr * ks + 1e-10)
-
-            T00[nan_indices] = T00_b[nan_indices]
-            T01[nan_indices] = T01_b[nan_indices]
-            T10[nan_indices] = T10_b[nan_indices]
-            T11[nan_indices] = T11_b[nan_indices]
+    # Transmission matrix of Wende 2022 with ky = 0. Written without dividing by k_perp**2,
+    # so it is exact also at kx = 0 (B65).
+    T00 = P * t_TM * a
+    T11 = P * t_TE
+    T01 = np.zeros_like(T00)
+    T10 = np.zeros_like(T00)
 
     ex0 = T00 * Exk + T01 * Eyk
     ey0 = T10 * Exk + T11 * Eyk
@@ -2667,14 +2641,15 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     # ey0 = T11 * Eyk
     # ez0 = - (kx*ex0+ky*ey0) / (kz_r)
 
-    TM00 = -kx * ky * Gamma
-    TM01 = -(ky * ky * Gamma + kz_s**2)
-    TM10 = +(kx * kx * Gamma + kz_s**2)
-    TM11 = +kx * ky * Gamma
+    # H = k x E / (k0 Z0), with Ez = -(kx Ex + ky Ey) / kz_s (Fertig 2010, eq. 27). B64
+    TM00 = -kx * ky
+    TM01 = -(ky * ky + kz_s**2)
+    TM10 = +(kx * kx + kz_s**2)
+    TM11 = +kx * ky
     TM20 = -ky * kz_s
     TM21 = +kx * kz_s
 
-    Z0 = 376.82  # ohms (impedance of free space)
+    Z0 = np.sqrt(mu_0 / epsilon_0)  # ohms (impedance of free space)
     H_factor = n2 / (ks * kz_s * Z0)
 
     hx0 = (TM00 * ex0 + TM01 * ey0) * H_factor
@@ -2758,14 +2733,15 @@ def FP_PWD_kernel_simple_proposal(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     # ez0 = - (kx*ex0+ky*ey0) / kz_s
 
     # thesis Fertig 2011 (3.40) pág 66 I do not feel confident yet
-    TM00 = -kx * ky * Gamma
-    TM01 = -(ky * ky * Gamma + kz_s**2)
-    TM10 = +(kx * kx * Gamma + kz_s**2)
-    TM11 = +kx * ky * Gamma
+    # H = k x E / (k0 Z0), with Ez = -(kx Ex + ky Ey) / kz_s (Fertig 2010, eq. 27). B64
+    TM00 = -kx * ky
+    TM01 = -(ky * ky + kz_s**2)
+    TM10 = +(kx * kx + kz_s**2)
+    TM11 = +kx * ky
     TM20 = -ky * kz_s
     TM21 = +kx * kz_s
 
-    Z0 = 376.82  # ohms (impedance of free space)
+    Z0 = np.sqrt(mu_0 / epsilon_0)  # ohms (impedance of free space)
     H_factor = n2 / (ks * kz_s * Z0)
 
     hx0 = (TM00 * ex0 + TM01 * ey0) * H_factor
@@ -2985,14 +2961,15 @@ def BWPM_kernel_simple(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
     ey0 = R10 * Exk + R11 * Eyk
     ez0 = -(kx * ex0 + ky * ey0) / (kz_s)
 
-    TM00 = -kx * ky * Gamma
-    TM01 = -(ky * ky * Gamma + kz_s**2)
-    TM10 = +(kx * kx * Gamma + kz_s**2)
-    TM11 = +kx * ky * Gamma
+    # H = k x E / (k0 Z0), with Ez = -(kx Ex + ky Ey) / kz_s (Fertig 2010, eq. 27). B64
+    TM00 = -kx * ky
+    TM01 = -(ky * ky + kz_s**2)
+    TM10 = +(kx * kx + kz_s**2)
+    TM11 = +kx * ky
     TM20 = -ky * kz_s
     TM21 = +kx * kz_s
 
-    Z0 = 376.82  # ohms (impedance of free space)
+    Z0 = np.sqrt(mu_0 / epsilon_0)  # ohms (impedance of free space)
     H_factor = n2 / (ks * kz_s * Z0)
 
     hx0 = (TM00 * ex0 + TM01 * ey0) * H_factor

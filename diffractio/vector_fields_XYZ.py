@@ -95,6 +95,7 @@ from py_pol.jones_vector import Jones_vector
 from py_pol.jones_vector import Jones_vector
 
 from numpy.lib.scimath import sqrt as csqrt
+from scipy.constants import epsilon_0, mu_0
 from scipy.fftpack import fft, fftshift, ifft, ifftshift, fft2, ifft2
 
 from py_pol.jones_vector import Jones_vector
@@ -828,42 +829,39 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz):
     kz_s = np.sqrt(ks**2 - Kperp2)  # second layer
 
     P = np.exp(1j * kz_s * dz)
-    Gamma = kz_r * kz_s + kz_s * Kperp2 / kz_r
+    # Gamma / (kr ks) of Wende 2022 (eqs. 5-7), with Gamma = kz_s kr**2 / kz_r
+    a = kr * kz_s / (ks * kz_r)
 
-    # Fresnel coefficients
-    t_TM, t_TE, _, _ = fresnel_equations_kx(KX, wavelength, n1, n2, [1, 1, 0, 0], has_draw=False)
+    # Fresnel coefficients for the angle of each plane wave, given by k_perp (not kx). B66
+    t_TM, t_TE, _, _ = fresnel_equations_kx(Kperp, wavelength, n1, n2, [1, 1, 0, 0], has_draw=False)
 
-    T00 = P * (t_TM * KX**2 * Gamma + t_TE * KY**2 * kr * ks) / (Kperp2 * kr * ks)
-    T01 = P * (t_TM * KX * KY * Gamma - t_TE * KX * KY * kr * ks) / (Kperp2 * kr * ks)
-    T10 = P * (t_TM * KX * KY * Gamma - t_TE * KX * KY * kr * ks) / (Kperp2 * kr * ks)
-    T11 = P * (t_TM * KY**2 * Gamma + t_TE * KX**2 * kr * ks) / (Kperp2 * kr * ks)
+    # Unit vector along k_perp. At k_perp = 0 any direction gives the same matrix, since there
+    # t_TM a = t_TE (normal incidence): the mean component is propagated, not deleted. B65
+    is_zero = Kperp2 == 0
+    Kperp_safe = np.where(is_zero, 1, Kperp)
+    ux = np.where(is_zero, 1, KX / Kperp_safe)
+    uy = np.where(is_zero, 0, KY / Kperp_safe)
 
-    nan_indices = np.where(np.isnan(T00))
-
-    if nan_indices is not None:
-        T00_b = P * (t_TM * KX**2 * Gamma + t_TE * KY**2 * kr * ks) / (Kperp2 * kr * ks + 1e-10)
-        T01_b = P * (t_TM * KX * KY * Gamma - t_TE * KX * KY * kr * ks) / (Kperp2 * kr * ks + 1e-10)
-        T10_b = P * (t_TM * KX * KY * Gamma - t_TE * KX * KY * kr * ks) / (Kperp2 * kr * ks + 1e-10)
-        T11_b = P * (t_TM * KY**2 * Gamma + t_TE * KX**2 * kr * ks) / (Kperp2 * kr * ks + 1e-10)
-
-        T00[nan_indices] = T00_b[nan_indices]
-        T01[nan_indices] = T01_b[nan_indices]
-        T10[nan_indices] = T10_b[nan_indices]
-        T11[nan_indices] = T11_b[nan_indices]
+    # Transmission matrix of Wende 2022 (eqs. 5-7) in terms of the unit vector
+    T00 = P * (t_TM * a * ux**2 + t_TE * uy**2)
+    T01 = P * ux * uy * (t_TM * a - t_TE)
+    T10 = T01
+    T11 = P * (t_TM * a * uy**2 + t_TE * ux**2)
 
     ex0 = T00 * Exk + T01 * Eyk
     ey0 = T10 * Exk + T11 * Eyk
     ez0 = -(KX * ex0 + KY * ey0) / (kz_s)
 
     # thesis Fertig 2011 (3.40) pág 66 I do not feel confident yet
-    TM00 = -KX * KY * Gamma
-    TM01 = -(KY * KY * Gamma + kz_s**2)
-    TM10 = +(KX * KX * Gamma + kz_s**2)
-    TM11 = +KX * KY * Gamma
+    # H = k x E / (k0 Z0), with Ez = -(kx Ex + ky Ey) / kz_s (Fertig 2010, eq. 27). B64
+    TM00 = -KX * KY
+    TM01 = -(KY * KY + kz_s**2)
+    TM10 = +(KX * KX + kz_s**2)
+    TM11 = +KX * KY
     TM20 = -KY * kz_s
     TM21 = +KX * kz_s
 
-    Z0 = 376.82  # ohms (impedance of free space)
+    Z0 = np.sqrt(mu_0 / epsilon_0)  # ohms (impedance of free space)
     H_factor = n2 / (ks * kz_s * Z0)
 
     hx0 = (TM00 * ex0 + TM01 * ey0) * H_factor

@@ -1294,12 +1294,13 @@ class Scalar_field_XY:
         else:
             has_filter = has_edges
 
-        width_edge = 0.95 * (self.x[-1] - self.x[0]) / 2
+        width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
+        width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2  # B70
         x_center = (self.x[-1] + self.x[0]) / 2
         y_center = (self.y[-1] + self.y[0]) / 2
 
-        filter_x = np.exp(-((np.abs(self.X - x_center) / width_edge) ** pow_edge))
-        filter_y = np.exp(-((np.abs(self.Y - y_center) / width_edge) ** pow_edge))
+        filter_x = np.exp(-((np.abs(self.X - x_center) / width_edge_x) ** pow_edge))
+        filter_y = np.exp(-((np.abs(self.Y - y_center) / width_edge_y) ** pow_edge))
         filter_function = filter_x * filter_y
 
         u_iter = self.duplicate()

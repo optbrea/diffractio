@@ -344,6 +344,11 @@ class Vector_field_XYZ:
             iz, _, _ = nearest(self.z, z0)
             self.Ex[:, :, iz] = self.Ex[:, :, iz] + E0.Ex
             self.Ey[:, :, iz] = self.Ey[:, :, iz] + E0.Ey
+            # FP_WPM and BWPM start from these sources (B71)
+            if getattr(self, "E_sources", None) is None or self.E_sources[0].shape != self.Ex.shape:
+                self.E_sources = (np.zeros_like(self.Ex), np.zeros_like(self.Ey))
+            self.E_sources[0][:, :, iz] = self.E_sources[0][:, :, iz] + E0.Ex
+            self.E_sources[1][:, :, iz] = self.E_sources[1][:, :, iz] + E0.Ey
 
     def refractive_index_from_scalarXYZ(self, u_xyz: Scalar_mask_XYZ):
         """
@@ -361,6 +366,20 @@ class Vector_field_XYZ:
 
         # self.borders = edges
         # return edges
+
+    def _restart_from_sources(self):
+        """Internal: before FP_WPM and BWPM, Ex and Ey only have the sources placed with
+        incident_field(E0, z0=z0). Otherwise a second propagation is added to the first one (B71).
+        """
+        sources = getattr(self, "E_sources", None)
+        if sources is None:
+            self.Ex = np.zeros_like(self.Ex)
+            self.Ey = np.zeros_like(self.Ey)
+        elif sources[0].shape != self.Ex.shape:
+            raise ValueError("the sources of incident_field(E0, z0) do not fit E: call incident_field again")
+        else:
+            self.Ex = sources[0].copy()
+            self.Ey = sources[1].copy()
 
     def FP_WPM(self, has_edges: bool = True, pow_edge: int = 80, matrix: bool = False, verbose: bool = False):
         """
@@ -391,6 +410,7 @@ class Vector_field_XYZ:
         dy = y[1] - y[0]
         dz = z[1] - z[0]
 
+        self._restart_from_sources()
         self.Ex[:, :, 0] = self.Ex0
         self.Ey[:, :, 0] = self.Ey0
 
@@ -415,17 +435,14 @@ class Vector_field_XYZ:
         else:
             has_filter = has_edges
 
-        width_edge = 0.95 * (self.x[-1] - self.x[0]) / 2
+        width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
+        width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2  # B70
         x_center = (self.x[-1] + self.x[0]) / 2
         y_center = (self.y[-1] + self.y[0]) / 2
 
-        filter_x = np.exp(-((np.abs(self.X[:, :, 0] - x_center) / width_edge) ** pow_edge))
-        filter_y = np.exp(-((np.abs(self.Y[:, :, 0] - y_center) / width_edge) ** pow_edge))
+        filter_x = np.exp(-((np.abs(self.X[:, :, 0] - x_center) / width_edge_x) ** pow_edge))
+        filter_y = np.exp(-((np.abs(self.Y[:, :, 0] - y_center) / width_edge_y) ** pow_edge))
         filter_function = filter_x * filter_y
-
-        radius = np.sqrt((self.X[:, :, 0] - x_center) ** 2 + (self.Y[:, :, 0] - y_center) ** 2)
-
-        filter_function = np.exp(-((radius / width_edge) ** pow_edge))
 
         t1 = time.time_ns()
 

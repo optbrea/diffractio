@@ -116,6 +116,10 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Vector_field_XYZ.FP_WPM: the Fresnel coefficients use k_perp = sqrt(kx² + ky²) and the TE/TM directions of each plane wave; before only kx was used, so a wave tilted in y was treated as at normal incidence (B66).
 
+  - WPM and BPM in XY and XYZ, FP_WPM in XYZ: the absorbing edges in y had the width of x, so with Ly < Lx the y edges were not absorbed. Vector_field_XYZ.FP_WPM used a circular filter with the radius of x instead of the rectangular one (B70).
+
+  - WPM and BPM (Scalar_field_XZ, Scalar_field_XYZ), FP_WPM and BWPM (Vector_field_XZ, Vector_field_XYZ): a second call added its field to that of the first one. Now every propagation starts from the sources placed inside the volume with incident_field(u0, z0), which are kept in u_sources (E_sources) (B71).
+
 * Changes in behaviour:
 
   - Diffractio(kind, frame, ...): x, y, z, wavelength and the rest are keyword-only. Diffractio('scalar', 'source', x, wavelength) created an XY source with y = wavelength and wavelength = 0 without any error; now it raises TypeError (B55).

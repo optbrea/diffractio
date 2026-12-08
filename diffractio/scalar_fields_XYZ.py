@@ -775,6 +775,23 @@ class Scalar_field_XYZ:
         else:
             iz, _, _ = nearest(self.z, z0)
             self.u[:, :, iz] = self.u[:, :, iz] + u0.u
+            # WPM and BPM start from these sources (B71)
+            if getattr(self, "u_sources", None) is None or self.u_sources.shape != self.u.shape:
+                self.u_sources = np.zeros_like(self.u)
+            self.u_sources[:, :, iz] = self.u_sources[:, :, iz] + u0.u
+
+    def _restart_from_sources(self):
+        """Internal: before WPM and BPM, u only has the sources placed with incident_field(u0, z0).
+
+        Otherwise a second propagation is added to the field of the first one (B71).
+        """
+        sources = getattr(self, "u_sources", None)
+        if sources is None:
+            self.u = np.zeros_like(self.u)
+        elif sources.shape != self.u.shape:
+            raise ValueError("the sources of incident_field(u0, z0) do not fit u: call incident_field again")
+        else:
+            self.u = sources.copy()
 
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def final_field(self):
@@ -924,14 +941,16 @@ class Scalar_field_XYZ:
         else:
             has_filter = has_edges
 
-        width_edge = 0.95 * (self.x[-1] - self.x[0]) / 2
+        width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
+        width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2  # B70
         x_center = (self.x[-1] + self.x[0]) / 2
         y_center = (self.y[-1] + self.y[0]) / 2
 
-        filter_x = np.exp(-((np.abs(self.X[:, :, 0] - x_center) / width_edge) ** pow_edge))
-        filter_y = np.exp(-((np.abs(self.Y[:, :, 0] - y_center) / width_edge) ** pow_edge))
+        filter_x = np.exp(-((np.abs(self.X[:, :, 0] - x_center) / width_edge_x) ** pow_edge))
+        filter_y = np.exp(-((np.abs(self.Y[:, :, 0] - y_center) / width_edge_y) ** pow_edge))
         filter_function = filter_x * filter_y
 
+        self._restart_from_sources()
         self.u[:, :, 0] = self.u0.u
         for j in range(1, num_z):
             if has_filter[j] == 0:
@@ -1022,6 +1041,7 @@ class Scalar_field_XYZ:
         # dy = y[1] - y[0]
         dz = z[1] - z[0]
 
+        self._restart_from_sources()
         self.u[:, :, 0] = self.u0.u
         kx = get_k(x, flavour="+")
         ky = get_k(y, flavour="+")
@@ -1038,12 +1058,13 @@ class Scalar_field_XYZ:
         else:
             has_filter = has_edges
 
-        width_edge = 0.95 * (self.x[-1] - self.x[0]) / 2
+        width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
+        width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2  # B70
         x_center = (self.x[-1] + self.x[0]) / 2
         y_center = (self.y[-1] + self.y[0]) / 2
 
-        px = (np.abs(self.X[:, :, 0] - x_center) / width_edge) ** pow_edge
-        py = (np.abs(self.Y[:, :, 0] - y_center) / width_edge) ** pow_edge
+        px = (np.abs(self.X[:, :, 0] - x_center) / width_edge_x) ** pow_edge
+        py = (np.abs(self.Y[:, :, 0] - y_center) / width_edge_y) ** pow_edge
         filter_function = np.exp(-px - py)
 
         warn_WPM_cost(num_refractive_indexes(self.n[:, :, :-1], axis=-1), self.x.size * self.y.size)

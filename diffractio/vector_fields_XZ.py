@@ -445,6 +445,11 @@ class Vector_field_XZ:
             iz, _, _ = nearest(self.z, z0)
             self.Ex[iz, :] = self.Ex[iz, :] + E0.Ex
             self.Ey[iz, :] = self.Ey[iz, :] + E0.Ey
+            # FP_WPM and BWPM start from these sources (B71)
+            if getattr(self, "E_sources", None) is None or self.E_sources[0].shape != self.Ex.shape:
+                self.E_sources = (np.zeros_like(self.Ex), np.zeros_like(self.Ey))
+            self.E_sources[0][iz, :] = self.E_sources[0][iz, :] + E0.Ex
+            self.E_sources[1][iz, :] = self.E_sources[1][iz, :] + E0.Ey
 
     @check_none("x", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def final_field(self):
@@ -522,6 +527,20 @@ class Vector_field_XZ:
             E_new.Ez = self.Ez * u.u
             return E_new
 
+    def _restart_from_sources(self):
+        """Internal: before FP_WPM and BWPM, Ex and Ey only have the sources placed with
+        incident_field(E0, z0=z0). Otherwise a second propagation is added to the first one (B71).
+        """
+        sources = getattr(self, "E_sources", None)
+        if sources is None:
+            self.Ex = np.zeros_like(self.Ex)
+            self.Ey = np.zeros_like(self.Ey)
+        elif sources[0].shape != self.Ex.shape:
+            raise ValueError("the sources of incident_field(E0, z0) do not fit E: call incident_field again")
+        else:
+            self.Ex = sources[0].copy()
+            self.Ey = sources[1].copy()
+
     @check_none("x", "z", raise_exception=bool_raise_exception)
     def FP_WPM(self, has_edges: bool = True, pow_edge: int = 80, matrix: bool = False, verbose: bool = False):
         """
@@ -546,6 +565,7 @@ class Vector_field_XZ:
         dx = x[1] - x[0]
         dz = z[1] - z[0]
 
+        self._restart_from_sources()
         self.Ex[0, :] = self.Ex0
         self.Ey[0, :] = self.Ey0
 
@@ -688,6 +708,7 @@ class Vector_field_XZ:
         dx = self.x[1] - self.x[0]
         dz = self.z[1] - self.z[0]
 
+        self._restart_from_sources()
         self.Ex[0, :] = self.Ex0
         self.Ey[0, :] = self.Ey0
 

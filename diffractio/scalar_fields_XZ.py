@@ -690,6 +690,23 @@ class Scalar_field_XZ:
         else:
             iz, _, _ = nearest(self.z, z0)
             self.u[iz, :] = self.u[iz, :] + u0.u
+            # WPM and BPM start from these sources (B71)
+            if getattr(self, "u_sources", None) is None or self.u_sources.shape != self.u.shape:
+                self.u_sources = np.zeros_like(self.u)
+            self.u_sources[iz, :] = self.u_sources[iz, :] + u0.u
+
+    def _restart_from_sources(self):
+        """Internal: before WPM and BPM, u only has the sources placed with incident_field(u0, z0).
+
+        Otherwise a second propagation is added to the field of the first one (B71).
+        """
+        sources = getattr(self, "u_sources", None)
+        if sources is None:
+            self.u = np.zeros_like(self.u)
+        elif sources.shape != self.u.shape:
+            raise ValueError("the sources of incident_field(u0, z0) do not fit u: call incident_field again")
+        else:
+            self.u = sources.copy()
 
     @check_none("x", "z", "u")
     def final_field(self):
@@ -771,6 +788,7 @@ class Scalar_field_XZ:
 
         has_filter, filter_function = self._BPM_filters(has_edges, pow_edge)
 
+        self._restart_from_sources()
         self.u[0, :] = self.u0.u
         for j in range(1, num_z):
             if has_filter[j] == 0:
@@ -818,6 +836,7 @@ class Scalar_field_XZ:
 
         else:
             has_filter, _ = self._BPM_filters(has_edges, pow_edge)
+            self._restart_from_sources()
             num_z = len(self.z)
             start = 0
             while start < num_z - 1:
@@ -830,6 +849,7 @@ class Scalar_field_XZ:
                 ui = Scalar_field_XZ(x=self.x, z=self.z[sl], wavelength=self.wavelength, n_background=self.n_background)
                 ui.n = self.n[sl, :]
                 ui.u = self.u[sl, :].copy()
+                ui.u_sources = self.u[sl, :].copy()
                 if start == 0:
                     ui.u0 = self.u0
                 else:
@@ -855,6 +875,7 @@ class Scalar_field_XZ:
         c_reversed = Scalar_field_XZ(x=self.x, z=self.z, wavelength=self.wavelength, n_background=self.n_background)
         c_reversed.n = np.roll(np.flipud(self.n), -1, axis=0)
         c_reversed.u = np.conjugate(np.flipud(u))
+        c_reversed.u_sources = c_reversed.u.copy()
         c_reversed.u0 = Scalar_field_X(x=self.x, wavelength=self.wavelength, n_background=self.n_background)
         c_reversed.u0.u = c_reversed.u[0, :].copy()
         return c_reversed
@@ -1067,6 +1088,7 @@ class Scalar_field_XZ:
         dx = x[1] - x[0]
         dz = z[1] - z[0]
 
+        self._restart_from_sources()
         self.u[0, :] = self.u0.u
         kx = get_k(x, flavour="+")
         k_perp2 = kx**2

@@ -271,6 +271,13 @@ Analysis and visualization
 * Fields, masks and sources are saved to files and loaded again.
 * Vector fields can be converted to py_pol objects.
 
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/v2/docs/images/readme_3D_projections.png
+   :width: 600
+   :alt: Projections XY, ZY, ZX and 3D of the focus of a glass sphere, with sliders
+
+*Focus of a glass sphere (WPM in 3D): planes XY, ZY and ZX with the border of the sphere, and the
+three planes in 3D. Each slider moves its plane.*
+
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme6.png
    :width: 600
 

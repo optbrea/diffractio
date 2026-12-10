@@ -13,46 +13,36 @@
 
 
 """
-This module generates Scalar_field_XYZ class and several functions for multiprocessing.
-It is required also for generating masks and fields.
-The main attributes are:
+Scalar_field_XYZ: scalar field in a volume XYZ, with a refractive index n(x, y, z); z is the propagation axis.
 
-    * self.u - field XYZ
-    * self.x - x positions of the field
-    * self.y - y positions of the fieldalgorithm
-    * self.z - z positions of the field
-    * self.wavelength - wavelength of the incident field. The field is monochromatic
-    * self.u0 - initial field at z=z0
-    * self.n_background - background refractive index
-    * self.n - refractive index
+Created with ``Diffractio("scalar", "field", x=x, y=y, z=z, wavelength=wavelength)``. It is the parent of
+Scalar_mask_XYZ, which has all its methods.
 
+Lengths are in micrometres (um = 1). u, n, X, Y and Z have shape (len(y), len(x), len(z)): u[j, i, k] is the
+field at (x[i], y[j], z[k]).
 
-The magnitude is related to microns: `micron = 1.`
+Main attributes:
 
-*Class for unidimensional scalar fields*
+    * x, y, z (numpy.array): equidistant positions.
+    * wavelength (float): wavelength. The field is monochromatic.
+    * n_background (float): refractive index of the background.
+    * n (numpy.array): refractive index.
+    * u0 (Scalar_field_XY): incident field, at the first z.
+    * u (numpy.array): complex field.
+    * X, Y, Z (numpy.array): positions of each point (numpy.meshgrid).
+    * info, type, date (str): description, class and date of the object.
 
-*Definition of a scalar field*
-    * instantiation, duplicate
-    * load and save data
-    * to_Scalar_field_XY
-    * xy_2_xyz
-    * cut_function
-    * __rotate__
-    * __rotate_axis__
+Main methods:
 
-*Propagation*
-    * RS - Rayleigh Sommerfeld
-    * RS_amplification
-    * BPM - Beam Propagation method
-
-*Drawing functions*
-    * draw_XYZ
-    * draw_XY
-    * draw_XZ
-    * draw_volume
-    * draw_refractive_index
-    * video
-
+    * Field and data: ``duplicate``, ``clear_field``, ``clear_refractive_index``, ``normalize``,
+      ``cut_resample``, ``oversampling``, ``xy_2_xyz``, ``save_data``, ``load_data``
+    * Propagation: ``incident_field``, ``RS``, ``RS_amplification``, ``BPM``, ``PWD``, ``WPM``,
+      ``final_field``
+    * Cuts: ``to_Scalar_field_XY``, ``to_Scalar_field_XZ``, ``to_Scalar_field_YZ``, ``to_Scalar_field_Z``
+    * Parameters: ``intensity``, ``average_intensity``, ``check_intensity``, ``encircled_energy``,
+      ``radius_encircled_energy``, ``beam_widths``, ``search_focus``, ``surface_detection``
+    * Drawing: ``draw_XY``, ``draw_XZ``, ``draw_YZ``, ``video``
+    * 3D drawing with pyvista: ``draw_XYZ``, ``save_html``, ``video_slices``, ``video_isovalue``
 """
 
 # flake8: noqa

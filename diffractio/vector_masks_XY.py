@@ -13,28 +13,30 @@
 # flake8: noqa
 
 """
-This module generates Vector_mask_XY class for defining vector masks. Its parent is Vector_field_XY.
-The main attributes are:
+Vector_mask_XY: polarizing masks in a plane XY: a Jones matrix at each point.
 
-        self.x (numpy.array): linear array with equidistant positions. The number of data is preferibly 2**n.
-        self.y (numpy.array): linear array with equidistant positions. The number of data is preferibly 2**n.
-        self.wavelength (float): wavelength of the incident field.
-        self.Ex (numpy.array): Electric_x field
-        self.Ey (numpy.array): Electric_y field
+Created with ``Diffractio("vector", "mask", x=x, y=y, wavelength=wavelength)``. Its parent is Vector_field_XY.
+A vector field E is changed by the mask M with E * M.
 
+Lengths are in micrometres (um = 1). M00, M01, M10 and M11 have shape (len(y), len(x)).
 
-*Class for bidimensional vector XY masks*
+Main attributes:
 
-*Functions*
-    * unique_masks
-    * equal_masks
-    * global_mask
-    * complementary_masks
-    * from_py_pol
-    * polarizer_linear
-    * quarter_waveplate
-    * half_wave
-    * polarizer_retarder
+    * x, y (numpy.array): equidistant positions.
+    * wavelength (float): wavelength.
+    * M00, M01, M10, M11 (numpy.array): elements of the Jones matrix at each point.
+    * X, Y (numpy.array): positions of each point (numpy.meshgrid).
+
+Main methods:
+
+    * From scalar masks: ``scalar_to_vector_mask``, ``complementary_masks``, ``multilevel_mask``,
+      ``from_py_pol``, ``apply_circle``, ``pupil``
+    * Polarizers and retarders: ``vacuum``, ``polarizer_linear``, ``quarter_waveplate``, ``half_waveplate``,
+      ``polarizer_retarder``, ``radial_polarizer``, ``azimuthal_polarizer``, ``RCP``, ``LCP``, ``RCP2LCP``,
+      ``LCP2RCP``, ``q_plate``, ``SLM``
+    * Drawing: ``draw``
+
+Functions of the module: ``rotation_matrix_Jones``.
 """
 
 import copy

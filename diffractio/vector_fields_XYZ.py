@@ -14,45 +14,36 @@
 # flake8: noqa
 
 """
-This module generates Vector_field_XYZ class. It is required also for generating masks and fields.
-The main attributes are:
+Vector_field_XYZ: electromagnetic field (E, H) in a volume XYZ, with a refractive index n(x, y, z).
 
-    * self.Ex - x component of electric field
-    * self.Ey - y component of electric field
-    * self.Ez - z component of electric field
-    * self.wavelength - wavelength of the incident field. The field is monocromatic
-    * self.x - x positions of the field
-    * self.y - y positions of the field
-    * self.z - z positions of the field
-    * self.X (numpy.array): equal size to x * y * z. complex field
-    * self.Y (numpy.array): equal size to x * y * z. complex field
-    * self.Z (numpy.array): equal size to x * y * z. complex field
-    * self.quality (float): quality of RS algorithm
-    * self.info (str): description of data
-    * self.type (str): Class of the field
-    * self.date (str): date when performed
+Created with ``Diffractio("vector", "field", x=x, y=y, z=z, wavelength=wavelength)``.
 
+Lengths are in micrometres (um = 1). Ex, ..., Hz, n, X, Y and Z have shape (len(y), len(x), len(z)): Ex[j, i,
+k] is the field at (x[i], y[j], z[k]).
 
-The magnitude is related to microns: `micron = 1.`
+Main attributes:
 
-*Class for XY vector fields*
+    * x, y, z (numpy.array): equidistant positions.
+    * wavelength (float): wavelength. The field is monochromatic.
+    * n_background (float): refractive index of the background.
+    * n (numpy.array): refractive index.
+    * Ex, Ey, Ez (numpy.array): components of the electric field.
+    * Hx, Hy, Hz (numpy.array): components of the magnetic field (after propagation).
+    * Ex0, Ey0, Ez0 (numpy.array): incident field, at the first z.
+    * X, Y, Z (numpy.array): positions of each point (numpy.meshgrid).
+    * info, type, date (str): description, class and date of the object.
 
-*Definition of a scalar field*
-    * add, subtract fields
-    * save, load data, clean, get, normalize
-    * cut_resample
-    * appy_mask
+Main methods:
 
-*Vector parameters*
-    * polarization_states
-    * polarization_ellipse
+    * Field and data: ``duplicate``, ``clear_field``, ``normalize``, ``refractive_index_from_scalarXYZ``,
+      ``get``, ``size``, ``save_data``, ``load_data``
+    * Propagation: ``incident_field``, ``FP_WPM``, ``BWPM``
+    * Cuts: ``to_Vector_field_XY``, ``to_Vector_field_XZ``, ``to_Vector_field_YZ``, ``to_Vector_field_Z``
+    * Parameters: ``intensity``, ``encircled_energy``, ``radius_encircled_energy``, ``degree_of_paraxiality``
+    * Drawing: ``draw_XY``, ``draw_XZ``, ``draw_YZ``
 
-*Propagation*
-    * RS - Rayleigh Sommerfeld
-
-*Drawing functions*
-    * draw: intensity, intensities, phases, fields, stokes, param_ellipse, ellipses
-
+Functions of the module: ``FP_WPM_schmidt_kernel``, ``FP_PWD_kernel_simple``, ``BWPM_kernel_simple``,
+``BWPM_schmidt_kernel``.
 """
 
 import copy

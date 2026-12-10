@@ -15,40 +15,33 @@
 # flake8: noqa
 
 """
-This module generates Vector_field_XY class. It is required also for generating masks and fields.
-The main attributes are:
+Vector_field_XY: electric field (Ex, Ey, Ez) in a plane XY.
 
-    * self.Ex - x component of electric field
-    * self.Ey - y component of electric field
-    * self.Ez - z component of electric field
-    * self.wavelength - wavelength of the incident field. The field is monocromatic
-    * self.x - x positions of the field
-    * self.y - y positions of the field
-    * self.X (numpy.array): equal size to x * y. complex field
-    * self.Y (numpy.array): equal size to x * y. complex field
-    * self.quality (float): quality of RS algorithm
-    * self.info (str): description of data
-    * self.type (str): Class of the field
-    * self.date (str): date when performed
+Created with ``Diffractio("vector", "field", x=x, y=y, wavelength=wavelength)``. It is the parent of
+Vector_source_XY and Vector_mask_XY.
 
+Lengths are in micrometres (um = 1). Ex, Ey, Ez, X and Y have shape (len(y), len(x)): Ex[j, i] is the field at
+(x[i], y[j]).
 
-The magnitude is related to microns: `micron = 1.`
+Main attributes:
 
-*Class for XY vector fields*
+    * x, y (numpy.array): equidistant positions.
+    * wavelength (float): wavelength. The field is monochromatic.
+    * n_background (float): refractive index of the background.
+    * Ex, Ey, Ez (numpy.array): components of the electric field.
+    * X, Y (numpy.array): positions of each point (numpy.meshgrid).
+    * info, type, date (str): description, class and date of the object.
 
-*Definition of a scalar field*
-    * add, subtract fields
-    * save, load data, clean, get, normalize
-    * cut_resample
-    * appy_mask
+Main methods:
 
+    * Field and data: ``duplicate``, ``clear``, ``normalize``, ``cut_resample``, ``pupil``, ``apply_mask``,
+      ``refractive_index_from_scalarXY``, ``get``, ``size``, ``save_data``, ``load_data``, ``to_py_pol``
+    * Propagation: ``VFFT``, ``IVFFT``, ``VRS``, ``VCZT``
+    * Parameters: ``intensity``, ``encircled_energy``, ``radius_encircled_energy``, ``degree_of_paraxiality``,
+      ``surface_detection``
+    * Drawing: ``draw``
 
-*Propagation*
-    * RS - Rayleigh Sommerfeld
-
-*Drawing functions*
-    * draw: intensity, intensities, phases, fields, stokes, param_ellipse, ellipses
-
+Functions of the module: ``draw2D_XY``.
 """
 
 from matplotlib import rcParams

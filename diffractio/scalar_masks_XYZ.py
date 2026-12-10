@@ -12,26 +12,19 @@
 
 
 """
-This module generates Scalar_mask_XYZ class for defining masks. Its parent is scalar_fields_XYZ.
+Scalar_mask_XYZ: objects in a volume XYZ, written in the refractive index n(x, y, z), for BPM, WPM and PWD.
 
-The main attributes are:
+Created with ``Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength, n_background=1.0)``. Its
+parent is Scalar_field_XYZ: it has all its methods (incident_field, propagation, 3D drawing).
 
-    * self.x - x positions of the field
-    * self.y - y positions of the field
-    * self.z - z positions of the field
-    * self.u - field XYZ
-    * self.n - refractive index XYZ
-    * self.wavelength - wavelength of the incident field. The field is monochromatic
+Lengths are in micrometres (um = 1). n and u have shape (len(y), len(x), len(z)): n[j, i, k] is the refractive
+index at (x[i], y[j], z[k]).
 
-The magnitude is related to microns: `micron = 1.`
+Main methods:
 
-*Class for unidimensional scalar masks*
-
-*Functions*
-    * object_by_surfaces
-    * sphere
-    * square
-    * cylinder
+    * General: ``mask_from_function``, ``object_by_surfaces``, ``add_thin_mask``, ``extrude_mask_XY``,
+      ``extrude_mask_XZ``, ``stl``
+    * Objects: ``sphere``, ``cube``, ``cylinder``, ``lens``, ``aspheric_lens``
 """
 
 # flake8: noqa

@@ -12,31 +12,19 @@
 
 
 """
-This module generates Scalar_field_X class for defining sources.
-Its parent is Scalar_field_X.
+Scalar_source_X: light sources along x.
 
-The main attributes are:
+Created with ``Diffractio("scalar", "source", x=x, wavelength=wavelength)``. Its parent is Scalar_field_X: it
+has all its methods. Polychromatic and extended sources are in the functions of scalar_fields_X.
 
-    * self.u - field
-    * self.x - x positions of the field
-    * self.wavelength - wavelength of the incident field. The field is monocromatic
+Lengths are in micrometres (um = 1). u has the shape of x.
 
-The magnitude is related to microns: `mifcron = 1.`
+Main methods:
 
-*Class for unidimensional scalar masks*
-
-*Functions*
-    * plane_wave
-    * gauss_beam
-    * spherical_wave
-    * wavelets
-    * plane_waves_dict
-    * plane_waves_several_inclined
-    * gauss_beams_several_parallel
-    * gauss_beams_several_inclined
-
-*Also*
-    * Polychromatic and extendes sources are defined in scalar_fields_X.py for multiprocessing purposes.
+    * Beams: ``plane_wave``, ``gauss_beam``, ``super_gauss_beam``, ``spherical_wave``
+    * Several beams: ``plane_waves_dict``, ``plane_waves_several_inclined``, ``gauss_beams_several_parallel``,
+      ``gauss_beams_several_inclined``, ``wavelets``
+    * Partial coherence: ``partial_coherence``
 """
 # flake8: noqa
 

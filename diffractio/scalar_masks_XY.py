@@ -13,37 +13,34 @@
 
 
 """
-This module generates Scalar_mask_XY class for defining masks. Its parent is Scalar_field_X.
+Scalar_mask_XY: masks in a plane XY, with the transmittance in u.
 
-The main attributes are:
+Created with ``Diffractio("scalar", "mask", x=x, y=y, wavelength=wavelength)``. Its parent is Scalar_field_XY:
+it has all its methods (propagation, parameters, drawing).
 
-    * self.x - x positions of the field
-    * self.z - z positions of the field
-    * self.u - field XZ
-    * self.n - refractive index XZ
-    * self.wavelength - wavelength of the incident field. The field is monochromatic
+Lengths are in micrometres (um = 1). u has shape (len(y), len(x)): u[j, i] is the transmittance at (x[i],
+y[j]).
 
-The magnitude is related to microns: `micron = 1.`
+Main methods:
 
-*Class for unidimensional scalar masks*
-
-*Functions*
-    * set_amplitude, set_phase
-    * binarize, two_levels, gray_scale
-    * a_dataMatrix
-    * area
-    * save_mask
-    * inverse_amplitude, inverse_phase
-    * widen
-    * image
-    * point_maks, slit, double_slit, square, circle, super_gauss, square_circle, ring, cross
-    * mask_from_function
-    * prism, lens, lens_spherical, aspheric, fresnel_lens
-    * sine_grating, sine_edge_grating ronchi_grating, binary_grating, blazed_grating, forked_grating, grating2D, grating_2D_chess
-    * axicon, axicon_binary, biprism_fresnel,
-    * radial_grating, angular_grating, hyperbolic_grating, archimedes_spiral, laguerre_gauss_spiral
-    * hammer
-    * roughness, circle_rough, ring_rough, fresnel_lens_rough,
+    * General: ``mask_from_function``, ``image``, ``dxf``, ``set_amplitude``, ``set_phase``,
+      ``inverse_amplitude``, ``inverse_phase``, ``area``, ``filter``, ``widen``, ``make_edge``,
+      ``extrude_mask_x``, ``one_level``, ``two_levels``, ``gray_scale``, ``insert_array_masks``,
+      ``repeat_structure``, ``masks_to_positions``
+    * Apertures: ``slit``, ``double_slit``, ``slit_series``, ``square``, ``circle``, ``ring``, ``rings``,
+      ``cross``, ``crossed_slits``, ``polygon``, ``regular_polygon``, ``star``, ``triangle``,
+      ``super_gauss_circular``, ``super_gauss_square``, ``square_circle``, ``super_ellipse``,
+      ``superformula``, ``circular_sector``, ``angular_aperture``, ``arrow``, ``arrow_thin``, ``dots``,
+      ``dots_regular``, ``photon_sieve``, ``edge_series``, ``sinusoidal_slit``, ``bullseye``,
+      ``radial_skeleton``, ``angular_skeleton``, ``squares_nxm``
+    * Prisms and lenses: ``prism``, ``lens``, ``lens_spherical``, ``aspheric``, ``lens_cylindrical``,
+      ``fresnel_lens``, ``axicon``, ``axicon_binary``, ``biprism_fresnel``, ``elliptical_phase``
+    * Gratings and spirals: ``sine_grating``, ``sine_edge_grating``, ``ronchi_grating``, ``binary_grating``,
+      ``blazed_grating``, ``fourier_grating``, ``forked_grating``, ``grating_2D``, ``grating_2D_chess``,
+      ``radial_grating``, ``angular_grating``, ``hyperbolic_grating``, ``hammer``, ``archimedes_spiral``,
+      ``laguerre_gauss_spiral``, ``hermite_gauss_binary``, ``laguerre_gauss_binary``
+    * Rough masks: ``roughness``, ``edge_rough``, ``slit_rough``, ``double_slit_rough``, ``circle_rough``,
+      ``ring_rough``, ``fresnel_lens_rough``
 """
 
 import matplotlib.figure as mpfig

@@ -14,34 +14,36 @@
 # flake8: noqa
 
 """
-This module generates Vector_field_X class. It is required also for generating masks and fields.
-The main attributes are:
+Vector_field_XZ: electromagnetic field (E, H) in a plane XZ, with a refractive index n(x, z).
 
-    * self.x - x positions of the field
-    * self.Ex - x component of electric field
-    * self.Ey - y component of electric field
-    * self.Ez - z component of electric field
-    * self.wavelength - wavelength of the incident field. The field is monocromatic
-    * self.info (str): description of data
-    * self.type (str): Class of the field
-    * self.date (str): date when performed
+Created with ``Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)``.
 
+Lengths are in micrometres (um = 1). Ex, ..., Hz, n, X and Z have shape (len(z), len(x)): Ex[k, i] is the
+field at (x[i], z[k]).
 
-The magnitude is related to microns: `micron = 1.`
+Main attributes:
 
-*Class for X vector fields*
+    * x, z (numpy.array): equidistant positions.
+    * wavelength (float): wavelength. The field is monochromatic.
+    * n_background (float): refractive index of the background.
+    * n (numpy.array): refractive index.
+    * Ex, Ey, Ez (numpy.array): components of the electric field.
+    * Hx, Hy, Hz (numpy.array): components of the magnetic field (after propagation).
+    * Ex0, Ey0 (numpy.array): incident field, at the first z.
+    * X, Z (numpy.array): positions of each point (numpy.meshgrid).
+    * info, type, date (str): description, class and date of the object.
 
-*Definition of a scalar field*
-    * add, subtract fields
-    * save, load data, clean, get, normalize
-    * cut_resample
+Main methods:
 
-*Vector parameters*
-    * polarization_states
+    * Field and data: ``duplicate``, ``clear_field``, ``normalize``, ``cut_resample``, ``apply_mask``,
+      ``refractive_index_from_scalarXZ``, ``get``, ``size``, ``save_data``, ``load_data``
+    * Propagation: ``incident_field``, ``FP_WPM``, ``BWPM``, ``final_field``
+    * Parameters: ``intensity``, ``check_energy``, ``encircled_energy``, ``radius_encircled_energy``,
+      ``degree_of_paraxiality``, ``surface_detection``
+    * Drawing: ``draw``
 
-*Drawing functions*
-    * draw: intensity, intensities, phases, fields, stokes, param_ellipse, ellipses
-
+Functions of the module: ``FP_PWD_kernel_simple``, ``FP_WPM_schmidt_kernel``, ``BWPM_kernel_simple``,
+``BWPM_schmidt_kernel``, ``draw2D_xz``.
 """
 
 import copy

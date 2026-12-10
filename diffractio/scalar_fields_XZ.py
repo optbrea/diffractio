@@ -3,7 +3,7 @@
 # ----------------------------------------------------------------------
 # Name:        scalar_fields_XZ.py
 # Purpose:     Class for working with XZ scalar fields
-
+#
 # Author:      Luis Miguel Sanchez Brea
 #
 # Created:     2024
@@ -12,58 +12,38 @@
 
 
 """
-This module generates Scalar_field_XZ class.
+Scalar_field_XZ: scalar field in a plane XZ, with a refractive index n(x, z); z is the propagation axis.
 
-It includes multiprocessing for RS and BPM polychromatic
+Created with ``Diffractio("scalar", "field", x=x, z=z, wavelength=wavelength)``. It is the parent of
+Scalar_mask_XZ, which has all its methods.
 
-It can be considered an extension of Scalar_field_X for visualizing XZ fields
+Lengths are in micrometres (um = 1). u, n, X and Z have shape (len(z), len(x)): u[k, i] is the field at (x[i],
+z[k]).
 
-For the case of Rayleigh-Sommerfeld it is not necessary to compute all z positions but the final.
+Main attributes:
 
-Nevertheless, for BPM method, intermediate computations are required. In this class, intermediate results are stored.
+    * x, z (numpy.array): equidistant positions.
+    * wavelength (float): wavelength. The field is monochromatic.
+    * n_background (float): refractive index of the background.
+    * n (numpy.array): refractive index.
+    * u0 (Scalar_field_X): incident field, at the first z.
+    * u (numpy.array): complex field.
+    * X, Z (numpy.array): positions of each point (numpy.meshgrid).
+    * info, type, date (str): description, class and date of the object.
 
-X, Z are defined with np.meshgrid(x, z): the arrays have shape (len(z), len(x)), so u[i, j] is the field at z[i], x[j].
+Main methods:
 
-It is required also for generating masks and fields.
-The main attributes are:
-
-    * self.x - x positions of the field
-    * self.z - z positions of the field
-    * self.u - field XZ
-    * self.n - refractive index XZ
-    * self.wavelength - wavelength of the incident field. The field is monochromatic
-
-The magnitude is related to microns: `micron = 1.`
-
-*Class for XZ scalar fields*
-
-*Definition of a scalar field*
-    * instantiation, duplicate, clean_refractive_index
-    * save, load data
-    * rotate_field, cut_resample,
-
-*Illumination*
-    * incident_field
-
-*Operations*
-    * surface_detection
-    * search focus
-
-*Propagation*
-    * RS, RS_polychormatic,
-    * BPM, BPM_poychromatic, BPM_inverse, BPM_back_propagation
-
-*Drawing functions*
-    * draw
-    * draw_refractive_index
-    * draw_incident_field
-    * draw_profiles_interactive
-    * video
-
-*Parameters*
-    * final_field
-    * profile_longitudinal
-    * profile_transversal
+    * Field and data: ``duplicate``, ``clear_field``, ``clear_refractive_index``, ``normalize``,
+      ``cut_resample``, ``oversampling``, ``rotate_field``, ``mask_field``, ``smooth_refractive_index``,
+      ``refractive_index_from_scalar_mask_XY``, ``save_data``, ``load_data``
+    * Propagation: ``incident_field``, ``RS``, ``BPM``, ``BPM_inverse``, ``BPM_back_propagation``, ``PWD``,
+      ``WPM``, ``fast_propagation``, ``RS_polychromatic``, ``BPM_polychromatic``, ``WPM_polychromatic``,
+      ``final_field``
+    * Parameters: ``intensity``, ``average_intensity``, ``check_intensity``, ``encircled_energy``,
+      ``radius_encircled_energy``, ``beam_widths``, ``search_focus``, ``detect_index_variations``,
+      ``surface_detection``, ``profile_longitudinal``, ``profile_transversal``
+    * Drawing: ``draw``, ``draw_refractive_index``, ``draw_incident_field``, ``draw_profiles_interactive``,
+      ``video``
 """
 
 import copy

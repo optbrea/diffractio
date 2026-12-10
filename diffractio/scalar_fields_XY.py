@@ -12,56 +12,38 @@
 
 
 """
-This module generates Scalar_field_XY class.
+Scalar_field_XY: scalar field in a plane XY.
 
-It can be considered an extension of Scalar_field_X for visualizing XY fields
+Created with ``Diffractio("scalar", "field", x=x, y=y, wavelength=wavelength)``. It is the parent of
+Scalar_source_XY and Scalar_mask_XY, which have all its methods.
 
-For the case of Rayleigh sommefeld it is not necessary to compute all z positions but the final.
+Lengths are in micrometres (um = 1). u, X and Y have shape (len(y), len(x)): u[j, i] is the field at (x[i],
+y[j]).
 
-Nevertheless, for BPM method, intermediate computations are required. In this class, intermediate results are stored.
+Main attributes:
 
-It is required also for generating masks and fields.
+    * x, y (numpy.array): equidistant positions.
+    * wavelength (float): wavelength. The field is monochromatic.
+    * n_background (float): refractive index of the background.
+    * u (numpy.array): complex field.
+    * X, Y (numpy.array): positions of each point (numpy.meshgrid).
+    * info, type, date (str): description, class and date of the object.
 
+Main methods:
 
+    * Field and data: ``duplicate``, ``clear_field``, ``conjugate``, ``normalize``, ``cut_resample``,
+      ``oversampling``, ``rotate``, ``apodization``, ``save_data``, ``load_data``, ``save_mask``
+    * Amplitude and phase: ``get_amplitude``, ``get_phase``, ``remove_phase``, ``binarize``, ``discretize``,
+      ``pupil``
+    * Propagation: ``fft``, ``ifft``, ``RS``, ``CZT``, ``WPM``
+    * Parameters: ``intensity``, ``average_intensity``, ``encircled_energy``, ``radius_encircled_energy``,
+      ``beam_width_4s``, ``search_focus``, ``MTF``, ``MTF_profile``, ``MTF_radial``, ``MTF_profiles``,
+      ``degree_of_paraxiality``, ``get_RS_minimum_z``, ``get_edges``, ``get_mask_size``, ``surface_detection``
+    * Profiles and drawing: ``profile``, ``profile_angle``, ``draw_profile``, ``draw``, ``video``,
+      ``send_image_screen``
 
-The main attributes are:
-
-    * self.x - x positions of the field
-    * self.y - y positions of the field
-    * self.wavelength - wavdelength of the incident field. The field is monochromatic
-    * self.u (numpy.np.array): equal size to x * y. complex field
-    * self.X (numpy.np.array): equal size to x * y. complex field
-    * self.Y (numpy.np.array): equal size to x * y. complex field
-    * self.quality (float): quality of RS algorithm
-    * self.info (str): description of data
-    * self.type (str): Class of the field
-    * self.date (str): date of execution
-
-The magnitude is related to microns: `micron = 1.`
-
-*Class for XY scalar fields*
-
-*Definition of a scalar field*
-    * instantiation, duplicate
-    * save, load data
-    * cut_resample, binarize, discretize
-    * get_phase, get_amplitude, remove_amplitude, remove_phase, amplitude2phase, phase2amplitude
-
-*Propagation*
-    * fft, ifft, RS, RS_simple, RS_amplificacion
-
-*Drawing functions*
-    * draw, draw_profile,
-    * video, progression
-
-*Parameters*
-    * profile
-
-*Functions outside the class*
-    * draw_several_fields
-    * draw2D
-    * several_propagations
-    * kernelRS, kernelRSinverse, kernelFresnel, WPM_schmidt_kernel
+Functions of the module: ``kernelRS``, ``kernelRSinverse``, ``kernelFresnel``, ``PWD_kernel``,
+``WPM_schmidt_kernel``, ``quality_factor``.
 """
 
 import copy

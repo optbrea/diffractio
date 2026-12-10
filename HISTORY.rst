@@ -226,6 +226,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - RS notebook: the first Rayleigh-Sommerfeld integral is the exact one, with (ik - 1/R) as the kernel; it used only ik, the approximation for kR >> 1 (issue #3).
 
+  - Docstrings of the modules scalar_* and vector_* (shown in the API of the documentation) with the same template: what the class is, how it is created with Diffractio(...), the shape of the arrays, main attributes and main methods by groups. They cited methods that no longer exist (RS_simple, polarization_states, gauss_wave...), missed those of v2 (CZT, WPM, VRS, BWPM, save_html...) and had parts copied from other modules. tests/test_module_docstrings.py checks that every method cited exists.
+
   - tests/test_drawing3D.py: coordinates of the pyvista grid with an off-centre sphere on a grid with different numbers of points in x, y, z; voxelize of an asymmetric box; all the drawings off screen; isometric view with z much longer than x, y; mp4 videos in H.264; sliders move the plane in real coordinates while dragged; save_html; draw_borders, titles and sliders of 'projections'; the planes are drawn in all the positions of the sliders.
 
 

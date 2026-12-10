@@ -5,7 +5,6 @@
 # Purpose:     Define the Scalar_source_XY class for generating scalar sources
 #
 # Author:      Luis Miguel Sanchez Brea
-# Number of lines in this file: 500
 #
 # Created:     2024
 # Licence:     GPLv3
@@ -13,39 +12,21 @@
 
 
 """
-This module generates Scalar_source_XY class for defining sources.
-Its parent is Scalar_field_XY.
+Scalar_source_XY: light sources in a plane XY.
 
-The main attributes are:
+Created with ``Diffractio("scalar", "source", x=x, y=y, wavelength=wavelength)``. Its parent is
+Scalar_field_XY: it has all its methods.
 
-    * self.x - x positions of the field
-    * self.y - y positions of the field
-    * self.u - field XY
-    * self.wavelength - wavelength of the incident field. The field is monocromatic
+Lengths are in micrometres (um = 1). u has shape (len(y), len(x)): u[j, i] is the field at (x[i], y[j]).
 
-The magnitude is related to microns: `micron = 1.`
+Main methods:
 
-*Class for unidimensional scalar masks*
-
-*Functions*
-    * plane_wave
-    * gauss_beam
-    * spherical_wave
-    * wavelets
-    * vortex_beam
-    * laguerre_beam
-    * hermite_gauss_beam
-    * zernike_beam
-    * bessel_beam
-    * plane_waves_dict
-    * plane_waves_several_inclined
-    * gauss_beams_several_parallel
-    * gauss_beams_several_inclined
-
-*Also*
-    * laguerre_polynomial_nk
-    * fZernike
-    * delta_kronecker
+    * Beams: ``plane_wave``, ``gauss_beam``, ``super_gauss_beam``, ``spherical_wave``
+    * Beams with structure: ``vortex_beam``, ``laguerre_beam``, ``hermite_gauss_beam``, ``zernike_beam``,
+      ``bessel_beam``
+    * Several beams: ``plane_waves_dict``, ``plane_waves_several_inclined``, ``gauss_beams_several_parallel``,
+      ``gauss_beams_several_inclined``, ``wavelets``
+    * Partial coherence: ``partial_coherence``
 """
 # flake8: noqa
 

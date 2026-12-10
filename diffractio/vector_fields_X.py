@@ -14,31 +14,28 @@
 # flake8: noqa
 
 """
-This module generates Vector_field_X class. It is required also for generating masks and fields.
-The main attributes are:
+Vector_field_X: electromagnetic field (E, H) along x.
 
-    * self.x - x positions of the field
-    * self.Ex - x component of electric field
-    * self.Ey - y component of electric field
-    * self.Ez - z component of electric field
-    * self.wavelength - wavelength of the incident field. The field is monocromatic
-    * self.info (str): description of data
-    * self.type (str): Class of the field
-    * self.date (str): date when performed
+Created with ``Diffractio("vector", "field", x=x, wavelength=wavelength)``.
 
+Lengths are in micrometres (um = 1). Ex, Ey, Ez, Hx, Hy and Hz have the shape of x.
 
-The magnitude is related to microns: `micron = 1.`
+Main attributes:
 
-*Class for X vector fields*
+    * x (numpy.array): equidistant positions.
+    * wavelength (float): wavelength. The field is monochromatic.
+    * n_background (float): refractive index of the background.
+    * Ex, Ey, Ez (numpy.array): components of the electric field.
+    * Hx, Hy, Hz (numpy.array): components of the magnetic field.
+    * info, type, date (str): description, class and date of the object.
 
-*Definition of a scalar field*
-    * add, subtract fields
-    * save, load data, clean, get, normalize
-    * cut_resample
+Main methods:
 
-
-*Drawing functions*
-    * draw: intensity, intensities, phases, fields, stokes, param_ellipse, ellipses
+    * Field and data: ``duplicate``, ``clear_field``, ``normalize``, ``apply_mask``, ``get``, ``size``,
+      ``save_data``, ``load_data``
+    * Propagation: ``VCZT``
+    * Parameters: ``intensity``, ``encircled_energy``, ``radius_encircled_energy``, ``degree_of_paraxiality``
+    * Drawing: ``draw``
 """
 
 import copy

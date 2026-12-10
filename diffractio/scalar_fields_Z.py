@@ -12,36 +12,26 @@
 # ----------------------------------------------------------------------
 
 """
-This module generates Scalar_field_Z class
+Scalar_field_Z: scalar field along the axis z, for example on the axis of a lens.
 
-The main attributes are:
+Created with ``Diffractio("scalar", "field", z=z, wavelength=wavelength)``.
 
-    * self.z (numpy.array): linear array with equidistant positions. The number of data is preferibly :math:`2^n` .
-    * self.wavelength (float): wavelength of the incident field.
-    * self.u (numpy.array): equal size than  x. complex field
+Lengths are in micrometres (um = 1). u has the shape of z.
 
-There are also some secondary attributes:
-    * self.quality (float): quality of RS algorithm
-    * self.info (str): description of data
-    * self.type (str): Class of the field
-    * self.date (str): date
+Main attributes:
 
+    * z (numpy.array): equidistant positions.
+    * wavelength (float): wavelength. The field is monochromatic.
+    * n_background (float): refractive index of the background.
+    * u (numpy.array): complex field.
+    * info, type, date (str): description, class and date of the object.
 
-*Class for unidimensional scalar fields*
+Main methods:
 
-*Definition of a scalar field*
-    * instantiation, duplicate,  clear_field, print
-    * save and load data
-
-
-
-*Drawing functions*
-    * draw
-
-*Args:*
-    * intensity, average intensity
-    * get_edges_transitions (mainly for pylithography)
-
+    * Field and data: ``duplicate``, ``clear_field``, ``conjugate``, ``normalize``, ``cut_resample``,
+      ``oversampling``, ``save_data``, ``load_data``
+    * Parameters: ``intensity``, ``average_intensity``, ``FWHM1D``, ``DOF``
+    * Drawing: ``draw``
 """
 
 import copy

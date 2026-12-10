@@ -12,26 +12,23 @@
 
 
 """
-This module generates Scalar_mask_X class for defining masks. Its parent is Scalar_field_X.
+Scalar_mask_X: masks along x, with the transmittance in u.
 
-The main attributes are:
+Created with ``Diffractio("scalar", "mask", x=x, wavelength=wavelength)``. Its parent is Scalar_field_X: it
+has all its methods (propagation, parameters, drawing).
 
-    * self.u - field
-    * self.x - x positions of the field
-    * self.wavelength - wavelength of the incident field. The field is monocromatic
+Lengths are in micrometres (um = 1). u has the shape of x.
 
-*Class for unidimensional scalar masks*
+Main methods:
 
-*Functions*
-    * mask_from_function, mask_from_array
-    * slit, double slit
-    * two_levels, gray_scale
-    * prism, biprism_fresnel, biprism_fresnel_nh
-    * lens, lens_spherical, aspheric, fresnel_lens
-    * roughness, dust, dust_different_sizes
-    * sine_grating, ronchi_grating, binary_grating, blazed_grating
-    * chriped_grating, chirped_grating_p, chirped_grating_q
-    * I0s
+    * General: ``mask_from_function``, ``mask_from_array``, ``filter``, ``two_levels``, ``gray_scale``
+    * Apertures: ``slit``, ``double_slit``, ``super_gauss``, ``dots``, ``binary_code``,
+      ``binary_code_positions``
+    * Prisms and lenses: ``prism``, ``biprism_fresnel``, ``biprism_fresnel_nh``, ``lens``, ``lens_spherical``,
+      ``aspheric``, ``fresnel_lens``
+    * Gratings: ``sine_grating``, ``ronchi_grating``, ``binary_grating``, ``blazed_grating``,
+      ``fourier_grating``, ``chirped_grating``, ``chirped_grating_p``, ``chirped_grating_q``
+    * Random: ``roughness``, ``dust``, ``dust_different_sizes``
 """
 
 from scipy.interpolate import interp1d

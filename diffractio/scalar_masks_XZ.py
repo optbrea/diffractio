@@ -11,31 +11,26 @@
 # ----------------------------------------------------------------------
 
 
-"""Generates Scalar_mask_XZ class for defining masks. Its parent is Scalar_field_XZ.
+"""
+Scalar_mask_XZ: objects in a plane XZ, written in the refractive index n(x, z), for BPM, WPM and PWD.
 
-The main attributes are:
+Created with ``Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength, n_background=1.0)``. Its parent
+is Scalar_field_XZ: it has all its methods (incident_field, propagation, drawing).
 
-    * self.x - x positions of the field
-    * self.z - z positions of the field
-    * self.u - field XZ
-    * self.n - refractive index XZ
-    * self.wavelength - wavelength of the incident field. The field is monochromatic
+Lengths are in micrometres (um = 1). n and u have shape (len(z), len(x)): n[k, i] is the refractive index at
+(x[i], z[k]).
 
+Main methods:
 
-The magnitude is related to microns: `micron = 1.`
-
-
-*Class for unidimensional scalar masks*
-
-*Functions*
-    * extrude_mask, mask_from_function, mask_from_array, object_by_surfaces
-    * image
-    * semi_plane, layer, square, slit, cylinder, semi_cylinder
-    * wedge, prism, biprism
-    * ronchi_grating, sine_grating
-    * probe
-    * aspheric_lens, lens
-    * roughness
+    * General: ``mask_from_function``, ``mask_from_array``, ``object_by_surfaces``, ``add_surfaces``,
+      ``extrude_mask``, ``add_thin_mask``, ``image``, ``dxf``, ``discretize_refractive_index``,
+      ``insert_array_masks``, ``repeat_structure``
+    * Objects: ``semi_plane``, ``layer``, ``square``, ``slit``, ``shaped_slit``, ``slit_vertex``,
+      ``cylinder``, ``semi_cylinder``, ``super_ellipse``, ``square_circle``, ``polygon``, ``dots``, ``probe``,
+      ``rough_sheet``
+    * Prisms and lenses: ``lens``, ``aspheric_lens``, ``aspheric_surface_z``, ``wedge``, ``prism``,
+      ``biprism``
+    * Gratings: ``ronchi_grating``, ``sine_grating``, ``blazed_grating``, ``multilevel_grating``
 """
 
 # flake8: noqa

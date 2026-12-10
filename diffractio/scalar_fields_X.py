@@ -12,53 +12,36 @@
 
 
 """
-This module generates Scalar_field_X class and several functions for multiprocessing. It is required also for generating masks and fields.
+Scalar_field_X: scalar field along x.
 
-The main attributes are:
+Created with ``Diffractio("scalar", "field", x=x, wavelength=wavelength)``. It is the parent of
+Scalar_source_X and Scalar_mask_X, which have all its methods.
 
-    * self.x (numpy.array): linear array with equidistant positions. The number of data is preferibly :math:`2^n` .
-    * self.wavelength (float): wavelength of the incident field.
-    * self.u (numpy.array): equal size than  x. complex field
+Lengths are in micrometres (um = 1). u has the shape of x.
 
-There are also some secondary attributes:
-    * self.quality (float): quality of RS algorithm
-    * self.info (str): description of data
-    * self.type (str): Class of the field
-    * self.date (str): date
+Main attributes:
 
+    * x (numpy.array): equidistant positions.
+    * wavelength (float): wavelength. The field is monochromatic.
+    * n_background (float): refractive index of the background.
+    * u (numpy.array): complex field.
+    * info, type, date (str): description, class and date of the object.
 
-*Class for unidimensional scalar fields*
+Main methods:
 
-*Definition of a scalar field*
-    * instantiation, duplicate,  clear_field, print
-    * add, subtract sources
-    * multiply masks and sources
-    * save and load data
+    * Field and data: ``duplicate``, ``clear_field``, ``conjugate``, ``normalize``, ``cut_resample``,
+      ``oversampling``, ``save_data``, ``load_data``
+    * Masks: ``insert_mask``, ``insert_array_masks``, ``repeat_structure``, ``pupil``, ``filter``,
+      ``inverse_amplitude``, ``inverse_phase``
+    * Propagation: ``fft``, ``ifft``, ``RS``, ``CZT``, ``CZT_points``, ``CZT_angular``, ``WPM``,
+      ``to_far_field``
+    * Parameters: ``intensity``, ``average_intensity``, ``encircled_energy``, ``radius_encircled_energy``,
+      ``MTF``, ``degree_of_paraxiality``, ``get_RS_minimum_z``, ``get_edges``
+    * Drawing: ``draw``
 
-*Functions for generation of masks*
-    * insert masks, insert_array_masks - insert other masks inside the mask
-    * filter -
-
-*Propagation*
-    * fft, ifft - fourier transform
-    * RS - Rayleigh Sommerfeld. It allows amplification of the field
-    * BPM - Beam propagation method
-
-*Drawing functions*
-    * draw
-
-*Args:*
-    * intensity, average intensity
-    * get_edges_transitions (mainly for pylithography)
-
-*Functions*
-    * kernelRS, kernelRSinverse
-
-*Multiprocessing*
-    * polychromatic_multiprocessing
-    * extended_source_multiprocessing
-    * extended_polychromatic_source
-
+Functions of the module: ``kernelRS``, ``kernelRSinverse``, ``kernelFresnel``, ``PWD_kernel``,
+``WPM_schmidt_kernel``, ``quality_factor``, ``polychromatic_multiprocessing``,
+``extended_source_multiprocessing``, ``extended_polychromatic_source``.
 """
 # flake8: noqa
 

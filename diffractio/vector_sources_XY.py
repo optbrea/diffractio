@@ -14,28 +14,22 @@
 # flake8: noqa
 
 """
-This module generates Vector_source_XY class for defining sources. Its parent is Vector_field_XY.
-The main attributes are:
+Vector_source_XY: polarized light sources in a plane XY.
 
-    * x (numpy.array): linear array with equidistant positions. The number of data is preferibly 2**n.
-    * y (numpy.array): linear array with equidistant positions. The number of data is preferibly 2**n.
-    * wavelength (float): wavelength of the incident field
-    * info (str): String with info about the simulation
+Created with ``Diffractio("vector", "source", x=x, y=y, wavelength=wavelength)``. Its parent is
+Vector_field_XY. The amplitude is given by a scalar source (Scalar_source_XY) or a number.
 
+Lengths are in micrometres (um = 1). Ex, Ey and Ez have shape (len(y), len(x)).
 
-The magnitude is related to microns: `micron = 1.`
+Main methods:
 
-*Class for unidimensional scalar masks*
+    * Uniform polarization: ``constant_polarization``
+    * Radial and azimuthal: ``radial_wave``, ``azimuthal_wave``, ``radial_inverse_wave``,
+      ``azimuthal_inverse_wave``
+    * Local polarization: ``local_polarized_vector_wave``, ``local_polarized_vector_wave_radial``,
+      ``local_polarized_vector_wave_hybrid``, ``spiral_polarized_beam``
 
-*Functions*
-    * plane_wave
-    * azimuthal_wave
-    * radial_wave
-    * gauss_wave
-    * hermite_gauss_wave
-    * local_polarized_vector_wave
-    * local_polarized_vector_wave_radial
-    * local_polarized_vector_wave_hybrid
+Functions of the module: ``define_initial_field``.
 """
 
 from py_pol.jones_vector import Jones_vector

@@ -100,7 +100,7 @@ def _display_scale(self, scale) -> tuple[float, float, float]:
 # vertical scalar bar on the right
 SLIDER_POINTS = ((0.1, 0.1), (0.7, 0.1))
 # colorbar of the drawings: no "scalars" title, and labels that do not overlap in the small panels
-SCALAR_BAR = {"title": "", "fmt": "%.2f"}
+SCALAR_BAR = {"title": "", "fmt": "%.2f", "position_x": 0.2, "width": 0.6}  # last label inside
 SLIDER_SCALAR_BAR = {**SCALAR_BAR, "vertical": True, "position_x": 0.85, "position_y": 0.25, "height": 0.6, "width": 0.06}
 
 
@@ -392,6 +392,8 @@ def draw(
                         pl.theme.allow_empty_mesh = allow_empty
                 set_view(pl, camera, planes[normal].bounds, parallel=True)
             _add_title_3d(pl, title, scale, color=text_color)
+            if normal is not None and kwargs.get("sliders", False) is True:
+                pl.camera.zoom(0.8)  # room below the plane for the slider and its title
 
         if kwargs.get("sliders", False) is True:
 
@@ -421,8 +423,8 @@ def draw(
                     title=f"{normal} (um)",
                     fmt="%.1f",
                     color=text_color,
-                    pointa=(0.1, 0.06),
-                    pointb=(0.9, 0.06),
+                    pointa=(0.1, 0.12),  # high enough for the title below the slider
+                    pointb=(0.9, 0.12),
                     style="modern",
                     interaction_event="always",
                 )

@@ -386,3 +386,27 @@ def test_draw_XYZ_scalar_bar(drawing, monkeypatch):
     for bar in pl.scalar_bars.values():
         assert bar.GetLabelFormat() == "%.2f"
     pl.close()
+
+
+def test_draw_XYZ_projections_inside_panels(monkeypatch):
+    """'projections' with sliders: the titles of the sliders (below them) and the last label of the
+    colorbar (at its right end) are inside their panels; before they were cut by the borders."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    u = sphere_mask()
+    u.u = np.ones_like(u.n, dtype=complex)
+    pl = u.draw_XYZ(kind="refractive_index", drawing="projections", sliders=True, show=False)
+    for widget in pl.slider_widgets:
+        point = widget.GetRepresentation().GetPoint1Coordinate().GetValue()
+        x0, y0, x1, y1 = widget.GetCurrentRenderer().GetViewport()
+        assert point[1] / (y1 - y0) >= 0.1  # pyvista scales the point by the size of the panel
+    for bar in pl.scalar_bars.values():
+        x, width = bar.GetPosition()[0], bar.GetPosition2()[0]
+        assert x + width <= 0.9
+    # the flat panels are zoomed out to leave room for the sliders below the planes
+    pl.subplot(0, 0)
+    scale_sliders = pl.camera.parallel_scale
+    pl.close()
+    pl = u.draw_XYZ(kind="refractive_index", drawing="projections", show=False)
+    pl.subplot(0, 0)
+    assert scale_sliders > 1.2 * pl.camera.parallel_scale
+    pl.close()

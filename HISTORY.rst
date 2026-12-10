@@ -218,6 +218,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Sphinx documentation without warnings of nested numbering (only index.rst is numbered), of missing images (the images of the interactive notebooks moved with them) and of docstrings (``|u|`` and similar written as literals, blank lines before indented lists). README with installation, quick start, highlights and animated images; links to the university, faculty, department and group in AUTHORS.
 
+  - RS notebook: the first Rayleigh-Sommerfeld integral is the exact one, with (ik - 1/R) as the kernel; it used only ik, the approximation for kR >> 1 (issue #3).
+
   - tests/test_drawing3D.py: coordinates of the pyvista grid with an off-centre sphere on a grid with different numbers of points in x, y, z; voxelize of an asymmetric box; all the drawings off screen; isometric view with z much longer than x, y; mp4 videos in H.264; sliders move the plane in real coordinates while dragged; save_html; draw_borders, titles and sliders of 'projections'; the planes are drawn in all the positions of the sliders.
 
 

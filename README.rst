@@ -209,11 +209,16 @@ Scalar propagation algorithms
   to 85 degrees and without the limit of small index variations of BPM. Lenses, prisms, gratings
   and waveguides can be simulated.
 
-.. image:: https://raw.githubusercontent.com/optbrea/diffractio/v2/docs/images/readme_rotating_star_xz.gif
-   :width: 440
-   :alt: Gaussian beam through a rotating star of glass with a hole, computed with WPM
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/v2/docs/images/readme_rotating_star_mono.gif
+   :width: 400
+   :alt: Red Gaussian beam through a rotating star of glass with a hole, computed with WPM
 
-*A Gaussian beam through a rotating glass star with a circular hole (WPM in XZ).*
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/v2/docs/images/readme_rotating_star_rgb.gif
+   :width: 400
+   :alt: Red, green and blue Gaussian beams through a rotating star of glass with a hole, computed with WPM
+
+*A Gaussian beam through a rotating glass star with a circular hole (WPM in XZ): with red light (top) and with
+red, green and blue light (bottom), where diffraction and dispersion separate the colors.*
 
 
 Vector sources and masks

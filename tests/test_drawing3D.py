@@ -80,16 +80,23 @@ def test_draw_XYZ(drawing, kind, tmp_path, monkeypatch):
 
 
 def test_draw_XYZ_isometric_long_z(monkeypatch):
-    """With z much longer than x, y the 3D view is isometric, not along z (tutorial_xyz)."""
+    """With z much longer than x, y the 3D view is oblique, not along z (tutorial_xyz), with the
+    criterion of optics: z (the light) goes to the right, and x up, as in the XZ drawings."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     xs = np.linspace(-50 * um, 50 * um, 32)
     zs = np.linspace(200 * um, 2000 * um, 32)
     u = Diffractio("scalar", "mask", x=xs, y=xs, z=zs, wavelength=wavelength)
     u.u = np.ones_like(u.n, dtype=complex)
     pl = u.draw_XYZ(kind="intensity", drawing="slices")
-    direction = np.array(pl.camera.position) - np.array(pl.camera.focal_point)
-    direction = direction / np.linalg.norm(direction)
-    assert np.allclose(direction, np.ones(3) / np.sqrt(3), atol=1e-6)
+    forward = np.array(pl.camera.focal_point) - np.array(pl.camera.position)
+    forward = forward / np.linalg.norm(forward)
+    up = np.array(pl.camera.up)
+    up = up - np.dot(up, forward) * forward  # vertical direction of the screen
+    up = up / np.linalg.norm(up)
+    right = np.cross(forward, up)  # horizontal direction of the screen
+    assert right[2] > 0.9  # z to the right
+    assert up[0] > 0.8  # x up
+    assert abs(forward[2]) < 0.5  # not along z
     pl.close()
 
 
@@ -364,4 +371,18 @@ def test_draw_XYZ_window(drawing, monkeypatch):
 
     pl = u.draw_XYZ(kind="refractive_index", drawing=drawing, show=False, jupyter_backend="window")
     assert not pl.notebook and not pl.off_screen
+    pl.close()
+
+
+@pytest.mark.parametrize("drawing", ["volume", "slices", "projections", "slider"])
+def test_draw_XYZ_scalar_bar(drawing, monkeypatch):
+    """The colorbar has no 'scalars' title and labels with 2 decimals, which do not overlap in the
+    small 3D panel of 'projections' (the minimum, about 1e-10, was written as 1.59e-10)."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    u = sphere_mask()
+    u.u = np.exp(-((u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2) / (5 * um) ** 2).astype(complex)
+    pl = u.draw_XYZ(kind="intensity", drawing=drawing, show=False)
+    assert "scalars" not in pl.scalar_bars
+    for bar in pl.scalar_bars.values():
+        assert bar.GetLabelFormat() == "%.2f"
     pl.close()

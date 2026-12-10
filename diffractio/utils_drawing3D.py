@@ -99,7 +99,9 @@ def _display_scale(self, scale) -> tuple[float, float, float]:
 # sliders at the bottom (the toolbar of the 'trame' backend covers the top of the view) and
 # vertical scalar bar on the right
 SLIDER_POINTS = ((0.1, 0.1), (0.7, 0.1))
-SLIDER_SCALAR_BAR = {"vertical": True, "position_x": 0.85, "position_y": 0.25, "height": 0.6, "width": 0.06}
+# colorbar of the drawings: no "scalars" title, and labels that do not overlap in the small panels
+SCALAR_BAR = {"title": "", "fmt": "%.2f"}
+SLIDER_SCALAR_BAR = {**SCALAR_BAR, "vertical": True, "position_x": 0.85, "position_y": 0.25, "height": 0.6, "width": 0.06}
 
 
 def _mask_surface(self):
@@ -139,8 +141,15 @@ def _add_title_3d(pl, title: str, scale, color="black", size: float = 0.07):
     pl.reset_camera()
 
 
+# direction from the centre to the camera in the 'iso' view: x up, z (the light) to the right,
+# seen from the side of the exit, so the planes of 'slices' do not hide the objects
+ISO_DIRECTION = np.array((0.5, 1, 0.3)) / np.linalg.norm((0.5, 1, 0.3))
+
+
 def _view_isometric(pl):
-    """Isometric camera on the scaled bounds of the renderer.
+    """Oblique camera on the scaled bounds of the renderer, with the criterion of optics: the
+    light comes from the left and goes to the right (z to the right) and x is up, as in the XZ
+    drawings.
 
     camera_position = 'iso' of pyvista does not take into account set_scale, and for boxes much
     longer in z than in x, y (usual in diffractio) it looks along z.
@@ -149,8 +158,8 @@ def _view_isometric(pl):
     center = bounds.mean(axis=1)
     diagonal = np.linalg.norm(bounds[:, 1] - bounds[:, 0])
     pl.camera.focal_point = center
-    pl.camera.position = center + diagonal * np.ones(3) / np.sqrt(3)
-    pl.camera.up = (0, 0, 1)
+    pl.camera.position = center + diagonal * ISO_DIRECTION
+    pl.camera.up = (1, 0, 0)
 
 
 def _isovalue_gif(grid, filename: str, opacity, cmap):
@@ -331,19 +340,19 @@ def draw(
 
     if drawing == "volume":
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
-        pl.add_volume(grid, cmap=cmap, opacity=opacity, shade=False)
+        pl.add_volume(grid, cmap=cmap, opacity=opacity, shade=False, scalar_bar_args=SCALAR_BAR)
         add_borders(pl)
         set_view(pl, camera_position)
 
     elif drawing == "clip":
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
-        pl.add_volume_clip_plane(grid, normal="z", opacity=opacity, cmap=cmap)
+        pl.add_volume_clip_plane(grid, normal="z", opacity=opacity, cmap=cmap, scalar_bar_args=SCALAR_BAR)
         add_borders(pl)
         set_view(pl, camera_position)
 
     elif drawing == "slices":
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
-        pl.add_mesh(grid.slice_orthogonal(*center), cmap=cmap)
+        pl.add_mesh(grid.slice_orthogonal(*center), cmap=cmap, scalar_bar_args=SCALAR_BAR)
         add_borders(pl)
         set_view(pl, camera_position)
 
@@ -369,7 +378,7 @@ def draw(
             pl.subplot(row, column)
             if normal is None:
                 for plane in planes_3D.values():
-                    pl.add_mesh(plane, cmap=cmap, clim=clim)
+                    pl.add_mesh(plane, cmap=cmap, clim=clim, scalar_bar_args=SCALAR_BAR)
                 add_borders(pl)
                 set_view(pl, camera, bounds)
             else:

@@ -178,6 +178,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - draw_XYZ: new options scale, slice_center (None: centre; 'max': maximum of the data; or a point) and jupyter_backend ('static', 'html' or 'trame'). 'projections' draws the planes XY, ZY and ZX through slice_center and the three of them in 3D, with the same colour scale. The default camera is 'iso' instead of 'xy'. The options dimensions and spacing are no longer used: they come from x, y and z.
 
+  - draw_XYZ: the default 3D view ('iso') follows the criterion of optics: the light comes from the left and goes to the right (z to the right) and x is up, as in the XZ drawings, seen from the side of the exit. Before z was up. The colorbars have no 'scalars' title and labels with 2 decimals, which overlapped in the 3D panel of 'projections'.
+
   - utils_math.get_k: the default flavour is now '+' (centred axis, the only one used in diffractio), written with numpy fftfreq. '-' gives the order of the FFT. Other values raise ValueError.
 
 * Documentation and tests:

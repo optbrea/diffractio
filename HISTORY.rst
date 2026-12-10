@@ -24,6 +24,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Python 3.10 or later is required.
 
+  - GPU (first step): new module diffractio.backend. Scalar_field_X.fft/ifft, Scalar_field_XY.fft/ifft and Vector_field_XY.VFFT/IVFFT accept device='cpu' | 'gpu' | 'gpu:N' (None: the default device, set with backend.set_default_device). The fields keep NumPy arrays; the GPU (CuPy, optional: pip install cupy-cuda12x) is used only inside the algorithm. In the CPU the FFTs use scipy.fft with several threads (backend.set_num_threads). VFFT and IVFFT use less memory and compute each inverse FFT once (IVFFT computed them twice).
+
   - Parallel Rayleigh-Sommerfeld propagation (RS) in scalar XZ and XYZ with threads instead of processes: up to 13x faster than the previous default. num_processors is now the number of threads.
 
   - WPM (scalar XZ and XYZ) faster when the refractive index has many different values: one forward FFT per plane instead of one per index, and in XY/XYZ the indexes are propagated with threads (num_threads in WPM_schmidt_kernel). Same field as before; up to 4.8x faster in XYZ with 121 indexes per plane, 1.3x in XZ with a continuous index. The cost still grows with the number of indexes (Brenner 2017): discretize continuous indexes.

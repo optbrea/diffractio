@@ -66,6 +66,7 @@ from scipy.signal import czt
 from .__init__ import np, plt
 from .__init__ import degrees, mm, seconds, um
 
+from .backend import get_backend
 from .config import bool_raise_exception, CONF_DRAWING, Draw_XY_Options, Save_mask_Options, get_scalar_options
 from .config import options_pupil
 
@@ -878,7 +879,13 @@ class Scalar_field_XY:
 
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def fft(
-        self, z: float = 0, shift: bool = True, remove0: bool = True, matrix: bool = False, new_field: bool = False
+        self,
+        z: float = 0,
+        shift: bool = True,
+        remove0: bool = True,
+        matrix: bool = False,
+        new_field: bool = False,
+        device: str | None = None,
     ):
         """Fast Fourier Transform (FFT) of the field.
 
@@ -889,6 +896,7 @@ class Scalar_field_XY:
             remove0 (bool): if True, central point is removed
             matrix (bool):  if True only matrix is returned. if False, returns Scalar_field_X
             new_field (bool): if True returns Scalar_field_X, else it puts in self
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             (np.array or Scalar_field_X or None): FFT of the input field
@@ -896,7 +904,8 @@ class Scalar_field_XY:
 
         k = 2 * np.pi / self.wavelength
 
-        ttf1 = np.fft.fft2(self.u)
+        bk = get_backend(device)
+        ttf1 = bk.fft2(bk.asarray(self.u))
 
         num_x = self.x.size
         delta_x = self.x[1] - self.x[0]
@@ -912,7 +921,8 @@ class Scalar_field_XY:
             ttf1[0, 0] = 0
 
         if shift is True:
-            ttf1 = np.fft.fftshift(ttf1)
+            ttf1 = bk.fftshift(ttf1)
+        ttf1 = bk.to_numpy(ttf1)
 
         if matrix is True:
             return ttf1
@@ -1004,7 +1014,13 @@ class Scalar_field_XY:
 
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def ifft(
-        self, z: float = 0 * mm, shift: bool = True, remove0: bool = True, matrix: bool = False, new_field: bool = False
+        self,
+        z: float = 0 * mm,
+        shift: bool = True,
+        remove0: bool = True,
+        matrix: bool = False,
+        new_field: bool = False,
+        device: str | None = None,
     ):
         """Fast Fourier Transform (fft) of the field.
 
@@ -1014,6 +1030,7 @@ class Scalar_field_XY:
             remove0 (bool): if True, central point is removed
             matrix (bool):  if True only matrix is returned. If False, returns Scalar_field_X
             new_field (bool): if True returns Scalar_field_X, else puts in self
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             (np.array or Scalar_field_X or None): FFT of the input field
@@ -1021,14 +1038,16 @@ class Scalar_field_XY:
 
         k = 2 * np.pi / self.wavelength
 
-        ttf1 = np.fft.ifft2(self.u)
+        bk = get_backend(device)
+        ttf1 = bk.ifft2(bk.asarray(self.u))
         ttf1 = ttf1
 
         if remove0 is True:
             ttf1[0, 0] = 0
 
         if shift is True:
-            ttf1 = np.fft.fftshift(ttf1)
+            ttf1 = bk.fftshift(ttf1)
+        ttf1 = bk.to_numpy(ttf1)
 
         if matrix is True:
             return ttf1

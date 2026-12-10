@@ -58,6 +58,7 @@ from scipy.special import hankel1
 
 from .__init__ import degrees, mm, np, plt
 
+from .backend import get_backend
 from .config import bool_raise_exception, Draw_X_Options, get_scalar_options, empty_types
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from .utils_common import (
@@ -685,6 +686,7 @@ class Scalar_field_X:
         matrix: bool = False,
         new_field: bool = False,
         verbose: bool = False,
+        device: str | None = None,
     ):
         """Far field diffraction pattern using Fast Fourier Transform (FFT).
 
@@ -695,17 +697,20 @@ class Scalar_field_X:
             matrix (bool):  if True only matrix is returned.  If False, returns Scalar_field_X
             new_field (bool): if True returns Scalar_field_X, else it puts in self
             verbose (bool): if True, prints info
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             (array or Scalar_field_X or None): FFT of the input field
         """
 
-        ttf1 = fft(self.u)
+        bk = get_backend(device)
+        ttf1 = bk.fft(bk.asarray(self.u))
         if remove0 is True:
             ttf1[0] = 0
 
         if shift is True:
-            ttf1 = fftshift(ttf1)
+            ttf1 = bk.fftshift(ttf1)
+        ttf1 = bk.to_numpy(ttf1)
 
         if matrix is True:
             return ttf1
@@ -745,6 +750,7 @@ class Scalar_field_X:
         matrix: bool = False,
         new_field: bool = False,
         verbose: bool = False,
+        device: str | None = None,
     ):
         """Inverse Fast Fourier Transform (ifft) of the field.
 
@@ -755,17 +761,20 @@ class Scalar_field_X:
             matrix (bool):  if True only matrix is returned. If False, returns Scalar_field_X
             new_field (bool): if True returns Scalar_field_X, else it puts in self
             verbose (bool): if True, prints info
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             (array or Scalar_field_X or None): FFT of the input field
         """
 
-        ttf1 = ifft(self.u)
+        bk = get_backend(device)
+        ttf1 = bk.ifft(bk.asarray(self.u))
         if remove0 is True:
             ttf1[0] = 0
 
         if shift is True:
-            ttf1 = fftshift(ttf1)
+            ttf1 = bk.fftshift(ttf1)
+        ttf1 = bk.to_numpy(ttf1)
 
         if matrix is True:
             return ttf1

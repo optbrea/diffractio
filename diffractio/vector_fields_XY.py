@@ -54,6 +54,7 @@ from py_pol.jones_matrix import Jones_matrix
 from py_pol.jones_vector import Jones_vector
 
 from .__init__ import degrees, eps, mm, np, plt, um
+from .backend import get_backend
 from .config import bool_raise_exception, CONF_DRAWING, Draw_Vector_XY_Options, get_vector_options
 from .utils_typing import NDArrayFloat
 from .utils_optics import degree_of_paraxiality
@@ -523,6 +524,7 @@ class Vector_field_XY:
         remove0: bool = True,
         matrix: bool = False,
         has_draw: bool = False,
+        device: str | None = None,
     ):
         """Vector Fast Fourier Transform (FFT) of the field.
 
@@ -536,6 +538,7 @@ class Vector_field_XY:
             new_field (bool): if True returns Vector_field_XY, else it puts in self.
             shift (bool):  if True, fftshift is performed.
             remove0 (bool): if True, central point is removed.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             (np.array or vector_fields_XY or None): FFT of the input field.
@@ -547,33 +550,32 @@ class Vector_field_XY:
         """
         from .vector_sources_XY import Vector_source_XY
 
-        num_x, num_y = self.X.shape
+        bk = get_backend(device)
+        xp = bk.xp
 
         # numerical aperture
         sin_theta_max = radius / np.sqrt(radius**2 + focal**2)
         # NA = n * sin_theta_max
 
-        r = np.sqrt(self.X**2 + self.Y**2)
-        phi = np.arctan2(self.Y, self.X)
-        theta = r / focal
-
-        u = self.X / radius
-        v = self.Y / radius
-
         circle_mask = Scalar_mask_XY(self.x, self.y, self.wavelength)
         circle_mask.circle(r0=(0 * um, 0 * um), radius=radius)
 
-        cos_theta = np.cos(theta)
-        sin_theta = np.sin(theta)
-        cos_phi = np.cos(phi)
-        sin_phi = np.sin(phi)
+        # angles of the ray that leaves each point of the lens
+        X = bk.asarray(self.X)
+        Y = bk.asarray(self.Y)
+        theta = xp.sqrt(X**2 + Y**2) / focal
+        phi = xp.arctan2(Y, X)
+        cos_theta, sin_theta = xp.cos(theta), xp.sin(theta)
+        cos_phi, sin_phi = xp.cos(phi), xp.sin(phi)
 
-        apodization_factor = np.sqrt(np.abs(np.cos(theta)))
+        # amplitude: apodization factor and G, only inside the lens
+        apodization_factor = xp.sqrt(xp.abs(cos_theta))
+        G = 1 / xp.sqrt(xp.abs(1 - sin_theta_max**2 * ((X / radius) ** 2 + (Y / radius) ** 2)))
+        G = xp.real(G * bk.asarray(circle_mask.u))
+        amplitude = apodization_factor * G
+        del X, Y, theta, phi, apodization_factor, G  # frees memory (important in a GPU)
 
-        G = 1 / np.sqrt(np.abs(1 - sin_theta_max**2 * (u**2 + v**2)))
-        G = G * circle_mask.u
-        G = np.real(G)
-
+        # the lens rotates the electric field: E0 = M Ei
         M00 = cos_phi**2 * cos_theta + sin_phi**2
         M01 = sin_phi * cos_phi * cos_theta - sin_phi * cos_phi
         M02 = -sin_theta * cos_phi
@@ -586,32 +588,26 @@ class Vector_field_XY:
         M21 = sin_theta * sin_phi
         M22 = cos_theta
 
-        Eix = self.Ex
-        Eiy = self.Ey
-        Eiz = self.Ez
+        Eix = bk.asarray(self.Ex)
+        Eiy = bk.asarray(self.Ey)
+        Eiz = bk.asarray(self.Ez)
 
         E0x = M00 * Eix + M01 * Eiy + M02 * Eiz
         E0y = M10 * Eix + M11 * Eiy + M12 * Eiz
         E0z = M20 * Eix + M21 * Eiy + M22 * Eiz
+        del M00, M01, M02, M10, M11, M12, M20, M21, M22, Eix, Eiy, Eiz
 
+        # field at the focal plane: FFT of each component, one after the other
         factor = -(1j * sin_theta_max**2 / (focal * self.wavelength))
-        Ep_x = fft2(apodization_factor * G * E0x)
-        Ep_y = fft2(apodization_factor * G * E0y)
-        Ep_z = fft2(apodization_factor * G * E0z)
-
-        if remove0:
-            Ep_x[0, 0] = 0
-            Ep_y[0, 0] = 0
-            # Ep_z[0,0] = 0
-
-        if shift:
-            Ep_x = fftshift(Ep_x)
-            Ep_y = fftshift(Ep_y)
-            Ep_z = fftshift(Ep_z)
-
-        Esx = factor * Ep_x
-        Esy = factor * Ep_y
-        Esz = factor * Ep_z
+        Es = []
+        for i, E0 in enumerate((E0x, E0y, E0z)):
+            Ep = bk.fft2(amplitude * E0)
+            if remove0 and i < 2:  # the central point of Ez is not removed
+                Ep[0, 0] = 0
+            if shift:
+                Ep = bk.fftshift(Ep)
+            Es.append(bk.to_numpy(factor * Ep))
+        Esx, Esy, Esz = Es
 
         if matrix is True:
             return np.stack((Esx, Esy, Esz), axis=2)
@@ -655,6 +651,7 @@ class Vector_field_XY:
         new_field: bool = False,
         matrix: bool = False,
         has_draw: bool = False,
+        device: str | None = None,
     ):
         """Inverse Vector Fast Fourier Transform (FFT) of the field.
 
@@ -667,6 +664,7 @@ class Vector_field_XY:
             matrix (bool):  if True only matrix is returned. if False, returns Scalar_field_X.
             new_field (bool): if True returns Vector_field_XY, else it puts in self.
             has_draw (bool): if True draw the field.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             (np.array or vector_fields_XY or None): FFT of the input field.
@@ -680,40 +678,40 @@ class Vector_field_XY:
 
         from diffractio.vector_sources_XY import Vector_source_XY
 
+        bk = get_backend(device)
+        xp = bk.xp
+
         # numerical aperture
         sin_theta_max = radius / np.sqrt(radius**2 + focal**2)
         # NA = n * sin_theta_max
 
-        # dx = self.x[1] - self.x[0]
-        # dy = self.y[1] - self.y[0]
-        num_x, num_y = self.X.shape
-
-        r = np.sqrt(self.X**2 + self.Y**2)
-        phi = np.arctan2(self.Y, self.X)
-        theta = r / focal
-
-        u = self.X / radius
-        v = self.Y / radius
-
-        # X_obs = sin_theta_max * self.X / self.wavelength
-        # Y_obs = sin_theta_max * self.Y / self.wavelength
-
         circle_mask = Scalar_mask_XY(self.x, self.y, self.wavelength)
         circle_mask.circle(r0=(0 * um, 0 * um), radius=radius)
 
+        # note: it changes self.Ex, self.Ey and self.Ez, also when new_field is True
         self.pupil(r0=(0.0, 0.0), radius=radius)
 
-        cos_theta = np.cos(theta)
-        sin_theta = -np.sin(theta)
-        cos_phi = np.cos(phi)
-        sin_phi = np.sin(phi)
+        # amplitude G, only inside the lens
+        X = bk.asarray(self.X)
+        Y = bk.asarray(self.Y)
+        G = xp.sqrt(xp.abs(1 - sin_theta_max**2 * ((X / radius) ** 2 + (Y / radius) ** 2)))
+        G = xp.real(G * bk.asarray(circle_mask.u))
 
-        #  apodization_factor = np.sqrt(np.abs(np.cos(theta)))
+        # field at the lens: inverse FFT of each component
+        factor = -((1j * sin_theta_max**2 / (focal * self.wavelength)) ** (-1))
+        Esx = factor * bk.ifft2(bk.asarray(self.Ex) * G)
+        Esy = factor * bk.ifft2(bk.asarray(self.Ey) * G)
+        Esz = factor * bk.ifft2(bk.asarray(self.Ez) * G)
+        del G
 
-        G = np.sqrt(np.abs(1 - sin_theta_max**2 * (u**2 + v**2)))
-        G = G * circle_mask.u
-        G = np.real(G)
+        # angles of the ray at each point of the lens
+        theta = xp.sqrt(X**2 + Y**2) / focal
+        phi = xp.arctan2(Y, X)
+        cos_theta, sin_theta = xp.cos(theta), -xp.sin(theta)
+        cos_phi, sin_phi = xp.cos(phi), xp.sin(phi)
+        del X, Y, theta, phi
 
+        # the lens rotates the electric field back: E0 = M Es
         M00 = cos_phi**2 * cos_theta + sin_phi**2
         M01 = sin_phi * cos_phi * cos_theta - sin_phi * cos_phi
         M02 = -sin_theta * cos_phi
@@ -726,27 +724,10 @@ class Vector_field_XY:
         M21 = sin_theta * sin_phi
         M22 = cos_theta
 
-        Eix = self.Ex
-        Eiy = self.Ey
-        Eiz = self.Ez
-
-        factor = -((1j * sin_theta_max**2 / (focal * self.wavelength)) ** (-1))
-
-        Esx = factor * ifft2(Eix * G)
-        Esy = factor * ifft2(Eiy * G)
-        Esz = factor * ifft2(Eiz * G)
-
-        Esx = factor * ifft2(Eix * G)
-        Esy = factor * ifft2(Eiy * G)
-        Esz = factor * ifft2(Eiz * G)
-
-        E0x = M00 * Esx + M01 * Esy + M02 * Esz
-        E0y = M10 * Esx + M11 * Esy + M12 * Esz
-        E0z = M20 * Esx + M21 * Esy + M22 * Esz
-
-        Esx = E0x
-        Esy = E0y
-        Esz = E0z
+        E0x = bk.to_numpy(M00 * Esx + M01 * Esy + M02 * Esz)
+        E0y = bk.to_numpy(M10 * Esx + M11 * Esy + M12 * Esz)
+        E0z = bk.to_numpy(M20 * Esx + M21 * Esy + M22 * Esz)
+        Esx, Esy, Esz = E0x, E0y, E0z
 
         if matrix is True:
             return np.stack((Esx, Esy, Esz), axis=2)

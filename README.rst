@@ -42,10 +42,10 @@ teaching optics.
 
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/v2/docs/images/readme_3D_slices.gif
    :width: 480
-   :alt: Light through a glass sphere and a tilted absorbing cylinder, computed with WPM in 3D
+   :alt: Light focused by a glass sphere, computed with WPM in 3D
 
-*A plane wave through a glass sphere and a tilted absorbing cylinder (WPM in 3D). The light comes
-from the left; the XY plane moves along z through the focus of the sphere.*
+*A plane wave through a glass sphere (WPM in 3D). The light comes from the left; the XY plane moves
+along z through the focus of the sphere (made with video_slices).*
 
 
 Highlights

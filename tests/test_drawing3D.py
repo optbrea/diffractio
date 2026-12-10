@@ -410,3 +410,107 @@ def test_draw_XYZ_projections_inside_panels(monkeypatch):
     pl.subplot(0, 0)
     assert scale_sliders > 1.2 * pl.camera.parallel_scale
     pl.close()
+
+
+def focus_field():
+    """Gaussian focus around center, with the sphere of sphere_mask."""
+    u = sphere_mask()
+    r2 = (u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2
+    u.u = np.exp(-r2 / (5 * um) ** 2 - (u.Z - center[2]) ** 2 / (10 * um) ** 2).astype(complex)
+    return u
+
+
+@pytest.mark.parametrize("normal", ["x", "y", "z"])
+def test_video_slices_positions(normal):
+    """Only the coordinate of normal moves, inside the field; the others stay at slice_center."""
+    from diffractio.utils_drawing3D import _video_positions
+
+    u = focus_field()
+    fixed = (1 * um, 2 * um, 30 * um)
+    centers = _video_positions(u, normal, fixed, np.abs(u.n), num_frames=7)
+    axis = "xyz".index(normal)
+    coordinates = (x, y, z)[axis]
+    moving = [c[axis] for c in centers]
+    assert len(centers) == 7
+    assert np.all(np.diff(moving) > 0)
+    assert coordinates[0] < moving[0] and moving[-1] < coordinates[-1]
+    for other in {0, 1, 2} - {axis}:
+        assert all(c[other] == fixed[other] for c in centers)
+
+
+def test_video_slices_positions_max():
+    """slice_center='max': the fixed coordinates are those of the maximum of the intensity."""
+    from diffractio.utils_drawing3D import _video_positions
+
+    u = focus_field()
+    centers = _video_positions(u, "z", "max", u.intensity(), num_frames=3)
+    assert np.allclose(centers[0][:2], center[:2], atol=1 * um)
+
+
+@pytest.mark.parametrize("drawing", ["slices", "projections"])
+def test_video_slices_gif(drawing, tmp_path, monkeypatch):
+    """A gif that loops, forward and back without repeating the ends, of the size of the window."""
+    from PIL import Image
+
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    filename = str(tmp_path / "planes.gif")
+    path = focus_field().video_slices(
+        filename, drawing=drawing, normal="z", num_frames=6, window_size=(200, 150), logarithm=1e2
+    )
+    assert path == filename
+    with Image.open(path) as gif:
+        assert gif.n_frames == 6 + 4
+        assert gif.size == (200, 150)
+        assert gif.info["loop"] == 0
+        frames = []
+        for i in range(gif.n_frames):
+            gif.seek(i)
+            frames.append(np.asarray(gif.convert("RGB"), dtype=float))
+    assert np.abs(frames[0] - frames[5]).mean() > 0.5  # the planes move
+    np.testing.assert_array_equal(frames[4], frames[6])  # and come back
+
+
+def test_video_slices_forward_only(tmp_path, monkeypatch):
+    from PIL import Image
+
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    path = focus_field().video_slices(
+        str(tmp_path / "planes.gif"), num_frames=4, back_and_forth=False, window_size=(120, 120)
+    )
+    with Image.open(path) as gif:
+        assert gif.n_frames == 4
+
+
+@pytest.mark.skipif(shutil.which("ffprobe") is None, reason="needs ffmpeg")
+def test_video_slices_mp4(tmp_path, monkeypatch):
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    path = focus_field().video_slices(str(tmp_path / "planes.mp4"), num_frames=4, window_size=(161, 121))
+    probe = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-count_frames",
+            "-show_entries",
+            "stream=codec_name,pix_fmt,nb_read_frames",
+            "-of",
+            "csv=p=0",
+            path,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert probe.stdout.strip() == "h264,yuv420p,6"
+
+
+@pytest.mark.parametrize("options", [{"drawing": "volume"}, {"normal": "w"}, {"filename": "planes.avi"}])
+def test_video_slices_errors(options, tmp_path):
+    arguments = {"filename": str(tmp_path / "planes.gif"), "drawing": "slices", "normal": "z"}
+    arguments.update(options)
+    if not arguments["filename"].startswith(str(tmp_path)):
+        arguments["filename"] = str(tmp_path / arguments["filename"])
+    with pytest.raises(ValueError):
+        focus_field().video_slices(**arguments)

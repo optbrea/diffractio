@@ -1704,6 +1704,53 @@ class Scalar_field_XYZ:
         video_isovalue(self, filename, kind, **kwargs)
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
+    def video_slices(
+        self,
+        filename: str,
+        kind: Draw_XYZ_Options = "intensity",
+        drawing: str = "slices",
+        normal: str = "z",
+        num_frames: int = 50,
+        back_and_forth: bool = True,
+        fps: int = 12,
+        window_size: tuple[int, int] = (600, 600),
+        logarithm: float = 0.0,
+        **kwargs,
+    ) -> str:
+        """Saves a gif (or mp4) with the planes of 'slices' or 'projections' moving through the field.
+
+        The plane normal to the axis normal goes from one side of the field to the other (and back,
+        if back_and_forth); the other two planes stay at slice_center. The camera does not move.
+
+        Args:
+            filename (str): name of the file, .gif or .mp4 (needs the program ffmpeg).
+            kind (str): "intensity" or "refractive_index".
+            drawing (str): 'slices' or 'projections'.
+            normal (str): 'x', 'y' or 'z': axis along which the plane moves.
+            num_frames (int): positions of the plane (2 * num_frames - 2 frames with back_and_forth).
+            back_and_forth (bool): if True, the plane goes and comes back, and the video loops without jumps.
+            fps (int): frames per second.
+            window_size (tuple[int, int]): size of the frames in pixels (width, height).
+            logarithm (float): logarithm of the intensity.
+            **kwargs: options of draw_XYZ (slice_center, draw_borders, scale, cmap, camera_position, ...).
+
+        Returns:
+            str: absolute path of the file.
+
+        Example:
+
+        .. code-block:: python
+
+            u.video_slices("focus.gif", drawing="slices", normal="z", logarithm=1e3, draw_borders=True)
+        """
+        import_optional("pyvista", "3d")
+        from .utils_drawing3D import video_slices
+
+        return video_slices(
+            self, filename, kind, drawing, normal, num_frames, back_and_forth, fps, window_size, logarithm, **kwargs
+        )
+
+    @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def video(
         self,
         filename: str = "",

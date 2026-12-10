@@ -14,10 +14,14 @@
 
 
 import os
+import shutil
+import subprocess
+import tempfile
 
 import numpy as np
 import pyvista
 import pyvista as pv
+from PIL import Image
 from pyvista.core.utilities.helpers import wrap
 
 from .config import CONF_DRAWING, Draw_pyvista_Options, Draw_XYZ_Options, Jupyter_backend_Options, video_isovalue_Options
@@ -231,6 +235,16 @@ def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True)
     return self, voi
 
 
+def _slice_center(self, slice_center, data) -> tuple:
+    """Position (x, y, z) of the planes: None, centre of the field; 'max', maximum of data; or (x, y, z)."""
+    if slice_center is None:
+        return ((self.x[-1] + self.x[0]) / 2, (self.y[-1] + self.y[0]) / 2, (self.z[-1] + self.z[0]) / 2)
+    if isinstance(slice_center, str) and slice_center == "max":
+        iy, ix, iz = np.unravel_index(np.argmax(data), np.shape(data))
+        return (self.x[ix], self.y[iy], self.z[iz])
+    return tuple(slice_center)
+
+
 def draw(
     self,
     kind: Draw_XYZ_Options = "intensity",
@@ -316,14 +330,7 @@ def draw(
     grid = pyvista_grid(self, data)
     bounds = (self.x[0], self.x[-1], self.y[0], self.y[-1], self.z[0], self.z[-1])
 
-    slice_center = kwargs.get("slice_center", None)
-    if slice_center is None:
-        center = ((self.x[-1] + self.x[0]) / 2, (self.y[-1] + self.y[0]) / 2, (self.z[-1] + self.z[0]) / 2)
-    elif isinstance(slice_center, str) and slice_center == "max":
-        iy, ix, iz = np.unravel_index(np.argmax(data), np.shape(data))
-        center = (self.x[ix], self.y[iy], self.z[iz])
-    else:
-        center = tuple(slice_center)
+    center = _slice_center(self, kwargs.get("slice_center", None), data)
 
     def set_view(pl, camera, ranges=bounds, parallel=False):
         pl.set_scale(*scale, reset_camera=False)
@@ -555,6 +562,109 @@ def save_html(
     kwargs.update(off_screen=True, show=False)
     pl = draw(self, kind=kind, drawing=drawing, filename=path, logarithm=logarithm, **kwargs)
     pl.close()
+    return path
+
+
+def _video_positions(self, normal: str, slice_center, data, num_frames: int) -> list:
+    """Positions (x, y, z) of the planes in the frames of video_slices: the coordinate of normal goes
+    through the field, slightly inside (a cut at the border may be empty); the others are those of
+    slice_center."""
+    axis = "xyz".index(normal)
+    coordinates = (self.x, self.y, self.z)[axis]
+    step = (coordinates[-1] - coordinates[0]) / (len(coordinates) - 1)
+    center = _slice_center(self, slice_center, data)
+    positions = []
+    for value in np.linspace(coordinates[0] + step, coordinates[-1] - step, num_frames):
+        position = list(center)
+        position[axis] = value
+        positions.append(tuple(position))
+    return positions
+
+
+def video_slices(
+    self,
+    filename: str,
+    kind: Draw_XYZ_Options = "intensity",
+    drawing: str = "slices",
+    normal: str = "z",
+    num_frames: int = 50,
+    back_and_forth: bool = True,
+    fps: int = 12,
+    window_size: tuple[int, int] = (600, 600),
+    logarithm: float = 0.0,
+    **kwargs,
+) -> str:
+    """Saves a gif (or mp4) with the planes of 'slices' or 'projections' moving through the field.
+
+    The plane normal to the axis normal goes from one side of the field to the other (and back, if
+    back_and_forth); the other two planes stay at slice_center. The camera does not move.
+
+    Args:
+        filename (str): name of the file, .gif or .mp4 (needs the program ffmpeg). The directories
+            are created if they do not exist.
+        kind (str): "intensity" or "refractive_index".
+        drawing (str): 'slices' or 'projections'.
+        normal (str): 'x', 'y' or 'z': axis along which the plane moves.
+        num_frames (int): positions of the plane. With back_and_forth, the video has
+            2 * num_frames - 2 frames and loops without jumps.
+        back_and_forth (bool): if True, the plane goes and comes back.
+        fps (int): frames per second.
+        window_size (tuple[int, int]): size of the frames in pixels (width, height).
+        logarithm (float): logarithm of the intensity.
+        **kwargs: options of draw (slice_center, draw_borders, scale, cmap, camera_position, ...).
+
+    Returns:
+        str: absolute path of the file.
+
+    Example:
+
+    .. code-block:: python
+
+        u.video_slices("focus.gif", drawing="slices", normal="z", logarithm=1e3, draw_borders=True)
+    """
+    if drawing not in ("slices", "projections"):
+        raise ValueError(f"video_slices: drawing must be 'slices' or 'projections', not {drawing!r}")
+    if normal not in ("x", "y", "z"):
+        raise ValueError(f"video_slices: normal must be 'x', 'y' or 'z', not {normal!r}")
+
+    path = os.path.abspath(os.path.expanduser(filename))
+    extension = os.path.splitext(path)[1].lower()
+    if extension not in (".gif", ".mp4"):
+        raise ValueError(f"video_slices: filename must be .gif or .mp4, not {extension!r}")
+    if extension == ".mp4" and shutil.which("ffmpeg") is None:
+        raise RuntimeError("video_slices: an mp4 needs the program ffmpeg; save a .gif instead")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    data = self.intensity() if kind == "intensity" else np.abs(self.n)
+    positions = _video_positions(self, normal, kwargs.pop("slice_center", None), data, num_frames)
+
+    kwargs.update(off_screen=True, show=False)
+    images = []
+    for position in positions:
+        pl = draw(self, kind=kind, drawing=drawing, logarithm=logarithm, slice_center=position, **kwargs)
+        pl.window_size = window_size
+        images.append(pl.screenshot(return_img=True))
+        pl.close()
+    if back_and_forth:
+        images = images + images[-2:0:-1]  # the ends are not repeated: the loop has no stops
+
+    if extension == ".gif":
+        # one palette for all the frames, from a mosaic of some of them: the colors do not flicker and
+        # only the pixels that change are saved (4 times smaller than a palette per frame)
+        sample = images[:: max(1, len(images) // 12)]
+        palette = Image.fromarray(np.concatenate(sample, axis=1)).quantize(colors=256, method=Image.Quantize.MEDIANCUT)
+        frames = [Image.fromarray(image).quantize(palette=palette, dither=Image.Dither.NONE) for image in images]
+        frames[0].save(
+            path, save_all=True, append_images=frames[1:], duration=round(1000 / fps), loop=0, optimize=True
+        )
+    else:
+        with tempfile.TemporaryDirectory() as folder:
+            for i, image in enumerate(images):
+                Image.fromarray(image).save(os.path.join(folder, f"f{i:05d}.png"))
+            # H.264 with yuv420p, which browsers play; both sizes must be even
+            command = ["ffmpeg", "-v", "error", "-y", "-framerate", str(fps), "-i", os.path.join(folder, "f%05d.png")]
+            command += ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", path]
+            subprocess.run(command, check=True)
     return path
 
 

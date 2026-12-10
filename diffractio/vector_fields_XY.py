@@ -1045,7 +1045,7 @@ class Vector_field_XY:
         self,
         x_limits: tuple[float, float] | None = None,
         y_limits: tuple[float, float] | None = None,
-        num_points: int | None = None,
+        num_points: tuple[int, int] | None = None,
         new_field: bool = False,
         interp_kind: tuple[int, int] = (3, 1),
     ):
@@ -1054,8 +1054,8 @@ class Vector_field_XY:
         Args:
             x_limits (float,float): (x0,x1) starting and final points to cut. if '' - takes the current limit x[0] and x[-1]
             y_limits (float,float): (y0,y1) - starting and final points to cut. if '' - takes the current limit y[0] and y[-1]
-            num_points (int): it resamples x, y and u. [], '',0,None -> it leave the points as it is
-            new_field (bool): it returns a new Scalar_field_XY
+            num_points (int, int): new numbers of points along x and y. None crops without resampling.
+            new_field (bool): it returns a new Vector_field_XY
             interp_kind (int): numbers between 1 and 5
         """
         if x_limits is None:
@@ -1093,25 +1093,26 @@ class Vector_field_XY:
             y_new = np.linspace(y0, y1, num_points_y)
             X_new, Y_new = np.meshgrid(x_new, y_new)
 
-            f_interp_abs_x = RectBivariateSpline(self.x, self.y, np.abs(self.Ex), kx=kxu, ky=kxu, s=0)
-            f_interp_phase_x = RectBivariateSpline(self.x, self.y, np.angle(self.Ex), kx=kxu, ky=kxu, s=0)
+            # the arrays have (y, x) order, as meshgrid
+            f_interp_abs_x = RectBivariateSpline(self.y, self.x, np.abs(self.Ex), kx=kxu, ky=kxu, s=0)
+            f_interp_phase_x = RectBivariateSpline(self.y, self.x, np.angle(self.Ex), kx=kxu, ky=kxu, s=0)
 
-            f_interp_abs_y = RectBivariateSpline(self.x, self.y, np.abs(self.Ey), kx=kxu, ky=kxu, s=0)
-            f_interp_phase_y = RectBivariateSpline(self.x, self.y, np.angle(self.Ey), kx=kxu, ky=kxu, s=0)
+            f_interp_abs_y = RectBivariateSpline(self.y, self.x, np.abs(self.Ey), kx=kxu, ky=kxu, s=0)
+            f_interp_phase_y = RectBivariateSpline(self.y, self.x, np.angle(self.Ey), kx=kxu, ky=kxu, s=0)
 
-            f_interp_abs_z = RectBivariateSpline(self.x, self.y, np.abs(self.Ez), kx=kxu, ky=kxu, s=0)
-            f_interp_phase_z = RectBivariateSpline(self.x, self.y, np.angle(self.Ez), kx=kxu, ky=kxu, s=0)
+            f_interp_abs_z = RectBivariateSpline(self.y, self.x, np.abs(self.Ez), kx=kxu, ky=kxu, s=0)
+            f_interp_phase_z = RectBivariateSpline(self.y, self.x, np.angle(self.Ez), kx=kxu, ky=kxu, s=0)
 
-            Ex_new_abs = f_interp_abs_x(x_new, y_new)
-            Ex_new_phase = f_interp_phase_x(x_new, y_new)
+            Ex_new_abs = f_interp_abs_x(y_new, x_new)
+            Ex_new_phase = f_interp_phase_x(y_new, x_new)
             Ex_new = Ex_new_abs * np.exp(1j * Ex_new_phase)
 
-            Ey_new_abs = f_interp_abs_y(x_new, y_new)
-            Ey_new_phase = f_interp_phase_y(x_new, y_new)
+            Ey_new_abs = f_interp_abs_y(y_new, x_new)
+            Ey_new_phase = f_interp_phase_y(y_new, x_new)
             Ey_new = Ey_new_abs * np.exp(1j * Ey_new_phase)
 
-            Ez_new_abs = f_interp_abs_z(x_new, y_new)
-            Ez_new_phase = f_interp_phase_z(x_new, y_new)
+            Ez_new_abs = f_interp_abs_z(y_new, x_new)
+            Ez_new_phase = f_interp_phase_z(y_new, x_new)
             Ez_new = Ez_new_abs * np.exp(1j * Ez_new_phase)
 
         else:
@@ -1120,9 +1121,9 @@ class Vector_field_XY:
             x_new = self.x[i_s]
             y_new = self.y[j_s]
             X_new, Y_new = np.meshgrid(x_new, y_new)
-            Ex_new = self.Ex[i_s, j_s]
-            Ey_new = self.Ey[i_s, j_s]
-            Ez_new = self.Ez[i_s, j_s]
+            Ex_new = self.Ex[j_s, i_s]
+            Ey_new = self.Ey[j_s, i_s]
+            Ez_new = self.Ez[j_s, i_s]
 
         if new_field is False:
             self.x = x_new

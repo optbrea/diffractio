@@ -82,6 +82,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Vector XZ: cut_resample.
 
+  - cut_resample in scalar and vector XY (issue #5, PR #9 by go165): XY fields store y along the rows and x along the columns. Vector_field_XY built and evaluated the splines with x and y swapped (rectangular grids raised ValueError), and the crop without resampling took the wrong rows and columns in both classes. Tests in tests/test_cut_resample_XY.py.
+
   - utils_math.amplitude2phase: missing 2 pi factor.
 
   - Scalar_field_Z.size and Vector_field_Z.get: missing imports. Vector_field_Z did not store n_background.

@@ -1416,7 +1416,7 @@ class Scalar_field_XYZ:
 
         Args:
             kind (str): type of drawing: 'amplitude', 'intensity', 'phase', 'real'
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             draw_borders (bool): If True draw edges of objects
             filename (str): if not '' stores drawing in file,
@@ -1508,7 +1508,7 @@ class Scalar_field_XYZ:
         Args:
             z0 (float): value of z for interpolation
             kind (str): type of drawing: 'amplitude', 'intensity', 'phase', ' 'field', 'real_field', 'contour'
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'area', 'intensity'
             title (str): title for the drawing
             filename (str): if not '' stores drawing in file,
@@ -1544,7 +1544,7 @@ class Scalar_field_XYZ:
 
         Args:
             y0 (float): value of y for interpolation
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'intensity', 'area'
             draw_borders (bool): check
             filename (str): filename to save
@@ -1565,7 +1565,7 @@ class Scalar_field_XYZ:
 
         Args:
             x0 (float): value of x for interpolation
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'intensity', 'area'
             draw_borders (bool): check
             filename (str): filename to save
@@ -1670,7 +1670,7 @@ class Scalar_field_XYZ:
             kind (str): "intensity" or "refractive_index". Defaults to 'intensity'.
             drawing (str): 'slices' or 'projections'. Volumes are not exported to html and the
                 sliders need python. Defaults to 'slices'.
-            logarithm (float): logarithm of the intensity. Defaults to 0.
+            logarithm (float): decades of the logarithmic scale of the intensity (see log_scale). Defaults to 0.
             **kwargs: options of draw_XYZ (cmap, scale, slice_center, camera_position...).
 
         Returns:
@@ -1721,7 +1721,7 @@ class Scalar_field_XYZ:
             back_and_forth (bool): if True, the plane goes and comes back, and the video loops without jumps.
             fps (int): frames per second.
             window_size (tuple[int, int]): size of the frames in pixels (width, height).
-            logarithm (float): logarithm of the intensity.
+            logarithm (float): decades of the logarithmic scale of the intensity (see utils_drawing.log_scale).
             **kwargs: options of draw_XYZ (slice_center, draw_borders, scale, cmap, camera_position, ...).
 
         Returns:
@@ -1731,7 +1731,7 @@ class Scalar_field_XYZ:
 
         .. code-block:: python
 
-            u.video_slices("focus.gif", drawing="slices", normal="z", logarithm=1e3, draw_borders=True)
+            u.video_slices("focus.gif", drawing="slices", normal="z", logarithm=3, draw_borders=True)
         """
         import_optional("pyvista", "3d")
         from .utils_drawing3D import video_slices

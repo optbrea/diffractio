@@ -322,7 +322,7 @@ def test_projections_sliders_plane_stays_visible(scale, monkeypatch):
     of the camera of its panel (the plane disappeared)."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     pl = field_with_sphere().draw_XYZ(
-        kind="intensity", drawing="projections", sliders=True, scale=scale, logarithm=1e4, window_size=(600, 600)
+        kind="intensity", drawing="projections", sliders=True, scale=scale, logarithm=4, window_size=(600, 600)
     )
     pl.render()
     width, height = pl.window_size
@@ -455,7 +455,7 @@ def test_video_slices_gif(drawing, tmp_path, monkeypatch):
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     filename = str(tmp_path / "planes.gif")
     path = focus_field().video_slices(
-        filename, drawing=drawing, normal="z", num_frames=6, window_size=(200, 150), logarithm=1e2
+        filename, drawing=drawing, normal="z", num_frames=6, window_size=(200, 150), logarithm=2
     )
     assert path == filename
     with Image.open(path) as gif:

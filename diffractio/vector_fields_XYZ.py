@@ -1001,7 +1001,7 @@ class Vector_field_XYZ:
         Args:
             z0 (float): value of z for interpolation
             kind (str): type of drawing: 'amplitude', 'intensity', 'phase', ' 'field', 'real_field', 'contour'
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'area', 'intensity'
             title (str): title for the drawing
             filename (str): if not '' stores drawing in file,
@@ -1037,7 +1037,7 @@ class Vector_field_XYZ:
 
         Args:
             y0 (float): value of y for interpolation
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'intensity', 'area'
             draw_borders (bool): check
             filename (str): filename to save
@@ -1064,7 +1064,7 @@ class Vector_field_XYZ:
 
         Args:
             x0 (float): value of x0 for interpolation
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'intensity', 'area'
             draw_borders (bool): check
             filename (str): filename to save

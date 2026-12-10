@@ -31,6 +31,7 @@ from .utils_common import is_empty
 from .utils_optics import field_parameters
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
+MAX_DECADES = 20  # largest logarithm (decades) in log_scale
 
 
 def view_image(filename: str):
@@ -172,7 +173,8 @@ def draw_several_fields(
         titles (tuple): list with titles
         title (str): suptitle
         kinds (tuple): list with kinds of figures (amplitude', 'intensity', 'phase', 'real_field', 'contour')
-        logarithm (float): If >0, intensity is scaled in logarithm
+        logarithm (float | tuple): if > 0, decades of the logarithmic scale (see log_scale), one for all the
+            fields or one for each field
         normalize (bool): If True, max(intensity)=1
     """
 
@@ -293,24 +295,36 @@ def extract_image_from_video(
 def log_scale(u, logarithm: float, reference: float | None = None):
     """Logarithmic scale for drawing, independent of the units of u (B83).
 
-    log(1 + logarithm ``|u|`` / reference) / log(1 + logarithm), with the sign of u: the result is in [-1, 1],
-    and logarithm sets how many orders of magnitude are seen (1e2: a value of 1 % of the maximum is
-    drawn at 15 %).
+    log(1 + L ``|u|`` / reference) / log(1 + L), with L = 10**logarithm and the sign of u: the result is in
+    [-1, 1]. logarithm is the number of decades seen below the maximum: a value 10**-k of the maximum is
+    drawn at about (logarithm - k) / logarithm when k is well below logarithm (logarithm=2: 1 % of the
+    maximum is drawn at 15 %). Below 10**-logarithm the scale becomes linear down to 0, so zeros and
+    negative values (real field) are drawn.
+
+    It is the log stretch of astronomy images (astropy.visualization.LogStretch, with a = L) and, with the
+    sign, the bi-symmetric log transformation of J. B. W. Webber, Meas. Sci. Technol. 24, 027001 (2013).
 
     Args:
         u (np.array): real data
-        logarithm (float): > 0
+        logarithm (float): decades, > 0 (True = 1). Before, logarithm was L itself: values above 20 raise
+            ValueError, as logarithm=1e2 written for L = 100 would draw a saturated image.
         reference (float | None): value drawn as 1. If None, ``max|u|``. Components drawn together use
             their common maximum, so that a weak component is drawn weak.
 
     Returns:
         np.array: data in logarithmic scale
     """
+    if logarithm > MAX_DECADES:
+        raise ValueError(
+            f"logarithm={logarithm}: logarithm is now the number of decades drawn (L = 10**logarithm), "
+            f"at most {MAX_DECADES}. For the old logarithm=L, use log10(L), e.g. 1e2 -> 2."
+        )
+    L = 10.0 ** float(logarithm)
     u = np.real(u)
     u_max = np.abs(u).max() if reference is None else reference
     if u_max == 0:
         return np.zeros_like(u, dtype=float)
-    return np.sign(u) * np.log1p(logarithm * np.abs(u) / u_max) / np.log1p(logarithm)
+    return np.sign(u) * np.log1p(L * np.abs(u) / u_max) / np.log1p(L)
 
 
 def normalize_draw(
@@ -325,8 +339,7 @@ def normalize_draw(
 
     Args:
         u (field): field
-        logarithm (float): if > 0, logarithmic scale log(1 + logarithm ``|u|`` / ``max|u|``) / log(1 + logarithm),
-            with the sign of u (see log_scale)
+        logarithm (float): if > 0, logarithmic scale with this number of decades (see log_scale)
         normalize (str or bool): False, 'mean', 'intensity'
         cut_value (float | None): if not None, values above it are cut
         reference (float | None): value drawn as 1 by the logarithm. If None, ``max|u|`` (see log_scale)
@@ -358,7 +371,7 @@ def normalize_draw_group(
 
     Args:
         components (tuple): real or complex arrays (the real part is drawn)
-        logarithm (float): if > 0, logarithmic scale (see log_scale)
+        logarithm (float): if > 0, decades of the logarithmic scale (see log_scale)
         normalize (str or bool): False, 'mean', 'intensity'
         cut_value (float | None): if not None, values above it are cut
 
@@ -375,7 +388,7 @@ def prepare_drawing(u, kind: str = "intensity", logarithm: float | bool = False,
     Args:
         u - field
         kind - 'intensity', 'amplitude', 'phase'
-        logarithm - True or False
+        logarithm - decades of the logarithmic scale (see log_scale), 0 or False: linear
         normalize: False, 'maximum', 'intensity', 'area'
 
     Returns:

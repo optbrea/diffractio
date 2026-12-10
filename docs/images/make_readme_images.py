@@ -70,7 +70,7 @@ def make_slices():
         num_frames=50,
         fps=12,
         window_size=(480, 480),
-        logarithm=1e3,
+        logarithm=3,
         draw_borders=True,
         slice_center=(15 * um, 0, 50 * um),
     )

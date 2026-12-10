@@ -1092,7 +1092,7 @@ class Vector_field_XZ:
 
         Args:
             kind (str):  'intensity', 'intensities', intensities_rz, 'phases', fields', 'stokes', 'EH', 'E2H2', 'poynting_vector', 'poynting_vector_averaged',  'poynting_total',  'energy_density', 'irradiance', 'ellipses', 'param_ellipses', 'refractive_index', 'all'
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
             draw_borders (bool): If True, draws the borders of the structure
@@ -1263,7 +1263,7 @@ class Vector_field_XZ:
         """Draws the intensity
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
@@ -1309,7 +1309,7 @@ class Vector_field_XZ:
         """internal function: draws phase
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
@@ -1398,7 +1398,7 @@ class Vector_field_XZ:
         """internal function: draws phase
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
@@ -1497,7 +1497,7 @@ class Vector_field_XZ:
     ):
         """
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             title (str): title of figure
             cut_value (float): If not None, cuts the maximum intensity to this value
@@ -1569,7 +1569,7 @@ class Vector_field_XZ:
         """__internal__: draws amplitude and phase in 2x2 drawing
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             title (str): title of figure
             cut_value (float): If not None, cuts the maximum intensity to this value
@@ -1643,7 +1643,7 @@ class Vector_field_XZ:
         """__internal__: draws amplitude and phase in 2x2 drawing
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             title (str): title of figure
             cut_value (float): If not None, cuts the maximum intensity to this value
@@ -1810,7 +1810,7 @@ class Vector_field_XZ:
         """__internal__: draws amplitude and phase in 2x2 drawing
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             title (str): title of figure
             cut_value (float): If not None, cuts the maximum intensity to this value
@@ -2488,7 +2488,7 @@ class Vector_field_XZ:
     ):
         """Draws directions of the fields.
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
             draw_borders (bool): If True draw edges of objects
@@ -2552,7 +2552,7 @@ class Vector_field_XZ:
         depend on the units of the fields.
 
         Args:
-            logarithm (float): If >0, the irradiance of the background is scaled in logarithm
+            logarithm (float): If > 0, the irradiance of the background in logarithmic scale with this number of decades
             normalize (bool): If True, max(irradiance)=1 in the background
             cut_value (float): If not None, cuts the maximum irradiance of the background to this value
             draw_borders (bool): If True draw edges of objects

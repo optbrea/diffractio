@@ -505,7 +505,7 @@ class Vector_field_X:
 
         Args:
             kind (str):  'intensity', 'intensities', 'intensities_rz', 'phases', 'fields', 'stokes'
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
             filename (str): if not '' stores drawing in file,
@@ -547,7 +547,7 @@ class Vector_field_X:
         """Draws the intensity.
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
@@ -570,7 +570,7 @@ class Vector_field_X:
         """internal function: draws phase
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
@@ -630,7 +630,7 @@ class Vector_field_X:
         """internal function: draws phase
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
@@ -722,7 +722,7 @@ class Vector_field_X:
         """__internal__: draws amplitude and phase in 2x2 drawing
 
         Args:
-            logarithm (float): Value to improve visualization of lower values.
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             title (str): title of figure
             cut_value (float): If not None, cuts the maximum intensity to this value
@@ -770,7 +770,7 @@ class Vector_field_X:
         """__internal__: computes and draws CI, CQ, CU, CV parameters
 
         Args:
-            logarithm (float | bool): _description_
+            logarithm (float | bool): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): _description_
             cut_value (float): _description_
 

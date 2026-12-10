@@ -1544,7 +1544,7 @@ class Scalar_field_XZ:
 
         Args:
             kind (str): type of drawing: 'amplitude', 'intensity', 'phase', 'real', 'refractive_index'
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             draw_borders (bool): If True draw edges of objects
             filename (str): if not '' stores drawing in file,
@@ -1789,7 +1789,7 @@ class Scalar_field_XZ:
 
         Args:
             kind (str): type of drawing: 'amplitude', 'intensity', 'field', 'phase', 'fill', 'fft'
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             filename (str): if not '' stores drawing in file,
         """
@@ -1814,7 +1814,7 @@ class Scalar_field_XZ:
         Args:
             kind (str): type of drawing: 'amplitude', 'intensity', 'phase', 'refractive_index'
             x0 (float): profile that passes through x=x0
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'intensity', 'area'
             has_draw (bool): If True, draws, False only returns profile
             filename (str): if not '' stores drawing in file
@@ -1880,7 +1880,7 @@ class Scalar_field_XZ:
         Args:
             kind (str): type of drawing:  'amplitude', 'intensity', 'phase', 'refractive_index'
             z0 (float): profile that passes through z=z0
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'intensity', 'area'
             draw (bool): If True, draws, False only returns profile
             filename (str): if not '' stores drawing in file,
@@ -1941,7 +1941,7 @@ class Scalar_field_XZ:
         Args:
             kind (str): type of drawing: 'amplitude', 'intensity', 'phase', 'refractive_index'
             x0 (float): profile that passes through x=x0
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'intensity', 'area'
             draw (bool): If True, draws, False only returns profile
             filename (str): if not '' stores drawing in file,
@@ -2031,7 +2031,7 @@ class Scalar_field_XZ:
             kind (str):
             z_min (float):
             z_max (float):
-            logarithm (float):
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool):
             time_video (float):
             frames_reduction (int):
@@ -2084,7 +2084,7 @@ class Scalar_field_XZ:
 
         Args:
             kind (str): 'intensity', 'amplitude', 'phase'
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
         """
 

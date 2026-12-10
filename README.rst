@@ -111,7 +111,7 @@ Diffraction by a circular aperture (Rayleigh-Sommerfeld), and focusing by a lens
    t.circle(r0=(0 * um, 0 * um), radius=250 * um)
 
    u1 = (u0 * t).RS(z=50 * mm)
-   u1.draw(kind="intensity", logarithm=1e1)
+   u1.draw(kind="intensity", logarithm=1)
 
    # a lens in the xz plane, propagated with WPM
    x = np.linspace(-100 * um, 100 * um, 1024)
@@ -124,7 +124,7 @@ Diffraction by a circular aperture (Rayleigh-Sommerfeld), and focusing by a lens
    lens.lens(r0=(0 * um, 20 * um), size=150 * um, radii=(200 * um, -200 * um), thickness=40 * um, refractive_index=1.5)
    lens.incident_field(s0)
    lens.WPM()
-   lens.draw(kind="intensity", logarithm=1e1, draw_borders=True)
+   lens.draw(kind="intensity", logarithm=1, draw_borders=True)
 
 The `documentation <https://diffractio.readthedocs.io/en/latest/>`_ has many Jupyter notebooks:
 `scalar tutorials <https://diffractio.readthedocs.io/en/latest/tutorials_scalar.html>`_,

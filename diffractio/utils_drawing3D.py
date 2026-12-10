@@ -268,7 +268,7 @@ def draw(
             The sliders need an interactive window or the 'trame' backend with the kernel running.
         has_grid (bool, optional): add grid. Defaults to False.
         filename (str, optional): saves images: html, png or svg. Defaults to ''.
-        logarithm (float): logarithm of the intensity.
+        logarithm (float): decades of the logarithmic scale of the intensity (see utils_drawing.log_scale).
         jupyter_backend (str, optional): in a notebook, None: pyvista default (see
             pv.set_jupyter_backend); 'static': png; 'html': interactive, kept when the notebook
             is saved; 'trame': interactive, needs the kernel running; 'window': separate vtk
@@ -542,7 +542,7 @@ def save_html(
         kind (str): "intensity" or "refractive_index".
         drawing (str): 'slices' or 'projections'. pyvista does not export volumes ('volume',
             'clip') to html, and the sliders ('slider', 'isovalue') need python.
-        logarithm (float): logarithm of the intensity.
+        logarithm (float): decades of the logarithmic scale of the intensity (see utils_drawing.log_scale).
         **kwargs: options of draw (cmap, scale, slice_center, camera_position, ...).
 
     Returns:
@@ -610,7 +610,7 @@ def video_slices(
         back_and_forth (bool): if True, the plane goes and comes back.
         fps (int): frames per second.
         window_size (tuple[int, int]): size of the frames in pixels (width, height).
-        logarithm (float): logarithm of the intensity.
+        logarithm (float): decades of the logarithmic scale of the intensity (see utils_drawing.log_scale).
         **kwargs: options of draw (slice_center, draw_borders, scale, cmap, camera_position, ...).
 
     Returns:
@@ -620,7 +620,7 @@ def video_slices(
 
     .. code-block:: python
 
-        u.video_slices("focus.gif", drawing="slices", normal="z", logarithm=1e3, draw_borders=True)
+        u.video_slices("focus.gif", drawing="slices", normal="z", logarithm=3, draw_borders=True)
     """
     if drawing not in ("slices", "projections"):
         raise ValueError(f"video_slices: drawing must be 'slices' or 'projections', not {drawing!r}")

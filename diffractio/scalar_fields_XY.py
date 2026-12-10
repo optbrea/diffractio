@@ -2792,7 +2792,7 @@ class Scalar_field_XY:
 
         Args:
             kind (str): type of drawing: 'amplitude', 'intensity', 'phase', ' 'field', 'real_field', 'refractive_index'
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'area', 'intensity'
             title (str): title for the drawing
             filename (str): if not '' stores drawing in file,
@@ -2853,7 +2853,7 @@ class Scalar_field_XY:
         """Draws intensity  XY field.
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'area', 'intensity'
             title (str): title for the drawing
             cut_value (float): if provided, maximum value to show
@@ -2893,7 +2893,7 @@ class Scalar_field_XY:
         """Draws amplitude  XY field.
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'area', 'intensity'
             title (str): title for the drawing
             cut_value (float): if provided, maximum value to show
@@ -2968,7 +2968,7 @@ class Scalar_field_XY:
         """Draws field  XY field.
 
         Args:
-            logarithm(bool): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize(str):  False, 'maximum', 'area', 'intensity'
             title(str): title for the drawing
             cut_value(float): if provided, maximum value to show
@@ -3036,7 +3036,7 @@ class Scalar_field_XY:
         """Draws np.real field  XY field.
 
         Args:
-            logarithm(bool): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize(str):  False, 'maximum', 'area', 'intensity'
             title(str): title for the drawing
             cut_value(float): if provided, maximum value to show
@@ -3072,7 +3072,7 @@ class Scalar_field_XY:
         """Draws refractive index, normally coming from  XYZ field.
 
         Args:
-            logarithm (float): If >0, intensity is scaled in logarithm
+            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'area', 'intensity'
             title (str): title for the drawing
             cut_value (float): if provided, maximum value to show

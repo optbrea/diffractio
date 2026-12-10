@@ -20,7 +20,7 @@ import pyvista
 import pyvista as pv
 from pyvista.core.utilities.helpers import wrap
 
-from .config import CONF_DRAWING, Draw_pyvista_Options, Draw_XYZ_Options, video_isovalue_Options
+from .config import CONF_DRAWING, Draw_pyvista_Options, Draw_XYZ_Options, Jupyter_backend_Options, video_isovalue_Options
 from .utils_drawing import normalize_draw
 from .utils_typing import NDArray
 
@@ -229,6 +229,7 @@ def draw(
     has_grid: bool = False,
     filename: str = "",
     logarithm: float = 0.0,
+    jupyter_backend: Jupyter_backend_Options | None = None,
     **kwargs,
 ):
     """Draws the intensity or the refractive index of a XYZ field with pyvista.
@@ -245,6 +246,11 @@ def draw(
         has_grid (bool, optional): add grid. Defaults to False.
         filename (str, optional): saves images: html, png or svg. Defaults to ''.
         logarithm (float): logarithm of the intensity.
+        jupyter_backend (str, optional): in a notebook, None: pyvista default (see
+            pv.set_jupyter_backend); 'static': png; 'html': interactive, kept when the notebook
+            is saved; 'trame': interactive, needs the kernel running; 'window': separate vtk
+            window, as in a .py, and the cell waits until it is closed; 'none': not shown.
+            Defaults to None.
         **kwargs: opacity ('sigmoid'), cmap, background_color, camera_position ('iso'),
             scale (None or 'auto': same length of the three axes; 'equal': real proportions;
             or (sx, sy, sz)), slice_center (position (x, y, z) of the planes of 'slices' and
@@ -254,11 +260,8 @@ def draw(
             (number between 0 and 1),
             sliders (True: in 'projections', a slider in each plane to move it; False),
             draw_borders (True: surface of the mask, where n differs from n_background; lines in
-            the planes of 'projections'), border_color ('deepskyblue'),
-            jupyter_backend (None: pyvista default, see pv.set_jupyter_backend; 'static': png;
-            'html': interactive, kept when the notebook is saved; 'trame': interactive, needs
-            the kernel running), off_screen (True: no window), show (False: the drawing is
-            built and saved, but not shown).
+            the planes of 'projections'), border_color ('deepskyblue'), off_screen (True: no
+            window), show (False: the drawing is built and saved, but not shown).
 
     Returns:
         pyvista.Plotter
@@ -269,6 +272,8 @@ def draw(
     camera_position = kwargs.get("camera_position", "iso")
     scale = _display_scale(self, kwargs.get("scale", None))
     off_screen = kwargs.get("off_screen", None)  # None: pyvista default
+    # in a notebook pyvista creates the plotter off screen: a window is only possible from here
+    notebook = False if jupyter_backend == "window" else None  # None: pyvista default
     border_color = kwargs.get("border_color", "deepskyblue")
     mask_surface = _mask_surface(self) if kwargs.get("draw_borders", False) else None
 
@@ -325,25 +330,25 @@ def draw(
         pl.reset_camera()
 
     if drawing == "volume":
-        pl = pv.Plotter(off_screen=off_screen)
+        pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         pl.add_volume(grid, cmap=cmap, opacity=opacity, shade=False)
         add_borders(pl)
         set_view(pl, camera_position)
 
     elif drawing == "clip":
-        pl = pv.Plotter(off_screen=off_screen)
+        pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         pl.add_volume_clip_plane(grid, normal="z", opacity=opacity, cmap=cmap)
         add_borders(pl)
         set_view(pl, camera_position)
 
     elif drawing == "slices":
-        pl = pv.Plotter(off_screen=off_screen)
+        pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         pl.add_mesh(grid.slice_orthogonal(*center), cmap=cmap)
         add_borders(pl)
         set_view(pl, camera_position)
 
     elif drawing == "projections":
-        pl = pv.Plotter(shape=(2, 2), off_screen=off_screen)
+        pl = pv.Plotter(shape=(2, 2), off_screen=off_screen, notebook=notebook)
         clim = (float(np.min(data)), float(np.max(data)))
         position = list(center)
         # planes of the flat panels and of the 3D panel, and borders of the flat panels
@@ -419,7 +424,7 @@ def draw(
         coordinates = (self.x, self.y, self.z)[axis]
         clim = (float(np.min(data)), float(np.max(data)))
 
-        pl = pv.Plotter(off_screen=off_screen)
+        pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         pl.add_mesh(grid.outline(), color=text_color)
         plane = grid.slice(normal=normal, origin=center)
         pl.add_mesh(plane, cmap=cmap, clim=clim, scalar_bar_args=SLIDER_SCALAR_BAR)
@@ -453,7 +458,7 @@ def draw(
         value = kwargs.get("isovalue", (value_range[0] + value_range[1]) / 2)
         surface_opacity = opacity if isinstance(opacity, (int, float)) else 1.0
 
-        pl = pv.Plotter(off_screen=off_screen)
+        pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         pl.add_mesh(grid.outline(), color=text_color)
         surface = grid.contour([value], scalars="scalars")
         pl.add_mesh(surface, cmap=cmap, clim=value_range, opacity=surface_opacity, scalar_bar_args=SLIDER_SCALAR_BAR)
@@ -498,7 +503,7 @@ def draw(
     pl.show(
         screenshot=filename if filename[-3:] == "png" else None,
         auto_close=False,
-        jupyter_backend=kwargs.get("jupyter_backend", None),
+        jupyter_backend=None if jupyter_backend == "window" else jupyter_backend,
     )
 
     if filename[-3:] == "svg":

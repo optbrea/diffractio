@@ -70,6 +70,9 @@ Draw_Vector_XZ_Options = Literal[
     "arrows",
 ]
 Draw_pyvista_Options = Literal["volume", "clip", "slices", "projections", "slider", "isovalue", "video_isovalue"]
+# 'static': png; 'html': interactive, kept when saved; 'trame': interactive, needs the kernel;
+# 'window': separate vtk window, as in a .py; 'none': not shown in the notebook
+Jupyter_backend_Options = Literal["static", "html", "trame", "window", "none"]
 Draw_interactive_Options = Literal["intensity", "amplitude", "phase"]
 
 # Options for pupil in Scalar_XY

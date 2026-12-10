@@ -69,7 +69,7 @@ from scipy.interpolate import RegularGridInterpolator
 
 from .__init__ import degrees, mm, np, plt, num_max_processors
 from .config import bool_raise_exception, CONF_DRAWING, Draw_pyvista_Options, video_isovalue_Options, get_scalar_options
-from .config import Draw_XZ_Options, Draw_XY_Options, Draw_XYZ_Options
+from .config import Draw_XZ_Options, Draw_XY_Options, Draw_XYZ_Options, Jupyter_backend_Options
 from .utils_common import (
     get_date,
     import_optional,
@@ -1636,6 +1636,7 @@ class Scalar_field_XYZ:
         drawing: Draw_pyvista_Options = "volume",
         has_grid: bool = False,
         filename: str = "",
+        jupyter_backend: Jupyter_backend_Options | None = None,
         **kwargs,
     ):
         """Draws the intensity distribution or the refractive index with pyvista.
@@ -1645,8 +1646,13 @@ class Scalar_field_XYZ:
             drawing (str, optional): volume, clip, slices, projections. Defaults to 'volume'.
             has_grid (bool, optional): add grid. Defaults to False.
             filename (str, optional): saves images: html, png or svg. Defaults to ''.
+            jupyter_backend (str, optional): in a notebook, None: pyvista default (see
+                pv.set_jupyter_backend); 'static': png; 'html': interactive, kept when the
+                notebook is saved; 'trame': interactive, needs the kernel running; 'window':
+                separate vtk window, as in a .py, and the cell waits until it is closed; 'none':
+                not shown. Defaults to None.
             **kwargs: options of utils_drawing3D.draw (opacity, cmap, scale, slice_center,
-                camera_position, jupyter_backend...).
+                camera_position, sliders, draw_borders...).
 
         Returns:
             pyvista.Plotter
@@ -1654,7 +1660,7 @@ class Scalar_field_XYZ:
         import_optional("pyvista", "3d")
         from .utils_drawing3D import draw
 
-        pl = draw(self, kind, drawing, has_grid, filename, **kwargs)
+        pl = draw(self, kind, drawing, has_grid, filename, jupyter_backend=jupyter_backend, **kwargs)
         return pl
 
     def save_html(

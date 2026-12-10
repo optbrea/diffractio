@@ -16,6 +16,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Code style: ruff format with line length 120 (ruff.toml).
 
+  - draw_XYZ(..., jupyter_backend='window'): separate vtk window, as in a .py, also inside a jupyter notebook (pyvista creates the plotter off screen in a notebook, so jupyter_backend cannot open a window).
+
   - Lighter installation and faster import (about 3.1 s to 2.0 s): pip install diffractio installs only numpy, scipy, matplotlib, numexpr, Pillow, psutil and py_pol. Optional extras: 3d (pyvista), dxf (ezdxf), excel (pandas, openpyxl), slm (opencv-python, screeninfo), notebooks (ipykernel, ipywidgets, ipympl, PySide6) and all. Their modules are imported only by the functions that use them (utils_common.import_optional), with an error that says which extra to install. Removed unused traitlets, nodejs and python-ffmpeg.
 
   - Python 3.10 or later is required.

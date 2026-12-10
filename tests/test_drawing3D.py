@@ -348,3 +348,20 @@ def test_draw_XYZ_slider_at_the_borders(normal, monkeypatch):
         widget.InvokeEvent("InteractionEvent")
         assert pl.meshes[-1].n_points > 0
     pl.close()
+
+
+@pytest.mark.parametrize("drawing", ["volume", "projections", "slider", "isovalue"])
+def test_draw_XYZ_window(drawing, monkeypatch):
+    """jupyter_backend='window': separate vtk window also inside a notebook. In a notebook pyvista creates
+    the plotter off screen and no window can be opened later, whatever jupyter_backend is."""
+    monkeypatch.setattr(pv.global_theme, "notebook", True)  # as inside jupyter
+    u = sphere_mask()
+    u.u = np.ones_like(u.n, dtype=complex)
+
+    pl = u.draw_XYZ(kind="refractive_index", drawing=drawing, show=False)
+    assert pl.notebook and pl.off_screen
+    pl.close()
+
+    pl = u.draw_XYZ(kind="refractive_index", drawing=drawing, show=False, jupyter_backend="window")
+    assert not pl.notebook and not pl.off_screen
+    pl.close()

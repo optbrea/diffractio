@@ -3,7 +3,6 @@ Examples for vector propagation
 
 .. toctree::
    :maxdepth: 2
-   :numbered:
    :glob:
 
 

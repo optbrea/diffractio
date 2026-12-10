@@ -3,7 +3,6 @@ Scalar_Z
 
 .. toctree::
    :maxdepth: 2
-   :numbered:
    :glob:
 
 

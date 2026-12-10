@@ -1070,15 +1070,15 @@ WPM_KAPPA_BAND = 0.15  # relative half width of the band damped by kappa, around
 
 def WPM_damping(k_perp: NDArray, n: NDArray, k0: float, dz: float, kappa: float) -> NDArray | float:
     """Damping exp(-kappa k0 dz) of the plane waves close to the cut-off of the lowest refractive index of
-    the plane, |k_perp| = n_min k0 (Schmidt et al. 2016, sec. 2.2: kz -> kz + i kappa).
+    the plane, ``|k_perp|`` = n_min k0 (Schmidt et al. 2016, sec. 2.2: kz -> kz + i kappa).
 
     In structures of high contrast narrower than a few wavelengths (a glass rod or waveguide in air), WPM
-    has a spurious mode at the boundaries, with |k_perp| close to the cut-off of the cladding, which grows
+    has a spurious mode at the boundaries, with ``|k_perp|`` close to the cut-off of the cladding, which grows
     along z. kappa removes it, but it also damps the light that really travels with these k_perp (in air,
     close to grazing incidence; in glass, about 35-50 degrees for n = 1.5).
 
     Args:
-        k_perp (np.array): transversal wavenumber |k_perp|, in the order used by the kernel.
+        k_perp (np.array): transversal wavenumber ``|k_perp|``, in the order used by the kernel.
         n (np.array): refractive index of the plane.
         k0 (float): wavenumber in vacuum.
         dz (float): step.
@@ -1102,7 +1102,7 @@ def warn_WPM_power(power: NDArray, reference: float, tolerance: float, method: s
     boundaries.
 
     Args:
-        power (np.array): power at each plane (sum |u|^2 for scalar fields, Poynting flux for vector fields).
+        power (np.array): power at each plane (sum ``|u|^2`` for scalar fields, Poynting flux for vector fields).
         reference (float): incident power.
         tolerance (float): relative growth allowed.
         method (str): name of the method, for the message.

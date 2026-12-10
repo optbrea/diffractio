@@ -15,6 +15,7 @@
 This module generates Scalar_mask_XYZ class for defining masks. Its parent is scalar_fields_XYZ.
 
 The main attributes are:
+
     * self.x - x positions of the field
     * self.y - y positions of the field
     * self.z - z positions of the field
@@ -447,7 +448,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             r0 (float, float): position x,z of lens
             refractive_index (float, str): refractive index , for example: 1.5 + 1.0j
             thickness  (float, float): distance of the apex
-            diameter (float |None): diameter of the lens
+            diameter (float | None): diameter of the lens
             mask (tuple): mask to apply to the surface (thickness, refractive_index)
             cx (float, float): curvature radii
             Qx (float, float): Conic constant

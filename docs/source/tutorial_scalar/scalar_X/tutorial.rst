@@ -3,7 +3,6 @@ Scalar_X
 
 .. toctree::
    :maxdepth: 2
-   :numbered:
    :glob:
 
    tutorial_x.ipynb

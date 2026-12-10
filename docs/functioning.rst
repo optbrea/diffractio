@@ -4,7 +4,6 @@ About functiong
 
 .. toctree::
    :maxdepth: 2
-   :numbered:
    :glob:
 
    source/functioning/developing_new_functions.ipynb

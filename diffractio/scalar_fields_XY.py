@@ -25,6 +25,7 @@ It is required also for generating masks and fields.
 
 
 The main attributes are:
+
     * self.x - x positions of the field
     * self.y - y positions of the field
     * self.wavelength - wavdelength of the incident field. The field is monochromatic

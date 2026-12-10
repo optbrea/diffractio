@@ -16,6 +16,7 @@
 """
 This module generates Vector_field_XYZ class. It is required also for generating masks and fields.
 The main attributes are:
+
     * self.Ex - x component of electric field
     * self.Ey - y component of electric field
     * self.Ez - z component of electric field

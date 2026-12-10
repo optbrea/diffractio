@@ -38,7 +38,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Vector_field_XYZ.BWPM: bidirectional propagation in 3D, with the 2x2 reflection matrix of Wende et al. 2023 (eqs. 8-9), which couples Ex and Ey when the plane of incidence is not xz or yz, and the same multiple reflections (num_iterations, tolerance, solver) as in XZ. The round trips do not keep Ez and H, to save memory.
 
-  - WPM in structures of high contrast narrower than a few wavelengths (a glass rod or waveguide in air): WPM has a spurious mode at their boundaries, which grows along z (B74). The propagation methods warn when the power grows, which is not physical: scalar WPM (X, XY, XZ, XYZ) with sum |u|^2, and vector FP_WPM and BWPM (XZ, XYZ) with the flux of the Poynting vector at the homogeneous planes. New argument kappa (default 0): damping of the plane waves close to the cut-off of the lowest refractive index (Schmidt et al. 2016, sec. 2.2), which removes this mode but also part of the light at high angles. Tests in tests/test_WPM_stability.py.
+  - WPM in structures of high contrast narrower than a few wavelengths (a glass rod or waveguide in air): WPM has a spurious mode at their boundaries, which grows along z (B74). The propagation methods warn when the power grows, which is not physical: scalar WPM (X, XY, XZ, XYZ) with sum ``|u|^2``, and vector FP_WPM and BWPM (XZ, XYZ) with the flux of the Poynting vector at the homogeneous planes. New argument kappa (default 0): damping of the plane waves close to the cut-off of the lowest refractive index (Schmidt et al. 2016, sec. 2.2), which removes this mode but also part of the light at high angles. Tests in tests/test_WPM_stability.py.
 
   - Vector_field_XZ.BWPM with multiple reflections: num_iterations round trips (forward and backward passes), tolerance, and solver='series' (Wende et al. 2023) or 'gmres', which also converges when many reflections add in phase (Bragg mirrors), where the series diverges. E.BWPM_iterations gives the number of iterations done. num_iterations=1 (default) is one reflection at each interface.
 
@@ -134,7 +134,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Electromagnetic quantities of the vector fields, get(...), in SI units with complex phasors (B76-B82):
 
-    - 'energy_density': <u> = 1/4 (eps0 Re(n²) |E|² + mu0 |H|²). It used eps = n² mu0 and no 1/4 (Z0² + 1 times larger), and it was complex with a complex n. Now <S> / <u> = c / n for a plane wave.
+    - 'energy_density': <u> = 1/4 (eps0 Re(n²) ``|E|²`` + mu0 ``|H|²``). It used eps = n² mu0 and no 1/4 (Z0² + 1 times larger), and it was complex with a complex n. Now <S> / <u> = c / n for a plane wave.
     - 'poynting_vector_averaged' (and 'poynting_total', 'irradiance'): <S> = 1/2 Re(E x H*); the factor 1/2 was missing.
     - 'poynting_vector': instantaneous Poynting vector at t = 0, Re(E) x Re(H). Before it was Re(E x H), which is zero for a plane wave.
     - 'energy_density2' (with incoherent units) is removed; an unknown kind, or an unknown mode of 'irradiance', raises ValueError.
@@ -144,7 +144,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Vector_field_XZ.draw('directions'): the axes are z and x (they were labelled x and y) (B86).
 
-  - Vector_field_XZ.BWPM: reflection matrix of Wende et al. 2023 (eqs. 8-9, Gamma_r = kr²), written with the unit vector along k_perp; it used the Gamma of the transmission (|r| = 0.36 instead of 0.20 for 1 -> 1.5) and gave no reflection at normal incidence. The reflected field is stored at the plane where it is generated (P = 1, Table 1), with Ez and H of a backward wave, and when it returns to the global coordinates only Ez, Hx and Hy change their sign (Ey and Hz changed it before) (B84).
+  - Vector_field_XZ.BWPM: reflection matrix of Wende et al. 2023 (eqs. 8-9, Gamma_r = kr²), written with the unit vector along k_perp; it used the Gamma of the transmission (``|r|`` = 0.36 instead of 0.20 for 1 -> 1.5) and gave no reflection at normal incidence. The reflected field is stored at the plane where it is generated (P = 1, Table 1), with Ez and H of a backward wave, and when it returns to the global coordinates only Ez, Hx and Hy change their sign (Ey and Hz changed it before) (B84).
 
   - Vector_field_XZ.BWPM: the forward and backward passes placed each interface one step dz apart, so a slab was dz thicker for the light going back (wrong phase of the multiple reflections) and the reflected field had a residual phase of about 2 k dz. Now every plane has the field at the left of its interface: the forward pass crosses the interface and then propagates, the backward pass propagates and then crosses it (Wende et al. 2023, Table 1) (B92).
 
@@ -152,9 +152,9 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
 * Changes in behaviour:
 
-  - logarithm in the drawings: log(1 + logarithm |u| / max|u|) / log(1 + logarithm), with the sign of u, so the drawing does not depend on the units and is in [-1, 1]. Before it was log(logarithm |u| + 1): for the vector quantities in SI units (irradiance ~1e-3 W/m², energy density ~1e-11 J/m³) it did almost nothing, and differently for each quantity (B83).
+  - logarithm in the drawings: log(1 + logarithm ``|u|`` / ``max|u|``) / log(1 + logarithm), with the sign of u, so the drawing does not depend on the units and is in [-1, 1]. Before it was log(logarithm ``|u|`` + 1): for the vector quantities in SI units (irradiance ~1e-3 W/m², energy density ~1e-11 J/m³) it did almost nothing, and differently for each quantity (B83).
 
-  - Vector_field_XZ.draw('arrows'): arrows of the time averaged Poynting vector over the irradiance |<S>|, not drawn where |<S>| is below percentage_intensity (5 %) of its maximum. By default all the arrows have the same length; with proportional=True it is |<S>| relative to its maximum. New arguments num_arrows (int or (int, int)), percentage_intensity, size_arrow, proportional and color_arrows; sep_x and sep_z (pixels between arrows) are kept as an alternative to num_arrows. Before, the length was S * size_arrow in absolute units, so the arrows depended on the units and were tiny (B87).
+  - Vector_field_XZ.draw('arrows'): arrows of the time averaged Poynting vector over the irradiance ``|<S>|``, not drawn where ``|<S>|`` is below percentage_intensity (5 %) of its maximum. By default all the arrows have the same length; with proportional=True it is ``|<S>|`` relative to its maximum. New arguments num_arrows (int or (int, int)), percentage_intensity, size_arrow, proportional and color_arrows; sep_x and sep_z (pixels between arrows) are kept as an alternative to num_arrows. Before, the length was S * size_arrow in absolute units, so the arrows depended on the units and were tiny (B87).
 
   - Vector_field_XZ.draw('arrows'): the density of the arrows could not be controlled with sep_x, sep_z as before B87, num_arrows only accepted a tuple and percentage_intensity was taken by draw() and never reached the arrows (B89).
 
@@ -213,6 +213,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - tests/test_incident_field_XYZ.py: incident field at the beginning and source at z0 with WPM and BPM (zero before z0, same propagation as a field that starts at z0), as in XZ.
 
   - tests/test_masks_XYZ_rotation.py: rotations around the axis of a cylinder keep it, tilted cylinders (axis and Euler angles), the rotation dict is not modified, sphere and cube rotated around their centre.
+
+  - Sphinx documentation without warnings of nested numbering (only index.rst is numbered), of missing images (the images of the interactive notebooks moved with them) and of docstrings (``|u|`` and similar written as literals, blank lines before indented lists). README with installation, quick start, highlights and animated images; links to the university, faculty, department and group in AUTHORS.
 
   - tests/test_drawing3D.py: coordinates of the pyvista grid with an off-centre sphere on a grid with different numbers of points in x, y, z; voxelize of an asymmetric box; all the drawings off screen; isometric view with z much longer than x, y; mp4 videos in H.264; sliders move the plane in real coordinates while dragged; save_html; draw_borders, titles and sliders of 'projections'; the planes are drawn in all the positions of the sliders.
 

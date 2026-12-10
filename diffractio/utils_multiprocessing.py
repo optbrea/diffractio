@@ -117,27 +117,29 @@ def execute_multiprocessing(__function_process__, dict_Parameters, num_processor
         processing time
 
     Examples:
-        def __function_process__(xd):
-            x = xd['x']
-            y = xd['y']
-            # grt = copy.deepcopy(grating)
-            suma = x + y
-            return dict(sumas=suma, ij=xd['ij'])
+        .. code-block:: python
 
-        def creation_dictionary_multiprocessing():
-            # create Args: for multiprocessing
-            t1 = time.time()
-            X = np.linspace(1, 2, 10)
-            Y = np.linspace(1, 2, 1000)
-            dict_Parameters = []
-            ij = 0
-            for i, x in enumerate(X):
-                for j, y in enumerate(Y):
-                    dict_Parameters.append(dict(x=x, y=y, ij=[ij]))
-                    ij += 1
-            t2 = time.time()
-            print("time creation dictionary = {}".format(t2 - t1))
-            return dict_Parameters
+            def __function_process__(xd):
+                x = xd['x']
+                y = xd['y']
+                # grt = copy.deepcopy(grating)
+                suma = x + y
+                return dict(sumas=suma, ij=xd['ij'])
+
+            def creation_dictionary_multiprocessing():
+                # create Args: for multiprocessing
+                t1 = time.time()
+                X = np.linspace(1, 2, 10)
+                Y = np.linspace(1, 2, 1000)
+                dict_Parameters = []
+                ij = 0
+                for i, x in enumerate(X):
+                    for j, y in enumerate(Y):
+                        dict_Parameters.append(dict(x=x, y=y, ij=[ij]))
+                        ij += 1
+                t2 = time.time()
+                print("time creation dictionary = {}".format(t2 - t1))
+                return dict_Parameters
     """
     t1 = time.time()
     if num_processors == 1 or len(dict_Parameters) < 2:

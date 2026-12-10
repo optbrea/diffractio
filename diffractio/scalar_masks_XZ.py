@@ -14,6 +14,7 @@
 """Generates Scalar_mask_XZ class for defining masks. Its parent is Scalar_field_XZ.
 
 The main attributes are:
+
     * self.x - x positions of the field
     * self.z - z positions of the field
     * self.u - field XZ

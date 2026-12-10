@@ -15,6 +15,7 @@
 This module generates Scalar_mask_X class for defining masks. Its parent is Scalar_field_X.
 
 The main attributes are:
+
     * self.u - field
     * self.x - x positions of the field
     * self.wavelength - wavelength of the incident field. The field is monocromatic

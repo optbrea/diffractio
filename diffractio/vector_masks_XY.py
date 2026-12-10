@@ -15,6 +15,7 @@
 """
 This module generates Vector_mask_XY class for defining vector masks. Its parent is Vector_field_XY.
 The main attributes are:
+
         self.x (numpy.array): linear array with equidistant positions. The number of data is preferibly 2**n.
         self.y (numpy.array): linear array with equidistant positions. The number of data is preferibly 2**n.
         self.wavelength (float): wavelength of the incident field.

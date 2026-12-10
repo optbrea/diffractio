@@ -4,7 +4,6 @@ Tutorials for scalar propagation
 
 .. toctree::
    :maxdepth: 2
-   :numbered:
    :glob:
 
 

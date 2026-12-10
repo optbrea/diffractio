@@ -293,7 +293,7 @@ def extract_image_from_video(
 def log_scale(u, logarithm: float):
     """Logarithmic scale for drawing, independent of the units of u (B83).
 
-    log(1 + logarithm |u| / max|u|) / log(1 + logarithm), with the sign of u: the result is in [-1, 1],
+    log(1 + logarithm ``|u|`` / ``max|u|``) / log(1 + logarithm), with the sign of u: the result is in [-1, 1],
     and logarithm sets how many orders of magnitude are seen (1e2: a value of 1 % of the maximum is
     drawn at 15 %).
 
@@ -317,7 +317,7 @@ def normalize_draw(u, logarithm: float | bool = False, normalize: bool = False, 
 
     Args:
         u (field): field
-        logarithm (float): if > 0, logarithmic scale log(1 + logarithm |u| / max|u|) / log(1 + logarithm),
+        logarithm (float): if > 0, logarithmic scale log(1 + logarithm ``|u|`` / ``max|u|``) / log(1 + logarithm),
             with the sign of u (see log_scale)
         normalize (str or bool): False, 'mean', 'intensity'
     """

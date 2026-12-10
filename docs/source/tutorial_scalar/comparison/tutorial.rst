@@ -3,7 +3,6 @@ Comparison between algorithms
 
 .. toctree::
    :maxdepth: 4
-   :numbered:
    :glob:
 
    RS_vs_WPM.ipynb

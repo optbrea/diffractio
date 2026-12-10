@@ -26,6 +26,7 @@ X, Z are defined with np.meshgrid(x, z): the arrays have shape (len(z), len(x)),
 
 It is required also for generating masks and fields.
 The main attributes are:
+
     * self.x - x positions of the field
     * self.z - z positions of the field
     * self.u - field XZ

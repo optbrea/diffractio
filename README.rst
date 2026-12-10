@@ -1,24 +1,26 @@
 ================================================
-Python Diffraction-Interference module
+Diffractio: Python diffraction and interference
 ================================================
 
+
+.. image:: https://img.shields.io/pypi/v/diffractio.svg
+        :target: https://pypi.org/project/diffractio/
 
 .. image:: https://img.shields.io/pypi/dm/diffractio
         :target: https://pypi.org/project/diffractio/
 
-.. image:: https://img.shields.io/pypi/v/diffractio.svg
+.. image:: https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue
         :target: https://pypi.org/project/diffractio/
 
 .. image:: https://readthedocs.org/projects/diffractio/badge/?version=latest
         :target: https://diffractio.readthedocs.io/en/latest/
         :alt: Documentation Status
 
+.. image:: https://img.shields.io/badge/license-GPLv3-blue.svg
+        :target: https://github.com/optbrea/diffractio/blob/main/LICENSE
 
-* Free software: GPLv3 license
-
-* Documentation: https://diffractio.readthedocs.io/en/latest/
-
-* Diffractio package has been moved to github: https://github.com/optbrea/diffractio/
+.. image:: https://img.shields.io/badge/DOI-10.1117%2F12.3021879-blue
+        :target: https://doi.org/10.1117/12.3021879
 
 
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/logo.png
@@ -26,190 +28,206 @@ Python Diffraction-Interference module
    :align: right
 
 
+**Diffractio** is an open-source Python library to simulate diffraction, interference and the
+propagation of light, with scalar and vector (polarized) fields, from 1D profiles to 3D volumes.
+
+It is developed at the `Applied Optics Complutense Group`_ (`Universidad Complutense de Madrid`_)
+and is used in research on diffractive optics, micro-optics and optical metrology, and in
+teaching optics.
+
+* Documentation: https://diffractio.readthedocs.io/en/latest/
+* Source code: https://github.com/optbrea/diffractio/
+* Package: https://pypi.org/project/diffractio/
+* Free software: GPLv3 license
+
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/v2/docs/images/readme_3D_slices.gif
+   :width: 480
+   :alt: Light through a glass sphere and a tilted absorbing cylinder, computed with WPM in 3D
+
+*A plane wave through a glass sphere and a tilted absorbing cylinder (WPM in 3D). The light comes
+from the left; the XY plane moves along z through the focus of the sphere.*
+
+
+Highlights
+----------------------
+
+* **One entry point**: ``Diffractio('scalar' | 'vector', 'source' | 'mask' | 'field', x=..., y=..., z=...)``
+  creates the right object; the frame (X, Z, XY, XZ, XYZ) is deduced from the axes.
+* **Many propagation algorithms**: FFT, Rayleigh-Sommerfeld, Chirped Z-Transform, Plane Wave
+  Decomposition, BPM and WPM for scalar fields; VFFT, VRS, VCZT, FP_WPM and bidirectional BWPM
+  (with multiple reflections) for vector fields.
+* **Large libraries of sources and masks**: Gaussian, Bessel, vortex, Laguerre and Hermite beams,
+  lenses, gratings, axicons, rough surfaces, masks from images, DXF and STL files...
+* **Physical quantities**: intensity, phase, Stokes parameters, Poynting vector, energy density,
+  MTF, encircled energy, degree of paraxiality...
+* **Visualization**: 2D drawings and videos with matplotlib, and interactive 3D drawings with
+  PyVista (planes and isosurfaces moved with sliders, html files that open in any browser).
+* **Fast**: parallel computation with threads, numexpr and optimized FFT-based kernels.
+* **Validated**: the algorithms are tested against analytical solutions and published results
+  (Rayleigh-Sommerfeld integral, Fresnel equations, Mie scattering, transfer matrices...).
+
+
+Installation
+----------------------
+
+.. code-block:: bash
+
+   pip install diffractio
+
+The basic installation includes numpy, scipy, matplotlib, numexpr, Pillow, psutil and py_pol.
+Optional features are installed with extras:
+
+.. code-block:: bash
+
+   pip install "diffractio[3d]"         # 3D drawings with PyVista
+   pip install "diffractio[notebooks]"  # Jupyter, widgets and external Qt windows
+   pip install "diffractio[all]"        # everything (also dxf, excel and slm)
+
+Diffractio needs Python 3.10 or later. The development version (2.0) is in the branch ``v2``:
+
+.. code-block:: bash
+
+   pip install "git+https://github.com/optbrea/diffractio@v2"
+
+
+Quick start
+----------------------
+
+Diffraction by a circular aperture (Rayleigh-Sommerfeld), and focusing by a lens in the xz plane
+(Wave Propagation Method). Units are micrometers (``um = 1``).
+
+.. code-block:: python
+
+   from diffractio import Diffractio, mm, np, um
+
+   wavelength = 0.6328 * um
+   x = np.linspace(-500 * um, 500 * um, 512)
+   y = np.linspace(-500 * um, 500 * um, 512)
+
+   u0 = Diffractio("scalar", "source", x=x, y=y, wavelength=wavelength)
+   u0.plane_wave()
+
+   t = Diffractio("scalar", "mask", x=x, y=y, wavelength=wavelength)
+   t.circle(r0=(0 * um, 0 * um), radius=250 * um)
+
+   u1 = (u0 * t).RS(z=50 * mm)
+   u1.draw(kind="intensity", logarithm=1e1)
+
+   # a lens in the xz plane, propagated with WPM
+   x = np.linspace(-100 * um, 100 * um, 1024)
+   z = np.linspace(0 * um, 400 * um, 1024)
+
+   s0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
+   s0.plane_wave()
+
+   lens = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength, n_background=1.0)
+   lens.lens(r0=(0 * um, 20 * um), size=150 * um, radii=(200 * um, -200 * um), thickness=40 * um, refractive_index=1.5)
+   lens.incident_field(s0)
+   lens.WPM()
+   lens.draw(kind="intensity", logarithm=1e1, draw_borders=True)
+
+The `documentation <https://diffractio.readthedocs.io/en/latest/>`_ has many Jupyter notebooks:
+`scalar tutorials <https://diffractio.readthedocs.io/en/latest/tutorials_scalar.html>`_,
+`vector tutorials <https://diffractio.readthedocs.io/en/latest/tutorials_vector.html>`_,
+`scalar examples <https://diffractio.readthedocs.io/en/latest/examples_scalar.html>`_ and
+`vector examples <https://diffractio.readthedocs.io/en/latest/examples_vector.html>`_, and in
+version 2.0 also advanced examples, interactive drawings and reproductions of published articles.
+
+
 Features
 ----------------------
 
-Diffractio is a Python library for Diffraction and Interference Optics.
+Frames
+=========
 
-It implements Scalar and vector Optics. 
+Scalar and vector fields are defined in five frames:
 
-The **scalar** propagation schemes are implemented in modules:
+* X: fields in the x axis.
+* Z: fields in the z axis.
+* XY: fields in the xy transversal plane.
+* XZ: fields in the xz plane, z being the propagation direction.
+* XYZ: fields in the xyz volume.
 
-* X - fields are defined in the x axis.
-* XY - fields are defined in the xy transversal plane.
-* XYZ - fields are defined in the xyz volume.
-* XZ - fields are defined in the xz plane, being z the propagation direction.
-* Z - fields are defined in the z axis.
-
-Each scheme present three modules:
-
-* sources: Generation of light.
-* masks: Masks and Diffractive Optical elements.
-* fields:  Propagation techniques, parameters and general functions.
-
-The algorithms implemented are:
-
-* Fast Fourier Transform (FFT).
-* Rayleigh-Sommerfeld (RS).
-* Plane Wave Decomposition (PWD).
-* Beam propagation method (BPM).
-* Wave Propagation Method (WPM).
-* Chirped Z-Transform (CZT).
-
-The **vector** propagation schemes are implemented in modules:
-
-* vector_X - fields are defined in the x axis.
-* vector_XY - fields are defined in xy transversal plane.
-* vector_XYZ - fields are defined in the xyz axis.
-* vector_XZ - fields are defined in the xz axis.
-* vector_Z - fields are defined in the z axis.
-
-The algorithms implemented are:
-
-* Vector Fast Fourier Transform (VFFT).
-* Vector Rayleigh-Sommerfeld (VRS).
-* Vector Chirped Z-Transform (VCZT).
-* Fast Polarized Wave Propagation Method (FP_WPM).
+For each frame there are sources (generation of light), masks (diffractive and refractive optical
+elements) and fields (propagation, parameters and drawings).
 
 
-For the vector analysis, we take advantage of the py_pol module: https://pypi.org/project/py-pol/
+Scalar sources
+=================
 
-
-Scalar propagation
-----------------------
-
-Sources
-========
-
-One main part of this software is the generation of optical fields such as:
-
-* Plane waves.
-* Spherical waves.
-* Gaussian beams.
-* Bessel beams.
-* Vortex beams.
-* Laguerre beams.
-* Hermite-Gauss beams.
-* Zernike beams
+* Plane waves, spherical waves, Gaussian and super-Gaussian beams.
+* Bessel, vortex, Laguerre-Gauss, Hermite-Gauss and Zernike beams.
+* Several beams, wavelets and partially coherent fields.
 * ...
 
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme1.png
    :width: 400
 
 
-Masks
-=============
+Scalar masks
+=================
 
-Another important part of Diffractio is the generation of masks and Diffractive Optical Elements such as:
-
-* Slits, double slits, circle, square, ring ...
-* Lenses, diffractive lenses, aspherical lenses...
-* Axicon, prisms, biprism, image, rough surface, gray scale ...
-* Gratings: Ronchi, phase, radial, angular, sine, forked, blazed, 2D, chess...
-* From files: Masks can also be loaded (.png, .dxf for 2D and .stl for 3D).
-* ...
+* Slits, double slits, circles, squares, rings, polygons, stars, superformula...
+* Lenses, diffractive lenses, aspherical and cylindrical lenses, axicons, prisms, biprisms...
+* Gratings: Ronchi, phase, radial, angular, sine, forked, blazed, multilevel, 2D, chess...
+* Rough surfaces, gray-scale masks and masks from images.
+* From files: images (.png), DXF (2D) and STL (3D).
 
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme2.png
    :height: 400
 
-In the XZ scheme there is also a number of masks:
-
-* image, cylinder, layer, lenses, wedge, prism, probe, gratings...
-* Additionally, any X_mask can be extruded to the XZ scheme.
-* Masks from functions.
-* Surfaces can be added to objects.
+In the XZ and XYZ frames, volumetric objects can be defined with refractive indexes (also
+complex and graded): layers, cylinders, spheres, lenses, wedges, prisms, gratings, objects from
+surfaces and from functions. Any X mask can be extruded to XZ, and any XY mask to XYZ. The
+objects of XYZ can be rotated.
 
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme3.png
    :height: 400
 
 
-Propagation algorithms
+Scalar propagation algorithms
+==============================
+
+* **Fast Fourier Transform (FFT)**: far field in a single step.
+
+* **Rayleigh-Sommerfeld (RS)** [Appl. Opt. 45(6), 1102-1110 (2006)]: propagation to a near or
+  far plane in a single step, with shifted and amplified output windows. Parallel computation in
+  XZ and XYZ.
+
+* **Chirped Z-Transform (CZT)** [Light: Science and Applications 9, 119 (2020)]: propagation to a
+  near or far plane in a single step, where the region of interest and the number of points can
+  be chosen freely. From a XY mask the field is computed in XY, Z, XZ or XYZ.
+
+* **Plane Wave Decomposition (PWD)** [Opt. Comm. 281, 4219-4233 (2008)]: split-step propagation.
+
+* **Beam Propagation Method (BPM)** [Appl. Opt. 17, 3990-3998 (1978)]: propagation through
+  volumetric elements and graded-index structures, with small variations of the refractive
+  index.
+
+* **Wave Propagation Method (WPM)** [Appl. Opt. 32, 4984 (1993); Opt. Express 24, 30188 (2016)]:
+  propagation through inhomogeneous media at high numerical apertures, with propagation angles up
+  to 85 degrees and without the limit of small index variations of BPM. Lenses, prisms, gratings
+  and waveguides can be simulated.
+
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/v2/docs/images/readme_rotating_star_xz.gif
+   :width: 440
+   :alt: Gaussian beam through a rotating star of glass with a hole, computed with WPM
+
+*A Gaussian beam through a rotating glass star with a circular hole (WPM in XZ).*
+
+
+Vector sources and masks
 =========================
 
-Several propagation algorithms for propagation of light are implemented in the *fields* modules:
+Vector sources have any spatial distribution of the electric field, with constant polarization
+(linear, circular, elliptical) or spatially varying polarization (azimuthal, radial, spiral...).
 
-The main algorithms for Scalar propagation are:
+Vector masks are defined by Jones matrices: polarizers and retarders, scalar masks transformed
+to vector masks, complementary masks, and masks with a Jones matrix for each level, as Spatial
+Light Modulators (SLM). Arbitrary Jones matrices can be given with `py_pol
+<https://pypi.org/project/py-pol/>`_.
 
-
-* **Fast Fourier Transform (FFT)** which allows, in a single step, to determine the field at the far field.
-
-* **Rayleigh-Sommerfeld (RS)** [Appl. Opt., 45(6) 1102–1110, (2006)] RS allows, in a single step, to propagate to a near or far observation plane, which allows fast computations. The fields and the masks must be defined in a plane.
-
-* **Plane Wave Decomposition (PWD)** [Opt. Comm. 281 4219-4233 (2008)] PWD allows to propagate to a near or far observation plane. It presents a complexity of O(n) in the two-dimensional and O(n2) in the three-dimensional case. It is computed according to the split-step propagation scheme.
-
-* **Beam propagation method (BPM)** [Appl. Opt. 24, 3390-3998 (1978)] which allows to analyze the propation of light in volumetric elements, such as spheres, cylinders and other complex forms, provided that the spatial variations in the refractive index are small. It allows graded index structures. It presents a complexity of O(n) in the two-dimensional and O(n2) in the three-dimensional case. It is computed according to the split-step propagation scheme.
-
-* **Wave Propagation Method (WPM)**. [Appl. Opt. 32, 4984 (1993)] WPM was introduced in order to overcome the major limitations of the beam propagation method (BPM). With the WPM, the range of application can be extended from the simulation of waveguides to simulation of other optical elements like lenses, prisms and gratings. WPM can accurately simulate scalar light propagation in inhomogeneous media at high numerical apertures, and provides valid results for propagation angles up to 85° and that it is not limited to small index variations in the axis of propagation. Fast implementation with discrete number of refractive indexes is also implemented.
-
-* **Chirped Z-Transform (CZT)**.  [Light: Science and Applications, 9(1), (2020)] CZT allows, in a single step, to propagate to a near or far observation plane. It present advantages with respecto to RS algorithm, since the region of interest and the sampling numbers can be arbitrarily chosen, endowing the proposed method with superior flexibility. CZT algorithm allows to have a XY mask and compute in XY, Z, XZ, XYZ schemes, simply defining the output arrays.
-
-
-Other features
-=================
-
-* When possible, multiprocessing is implemented for a faster computation.
-
-* The fields, masks, and sources can be stored in files.
-
-* Also drawings can be easily obtained, for intensity, phase, fields, etc.
-
-* In some modules, videos can be generated for a better analysis of optical fields.
-
-* Intensity, MTF and other parameters are obtained from the optical fields.
-
-* Fields can be added simply with the + signe, and interference is produced. Masks can be multiplied, added and subtracted in order to make complex structures
-
-* Resampling fields in order to analyze only areas of interest.
-
-* Save and load data for future analysis.
-
-* Rayleigh-Sommerfeld implementation is performed in multiprocessing for fast computation.
-
-* Polychromatic and extended source problems can also be analyzed using multiprocessing.
-
-
-.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme6.png
-   :width: 600
-
-
-Vector propagation
-----------------------
-
-Sources
-=========================
-
-Vector sources as implemented in vector_sources_XY module.
-
-The can present any spatial distribution of the electric field, and can be defined in the XY plane.
-
-In addition, the polarization state is defined by the Jones vector, which can be constant (linear, circular, elliptical) or spatially varying, such as (azimuthal, radial, spiral, etc.).
-
-* constant_polarization.
-* azimuthal_wave, azimuthal_inverse_wave.
-* radial_wave, radial_inverse_wave.
-* local_polarized_vector_wave, local_polarized_vector_wave_radial, local_polarized_vector_wave_hybrid.
-* spiral_polarized_wave.
-
-
-
-Masks
-=========================
-
-Vector masks are defined in the vector_masks_XY module by Jones matrices.
-
-For example, a scalar mask is transformed to a vector mask by applying a Jones matrix to the scalar mask (scalar_to_vector_mask).
-
-There are also predefined vector masks for standard polarizers (linear, quarter-wave, half-wave). Arbitrary Jones matrices can be defined for any mask using from_pypol method. 
-
-Binary scalar masks can also be transformed to vector masks using two Jones matrices (complementary_masks).
-
-Also, arbitrary vector masks can be defined by defining the Jones matrix for each index level. This can be used for defining Spatial Light Modulators (SLM).
-
-
-Here, we implement new classes where the E_x, E_y, and E_z fields are generated and propagated using Rayleigh-Sommerfeld and Chirped z-transform algorithms.
-Also, simple and complex polarizing masks can be created.
-
-**Intensity of vector field**
+**Intensity of a vector field**
 
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme4.png
    :width: 700
@@ -220,95 +238,80 @@ Also, simple and complex polarizing masks can be created.
    :width: 700
 
 
-Propagation algorithms
-=========================
+Vector propagation algorithms
+==============================
 
-The main algorithms for Vector propagation are:
+* **Vector Fast Fourier Transform (VFFT)**: (Ex, Ey, Ez) at the far field.
 
-* **Vector Fast Fourier Transform (VFFT)**, which allows to determine the (Ex, Ey, Ez) fields at the far field.
+* **Vector Rayleigh-Sommerfeld (VRS)** [Laser Phys. Lett. 10(6), 065004 (2013)]: propagation of
+  (Ex, Ey, Ez) from flat diffractive elements, including the longitudinal component.
 
-* **Vector Rayleigh-Sommerfeld (VRS)**. The VRS method [Laser Phys. Lett. 10(6) 065004 (2013)] allows to propagate (Ex,Ey,Ez) fields offering the advantage of significant reduction in computation, from flat diffractive elements (Thin Element Approximation) with full control of polarization. It addresses simultaneously both longitudinal polarization. This approach offers the advantage of significant reduction in computation.
+* **Vector Chirped Z-Transform (VCZT)** [Light: Science and Applications 9, 119 (2020)].
 
-* **Vector Chirp Z-Transform (VCZT)**.  [Light: Science and Applications, 9(1), (2020)]. CZT is also implemented in vector fields.
+* **Fast Polarized Wave Propagation Method (FP_WPM)** [Opt. Express 30(22), 40161-40173 (2022)]:
+  vector WPM through microoptical elements, in XZ and XYZ, with the electric and magnetic fields.
 
-* **Fast Polarized Wave Propagation Method (FP_WPM)**  [Opt Express. 30(22) 40161-40173 (2022)]  Wave Propagation Method for vector fields. It is an efficient method for vector wave optical simulations of microoptics. The FPWPM is capable of handling comparably large simulation volumes while maintaining quick runtime.  By considering polarization in simulations, the FPWPM facilitates the analysis of optical elements which employ this property of electromagnetic waves as a feature in their optical design, e.g., diffractive elements, gratings, or optics with high angle of incidence like high numerical aperture lenses.
+* **Bidirectional Wave Propagation Method (BWPM)** [Opt. Express 31, 28874-28890 (2023)]: vector
+  propagation with reflected light, in XZ and XYZ, and multiple reflections (thin films,
+  Fabry-Perot cavities, Bragg mirrors, antireflection coatings).
 
-* **Fast bidirectional vector wave propagation method (BWPM)** [Opt. Express  31, 28874-28890 (2023)] Wave Propagation method with backwards propagation. 
 
+Analysis and visualization
+===========================
 
-Other features
-=========================
+* Fields can be added (interference) and masks can be multiplied, added and subtracted.
+* Intensity, phase, Stokes parameters, polarization ellipses, Poynting vector, energy density and
+  irradiance (SI units for the electromagnetic quantities).
+* MTF, encircled energy, beam width, degree of paraxiality.
+* Resampling, oversampling and regions of interest.
+* Polychromatic and extended sources, with parallel computation.
+* Drawings of intensity, phase, fields and refractive index, and videos.
+* 3D drawings with PyVista: volumes, slices, projections, planes and isosurfaces moved with
+  sliders, the borders of the objects over the field, and html files that open in any browser.
+* Fields, masks and sources are saved to files and loaded again.
+* Vector fields can be converted to py_pol objects.
 
-Vector fields can be converted to py-pol objects for further analysis.
-
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme6.png
+   :width: 600
 
 
 Conventions
------------
-In this module we assume that the optical field is defined as:
+----------------------
+
+The optical field is defined as:
 
 .. math::
-   u(x,y,z)=A e^{i(\vec{k} . \vec{r}-\omega t)},
+   u(x,y,z)=A e^{i(\vec{k} \cdot \vec{r}-\omega t)},
 
-where `A` is the amplitude, `k` is the wave vector, `r` is the position vector, :math:`\omega` is the angular frequency, and `t` is the time.
-
-For the vector case, the field is defined as:
+where :math:`A` is the amplitude, :math:`\vec{k}` the wave vector, :math:`\vec{r}` the position
+vector, :math:`\omega` the angular frequency and :math:`t` the time. For vector fields:
 
 .. math::
    \vec{E}(x,y,z)=\left[\begin{array}{c}
    E_{x}(x,y)\\
    E_{y}(x,y)\\
    E_{z}(x,y)
-   \end{array}\right]e^{i(\vec{k} . \vec{r}-\omega t)},
+   \end{array}\right]e^{i(\vec{k} \cdot \vec{r}-\omega t)},
 
-where :math:`E_x`, :math:`E_y` and :math:`E_z` are the components of the electric field. 
+where :math:`E_x`, :math:`E_y` and :math:`E_z` are the components of the electric field.
 
-The spatial units are defined in micrometers:  :math:`\mu m = 1`.
-
-
-
-Authors
----------------------------
-
-* Luis Miguel Sanchez Brea <optbrea@ucm.es>
-
-   `Universidad Complutense de Madrid`_
-   `Faculty of Physical Sciences`_ 
-   `Department of Optics`_
-   `Applied Optics Complutense Group`_
-   Plaza de las ciencias 1
-   ES-28040 Madrid (Spain)
-
-.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/logoUCM.png
-   :width: 125
-   :align: right
-
-
-
-**Collaborators**
-
-* Ángela Soria Garcia
-
-* Jesús del Hoyo Muñoz
-
-* Francisco José Torcal-Milla
-
+The spatial unit is the micrometer: :math:`\mu m = 1`.
 
 
 Citing
----------------------------
+----------------------
 
-There is a `paper about Diffractio <https://doi.org/10.1117/12.3021879>`_.
+If you use Diffractio in your research, please cite this paper:
 
-If you are using Diffractio in your scientific research, please help our scientific visibility by citing our work.
+   Luis Miguel Sanchez-Brea, Angela Soria-Garcia, Joaquin Andres-Porras, Veronica
+   Pastor-Villarrubia, Mahmoud H. Elshorbagy, Jesus del Hoyo Muñoz, Francisco Jose Torcal-Milla and
+   Javier Alda, "Diffractio: an open-source library for diffraction and interference
+   calculations", Proc. SPIE 12997, Optics and Photonics for Advanced Dimensional Metrology III,
+   129971B (2024); https://doi.org/10.1117/12.3021879
 
+BibTeX:
 
-   Luis Miguel Sanchez-Brea, Angela Soria-Garcia, Joaquin Andres-Porras, Veronica Pastor-Villarrubia, Mahmoud H. Elshorbagy, Jesus del Hoyo Muñoz, Francisco Jose Torcal-Milla, and Javier Alda "Diffractio: an open-source library for diffraction and interference calculations", Proc. SPIE 12997, Optics and Photonics for Advanced Dimensional Metrology III, 129971B (18 June 2024); https://doi.org/10.1117/12.3021879 
-
-
-BibTex:
-
-.. code::
+.. code-block:: bibtex
 
    @inproceedings{10.1117/12.3021879,
       author = {Luis Miguel Sanchez-Brea and Angela Soria-Garcia and Joaquin Andres-Porras and Veronica Pastor-Villarrubia and Mahmoud H. Elshorbagy and Jesus del Hoyo Mu{\~n}oz and Francisco Jose Torcal-Milla and Javier Alda},
@@ -325,18 +328,48 @@ BibTex:
       URL = {https://doi.org/10.1117/12.3021879}
    }
 
-CFF:  
+There is also a CITATION.cff file at the top of the project.
 
-   There is a cff file (CITATION.cff) at top of the project.
-   
+
+Authors
+----------------------
+
+* Luis Miguel Sanchez Brea <optbrea@ucm.es>
+
+  `Applied Optics Complutense Group`_,
+  `Department of Optics`_,
+  `Faculty of Physical Sciences`_,
+  `Universidad Complutense de Madrid`_.
+  Plaza de las Ciencias 1, ES-28040 Madrid (Spain)
+
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/logoUCM.png
+   :width: 125
+   :align: right
+
+**Collaborators**
+
+* Ángela Soria Garcia
+* Jesús del Hoyo Muñoz
+* Francisco José Torcal-Milla
+
+
+Contributing
+----------------------
+
+Bug reports, questions and suggestions are welcome in the `GitHub issues
+<https://github.com/optbrea/diffractio/issues>`_. Contributions with pull requests are also
+welcome: see CONTRIBUTING.rst.
+
+
 Credits
----------------------------
+----------------------
 
-This package was created with Cookiecutter_ and the `audreyr/cookiecutter-pypackage`_ project template.
+This package was created with Cookiecutter_ and the `audreyr/cookiecutter-pypackage`_ project
+template.
 
 .. _Cookiecutter: https://github.com/audreyr/cookiecutter
 .. _`audreyr/cookiecutter-pypackage`: https://github.com/audreyr/cookiecutter-pypackage
 .. _`Universidad Complutense de Madrid`: https://www.ucm.es/
-.. _`Faculty of Physical Sciences`: https://fisicas.ucm.es/ 
+.. _`Faculty of Physical Sciences`: https://fisicas.ucm.es/
 .. _`Department of Optics`: https://www.ucm.es/doptica
 .. _`Applied Optics Complutense Group`: https://www.ucm.es/aocg

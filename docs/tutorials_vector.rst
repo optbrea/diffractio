@@ -3,7 +3,6 @@ Tutorials for vector propagation
 
 .. toctree::
    :maxdepth: 2
-   :numbered:
    :glob:
 
    source/tutorial_vector/algorithms/tutorial.rst

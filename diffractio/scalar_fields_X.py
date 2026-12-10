@@ -15,6 +15,7 @@
 This module generates Scalar_field_X class and several functions for multiprocessing. It is required also for generating masks and fields.
 
 The main attributes are:
+
     * self.x (numpy.array): linear array with equidistant positions. The number of data is preferibly :math:`2^n` .
     * self.wavelength (float): wavelength of the incident field.
     * self.u (numpy.array): equal size than  x. complex field
@@ -471,7 +472,7 @@ class Scalar_field_X:
         )
 
     def encircled_energy(self, radii: NDArrayFloat | None = None, r0: float | str | None = None, power=None):
-        """Fraction of the power of the beam inside a slit |x - x0| < radius of each radius.
+        """Fraction of the power of the beam inside a slit ``|x - x0|`` < radius of each radius.
 
         Args:
             radii (np.array or None): radii. None: 256 radii up to the size of the window.

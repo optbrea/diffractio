@@ -16,6 +16,7 @@
 This module generates Scalar_field_XYZ class and several functions for multiprocessing.
 It is required also for generating masks and fields.
 The main attributes are:
+
     * self.u - field XYZ
     * self.x - x positions of the field
     * self.y - y positions of the fieldalgorithm

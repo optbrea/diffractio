@@ -11,7 +11,6 @@ run the notebooks to use the sliders and windows.
 
 .. toctree::
    :maxdepth: 2
-   :numbered:
    :glob:
 
    source/interactive/use_interact_visualize_profiles.ipynb

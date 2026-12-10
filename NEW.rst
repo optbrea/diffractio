@@ -2,6 +2,54 @@
 New Features
 ================================================
 
+Summary of the main changes of each version. All the details are in HISTORY.rst.
+
+
+2.0.0 (in development, branch v2)
+----------------------------------
+
+* Unified API: ``Diffractio('scalar' | 'vector', 'source' | 'mask' | 'field', x=..., y=..., z=...)``,
+  with ``from diffractio import Diffractio``, used in all the tutorials and examples.
+
+* Lighter installation and faster import, with optional extras: ``3d``, ``dxf``, ``excel``,
+  ``slm``, ``notebooks`` and ``all``. Python 3.10 or later.
+
+* Faster propagation: parallel Rayleigh-Sommerfeld with threads (up to 13x), and WPM with many
+  refractive indexes (up to 4.8x in XYZ).
+
+* Vector propagation: bidirectional BWPM in XZ and XYZ, with multiple reflections; FP_WPM revised;
+  electromagnetic quantities (Poynting vector, energy density, irradiance) in SI units.
+
+* New analysis functions: degree of paraxiality, encircled energy, MTF rewritten, angular far
+  field with CZT.
+
+* 3D drawings with PyVista corrected and extended: real coordinates, planes and isosurfaces moved
+  with sliders, borders of the objects, html files that open in any browser, and a separate window
+  from a notebook (``jupyter_backend='window'``).
+
+* New masks and sources: super-Gaussian beams, partially coherent fields, new XZ masks
+  (polygon, blazed and multilevel gratings...).
+
+* Many bugs fixed in RS, BPM, WPM, FP_WPM, CZT, oversampling and rotations of XYZ masks, found with
+  new tests against analytical solutions.
+
+* New documentation: advanced examples, interactive drawings, and reproductions of published
+  articles (Mie scattering, catadioptric system with BWPM).
+
+
+1.1.0 (2025-08-07)
+--------------------------------
+
+* numpy 2.0.
+
+* New XY masks: widen, get_mask_size, arrow and make_edge.
+
+* add_thin_mask in XZ and XYZ masks, to add an X or XY mask.
+
+* wavelets in X and XY sources: fields made of spherical waves or Gaussian beams.
+
+* MTF in scalar X and XY fields, for coherent and incoherent light.
+
 
 1.0.0 (2025-01-14)
 --------------------------------

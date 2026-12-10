@@ -16,6 +16,7 @@
 """
 This module generates Vector_field_X class. It is required also for generating masks and fields.
 The main attributes are:
+
     * self.x - x positions of the field
     * self.Ex - x component of electric field
     * self.Ey - y component of electric field
@@ -996,7 +997,7 @@ class Vector_field_XZ:
             Sz: z component of the time averaged Poynting vector <S> (to the first plane).
             Stot: modulus of <S> (to the first plane).
             Strans: modulus of the transversal components of <S> (to its maximum).
-            U: <u> c / n, which is |<S>| for a plane wave (to the first plane).
+            U: <u> c / n, which is ``|<S>|`` for a plane wave (to the first plane).
 
         Args:
             kind (str): 'all', 'Sz', 'Stot', 'Strans', 'U'

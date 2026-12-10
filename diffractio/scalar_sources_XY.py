@@ -17,6 +17,7 @@ This module generates Scalar_source_XY class for defining sources.
 Its parent is Scalar_field_XY.
 
 The main attributes are:
+
     * self.x - x positions of the field
     * self.y - y positions of the field
     * self.u - field XY

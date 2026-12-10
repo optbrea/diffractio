@@ -4,12 +4,23 @@ Roadmap
 
 Version 2.0 (in development, branch v2)
 ----------------------------------------
+
+Done:
+
 - Unified API: Diffractio(kind, frame, x, y, z, ...) in all examples and tutorials.
-- Code structure: subpackages and pyproject.toml.
-- Tests for every module and algorithm.
-- Performance: threads and GPU.
-- 3D visualization with PyVista (scalar and vector XYZ).
+- Lighter installation with optional extras.
+- Performance: parallel Rayleigh-Sommerfeld with threads, faster WPM.
+- 3D visualization of scalar XYZ fields with PyVista (sliders, isosurfaces, html files).
+- BWPM in vector XZ and XYZ, with multiple reflections.
 - Tutorials for vector XZ and vector XYZ.
+- Tests of the algorithms against analytical solutions and published results.
+
+In progress:
+
+- Tests for every module.
+- Code structure: subpackages and pyproject.toml.
+- Performance: GPU.
+- 3D visualization of vector XYZ fields with PyVista.
 
 Ideas for later versions
 ----------------------------------------

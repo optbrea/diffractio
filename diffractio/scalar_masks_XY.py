@@ -16,6 +16,7 @@
 This module generates Scalar_mask_XY class for defining masks. Its parent is Scalar_field_X.
 
 The main attributes are:
+
     * self.x - x positions of the field
     * self.z - z positions of the field
     * self.u - field XZ
@@ -1263,11 +1264,12 @@ class Scalar_mask_XY(Scalar_field_XY):
         verbose: bool = False,
     ):
         """Structure based on several rings, with the same thickness.
+
         Args:
             r0 (float, float): (x0,y0) center.
             period: thickness of the rings.
             fill_factor: Ratio between the ring thickness and the period (thickness/period).
-                        It defines the proportion of each period that is filled with material.
+                It defines the proportion of each period that is filled with material.
             first radius: radius of the central circle.
             num_rings: number of rings. If num_rings=0, the number of rings is infinity
             verbose: If True, prints additional information about the structure.

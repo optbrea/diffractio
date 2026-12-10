@@ -38,7 +38,6 @@ The VRS method propagates (Ex,Ey,Ez) fields offering the advantage of significan
 
 .. toctree::
    :maxdepth: 2
-   :numbered:
    :glob:
 
 

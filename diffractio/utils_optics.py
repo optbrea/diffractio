@@ -1564,7 +1564,7 @@ def degree_of_paraxiality(
 ) -> float:
     """Degree of paraxiality of a field from its plane wave spectrum in a homogeneous medium.
 
-    - kind='flux' (El Gawhary and Severini 2008, eq. 5): P = sum |A|^2 cos(theta) / sum |A|^2, the axial
+    - kind='flux' (El Gawhary and Severini 2008, eq. 5): P = sum ``|A|^2`` cos(theta) / sum ``|A|^2``, the axial
       energy flow relative to that of the same waves along z. The evanescent waves add to the denominator.
     - kind='energy' (Wang and Li 2012): P = (W_t - W_z) / W_t = 2 <cos^2> / (1 + <cos^2>), with the energies of
       the transverse and longitudinal components of E and H, over the propagating waves.
@@ -1578,7 +1578,7 @@ def degree_of_paraxiality(
         wavelength (float): wavelength in vacuum.
         n (complex): refractive index of the medium (its real part is used).
         kind (str): 'flux' or 'energy'.
-        vector (bool): if True, Ez = -(kx Ex + ky Ey) / kz is added to the weights (|A_E|^2).
+        vector (bool): if True, Ez = -(kx Ex + ky Ey) / kz is added to the weights (``|A_E|^2``).
         evanescent (bool): for kind='flux', if False the evanescent waves are left out (as in a plane far
             enough from the source).
 

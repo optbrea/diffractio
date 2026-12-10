@@ -16,6 +16,7 @@
 """
 This module generates Vector_field_X class. It is required also for generating masks and fields.
 The main attributes are:
+
     * self.x - x positions of the field
     * self.Ex - x component of electric field
     * self.Ey - y component of electric field
@@ -226,7 +227,7 @@ class Vector_field_X:
         )
 
     def encircled_energy(self, radii: NDArrayFloat | None = None, r0: float | str | None = None, power=None):
-        """Fraction of the power of the beam inside a slit |x - x0| < radius of each radius.
+        """Fraction of the power of the beam inside a slit ``|x - x0|`` < radius of each radius.
 
         Args:
             radii (np.array or None): radii. None: 256 radii up to the size of the window.

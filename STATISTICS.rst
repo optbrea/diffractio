@@ -2,10 +2,12 @@
 Statistics
 ================================================
 
+Size of the package: lines of code of each module, notebooks of the documentation, and functions
+of each class.
+
 
 .. toctree::
    :maxdepth: 4
-   :numbered:
    :glob:
 
    files_python

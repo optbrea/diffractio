@@ -15,6 +15,7 @@
 This module generates Scalar_field_Z class
 
 The main attributes are:
+
     * self.z (numpy.array): linear array with equidistant positions. The number of data is preferibly :math:`2^n` .
     * self.wavelength (float): wavelength of the incident field.
     * self.u (numpy.array): equal size than  x. complex field

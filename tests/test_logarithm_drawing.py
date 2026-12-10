@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from diffractio.utils_drawing import normalize_draw
+from diffractio.utils_drawing import normalize_draw, normalize_draw_group
 
 x = np.linspace(0, 1, 201)
 positive = np.exp(-((x - 0.5) ** 2) / 0.01)
@@ -68,3 +68,68 @@ def test_vector_irradiance_logarithm_acts():
         plt.close("all")
     linear, logarithmic = (im / im.max() for im in images)
     assert (logarithmic > 0.5).sum() > 1.5 * (linear > 0.5).sum()
+
+
+# Components drawn together (Ix, Iy, Iz; S0..S3; Ex, Ey, Ez) share the maximum of the logarithm: a
+# weak component is drawn weak, as before B83, and not normalized to its own maximum.
+
+
+def test_reference():
+    drawn = normalize_draw(positive, 1e2, reference=10 * positive.max())
+    np.testing.assert_allclose(drawn, np.log1p(1e2 * positive / (10 * positive.max())) / np.log1p(1e2))
+
+
+@pytest.mark.parametrize("units", [1e-11, 1, 1e6])
+def test_group_keeps_ratio(units):
+    strong, weak = normalize_draw_group((units * positive, 1e-2 * units * positive), 1e2)
+    np.testing.assert_allclose(strong.max(), 1)
+    np.testing.assert_allclose(weak.max(), np.log1p(1) / np.log1p(1e2))
+
+
+def test_group_signed_and_without_logarithm():
+    S0, S3 = normalize_draw_group((positive, 1e-3 * signed), 1e2)
+    np.testing.assert_array_equal(np.sign(S3), np.sign(signed))
+    assert np.abs(S3).max() <= np.log1p(1e2 * 1e-3) / np.log1p(1e2)  # 2 %, not 100 %
+    S0, S3 = normalize_draw_group((positive, 1e-3 * signed), 0)
+    np.testing.assert_array_equal(S3, 1e-3 * signed)
+
+
+def vector_XY(Ez_factor):
+    from diffractio import um
+    from diffractio.diffractio import Diffractio
+
+    xs = np.linspace(-5 * um, 5 * um, 64)
+    E = Diffractio("vector", "field", x=xs, y=xs, wavelength=0.6328 * um)
+    E.Ex = np.exp(-(E.X**2 + E.Y**2) / um**2).astype(complex)
+    E.Ey = 1j * E.Ex
+    E.Ez = Ez_factor * E.Ex
+    return E
+
+
+def test_vector_negligible_Iz_not_drawn():
+    """Iz of 1e-8 times Ix is not drawn (percentage_Ez = 1e-6), also with logarithm."""
+    E = vector_XY(1e-4)
+    for logarithm in (0, 1e2):
+        h1, h2, h3 = E.draw("intensities", logarithm=logarithm)
+        plt.close("all")
+        assert h3 is None, logarithm
+
+
+def test_vector_weak_Iz_weak():
+    """Iz of 1e-2 times Ix is drawn weaker than Ix, not normalized to 1."""
+    E = vector_XY(0.1)
+    E.draw("intensities", logarithm=1e2)
+    Ix, Iy, Iz = (ax.images[0].get_array() for ax in plt.gcf().axes if ax.images)
+    plt.close("all")
+    np.testing.assert_allclose(Ix.max(), 1)
+    assert Iz.max() < 0.2
+
+
+def test_vector_stokes_S3_zero():
+    """Circular-free light (S3 = 0 up to rounding) is not drawn as amplified noise in S3."""
+    E = vector_XY(0)
+    E.Ey = E.Ex * (1 + 1e-9j)
+    E.draw("stokes", logarithm=1e2)
+    images = [ax.images[0].get_array() for ax in plt.gcf().axes if ax.images]
+    plt.close("all")
+    assert np.abs(images[3]).max() < 1e-3

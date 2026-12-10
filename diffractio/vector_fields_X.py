@@ -54,7 +54,7 @@ from .scalar_fields_X import Scalar_field_X
 from .utils_common import get_date, load_data_common, save_data_common, check_none, get_vector, vector_to_scalar_fields
 from .utils_common import get_instance_size_MB
 
-from .utils_drawing import normalize_draw
+from .utils_drawing import normalize_draw, normalize_draw_group
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
@@ -581,13 +581,13 @@ class Vector_field_X:
         tx, ty = rcParams["figure.figsize"]
 
         intensity1 = np.abs(self.Ex) ** 2
-        intensity1 = normalize_draw(intensity1, logarithm, normalize, cut_value)
 
         intensity2 = np.abs(self.Ey) ** 2
-        intensity2 = normalize_draw(intensity2, logarithm, normalize, cut_value)
 
         intensity3 = np.abs(self.Ez) ** 2
-        intensity3 = normalize_draw(intensity3, logarithm, normalize, cut_value)
+        intensity1, intensity2, intensity3 = normalize_draw_group(
+            (intensity1, intensity2, intensity3), logarithm, normalize, cut_value
+        )
 
         intensity_max = np.max((intensity1.max(), intensity2.max(), intensity3.max()))
 
@@ -645,13 +645,13 @@ class Vector_field_X:
         cut_value = None
 
         intensity1 = np.abs(self.Ex) ** 2
-        intensity1 = normalize_draw(intensity1, logarithm, normalize, cut_value)
 
         intensity2 = np.abs(self.Ey) ** 2
-        intensity2 = normalize_draw(intensity2, logarithm, normalize, cut_value)
 
         intensity3 = np.abs(self.Ez) ** 2
-        intensity3 = normalize_draw(intensity3, logarithm, normalize, cut_value)
+        intensity1, intensity2, intensity3 = normalize_draw_group(
+            (intensity1, intensity2, intensity3), logarithm, normalize, cut_value
+        )
 
         intensity_max = np.max((intensity1.max(), intensity2.max(), intensity3.max()))
 
@@ -733,10 +733,9 @@ class Vector_field_X:
         """
 
         intensity_x = np.abs(self.Ex) ** 2
-        intensity_x = normalize_draw(intensity_x, logarithm, normalize, cut_value)
 
         intensity_y = np.abs(self.Ey) ** 2
-        intensity_y = normalize_draw(intensity_y, logarithm, normalize, cut_value)
+        intensity_x, intensity_y = normalize_draw_group((intensity_x, intensity_y), logarithm, normalize, cut_value)
 
         intensity_max = np.max((intensity_x.max(), intensity_y.max()))
         tx, ty = rcParams["figure.figsize"]
@@ -785,10 +784,7 @@ class Vector_field_X:
         tx, ty = rcParams["figure.figsize"]
 
         S0, S1, S2, S3 = self.get("stokes")
-        S0 = normalize_draw(S0, logarithm, normalize, cut_value)
-        S1 = normalize_draw(S1, logarithm, normalize, cut_value)
-        S2 = normalize_draw(S2, logarithm, normalize, cut_value)
-        S3 = normalize_draw(S3, logarithm, normalize, cut_value)
+        S0, S1, S2, S3 = normalize_draw_group((S0, S1, S2, S3), logarithm, normalize, cut_value)
 
         intensity_max = S0.max()
 

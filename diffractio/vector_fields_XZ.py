@@ -74,7 +74,7 @@ from .utils_common import (
     is_empty,
 )
 from .utils_common import get_instance_size_MB
-from .utils_drawing import normalize_draw, reduce_matrix_size, draw_edges, draw2D
+from .utils_drawing import normalize_draw, normalize_draw_group, reduce_matrix_size, draw_edges, draw2D
 from .utils_math import get_k, nearest
 from .utils_math import WPM_POWER_TOLERANCE_VECTOR, WPM_damping, warn_WPM_power
 from .utils_optics import normalize_field, fresnel_equations_kx
@@ -1315,13 +1315,13 @@ class Vector_field_XZ:
         tx, ty = rcParams["figure.figsize"]
 
         intensity1 = np.abs(self.Ex) ** 2
-        intensity1 = normalize_draw(intensity1, logarithm, normalize, cut_value)
 
         intensity2 = np.abs(self.Ey) ** 2
-        intensity2 = normalize_draw(intensity2, logarithm, normalize, cut_value)
 
         intensity3 = np.abs(self.Ez) ** 2
-        intensity3 = normalize_draw(intensity3, logarithm, normalize, cut_value)
+        intensity1, intensity2, intensity3 = normalize_draw_group(
+            (intensity1, intensity2, intensity3), logarithm, normalize, cut_value
+        )
 
         intensity_max = np.max((intensity1.max(), intensity2.max(), intensity3.max()))
 
@@ -1411,9 +1411,9 @@ class Vector_field_XZ:
         intensity2 = np.abs(self.Ex) ** 2
         intensity3 = np.abs(self.Ez) ** 2
 
-        intensity1 = normalize_draw(intensity1, logarithm, normalize, cut_value)
-        intensity2 = normalize_draw(intensity2, logarithm, normalize, cut_value)
-        intensity3 = normalize_draw(intensity3, logarithm, normalize, cut_value)
+        intensity1, intensity2, intensity3 = normalize_draw_group(
+            (intensity1, intensity2, intensity3), logarithm, normalize, cut_value
+        )
 
         intensity_max = np.max((intensity1.max(), intensity2.max(), intensity3.max()))
 
@@ -1506,10 +1506,9 @@ class Vector_field_XZ:
             percentage_intensity = percentage_intensity_config
 
         intensity_x = np.abs(self.Ex) ** 2
-        intensity_x = normalize_draw(intensity_x, logarithm, normalize, cut_value)
 
         intensity_y = np.abs(self.Ey) ** 2
-        intensity_y = normalize_draw(intensity_y, logarithm, normalize, cut_value)
+        intensity_x, intensity_y = normalize_draw_group((intensity_x, intensity_y), logarithm, normalize, cut_value)
 
         intensity_max = np.max((intensity_x.max(), intensity_y.max()))
         tx, ty = rcParams["figure.figsize"]
@@ -1576,13 +1575,11 @@ class Vector_field_XZ:
         """
 
         E_x = np.real(self.Ex)
-        E_x = normalize_draw(E_x, logarithm, normalize, cut_value)
 
         E_y = np.real(self.Ey)
-        E_y = normalize_draw(E_y, logarithm, normalize, cut_value)
 
         E_z = np.real(self.Ez)
-        E_z = normalize_draw(E_z, logarithm, normalize, cut_value)
+        E_x, E_y, E_z = normalize_draw_group((E_x, E_y, E_z), logarithm, normalize, cut_value)
 
         tx, ty = rcParams["figure.figsize"]
 
@@ -1652,22 +1649,18 @@ class Vector_field_XZ:
         """
 
         E_x = np.real(self.Ex)
-        E_x = normalize_draw(E_x, logarithm, normalize, cut_value)
 
         E_y = np.real(self.Ey)
-        E_y = normalize_draw(E_y, logarithm, normalize, cut_value)
 
         E_z = np.real(self.Ez)
-        E_z = normalize_draw(E_z, logarithm, normalize, cut_value)
 
         H_x = np.real(self.Hx)
-        H_x = normalize_draw(H_x, logarithm, normalize, cut_value)
 
         H_y = np.real(self.Hy)
-        H_y = normalize_draw(H_y, logarithm, normalize, cut_value)
 
         H_z = np.real(self.Hz)
-        H_z = normalize_draw(H_z, logarithm, normalize, cut_value)
+        E_x, E_y, E_z = normalize_draw_group((E_x, E_y, E_z), logarithm, normalize, cut_value)
+        H_x, H_y, H_z = normalize_draw_group((H_x, H_y, H_z), logarithm, normalize, cut_value)
 
         tx, ty = rcParams["figure.figsize"]
 
@@ -1823,22 +1816,18 @@ class Vector_field_XZ:
         """
 
         E_x = np.abs(self.Ex) ** 2
-        E_x = normalize_draw(E_x, logarithm, normalize, cut_value)
 
         E_y = np.abs(self.Ey) ** 2
-        E_y = normalize_draw(E_y, logarithm, normalize, cut_value)
 
         E_z = np.abs(self.Ez) ** 2
-        E_z = normalize_draw(E_z, logarithm, normalize, cut_value)
 
         H_x = np.abs(self.Hx) ** 2
-        H_x = normalize_draw(H_x, logarithm, normalize, cut_value)
 
         H_y = np.abs(self.Hy) ** 2
-        H_y = normalize_draw(H_y, logarithm, normalize, cut_value)
 
         H_z = np.abs(self.Hz) ** 2
-        H_z = normalize_draw(H_z, logarithm, normalize, cut_value)
+        E_x, E_y, E_z = normalize_draw_group((E_x, E_y, E_z), logarithm, normalize, cut_value)
+        H_x, H_y, H_z = normalize_draw_group((H_x, H_y, H_z), logarithm, normalize, cut_value)
 
         tx, ty = rcParams["figure.figsize"]
 
@@ -1988,9 +1977,7 @@ class Vector_field_XZ:
         tx, ty = rcParams["figure.figsize"]
 
         Sx, Sy, Sz = self.get("poynting_vector_averaged", matrix=True)
-        Sx = normalize_draw(Sx, logarithm, normalize, cut_value)
-        Sy = normalize_draw(Sy, logarithm, normalize, cut_value)
-        Sz = normalize_draw(Sz, logarithm, normalize, cut_value)
+        Sx, Sy, Sz = normalize_draw_group((Sx, Sy, Sz), logarithm, normalize, cut_value)
 
         S_max = np.max((Sx, Sy, Sz))
         S_min = np.min((Sx, Sy, Sz))
@@ -2058,9 +2045,7 @@ class Vector_field_XZ:
         tx, ty = rcParams["figure.figsize"]
 
         Sx, Sy, Sz = self.get("poynting_vector", matrix=True)
-        Sx = normalize_draw(Sx, logarithm, normalize, cut_value)
-        Sy = normalize_draw(Sy, logarithm, normalize, cut_value)
-        Sz = normalize_draw(Sz, logarithm, normalize, cut_value)
+        Sx, Sy, Sz = normalize_draw_group((Sx, Sy, Sz), logarithm, normalize, cut_value)
 
         S_max = np.max((Sx, Sy, Sz))
         S_min = np.min((Sx, Sy, Sz))
@@ -2248,10 +2233,7 @@ class Vector_field_XZ:
 
         S0, S1, S2, S3 = self.get("stokes")
 
-        S0 = normalize_draw(S0, logarithm, normalize, cut_value)
-        S1 = normalize_draw(S1, logarithm, normalize, cut_value)
-        S2 = normalize_draw(S2, logarithm, normalize, cut_value)
-        S3 = normalize_draw(S3, logarithm, normalize, cut_value)
+        S0, S1, S2, S3 = normalize_draw_group((S0, S1, S2, S3), logarithm, normalize, cut_value)
 
         intensity_max = S0.max()
 
@@ -2334,8 +2316,7 @@ class Vector_field_XZ:
         theta = reduce_matrix_size(self.reduce_matrix, self.x, self.z, theta)
         h = reduce_matrix_size(self.reduce_matrix, self.x, self.z, h)
 
-        A = normalize_draw(A, logarithm, normalize, cut_value)
-        B = normalize_draw(B, logarithm, normalize, cut_value)
+        A, B = normalize_draw_group((A, B), logarithm, normalize, cut_value)
 
         tx, ty = rcParams["figure.figsize"]
 

@@ -290,28 +290,36 @@ def extract_image_from_video(
     os.system(texto)
 
 
-def log_scale(u, logarithm: float):
+def log_scale(u, logarithm: float, reference: float | None = None):
     """Logarithmic scale for drawing, independent of the units of u (B83).
 
-    log(1 + logarithm ``|u|`` / ``max|u|``) / log(1 + logarithm), with the sign of u: the result is in [-1, 1],
+    log(1 + logarithm ``|u|`` / reference) / log(1 + logarithm), with the sign of u: the result is in [-1, 1],
     and logarithm sets how many orders of magnitude are seen (1e2: a value of 1 % of the maximum is
     drawn at 15 %).
 
     Args:
         u (np.array): real data
         logarithm (float): > 0
+        reference (float | None): value drawn as 1. If None, ``max|u|``. Components drawn together use
+            their common maximum, so that a weak component is drawn weak.
 
     Returns:
         np.array: data in logarithmic scale
     """
     u = np.real(u)
-    u_max = np.abs(u).max()
+    u_max = np.abs(u).max() if reference is None else reference
     if u_max == 0:
         return np.zeros_like(u, dtype=float)
     return np.sign(u) * np.log1p(logarithm * np.abs(u) / u_max) / np.log1p(logarithm)
 
 
-def normalize_draw(u, logarithm: float | bool = False, normalize: bool = False, cut_value: float | None = None):
+def normalize_draw(
+    u,
+    logarithm: float | bool = False,
+    normalize: bool = False,
+    cut_value: float | None = None,
+    reference: float | None = None,
+):
     """
     Gets a field and changes its characteristics for drawing
 
@@ -320,12 +328,14 @@ def normalize_draw(u, logarithm: float | bool = False, normalize: bool = False, 
         logarithm (float): if > 0, logarithmic scale log(1 + logarithm ``|u|`` / ``max|u|``) / log(1 + logarithm),
             with the sign of u (see log_scale)
         normalize (str or bool): False, 'mean', 'intensity'
+        cut_value (float | None): if not None, values above it are cut
+        reference (float | None): value drawn as 1 by the logarithm. If None, ``max|u|`` (see log_scale)
     """
 
     u = np.real(u)
 
     if logarithm > 0:
-        u = log_scale(u, logarithm)
+        u = log_scale(u, logarithm, reference)
 
     if normalize is False:
         pass
@@ -338,6 +348,25 @@ def normalize_draw(u, logarithm: float | bool = False, normalize: bool = False, 
         u[u > cut_value] = cut_value
 
     return u
+
+
+def normalize_draw_group(
+    components: tuple, logarithm: float | bool = False, normalize: bool = False, cut_value: float | None = None
+) -> list:
+    """normalize_draw of components drawn together (Ix, Iy, Iz; S0, S1, S2, S3; Ex, Ey, Ez), with a common
+    maximum for the logarithm: a weak component is drawn weak and not normalized to its own maximum.
+
+    Args:
+        components (tuple): real or complex arrays (the real part is drawn)
+        logarithm (float): if > 0, logarithmic scale (see log_scale)
+        normalize (str or bool): False, 'mean', 'intensity'
+        cut_value (float | None): if not None, values above it are cut
+
+    Returns:
+        list: the components prepared for drawing
+    """
+    reference = max(np.abs(np.real(component)).max() for component in components)
+    return [normalize_draw(component, logarithm, normalize, cut_value, reference) for component in components]
 
 
 def prepare_drawing(u, kind: str = "intensity", logarithm: float | bool = False, normalize: bool = False):

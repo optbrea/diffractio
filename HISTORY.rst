@@ -156,6 +156,10 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - logarithm in the drawings: log(1 + logarithm ``|u|`` / ``max|u|``) / log(1 + logarithm), with the sign of u, so the drawing does not depend on the units and is in [-1, 1]. Before it was log(logarithm ``|u|`` + 1): for the vector quantities in SI units (irradiance ~1e-3 W/m², energy density ~1e-11 J/m³) it did almost nothing, and differently for each quantity (B83).
 
+  - logarithm in the vector drawings with several panels (Ix, Iy, Iz; S0..S3; Ex, Ey, Ez; Hx, Hy, Hz; Sx, Sy, Sz): the components share the maximum of the logarithm (normalize_draw_group), so a weak component is drawn weak, as before B83. With the maximum of each panel a negligible Iz was drawn as bright as Ix (and the Iz panel was always shown), and S3 = 0 was drawn as amplified noise.
+
+  - Notebooks with logarithm < 1 (15 notebooks, 33 drawings): after B83 they were almost linear. New values logarithm = logarithm_before * maximum, rounded to a power of 10, which give the drawings of before B83.
+
   - Vector_field_XZ.draw('arrows'): arrows of the time averaged Poynting vector over the irradiance ``|<S>|``, not drawn where ``|<S>|`` is below percentage_intensity (5 %) of its maximum. By default all the arrows have the same length; with proportional=True it is ``|<S>|`` relative to its maximum. New arguments num_arrows (int or (int, int)), percentage_intensity, size_arrow, proportional and color_arrows; sep_x and sep_z (pixels between arrows) are kept as an alternative to num_arrows. Before, the length was S * size_arrow in absolute units, so the arrows depended on the units and were tiny (B87).
 
   - Vector_field_XZ.draw('arrows'): the density of the arrows could not be controlled with sep_x, sep_z as before B87, num_arrows only accepted a tuple and percentage_intensity was taken by draw() and never reached the arrows (B89).

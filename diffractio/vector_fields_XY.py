@@ -650,27 +650,30 @@ class Vector_field_XY:
         has_draw: bool = False,
         device: str | None = None,
     ):
-        """Inverse Vector Fast Fourier Transform (FFT) of the field.
+        """Inverse Vector Fast Fourier Transform: the field at the lens from the field at its focal plane. It is the
+        inverse of VFFT (with the same radius and focal, and remove0=False), so VFFT and then IVFFT give the field
+        at the lens inside the pupil (0 outside) and its coordinates.
 
-        Ei = (Eix, Eiy, Eiz) is the local electric field vector.
+        Steps, the inverse of those of VFFT: centred inverse FFT of each component (divided by the factor of VFFT),
+        division by the amplitude of the lens (apodization factor and G) inside the pupil, and rotation of the
+        electric field back (transpose of the matrix M of VFFT). The positions at the lens are
+        wavelength * focal * fftshift(fftfreq(N, d)), with d the step at the focal plane. The field itself is not
+        changed when new_field is True.
 
         Args:
             radius (float): radius of lens
             focal (float): focal
             n (float): refractive index
-            matrix (bool):  if True only matrix is returned. if False, returns Scalar_field_X.
+            matrix (bool):  if True only matrix is returned. if False, returns Vector_field_XY.
             new_field (bool): if True returns Vector_field_XY, else it puts in self.
             has_draw (bool): if True draw the field.
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
-            (np.array or vector_fields_XY or None): FFT of the input field.
+            (np.array or vector_fields_XY or None): field at the lens.
 
         Reference:
             Jahn, Kornél, and Nándor Bokor. 2010. “Intensity Control of the Focal Spot by Vectorial Beam Shaping.” Optics Communications 283 (24): 4859–65. https://doi.org/10.1016/j.optcom.2010.07.030.
-
-
-        TODO: Radius of the circle lower than the size of the field.
         """
 
         from diffractio.vector_sources_XY import Vector_source_XY
@@ -678,85 +681,66 @@ class Vector_field_XY:
         bk = get_backend(device)
         xp = bk.xp
 
-        # numerical aperture
+        # positions at the lens
+        x_lens = fft_axis(self.x, self.wavelength, focal)
+        y_lens = fft_axis(self.y, self.wavelength, focal)
+        X, Y = np.meshgrid(x_lens, y_lens)
+
+        # amplitude of the lens, as in VFFT
         sin_theta_max = radius / np.sqrt(radius**2 + focal**2)
-        # NA = n * sin_theta_max
-
-        circle_mask = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        circle_mask = Scalar_mask_XY(x_lens, y_lens, self.wavelength)
         circle_mask.circle(r0=(0 * um, 0 * um), radius=radius)
-
-        # note: it changes self.Ex, self.Ey and self.Ez, also when new_field is True
-        self.pupil(r0=(0.0, 0.0), radius=radius)
-
-        # amplitude G, only inside the lens
-        X = bk.asarray(self.X)
-        Y = bk.asarray(self.Y)
-        G = xp.sqrt(xp.abs(1 - sin_theta_max**2 * ((X / radius) ** 2 + (Y / radius) ** 2)))
-        G = xp.real(G * bk.asarray(circle_mask.u))
-
-        # field at the lens: inverse FFT of each component
-        factor = -((1j * sin_theta_max**2 / (focal * self.wavelength)) ** (-1))
-        Esx = factor * bk.ifft2(bk.asarray(self.Ex) * G)
-        Esy = factor * bk.ifft2(bk.asarray(self.Ey) * G)
-        Esz = factor * bk.ifft2(bk.asarray(self.Ez) * G)
-        del G
-
-        # angles of the ray at each point of the lens
+        inside = bk.asarray(np.abs(circle_mask.u) > 0)
+        X = bk.asarray(X)
+        Y = bk.asarray(Y)
         theta = xp.sqrt(X**2 + Y**2) / focal
         phi = xp.arctan2(Y, X)
-        cos_theta, sin_theta = xp.cos(theta), -xp.sin(theta)
+        cos_theta, sin_theta = xp.cos(theta), xp.sin(theta)
         cos_phi, sin_phi = xp.cos(phi), xp.sin(phi)
-        del X, Y, theta, phi
+        apodization_factor = xp.sqrt(xp.abs(cos_theta))
+        G = 1 / xp.sqrt(xp.abs(1 - sin_theta_max**2 * ((X / radius) ** 2 + (Y / radius) ** 2)))
+        amplitude = xp.where(inside, apodization_factor * G, 1)
+        del X, Y, theta, phi, apodization_factor, G
 
-        # the lens rotates the electric field back: E0 = M Es
+        # field just after the lens: centred inverse FFT of each component, divided by the amplitude
+        factor = -(1j * sin_theta_max**2 / (focal * self.wavelength))
+        E0 = []
+        for E in (self.Ex, self.Ey, self.Ez):
+            Ep = bk.fftshift(bk.ifft2(bk.ifftshift(bk.asarray(E)))) / factor
+            E0.append(xp.where(inside, Ep / amplitude, 0))
+        E0x, E0y, E0z = E0
+        del E0, amplitude
+
+        # the lens rotates the electric field back: Ei = M^T E0, with M of VFFT
         M00 = cos_phi**2 * cos_theta + sin_phi**2
         M01 = sin_phi * cos_phi * cos_theta - sin_phi * cos_phi
         M02 = -sin_theta * cos_phi
-
         M10 = sin_phi * cos_phi * cos_theta - sin_phi * cos_phi
         M11 = sin_phi**2 * cos_theta + cos_phi**2
         M12 = -sin_theta * sin_phi
-
         M20 = sin_theta * cos_phi
         M21 = sin_theta * sin_phi
         M22 = cos_theta
 
-        E0x = bk.to_numpy(M00 * Esx + M01 * Esy + M02 * Esz)
-        E0y = bk.to_numpy(M10 * Esx + M11 * Esy + M12 * Esz)
-        E0z = bk.to_numpy(M20 * Esx + M21 * Esy + M22 * Esz)
-        Esx, Esy, Esz = E0x, E0y, E0z
+        Esx = bk.to_numpy(M00 * E0x + M10 * E0y + M20 * E0z)
+        Esy = bk.to_numpy(M01 * E0x + M11 * E0y + M21 * E0z)
+        Esz = bk.to_numpy(M02 * E0x + M12 * E0y + M22 * E0z)
 
         if matrix is True:
             return np.stack((Esx, Esy, Esz), axis=2)
 
-        num_x = self.x.size
-        delta_x = self.x[1] - self.x[0]
-        freq_nyquist_x = 1 / (2 * delta_x)
-
-        kx = np.linspace(-freq_nyquist_x, freq_nyquist_x, num_x) * focal
-        num_y = self.y.size
-        delta_y = self.y[1] - self.y[0]
-        freq_nyquist_y = 1 / (2 * delta_y)
-        ky = np.linspace(-freq_nyquist_y, freq_nyquist_y, num_y) * focal
-
         if new_field is True:
-            field_output = Vector_source_XY(self.x, self.y, self.wavelength)
-            field_output.x = kx
-            field_output.y = ky
-
-            field_output.X, field_output.Y = np.meshgrid(field_output.x, field_output.y)
+            field_output = Vector_source_XY(x_lens, y_lens, self.wavelength)
             field_output.Ex = Esx
             field_output.Ey = Esy
             field_output.Ez = Esz
-
             return field_output
-
         else:
             self.Ex = Esx
             self.Ey = Esy
             self.Ez = Esz
-            self.x = kx
-            self.y = ky
+            self.x = x_lens
+            self.y = y_lens
             self.X, self.Y = np.meshgrid(self.x, self.y)
 
     @check_none("x", "y", raise_exception=False)

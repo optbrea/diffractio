@@ -93,8 +93,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
     @check_none("u", raise_exception=bool_raise_exception)
     def set_amplitude(self, q: bool = True, positive: bool = False, amp_min: float = 0.0, amp_max: float = 1.0):
-        """TODO:
-        makes that the mask has only amplitude.
+        """Makes that the mask has only amplitude.
 
         Args:
             q (int): 0 - amplitude as it is and phase is removed. 1 - take phase and convert to amplitude

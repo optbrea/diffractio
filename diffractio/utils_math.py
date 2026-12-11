@@ -23,7 +23,6 @@ import numpy as np
 
 import scipy.ndimage as ndimage
 from scipy.signal import fftconvolve
-from numpy.fft import fft, ifft
 from scipy.ndimage import rank_filter
 
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
@@ -48,106 +47,6 @@ def nextpow2(x: float):
         if y == -np.inf:
             y = 0
         return int(y)
-
-
-def Bluestein_dft_x(x, f1, f2, fs, mout):
-    """Bluestein dft
-
-    Args:
-        x (_type_): _description_
-        f1 (_type_): _description_
-        f2 (_type_): _description_
-        fs (_type_): _description_
-        mout (_type_): _description_
-
-    Reference:
-        - Hu, Y., Wang, Z., Wang, X., Ji, S., Zhang, C., Li, J., Zhu, W., Wu, D.,  Chu, J. (2020). "Efficient full-path optical calculation of scalar and vector diffraction using the Bluestein method". Light: Science and Applications, 9(1). https://doi.org/10.1038/s41377-020-00362-z
-    """
-    # print("mout = {}".format(mout))
-
-    m = len(x)
-    # print("m (len(x)) = {}".format(m))
-
-    f11 = f1 + (mout * fs + f2 - f1) / (2 * mout)
-    f22 = f2 + (mout * fs + f2 - f1) / (2 * mout)
-    a = np.exp(1j * 2 * np.pi * f11 / fs)
-    w = np.exp(-1j * 2 * np.pi * (f22 - f11) / (mout * fs))
-    h = np.arange(-m + 1, max(mout, m))
-    mp = m + mout - 1
-    h = w ** ((h**2) / 2)
-    ft = fft(1 / h[0 : mp + 1], 2 ** nextpow2(mp))
-    b = a ** (-(np.arange(0, m))) * h[np.arange(m - 1, 2 * m - 1)]
-    tmp = b.T
-    b = fft(x * tmp, 2 ** nextpow2(mp), axis=0)
-
-    b = ifft(b * ft.T, axis=0)
-    # b = b[m:mp + 1].T * h[m - 1:mp]
-    # Nuevo:
-    # print("b = {}".format(b))
-    if mout > 1:
-        b = b[m : mp + 1].T * h[m - 1 : mp]
-    else:
-        b = b[0] * h[0]
-    l = np.linspace(0, mout - 1, mout)
-    l = l / mout * (f22 - f11) + f11
-    # print("b = {}".format(b))
-    # print("l = {}".format(l))
-
-    Mshift = -m / 2
-    Mshift = np.exp(-1j * 2 * np.pi * l * (Mshift + 1 / 2) / fs)
-    # print("Mshift = {}".format(Mshift))
-
-    b = b * Mshift
-
-    return b
-
-
-def Bluestein_dft_xy(x, f1, f2, fs, mout):
-    """Bluestein dft
-
-    Args:
-        x (_type_): _description_
-        f1 (_type_): _description_
-        f2 (_type_): _description_
-        fs (_type_): _description_
-        mout (_type_): _description_
-    """
-    verbose = False
-
-    m, n = x.shape
-    f11 = f1 + (mout * fs + f2 - f1) / (2 * mout)
-    f22 = f2 + (mout * fs + f2 - f1) / (2 * mout)
-    a = np.exp(1j * 2 * np.pi * f11 / fs)
-    w = np.exp(-1j * 2 * np.pi * (f22 - f11) / (mout * fs))
-    h = np.arange(-m + 1, max(mout, m))
-    mp = m + mout - 1
-    h = w ** ((h**2) / 2)
-    ft = fft(1 / h[0 : mp + 1], 2 ** nextpow2(mp))
-    b = a ** (-(np.arange(0, m))) * h[np.arange(m - 1, 2 * m - 1)]
-    tmp = np.tile(b, (n, 1)).T
-    b = fft(x * tmp, 2 ** nextpow2(mp), axis=0)
-    b = ifft(b * np.tile(ft, (n, 1)).T, axis=0)
-
-    if verbose:
-        print("b = {}".format(b))
-
-    if mout > 1:
-        b = b[m : mp + 1, 0:n].T * np.tile(h[m - 1 : mp], (n, 1))
-    else:
-        b = b[0] * h[0]
-
-    l = np.linspace(0, mout - 1, mout)
-    l = l / mout * (f22 - f11) + f11
-
-    if verbose:
-        print("b = {}".format(b))
-        print("l = {}".format(l))
-
-    Mshift = -m / 2
-    Mshift = np.tile(np.exp(-1j * 2 * np.pi * l * (Mshift + 1 / 2) / fs), (n, 1))
-    b = b * Mshift
-
-    return b
 
 
 def chirp_z_sum(v, x_in: NDArrayFloat, x_out: NDArrayFloat, alpha, bk, axis: int = -1):
@@ -473,7 +372,7 @@ def get_phase(u: NDArrayComplex):
 
 
 def amplitude2phase(u: NDArrayComplex):
-    r"""Passes the amplitude of a complex field to phase. Previous phase is removed. :math:`u = A e^{i \phi}  -> e^(i abs(A))`
+    r"""Passes the amplitude of a complex field to phase. Previous phase is removed. :math:`u = A e^{i \phi} \rightarrow e^{i 2 \pi |A|}`
 
     Args:
         u (numpy.np.array, dtype=complex): complex field
@@ -489,13 +388,15 @@ def amplitude2phase(u: NDArrayComplex):
 
 
 def phase2amplitude(u: NDArrayComplex):
-    """Passes the phase of a complex field to amplitude.
+    """Passes the phase of a complex field to amplitude: the result is the phase, in radians (-pi, pi].
+
+    It is not the inverse of amplitude2phase, which uses 2 pi |A|.
 
     Args:
         u (numpy.np.array, dtype=complex): complex field
 
     Returns:
-        (numpy.np.array): amplitude without phase complex vector.
+        (numpy.np.array): real array with the phase of u (radians).
     """
 
     phase = np.angle(u)
@@ -663,7 +564,8 @@ def dot_product(A: NDArrayFloat, B: NDArrayFloat):
         B (numpy.np.array): 3x1 vector np.array.
 
     Returns:
-        (complex): 3x1 dot product
+        (float, complex or np.array): A[0] B[0] + A[1] B[1] + A[2] B[2], without complex conjugation.
+            If the components are fields, the result is a field.
     """
 
     return A[0] * B[0] + A[1] * B[1] + A[2] * B[2]
@@ -847,11 +749,11 @@ def fft_filter(x: NDArrayFloat, y: NDArrayFloat, normalize: bool = False):
 
 
 def fft_correlation1d(x: NDArrayFloat, y: NDArrayFloat):
-    """1D correlation, using FFT (fftconvolve)
+    """1D correlation, using FFT (fftconvolve). y is not conjugated: for complex arrays use np.conj(y).
 
     Args:
-        x (numpy.np.array): np.array 1 to convolve
-        y (numpy.np.array): np.array 2 to convolve
+        x (numpy.np.array): first array
+        y (numpy.np.array): second array
 
     Returns:
         numpy.np.array: correlation function
@@ -860,9 +762,11 @@ def fft_correlation1d(x: NDArrayFloat, y: NDArrayFloat):
 
 
 def fft_correlation2d(x: NDArrayFloat, y: NDArrayFloat):
-    """Args:
-        x (numpy.np.array): np.array 1 to convolve
-        y (numpy.np.array): np.array 2 to convolve
+    """2D correlation, using FFT (fftconvolve). y is not conjugated: for complex arrays use np.conj(y).
+
+    Args:
+        x (numpy.np.array): first array
+        y (numpy.np.array): second array
 
     Returns:
         numpy.np.array: 2d correlation function
@@ -925,8 +829,8 @@ def pol2cart(rho: NDArrayFloat, phi: NDArrayFloat):
     """Polar to cartesian coordinate transformation
 
     Args:
-        rho (np.array): rho coordinate
-        rho (np.array): rho coordinate
+        rho (np.array): radial coordinate
+        phi (np.array): angular coordinate (radians)
 
     Returns:
         numpy.np.array: x
@@ -1202,7 +1106,7 @@ def _stacklevel_outside_diffractio() -> int:
 
 
 def filter_edge_1D(x: NDArrayFloat, size: float = 1.1, exponent: float = 32):
-    """function 1 at center and reduced at borders. For propagation algorithms
+    """Super-Gaussian function, 1 at the center and decreasing towards the borders. For propagation algorithms.
 
     Args:
         x (np.array): position
@@ -1215,11 +1119,11 @@ def filter_edge_1D(x: NDArrayFloat, size: float = 1.1, exponent: float = 32):
     # num_x = len(x)
     x_center = (x[-1] + x[0]) / 2
     Dx = size * (x[-1] - x[0])
-    return np.exp(-((2 * (x - x_center) / (Dx)) ** np.abs(exponent)))
+    return np.exp(-(np.abs(2 * (x - x_center) / Dx) ** np.abs(exponent)))
 
 
 def filter_edge_2D(x: NDArrayFloat, y: NDArrayFloat, size: float = 1.1, exponent: float = 32):
-    """function 1 at center and reduced at borders. For propagation algorithms
+    """Super-Gaussian function, 1 at the center and decreasing towards the borders. For propagation algorithms.
 
     Args:
         x (np.array): x position
@@ -1237,8 +1141,8 @@ def filter_edge_2D(x: NDArrayFloat, y: NDArrayFloat, size: float = 1.1, exponent
 
     X, Y = np.meshgrid(x, y)
 
-    exp1 = np.exp(-((2 * (X - x_center) / (Dx)) ** np.abs(exponent)))
-    exp2 = np.exp(-((2 * (Y - y_center) / (Dy)) ** np.abs(exponent)))
+    exp1 = np.exp(-(np.abs(2 * (X - x_center) / Dx) ** np.abs(exponent)))
+    exp2 = np.exp(-(np.abs(2 * (Y - y_center) / Dy) ** np.abs(exponent)))
 
     return exp1 * exp2
 

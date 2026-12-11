@@ -19,30 +19,12 @@ from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from multiprocessing import Pool
 
-import numpy as np
 
 
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 
 
 # Function inversa a la anterior
-def separate_from_iterable(iterable, shape=0):
-    """This function does somehow the opposite of the previous one, it takes an iterable made of lists and separates each one in a different variable, reshaped with the desired shape"""
-    # Averiguar el numero de variables diferentes que habra
-    N_var = len(iterable[0])
-    # Make iterable array
-    iterable = np.array(iterable)
-    # Cambiar la forma de las variables
-    variables = range(N_var)
-    for indV in range(N_var):
-        if shape == 0:
-            variables[indV] = iterable[:, indV]
-        else:
-            variables[indV] = np.reshape(iterable[:, indV], shape)
-    # Fin
-    return variables
-
-
 class auxiliar_multiprocessing:
     def __init__(self):
         pass

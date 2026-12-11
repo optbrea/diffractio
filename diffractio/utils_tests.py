@@ -146,30 +146,6 @@ def ejecute_multiprocessing(num_cores: int, n_pixels: int):
         pool.join()
 
 
-def benchmark_num_pixels(function, n_max: int = 10):
-    """This function is for benchmarking using an increasing number of pixels 2**n.
-
-    Args:
-        function (function): Functions that has as argument the number of pixels 2**n.
-    """
-
-    n = np.array(range(6, n_max + 1))
-    NUM_PIXELS = 2**n
-    time_array = np.zeros_like(NUM_PIXELS, dtype="double")
-
-    for n_pixels, i in zip(NUM_PIXELS, range(len(NUM_PIXELS))):
-        t1 = time.time_ns()()
-        function(num_data=n_pixels)
-        t2 = time.time_ns()
-        time_array[i] = (t2 - t1) * 1000
-        print(n[i], n_pixels, t1, t2, time_array[i])
-
-    plt.figure()
-    plt.plot(n, time_array, "ko", ms=12)
-    plt.figure()
-    plt.plot(NUM_PIXELS, time_array / NUM_PIXELS, "ko", ms=12)
-
-
 def benchmark_processors_n_pixels(n_pixels: int):
     """_summary_
 
@@ -188,16 +164,3 @@ def benchmark_processors_n_pixels(n_pixels: int):
         time_array[i] = t2 - t1
     return time_array
 
-
-def save_data_test(cls, newpath: str, func_name: str, add_name: str = ""):
-    """_summary_
-
-    Args:
-        newpath (_type_): _description_
-        func_name (_type_): _description_
-        add_name (str, optional): _description_. Defaults to ''.
-    """
-
-    filename = "{}{}{}.{}".format(newpath, func_name, add_name, "npz")
-    print(filename)
-    np.savez_compressed(file=filename, dict=cls.__dict__)

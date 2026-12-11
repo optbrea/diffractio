@@ -92,7 +92,6 @@ from .utils_common import get_vector_options
 from py_pol.jones_vector import Jones_vector
 
 from numpy.lib.scimath import sqrt as csqrt
-from scipy.fftpack import fft, fftshift, ifft, ifftshift
 
 percentage_intensity_config = CONF_DRAWING["percentage_intensity"]
 
@@ -887,30 +886,6 @@ class Vector_field_XZ:
         EH_xz_back.Ex, EH_xz_back.Ey, EH_xz_back.Ez = E_back
         EH_xz_back.Hx, EH_xz_back.Hy, EH_xz_back.Hz = H_back
         return EH_xz_back
-
-    def bwpm_kernel(self, has_edges: bool = True, pow_edge: int = 80, matrix: bool = False, verbose: bool = False):
-        """Forward pass of BWPM: FPWPM and the fields reflected backwards at each interface (Ex_back, Ey_back).
-
-        Args:
-            has_edges (bool): If True absorbing edges are used.
-            pow_edge (float): If has_edges, power of the supergaussian
-            matrix (bool): if True returns E, H, (Ex_back, Ey_back)
-            verbose (bool): If True prints information
-        """
-        t1 = time.time_ns()
-        has_filter, filter_function = self._edge_filters(has_edges, pow_edge)
-        self._restart_from_sources()
-        self.Ex[0, :] = self.Ex0
-        self.Ey[0, :] = self.Ey0
-        E, H, reflected = self._wpm_pass(self.Ex, self.Ey, self.n, has_filter, filter_function, reflect=True)
-        self.Ex, self.Ey, self.Ez = E
-        self.Hx, self.Hy, self.Hz = H
-        if verbose is True:
-            print(f"Time = {(time.time_ns() - t1) / 1e9:2.2f} s")
-        if matrix is True:
-            return E, H, reflected
-        self.Ex_back, self.Ey_back = reflected
-        return self
 
     @check_none("Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def intensity(self):
@@ -2808,98 +2783,6 @@ def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, kx, wavelength, dz, damping, xp=np):
     hz0 = (TM20 * ex0 + TM21 * ey0) * H_factor
 
     return ex0, ey0, ez0, hx0, hy0, hz0
-
-
-def FP_PWD_kernel_simple_proposal(Ex, Ey, n1, n2, k0, kx, wavelength, dz):
-    """Step for Plane wave decomposition (PWD) algorithm.
-
-    Args:
-        Ex (np.array): field Ex
-        Ey (np.array): field Ey
-        n1 (np.array): refractive index at the first layer
-        n2 (np.array): refractive index at the second layer
-        k0 (float): wavenumber
-        kx (np.array): transversal wavenumber
-        wavelength (float): wavelength
-        dz (float): increment in distances: z[1]-z[0]
-
-    Returns:
-        E  list(Ex, Ey, Ez): Field E(z+dz) at at distance dz from the incident field.
-        H  list(Ex, Ey, Ez): Field H(z+dz) at at distance dz from the incident field.
-
-    """
-
-    # amplitude of waveplanes
-    Exk = fftshift(fft(Ex))
-    Eyk = fftshift(fft(Ey))
-
-    kr = n1 * k0  # first layer
-    # print(n1, n2)
-    ks = n2 * k0  # second layer
-
-    ky = np.zeros_like(kx, dtype=np.complex128)  # we are in XZ frame
-    k_perp2 = (kx**2 + ky**2).astype(np.complex128)
-    kr = kr.astype(np.complex128)
-    ks = ks.astype(np.complex128)
-
-    kz_r = np.sqrt(kr**2 - k_perp2)  # first layer
-    kz_s = np.sqrt(ks**2 - k_perp2)  # second layer
-
-    P = np.exp(1j * kz_s * dz)
-    Pprima = P / (k_perp2 * kr * ks + 1e-40)
-    Gamma = kz_r * kz_s + kz_s * k_perp2 / kz_r
-
-    # Fresnel coefficients
-    t_TM, t_TE, _, _ = fresnel_equations_kx(kx, wavelength, n1, n2, [1, 1, 0, 0], has_draw=False)
-
-    t_TM = t_TM.astype(np.complex128)
-    t_TE = t_TE.astype(np.complex128)
-
-    T00 = Pprima * (t_TM * kx**2 * Gamma + t_TE * ky**2 * kr * ks)
-    T01 = Pprima * (t_TM * kx * ky * Gamma - t_TE * kx * ky * kr * ks)
-    T10 = Pprima * (t_TM * kx * ky * Gamma - t_TE * kx * ky * kr * ks)
-    T11 = Pprima * (t_TM * ky**2 * Gamma + t_TE * kx**2 * kr * ks)
-
-    # Simpler since ky = 0, but keep to translate to 3D
-
-    # T00 = Pprima * (t_TM*kx**2*Gamma) / (k_perp2*kr*ks)
-    # T01 = np.zeros_like(kx)
-    # T10 = np.zeros_like(kx)
-    # T11 = Pprima * (t_TE*kx**2*kr*ks) / (k_perp2*kr*ks)
-
-    ex0 = T00 * Exk + T01 * Eyk
-    ey0 = T10 * Exk + T11 * Eyk
-    ez0 = -(kx * ex0 + ky * ey0) / kz_s
-
-    # ex0 = T00 * Exk
-    # ey0 = T11 * Eyk
-    # ez0 = - (kx*ex0+ky*ey0) / kz_s
-
-    # thesis Fertig 2011 (3.40) pág 66 I do not feel confident yet
-    # H = k x E / (k0 Z0), with Ez = -(kx Ex + ky Ey) / kz_s (Fertig 2010, eq. 27). B64
-    TM00 = -kx * ky
-    TM01 = -(ky * ky + kz_s**2)
-    TM10 = +(kx * kx + kz_s**2)
-    TM11 = +kx * ky
-    TM20 = -ky * kz_s
-    TM21 = +kx * kz_s
-
-    Z0 = np.sqrt(mu_0 / epsilon_0)  # ohms (impedance of free space)
-    H_factor = n2 / (ks * kz_s * Z0)
-
-    hx0 = (TM00 * ex0 + TM01 * ey0) * H_factor
-    hy0 = (TM10 * ex0 + TM11 * ey0) * H_factor
-    hz0 = (TM20 * ex0 + TM21 * ey0) * H_factor
-
-    Ex_final = ifft(ifftshift(ex0))
-    Ey_final = ifft(ifftshift(ey0))
-    Ez_final = ifft(ifftshift(ez0))
-
-    Hx_final = ifft(ifftshift(hx0))
-    Hy_final = ifft(ifftshift(hy0))
-    Hz_final = ifft(ifftshift(hz0))
-
-    return (Ex_final, Ey_final, Ez_final), (Hx_final, Hy_final, Hz_final)
 
 
 def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0, bk=None):

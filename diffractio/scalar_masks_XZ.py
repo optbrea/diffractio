@@ -154,7 +154,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             refractive_index (float, str): can be a number or a function n(x,z)
             Fs (tuple): conditions as str that will be computed using eval
             angle (float): angle of rotation (radians)
-            v_globals (dict): dict with global variables -> TODO perhaps it is not necessary
+            v_globals (dict): global variables for the conditions of Fs (evaluated with numexpr or eval)
             verbose (bool): shows data if true
         """
         import numexpr as ne
@@ -798,7 +798,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             image_new = 1 - image_new
 
         self.n = self.n + image_new * (n_max - n_min)
-        # TODO: cuidado con n_min y n_background ¿es lo mismo?
+        # TODO: n_min is not used: the index goes from n_background to n_background + (n_max - n_min)
 
     @check_none("x", "z", "X", raise_exception=bool_raise_exception)
     def dots(self, positions: tuple[float, float], refractive_index: float = 1.0):
@@ -1726,10 +1726,6 @@ class Scalar_mask_XZ(Scalar_field_XZ):
                 The sign of the order determines the direction of the blaze (example, +1 or −1).
             refractive_index (float): Refractive index of the blazed grating material.
             thickness (float): Thickness of the grating.
-
-        TODO:
-            Rotation not working due to mask_from_array implementation.
-            Update when mask_from_array handles rotation correctly.
         """
 
         x0 = r0[0]
@@ -1768,10 +1764,6 @@ class Scalar_mask_XZ(Scalar_field_XZ):
                 The sign of the order determines the direction of the blaze (example, +1 or −1).
             refractive_index (float): Refractive index of the grating material.
             thickness (float): Thickness of the grating.
-
-        TODO:
-            Rotation not working due to mask_from_array implementation.
-            Update when mask_from_array handles rotation correctly.
         """
 
         x0, z0 = r0

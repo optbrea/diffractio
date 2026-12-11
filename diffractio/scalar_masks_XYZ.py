@@ -260,7 +260,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             t (Scalar_mask_X): an amplitude mask of type Scalar_mask_X.
             y0 (float): initial  position of mask
             z1 (float): final position of mask
-            refractive_index (float, None): If None takes the value of txz.n directly. TODO: can be a number or a function n(x,z)
+            refractive_index (float, None): If None takes the value of txz.n directly.
         """
 
         if y0 == None:

@@ -219,8 +219,6 @@ class Scalar_field_XZ:
 
         Returns:
             Scalar_field_X: `u3 = u1 - u2`
-
-        TODO: It can be improved for masks (not having less than 1)
         """
 
         u3 = Scalar_field_XZ(self.x, self.z, self.wavelength, self.n_background)
@@ -1875,8 +1873,6 @@ class Scalar_field_XZ:
 
         Returns:
             numpy.array: profile
-
-        TODO: Include interpolation
         """
 
         imenor, _, _ = nearest(vector=self.z, number=z0)

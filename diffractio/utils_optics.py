@@ -147,54 +147,6 @@ def beam_width_1D(u: NDArrayComplex, x: NDArrayFloat, remove_background: bool = 
     return width_x, x_mean
 
 
-def width_percentage(x: NDArrayFloat, y: NDArrayFloat, percentage: float = 0.5, verbose: bool = False):
-    """beam width (2*sigma) given at a certain height from maximum
-
-    Args:
-        x (np.array): x
-        y (np.array): y
-        percentage (float): percentage of height. For example: 0.5
-
-    Returns:
-        (float): width, width of at given %
-        (tuple): x_list: (x[i_left], x[i_max], x[i_right])
-        (tuple): x_list: (i_left, i_max, i_right)
-
-    Notes:
-        y=np.exp(-x**2/(s**2))  percentage=1/e -> width = 2*s
-        y=np.exp(-x**2/(s**2))  percentage=1/e**4 -> width = 4*s
-        y=np.exp(-x**2/(2*s**2))  percentage=1/e**2 =  -> width = 4*s
-
-    """
-
-    maximum = y.max()
-    level = percentage * maximum
-    i_max = np.argmax(y)
-
-    if i_max == 0:
-        i_left = 0
-        print("beam width out of range")
-    else:
-        i_left, _, _ = nearest(y[0:i_max], level)
-
-    if i_max == len(y) - 1:
-        i_right = len(y) - 1
-        print("beam width out of range")
-    else:
-        i_right, _, _ = nearest(y[i_max:-1], level)
-        i_right = i_right + i_max
-
-    if verbose is True:
-        print(i_left, i_max, i_right)
-
-    width = x[i_right] - x[i_left]
-
-    x_list = (x[i_left], x[i_max], x[i_right])
-    i_list = (i_left, i_max, i_right)
-
-    return width, x_list, i_list
-
-
 def beam_width_2D(
     x: NDArrayFloat,
     y: NDArrayFloat,
@@ -534,62 +486,6 @@ def DOF(
     return z_rayleigh, beam_waist, np.array([z[i_left], z[i_w0], z[i_right + i_w0]])
 
 
-def detect_intensity_range(
-    x: NDArrayFloat, intensity: NDArrayFloat, percentage: float = 0.95, has_draw: bool = True, logarithm=True
-):
-    """Determines positions x_min, x_max where intensity of the beam is percentage
-
-    Args:
-        x (np.array): x positions
-        intensity (np.array): Intensity of the 1D beam
-        percentage (float): value 0-1 representing the percentage of intensity between area
-        has_draw (bool): if True draws the field an the range
-        logarithm (float): when has_draw, draws logarithm or normal intensity
-
-    Returns:
-        (float, float): positions (x_min, right) where intensity beam is enclosed at %.
-    """
-
-    I_cum = intensity.cumsum()
-
-    pc = percentage + (1 - percentage) / 2
-    Icum_min = (1 - pc) * I_cum.max()
-    Icum_max = I_cum.max() * pc
-
-    I_min = intensity.min()
-    I_max = intensity.max()
-
-    i_min, _, _ = nearest(I_cum, Icum_min)
-    i_max, _, _ = nearest(I_cum, Icum_max)
-
-    x_min = x[i_min]
-    x_max = x[i_max]
-
-    if has_draw is True:
-        _, ax = plt.subplots()
-
-        if logarithm is True:
-            I2 = np.log(intensity + 1)
-            I_min2 = np.log(I_min + 1)
-            I_max2 = np.log(I_max + 1)
-
-            I2 = I2 / I2.max()
-            I_max2 = I_max2 / I_max2.max()
-        else:
-            I2 = intensity
-            I_min2 = I_min
-            I_max2 = I_max
-
-        ax.plot(x, I2, c="r", alpha=1, lw=4)
-
-        x_bordes = [x_min, x_max, x_max, x_min, x_min]
-        y_bordes = [I_min2, I_min2, I_max2, I_max2, I_min2]
-
-        ax.fill(x_bordes, y_bordes, c="r", alpha=0.25)
-
-    return x_min, x_max
-
-
 def get_MTF_frequency(freqs, MTF, level: float = 0.5, has_draw: bool = True, verbose: bool = True) -> float:
     """Get frequency at which MTF crosses specified level (e.g., 0.5 for cutoff).
     Uses linear interpolation between points.
@@ -614,22 +510,6 @@ def get_MTF_frequency(freqs, MTF, level: float = 0.5, has_draw: bool = True, ver
         plt.grid()
         plt.legend()
     return freq_MTF
-
-
-def get_cut_frequency(focal: float, diameter: float, wavelength: float):
-    """Determines the cut frequency of a lens.
-    Args:
-        wavelength (float): wavelength of incoming light beam
-        diameter (float): diameter of lens
-        focal (float): focal distance of lens
-    Returns:
-        (float) freq_cut: maximum frequency of the lens
-    """
-
-    F_number = focal / diameter
-    freq_cut = 1000.0 / (wavelength * F_number)  # in mm
-
-    return freq_cut
 
 
 def MTF_ideal(
@@ -700,18 +580,6 @@ def MTF_ideal(
         plt.grid()
 
     return MTF, freq_cut
-
-
-def lines_mm_2_cycles_degree(lines_mm: NDArrayFloat, focal: float):
-    """Converts lines/mm to cycles/degree. JA Gomez-Pedrero
-    Args:
-        lines_mm (numpy.array or float): lines_per_mm
-        focal (float): focal of lens
-    """
-
-    frec_cycles_deg = 180 * focal * lines_mm / np.pi
-
-    return frec_cycles_deg
 
 
 def MTF_parameters(MTF: NDArrayFloat, MTF_ideal: NDArrayFloat, lines_mm: float = 50, verbose: bool = False):
@@ -786,28 +654,6 @@ def gauss_spectrum(wavelengths: NDArrayFloat, w_central: float, Dw: float, norma
     """
 
     weights = np.exp(-((wavelengths - w_central) ** 2) / (2 * Dw**2))
-
-    if normalize is True:
-        weights = weights / weights.sum()
-
-    return weights
-
-
-def lorentz_spectrum(wavelengths: NDArrayFloat, w_central: float, Dw: float, normalize: bool = True):
-    """
-    Returns weights for a Lorentz spectrum
-
-    Args:
-        wavelengths (NDArrayFloat): array with wavelengths
-        w_central (float): central wavelength
-        Dw (float): width of the spectrum
-        normalize (bool, optional): if True sum of weights is 1. Defaults to True.
-
-    Returns:
-        weights (float): Lorentz spectrum
-    """
-
-    weights = 1 / (1 + ((wavelengths - w_central) / (Dw / 2)) ** 2)
 
     if normalize is True:
         weights = weights / weights.sum()
@@ -922,28 +768,6 @@ def convert_phase2heigths(phase: NDArrayFloat, wavelength: float, n: float, n_ba
     n = np.real(n)
 
     return phase / (k * (n - n_background))
-
-
-def convert_amplitude2heigths(amplitude: NDArrayComplex, wavelength: float, kappa: float, n_background: float):
-    """Amplitude and it is converted to a depth. It is useful to convert Scalar_mask_X to Scalar_mask_XZ.
-
-    Args:
-        phase (np.array): Phases
-        wavelength (float): wavelength
-        kappa (float): refractive index of material.
-        n_background (float): refractive index of background
-
-    Returns:
-        (np.array): depths related to amplitudes
-    """
-
-    eps_depth = 1e-4
-
-    amplitude[amplitude < eps_depth] = eps_depth
-
-    depth = np.log(amplitude) * wavelength / (-2 * np.pi * kappa)
-
-    return depth
 
 
 def fresnel_equations_kx(
@@ -1385,82 +1209,6 @@ def determine_extrema(
             plt.grid("on")
 
     return (i_minima, i_maxima), (angles_x[i_minima], angles_x[i_maxima]), (I_far[i_minima], I_far[i_maxima])
-
-
-def size_from_diffraction_minima(
-    angles_minima: np.array, wavelength, size_slit: float | None = None, has_draw: bool = False, verbose: bool = False
-):
-    """We have the minima of a 1D diffraction pattern and determine the size.
-
-    _extended_summary_
-
-    Returns:
-        angles_minima (np.array):
-        wavelength (float):
-        size_slit (float | None):
-        has_draw (bool): It draws the far field with the maxima and minima.
-        verbose (bool): if True, it prints the maxima and minima.
-    """
-    diff_angles = np.diff((angles_minima))
-    diff_angles = np.diff(np.sin(angles_minima))
-    sizes_slit = wavelength / diff_angles
-
-    # i_bad = np.where(sizes_slit<0.6*size_slit)
-    # sizes_slit[i_bad] = sizes_slit[i_bad]*2
-
-    # i_good = np.where(sizes_slit<1.2*size_slit)
-    # size_slit_measured_center = sizes_slit[i_good].max()
-
-    diameter_fitting = np.polyfit(angles_minima[0:-1], sizes_slit, 2)
-    estimated_diameter_fitting = diameter_fitting[2]
-    size_slit_measured_center = estimated_diameter_fitting
-
-    if size_slit is not None:
-        percent_error_size_slit_center = 100 * (size_slit_measured_center - size_slit) / size_slit
-        error_size_slit_center = size_slit_measured_center - size_slit
-    else:
-        error_size_slit_center = None
-
-    # quadratic fitting to the diffraction minima
-    fitting = np.poly1d(diameter_fitting)
-    diameter_squared = fitting(angles_minima)
-
-    if has_draw:
-        plt.figure(figsize=(20, 5))
-
-        plt.plot(angles_minima[0:-1] / degrees, sizes_slit, "kx", label="local size")
-        if size_slit is not None:
-            plt.plot(
-                np.array([angles_minima[0], angles_minima[-1]]) / degrees,
-                (size_slit, size_slit),
-                "r--",
-                label="real size",
-            )
-        plt.plot(
-            np.array([angles_minima[0], angles_minima[-1]]) / degrees,
-            (size_slit_measured_center, size_slit_measured_center),
-            "g--",
-            label="measured size center",
-        )
-        plt.plot(angles_minima / degrees, diameter_squared, "k", label="fitting")
-
-        plt.legend()
-
-        if size_slit is not None:
-            plt.title(
-                f" {size_slit / um:.2f}  Measured slit size:  {size_slit_measured_center / um:.2f}, error:  {error_size_slit_center * 1000:.2f} nm = {percent_error_size_slit_center:.2f}%"
-            )
-
-        plt.xlim(angles_minima[0] / degrees, angles_minima[-1] / degrees)
-        plt.xlabel(r"$\theta$ (degrees)")
-        plt.ylabel("Diameter estimation")
-
-    if verbose:
-        print("sizes_slit")
-        print(sizes_slit)
-        print(f"estimated diameter: {estimated_diameter_fitting / um:.2f} um")
-
-    return sizes_slit, size_slit_measured_center, error_size_slit_center
 
 
 def envelopes(angles: np.array, I_far: np.array, has_draw: bool = True, has_logarithm: bool = True):

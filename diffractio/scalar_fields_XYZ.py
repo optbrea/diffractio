@@ -257,8 +257,6 @@ class Scalar_field_XYZ:
 
         Returns:
             Scalar_field_X: `u3 = u1 - u2`
-
-        # TODO: It can be improved for masks (not having less than 1)
         """
 
         if self.type == "Scalar_mask_XYZ":
@@ -1340,8 +1338,8 @@ class Scalar_field_XYZ:
         Args:
             kind (str): kind of algorithm: 'sigma4', 'FWHM2D'
             has_draw (bool, bool): First for complete analysis, second for all FWHM2D computations
-            percentage: TODO
-            remove_background: TODO
+            percentage (float): height of the peak, relative to the maximum, where FWHM2D measures the width
+            remove_background (str | None): 'min', 'mean' or None, background removed before FWHM2D
             verbose (bool): prints info
         Returns:
             beam_width_x (np.array)
@@ -1397,7 +1395,7 @@ class Scalar_field_XYZ:
         """detect edges of variation in refractive index
 
         Args:
-            mode (int): TODO
+            mode (int): 0 - numpy.gradient, 1 - numpy.diff
             min_incr (float): minimum incremental variation to detect.
             has_draw (bool): if True, it draws the surface.
         """
@@ -1424,98 +1422,6 @@ class Scalar_field_XYZ:
             plt.imshow(t, extent=extension, alpha=0.5)
 
         return self.x[ix], self.x[iy], self.z[iz]
-
-    @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
-    def draw_proposal(
-        self,
-        kind: str = "intensity",
-        logarithm: float = 0,
-        normalize="maximum",
-        draw_borders: bool = False,
-        filename: str = "",
-        scale: str = "",
-        min_incr: float = 0.0005,
-        reduce_matrix: str = "standard",
-        colorbar_kind: bool | str = False,
-        colormap_kind: str = "gist_heat",
-    ):
-        """Draws  XYZ field.
-
-        Args:
-            kind (str): type of drawing: 'amplitude', 'intensity', 'phase', 'real'
-            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
-            normalize (bool): If True, max(intensity)=1
-            draw_borders (bool): If True draw edges of objects
-            filename (str): if not '' stores drawing in file,
-            scale (str): '', 'scaled', 'equal', scales the XY drawing
-            min_incr: incrimum increment in refractive index for detecting edges
-            reduce_matrix (int, int), 'standard' or False: when matrix is enormous, we can reduce it only for drawing purposes. If True, reduction factor
-        """
-
-        if reduce_matrix is False:
-            amplitude, intensity, phase = field_parameters(self.u)
-        elif reduce_matrix == "standard":
-            num_x = len(self.x)
-            num_y = len(self.y)
-            num_z = len(self.z)
-            reduction_x = int(num_x / 2000)
-            reduction_y = int(num_y / 2000)
-            reduction_z = int(num_z / 2000)
-
-            if reduction_x == 0:
-                reduction_x = 1
-            if reduction_y == 0:
-                reduction_y = 1
-            if reduction_z == 0:
-                reduction_z = 1
-            u_new = self.u[::reduction_x, ::reduction_y, ::reduction_z]
-            amplitude, intensity, phase = field_parameters(u_new)
-        else:
-            u_new = self.u[:: reduce_matrix[0], :: reduce_matrix[1], :: reduce_matrix[2]]
-            amplitude, intensity, phase = field_parameters(u_new)
-
-        extension = [self.y[0], self.y[-1], self.x[0], self.x[-1], self.z[0], self.z[-1]]
-
-        plt.figure()
-
-        if kind == "intensity":
-            I_drawing = intensity
-            I_drawing = normalize_draw(I_drawing, logarithm, normalize)
-        elif kind == "amplitude":
-            I_drawing = amplitude
-            I_drawing = normalize_draw(I_drawing, logarithm, normalize)
-        elif kind == "phase":
-            I_drawing = phase
-        elif kind == "real":
-            I_drawing = np.real(self.u)
-        else:
-            print("bad kind parameter")
-            return
-
-        h1 = plt.imshow(I_drawing, interpolation="bilinear", aspect="auto", origin="lower", extent=extension)
-        plt.xlabel(r"y ($\mu m$)")
-        plt.ylabel(r"x ($\mu m$)")
-        plt.zlabel(r"z ($\mu m$)")
-
-        plt.axis(extension)
-        if colorbar_kind not in (False, "", None):
-            plt.colorbar(orientation=colorbar_kind)
-
-        h1.set_cmap(colormap_kind)  # OrRd # Reds_r gist_heat
-        plt.clim(I_drawing.min(), I_drawing.max())
-
-        if scale != "":
-            plt.axis(scale)
-
-        if draw_borders is True:
-            if self.borders is None:
-                self.surface_detection(1, min_incr, reduce_matrix)
-            plt.plot(self.borders[0], self.borders[1], "w.", ms=1)
-
-        if filename != "":
-            plt.savefig(filename, dpi=100, bbox_inches="tight", pad_inches=0.1)
-
-        return h1
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def draw_XY(

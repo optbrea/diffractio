@@ -1,4 +1,5 @@
-# !/usr/bin/env python3
+#!/usr/bin/env python3
+# ruff: noqa: N999
 
 # ----------------------------------------------------------------------
 # Name:        utils_drawing3D.py
@@ -693,8 +694,3 @@ def video_isovalue(self, filename: str, kind: video_isovalue_Options = "refracti
 
     _isovalue_gif(pyvista_grid(self, data), filename, opacity, cmap)
 
-
-def show_stl(filename):
-
-    mesh = pv.read(filename)
-    mesh.plot()

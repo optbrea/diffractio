@@ -33,25 +33,6 @@ from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from . import np, plt
 
 
-def set_pixel_density(fig: plt.Figure, ax: plt.Axes, ppu: int):
-    """_summary_
-
-    Args:
-        fig (plt.Figure): _description_
-        ax (plt.Axes): _description_
-        ppu (int): pixels per drawing unit.
-    """
-
-    xmin, xmax = ax.get_xlim()
-    width = xmax - xmin
-    ymin, ymax = ax.get_ylim()
-    height = ymax - ymin
-    dpi = fig.dpi
-    width_inch = width * ppu / dpi
-    height_inch = height * ppu / dpi
-    fig.set_size_inches(width_inch, height_inch)
-
-
 def set_pixel_size(fig: plt.Figure, size: tuple[int, int]):
     """_summary_
 

@@ -222,8 +222,6 @@ class Scalar_field_XY:
 
         Returns:
             Scalar_field_X: `u3 = u1 - u2`
-
-        TODO:  It can be improved for masks (not having less than 1)
         """
         u3 = Scalar_field_XY(self.x, self.y, self.wavelength)
         u3.u = self.u - other.u
@@ -2383,8 +2381,6 @@ class Scalar_field_XY:
 
         Returns:
             Scalar_field_XY: if new_field is True returns Scalar_field_XY
-
-        TODO: Check and pass to utils
         """
 
         amplitude = self.get_amplitude(matrix=True, new_field=False)
@@ -2454,8 +2450,6 @@ class Scalar_field_XY:
 
         Returns:
             Scalar_field_XY: if new_field is True returns Scalar_field_XY
-
-        TODO: Check and pass to utils
         """
 
         if kind == "amplitude":

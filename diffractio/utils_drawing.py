@@ -16,12 +16,9 @@
 
 # flake8: noqa
 
-import os
 
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 
-import matplotlib.animation as manimation
-import matplotlib.image as mpimg
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -32,53 +29,6 @@ from .utils_optics import field_parameters
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
 MAX_DECADES = 20  # largest logarithm (decades) in log_scale
-
-
-def view_image(filename: str):
-    """reproduces image
-
-    Args:
-        filename (str): filename
-    """
-    if filename != "" and filename is not None:
-        mpimg.imread(filename)
-        plt.show()
-
-
-def concatenate_drawings(
-    kind1: str = "png",
-    kind2: str = "png",
-    nx: int = 5,
-    ny: int = 3,
-    geometria_x: int = 256,
-    geometria_y: int = 256,
-    raiz: str = "fig4_nsensors_1",
-    filename: str = "figura2.png",
-    directory: str = "",
-):
-    files_list = os.listdir(directory)
-    print(files_list)
-
-    files_text = ""
-    for file in sorted(files_list):
-        if file[-3:] == kind1 and file[0 : len(raiz)] == raiz:
-            print(file)
-            files_text = files_text + " " + directory + file
-
-    os.system("cd " + directory)
-    texto1 = "montage %s -tile %dx%d -geometry %d x %d -5-5 %s" % (
-        files_text,
-        nx,
-        ny,
-        geometria_x,
-        geometria_y,
-        filename,
-    )
-
-    print(texto1)
-    os.system(texto1)
-
-    print("Finished")
 
 
 def draw2D(
@@ -248,50 +198,6 @@ def draw_several_fields(
             plt.clim(-180, 180)
 
 
-def change_image_size(image_name: str, length: str = "800x600", final_filename: str = "prueba.png", dpi: int = 100):
-    """change the size with imageMagick
-
-    Args:
-        image_name (str): name of file
-        length (str): size of image
-        final_filename (str): final filename
-        dpi (int): dpi
-
-    Examples:
-
-    convert image_name -resize '1000' -units 300 final_filename.png
-        - anchura 1000 - mantiene forma
-    convert image_name -resize 'x200' final_filename.png
-        - height  200  - mantiene forma
-    convert image_name -resize '100x200>' final_filename.png
-        - mantiene forma, lo que sea mayor
-    convert image_name -resize '100x200<' final_filename.png
-        - mantiene forma, lo que sea menor
-    convert image_name -resize '@1000000' final_filename.png
-        - mantiene la forma, con 1Mpixel
-    convert image_name -resize '100x200!' final_filename.png
-        - obliga a tener el tamaño, no mantiene escala
-    """
-    texto = "convert {} -resize {} {}".format(image_name, length, final_filename)
-    print(texto)
-    os.system(texto)
-
-
-def extract_image_from_video(
-    nombre_video: str | None = None, num_frame: str = "[0, ]", final_filename: str = "prueba.png"
-):
-    """Extract images form a video using imageMagick.
-
-    convert 'animacion.avi[15,]' animacion_frame.png. Extracts frame 15 (only 15)
-    convert 'animacion.avi[15]' animacion_frame.png. Extracts the first 15
-    convert 'animacion.avi[5,10]' animacion_frame.png. Extracts frame 5 and 10
-    """
-
-    texto = "convert '%s%s' %s" % (nombre_video, num_frame, final_filename)
-    print(texto)
-    os.system(texto)
-
-
 def log_scale(u, logarithm: float, reference: float | None = None):
     """Logarithmic scale for drawing, independent of the units of u (B83).
 
@@ -411,46 +317,6 @@ def prepare_drawing(u, kind: str = "intensity", logarithm: float | bool = False,
         print("bad kind parameter")
         return None
     return I_drawing
-
-
-def prepare_video(fps: int = 15, title: str = "", artist: str = "", comment: str = ""):
-    """_summary_
-
-    Args:
-        fps (int, optional): FPS. Defaults to 15.
-        title (str, optional): Titles. Defaults to "".
-        artist (str, optional): ?. Defaults to "".
-        comment (str, optional): comment. Defaults to "".
-
-    Returns:
-        _type_: _description_
-    """
-    FFMpegWriter = manimation.writers["ffmpeg"]  # ffmpeg mencoder
-    metadata = dict(title=title, artist=artist, comment=comment)
-    writer = FFMpegWriter(fps=fps, metadata=metadata)
-    return writer
-
-
-def make_video_from_file(self, files: list, filename: str = ""):
-    """make a video from file
-
-    Args:
-        files (tuple): files to add
-        filename (bool, optional): final filename. Defaults to "".
-    """
-    print("Start", files)
-    if not (filename) == "":
-        print("Making movie animation.mpg - this make take a while")
-        texto = "mencoder 'mf://_tmp*.png' -mf kind=png:fps=10 -ovc lavc -lavcopts vcodec=wmv2 -oac copy -o " + filename
-        # texto = "mencoder 'mf://home/_tmp*.png' -mf kind=png:fps=10 -ovc lavc -lavcopts vcodec=wmv2 -oac copy -o " + filename
-        os.system(texto)
-        # os.system("convert _tmp*.png animation2.gif")  # este sale muy grande
-        # esto podria hacer mas pequeno convert -geometry 400 -loop 5  animation2.gif animation3.gif
-        # cleanup
-        print(files)
-        for fname in files:
-            os.remove(fname)
-    print("exit", files)
 
 
 def reduce_matrix_size(

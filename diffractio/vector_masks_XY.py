@@ -301,9 +301,7 @@ class Vector_mask_XY(Vector_field_XY):
             mask (scalar_mask_XY): Mask preferently binary. if not, it is binarized
             pol_state_0 (2x2 numpy.array or Jones_matrix): Jones matrix for 0s.
             pol_state_1 (2x2 numpy.array or Jones_matrix): Jones matrix for 1s.
-
-        Warning:
-            TODO: Mask should be binary. Else the function should binarize it.
+            is_binarized (bool): if True, the mask is binarized at 0.5 of its maximum intensity.
         """
 
         if isinstance(pol_state_0, Jones_matrix):

@@ -20,6 +20,14 @@ diffractio.diffractio module
    :undoc-members:
    :show-inheritance:
 
+diffractio.quarantine module
+---------------------------
+
+.. automodule:: diffractio.quarantine
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 diffractio.scalar\_fields\_X module
 -----------------------------------
 

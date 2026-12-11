@@ -967,13 +967,13 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Fs1 = [cond1, cond2]
 
-        inside_slit = self.object_by_surfaces(r0, refractive_index, Fs1, angle, v_globals={})
+        inside_slit = self.object_by_surfaces(rotation_point, refractive_index, Fs1, angle, v_globals={})
 
         Fs2 = [cond1, cond2, cond3, cond4]
         if refractive_index_center not in ("", [], 0):
-            inside = self.object_by_surfaces(r0, refractive_index_center, Fs2, angle, v_globals={})
+            inside = self.object_by_surfaces(rotation_point, refractive_index_center, Fs2, angle, v_globals={})
         elif refractive_index_center in ("", [], 0):
-            inside = self.object_by_surfaces(r0, 1, Fs2, angle, v_globals={})
+            inside = self.object_by_surfaces(rotation_point, 1, Fs2, angle, v_globals={})
             self.n[inside] = n_back[inside]
         return inside_slit != inside
 
@@ -1407,12 +1407,13 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Args:
             r0 (tuple[float, float]): position of the initial point of the lens.
-            size (float): _size of the lens, at x dimension
+            size (float): size of the lens, at x dimension
             radii (tuple[float, float]): radii of curvature of the two surfaces of the lens.
             thickness (float): thickness of the lens at the central axis.
             refractive_index (float): refractive index of the lens.
             angle (float, optional): angle of the lens. Defaults to 0*degrees.
-            mask (tuple | None, optional): If not None, (thickness, refractive index) of the pupil. Defaults to (50 * um, 1 + 2.05j).
+            mask (tuple | None, optional): If not None, (thickness, refractive index) of an absorbing pupil around
+                the lens, centred at the centre of the lens and rotated with it. Defaults to (50 * um, 1 + 2.05j).
 
         Reference:
             https://en.wikipedia.org/wiki/Focal_length
@@ -1429,11 +1430,19 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             mask_thickness = mask[0]
             mask_n = mask[1]
 
+            # pupil centred at the centre of the lens, rotated with it
+            if isinstance(angle, (float, int, complex)):
+                angle_pupil, rotation_point = angle, r0
+            else:
+                angle_pupil, rotation_point = angle
+
             self.slit(
-                r0=(0, r0[0] + thickness / 2 - mask_thickness / 2),
+                r0=(r0[0], r0[1] + thickness / 2 - mask_thickness / 2),
                 aperture=size,
                 depth=mask_thickness,
                 refractive_index=mask_n,
+                angle=angle_pupil,
+                rotation_point=rotation_point,
             )
 
         return focal, inside

@@ -442,7 +442,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             refractive_index (float, str): refractive index , for example: 1.5 + 1.0j
             thickness  (float, float): distance of the apex
             diameter (float | None): diameter of the lens
-            mask (tuple): mask to apply to the surface (thickness, refractive_index)
+            mask (tuple): (thickness, refractive index) of an absorbing pupil around the lens, centred at the
+                centre of the lens (not rotated)
             cx (float, float): curvature radii
             Qx (float, float): Conic constant
             a7  (float, float): Aspheric coefficients a2, a3, a4, a5, a6, a7. Each (float, float)
@@ -580,10 +581,13 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         inside = self.object_by_surfaces(r0, refractive_index, Fs, rotation, v_globals=v_globals)
 
         if mask is not None:
+            # absorbing pupil around the lens, centred at the centre of the lens (it is not rotated)
+            mask_thickness, mask_n = mask
             pupil_xy = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength)
-            pupil_xy.circle(r0=(0, 0), radius=(400 * um, 400 * um))
+            pupil_xy.circle(r0=(x0, y0), radius=(diameter / 2, diameter / 2))
             pupil_xy.u = 1 - pupil_xy.u
-            self.extrude_mask_XY(txy=pupil_xy, z0=z0, z1=z0 + thickness, refractive_index=2 + 2.0j)
+            z_pupil = z0 + thickness / 2 - mask_thickness / 2
+            self.extrude_mask_XY(txy=pupil_xy, z0=z_pupil, z1=z_pupil + mask_thickness, refractive_index=mask_n)
 
         if cx[0] != 0:
             r1 = 1 / cx[0]
@@ -629,7 +633,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             thickness (float): thickness of the lens at the central axis.
             refractive_index (float): refractive index of the lens.
             angles (float, optional): angles of the lens. Defaults to 0*degrees.
-            mask (tuple | None, optional): If not None, (thickness, refractive index) of the pupil. Defaults to (50 * um, 1 + 2.05j).
+            mask (tuple | None, optional): If not None, (thickness, refractive index) of an absorbing pupil around
+                the lens, centred at the centre of the lens (not rotated). Defaults to (50 * um, 1 + 2.05j).
 
         Reference:
             https://en.wikipedia.org/wiki/Focal_length

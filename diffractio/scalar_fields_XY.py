@@ -86,7 +86,7 @@ from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
 from .utils_optics import beam_width_2D, degree_of_paraxiality, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
-from .scalar_fields_X import RS_quality, Scalar_field_X, WPM_step
+from .scalar_fields_X import RS_quality, Scalar_field_X, WPM_step, fft_axis
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
 from .utils_common import get_instance_size_MB, import_optional, warn_user
@@ -877,42 +877,35 @@ class Scalar_field_XY:
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def fft(
         self,
-        z: float = 0,
+        z: float | None = 0,
         shift: bool = True,
-        remove0: bool = True,
+        remove0: bool = False,
         matrix: bool = False,
         new_field: bool = False,
         device: str | None = None,
     ):
         """Fast Fourier Transform (FFT) of the field.
 
+        Centred transform: the origin of x and y is the pixel (Ny//2, Nx//2) (ifftshift before the FFT), so a
+        field centred at (0, 0) with even symmetry has a real transform, and ifft gives the field back. The
+        coordinates are fftshift(fftfreq(N, d)) * wavelength (* z), see scalar_fields_X.fft_axis.
+
         Args:
-            z (float): distance to the observation plane or focal of lens
-                       if z==0, no x,y scaled is produced
-            shift (bool): if True, fftshift is performed
-            remove0 (bool): if True, central point is removed
-            matrix (bool):  if True only matrix is returned. if False, returns Scalar_field_X
-            new_field (bool): if True returns Scalar_field_X, else it puts in self
+            z (float): focal of the lens (output in positions). If None, the output is in directions, sin(theta).
+                If 0, the coordinates are not changed.
+            shift (bool): if True, fftshift is performed (zero frequency at the centre). If False, the values and
+                the coordinates are in the order of numpy.fft (zero frequency at index 0, not sorted).
+            remove0 (bool): if True, the zero frequency is removed
+            matrix (bool):  if True only matrix is returned. if False, returns Scalar_field_XY
+            new_field (bool): if True returns Scalar_field_XY, else it puts in self
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
-            (np.array or Scalar_field_X or None): FFT of the input field
+            (np.array or Scalar_field_XY or None): FFT of the input field
         """
 
-        k = 2 * np.pi / self.wavelength
-
         bk = get_backend(device)
-        ttf1 = bk.fft2(bk.asarray(self.u))
-
-        num_x = self.x.size
-        delta_x = self.x[1] - self.x[0]
-        freq_nyquist_x = 1 / (2 * delta_x)
-        kx = np.linspace(-freq_nyquist_x, freq_nyquist_x, num_x) * self.wavelength
-
-        num_y = self.y.size
-        delta_y = self.y[1] - self.y[0]
-        freq_nyquist_y = 1 / (2 * delta_y)
-        ky = np.linspace(-freq_nyquist_y, freq_nyquist_y, num_y) * self.wavelength
+        ttf1 = bk.fft2(bk.ifftshift(bk.asarray(self.u)))
 
         if remove0 is True:
             ttf1[0, 0] = 0
@@ -924,15 +917,11 @@ class Scalar_field_XY:
         if matrix is True:
             return ttf1
 
-        if z is None:
-            x_new = kx  # exit in angles (radians)
-            y_new = ky  # exit in angles (radians)
-        elif z == 0:
-            x_new = self.x
-            y_new = self.y
+        if z is not None and z == 0:
+            x_new, y_new = self.x, self.y
         else:
-            x_new = kx * z  # exit distances at a observation plane z
-            y_new = ky * z  # exit distances at a observation plane z
+            x_new = fft_axis(self.x, self.wavelength, z, shift)
+            y_new = fft_axis(self.y, self.wavelength, z, shift)
 
         if new_field is True:
             field_output = Scalar_field_XY(x_new, y_new, self.wavelength)
@@ -944,131 +933,54 @@ class Scalar_field_XY:
             self.y = y_new
             self.X, self.Y = np.meshgrid(self.x, self.y)
 
-    # @check_none('x', 'y', 'u', raise_exception=bool_raise_exception)
-    # def ifft_proposal(self, z: float = 0*mm, shift: bool = True, remove0: bool = True,
-    #                   matrix: bool = False, new_field: bool = False):
-    #     """Fast Fourier Transform (fft) of the field.
-
-    #     Args:
-    #         z (float): distance to the observation plane or focal of lens
-    #         shift (bool): if True, fftshift is performed
-    #         remove0 (bool): if True, central point is removed
-    #         matrix (bool):  if True only matrix is returned. If False, returns Scalar_field_X
-    #         new_field (bool): if True returns Scalar_field_X, else puts in self
-
-    #     Returns:
-    #         (np.array or Scalar_field_X or None): FFT of the input field
-    #     """
-
-    #     k = 2 * np.pi / self.wavelength
-    #     num_x = self.x.size
-    #     num_y = self.y.size
-    #     u_field = self.u
-
-    #     range_x = self.x[1] - self.x[0]
-    #     range_y = self.y[1] - self.y[0]
-
-    #     ttf1 = np.fft.ifft2(u_field)
-
-    #     delta_x = self.x[1] - self.x[0]
-    #     freq_nyquist_x = 1 / (2 * delta_x)
-    #     kx = np.linspace(-freq_nyquist_x, freq_nyquist_x,
-    #                      num_x) * self.wavelength
-
-    #     delta_y = self.y[1] - self.y[0]
-    #     freq_nyquist_y = 1 / (2 * delta_y)
-    #     ky = np.linspace(-freq_nyquist_y, freq_nyquist_y,
-    #                      num_y) * self.wavelength
-
-    #     if remove0 is True:
-    #         ttf1[0, 0] = 0
-
-    #     if shift is True:
-    #         ttf1 = np.fft.fftshift(ttf1)
-
-    #     if matrix is True:
-    #         return ttf1
-
-    #     if z is None:
-    #         x_new = kx  # exit in angles (radians)
-    #         y_new = ky  # exit in angles (radians)
-    #     elif z == 0:
-    #         x_new = self.y
-    #         y_new = self.x * num_x / num_y
-    #     else:
-    #         x_new = kx * z  # exit distances at a observation plane z
-    #         y_new = ky * z  # exit distances at a observation plane z
-
-    #     if new_field is True:
-    #         field_output = Scalar_field_XY(x_new, y_new, self.wavelength)
-    #         field_output.u = ttf1
-    #         return field_output
-    #     else:
-    #         self.u = ttf1
-    #         self.x = x_new
-    #         self.y = y_new
-    #         self.X, self.Y = np.meshgrid(self.x, self.y)
-
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def ifft(
         self,
-        z: float = 0 * mm,
+        z: float | None = 0 * mm,
         shift: bool = True,
-        remove0: bool = True,
+        remove0: bool = False,
         matrix: bool = False,
         new_field: bool = False,
         device: str | None = None,
     ):
-        """Fast Fourier Transform (fft) of the field.
+        """Inverse Fast Fourier Transform (ifft) of the field: the inverse of fft, with the same z and shift,
+        so fft and then ifft give the same field and the same coordinates.
+
+        The output is centred (origin at the pixel (Ny//2, Nx//2)), with coordinates
+        fftshift(fftfreq(N, d)) * wavelength (* z), see scalar_fields_X.fft_axis.
 
         Args:
-            z (float): distance to the observation plane or focal of lens
-            shift (bool): if True, fftshift is performed
-            remove0 (bool): if True, central point is removed
-            matrix (bool):  if True only matrix is returned. If False, returns Scalar_field_X
-            new_field (bool): if True returns Scalar_field_X, else puts in self
+            z (float): focal of the lens, as in fft. If None, the input is in directions, sin(theta).
+                If 0, the coordinates are not changed.
+            shift (bool): if True, the input is centred (as fft with shift=True); if False, in the order of numpy.fft.
+            remove0 (bool): if True, the value at the origin of the output is removed
+            matrix (bool):  if True only matrix is returned. If False, returns Scalar_field_XY
+            new_field (bool): if True returns Scalar_field_XY, else puts in self
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
-            (np.array or Scalar_field_X or None): FFT of the input field
+            (np.array or Scalar_field_XY or None): inverse FFT of the input field
         """
 
-        k = 2 * np.pi / self.wavelength
-
         bk = get_backend(device)
-        ttf1 = bk.ifft2(bk.asarray(self.u))
-        ttf1 = ttf1
+        ttf1 = bk.asarray(self.u)
+        if shift is True:
+            ttf1 = bk.ifftshift(ttf1)
+        ttf1 = bk.ifft2(ttf1)
 
         if remove0 is True:
             ttf1[0, 0] = 0
 
-        if shift is True:
-            ttf1 = bk.fftshift(ttf1)
-        ttf1 = bk.to_numpy(ttf1)
+        ttf1 = bk.to_numpy(bk.fftshift(ttf1))
 
         if matrix is True:
             return ttf1
 
-        # x scaling - Jose Antonio Gómez Pedrero
-        num_x = self.x.size
-        delta_x = self.x[1] - self.x[0]
-        freq_nyquist_x = 1 / (2 * delta_x)
-        kx = np.linspace(-freq_nyquist_x, freq_nyquist_x, num_x) * self.wavelength
-
-        num_y = self.y.size
-        delta_y = self.y[1] - self.y[0]
-        freq_nyquist_y = 1 / (2 * delta_y)
-        ky = np.linspace(-freq_nyquist_y, freq_nyquist_y, num_y) * self.wavelength
-
-        if z is None:
-            x_new = kx  # exit in angles (radians)
-            y_new = ky  # exit in angles (radians)
-        elif z == 0:
-            x_new = self.x
-            y_new = self.y
+        if z is not None and z == 0:
+            x_new, y_new = self.x, self.y
         else:
-            x_new = kx * z  # exit distances at a observation plane z
-            y_new = ky * z  # exit distances at a observation plane z
+            x_new = fft_axis(self.x, self.wavelength, z, shift=True)
+            y_new = fft_axis(self.y, self.wavelength, z, shift=True)
 
         if new_field is True:
             field_output = Scalar_field_XY(x_new, y_new, self.wavelength)

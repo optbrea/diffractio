@@ -74,6 +74,7 @@ from .utils_drawing import normalize_draw, normalize_draw_group, reduce_matrix_s
 from .utils_math import nearest
 from .scalar_fields_XY import Scalar_field_XY, CZT_planes
 from .scalar_masks_XY import Scalar_mask_XY
+from .scalar_fields_X import fft_axis
 
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
@@ -521,7 +522,7 @@ class Vector_field_XY:
         n: float = 1.0,
         new_field: bool = False,
         shift: bool = True,
-        remove0: bool = True,
+        remove0: bool = False,
         matrix: bool = False,
         has_draw: bool = False,
         device: str | None = None,
@@ -529,6 +530,8 @@ class Vector_field_XY:
         """Vector Fast Fourier Transform (FFT) of the field.
 
         Ei = (Eix, Eiy, Eiz) is the local electric field vector.
+        Centred transform (origin at the pixel (Ny//2, Nx//2)), and the positions at the focal plane are
+        wavelength * focal * fftshift(fftfreq(N, d)), as in Scalar_field_XY.fft(z=focal).
 
         Args:
             radius (float): radius of lens
@@ -537,7 +540,7 @@ class Vector_field_XY:
             matrix (bool):  if True only matrix is returned. if False, returns Scalar_field_X.
             new_field (bool): if True returns Vector_field_XY, else it puts in self.
             shift (bool):  if True, fftshift is performed.
-            remove0 (bool): if True, central point is removed.
+            remove0 (bool): if True, the zero frequency of Ex and Ey is removed.
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
@@ -601,7 +604,7 @@ class Vector_field_XY:
         factor = -(1j * sin_theta_max**2 / (focal * self.wavelength))
         Es = []
         for i, E0 in enumerate((E0x, E0y, E0z)):
-            Ep = bk.fft2(amplitude * E0)
+            Ep = bk.fft2(bk.ifftshift(amplitude * E0))  # centred transform, as Scalar_field_XY.fft
             if remove0 and i < 2:  # the central point of Ez is not removed
                 Ep[0, 0] = 0
             if shift:
@@ -612,15 +615,9 @@ class Vector_field_XY:
         if matrix is True:
             return np.stack((Esx, Esy, Esz), axis=2)
 
-        num_x = self.x.size
-        delta_x = self.x[1] - self.x[0]
-        freq_nyquist_x = 1 / (2 * delta_x)
-
-        kx = np.linspace(-freq_nyquist_x, freq_nyquist_x, num_x) * focal
-        num_y = self.y.size
-        delta_y = self.y[1] - self.y[0]
-        freq_nyquist_y = 1 / (2 * delta_y)
-        ky = np.linspace(-freq_nyquist_y, freq_nyquist_y, num_y) * focal
+        # positions at the focal plane: wavelength * focal * frequency
+        kx = fft_axis(self.x, self.wavelength, focal, shift)
+        ky = fft_axis(self.y, self.wavelength, focal, shift)
 
         if new_field is True:
             field_output = Vector_source_XY(self.x, self.y, self.wavelength)

@@ -83,6 +83,27 @@ from .utils_optics import encircled_energy as _encircled_energy, radius_encircle
 num_max_processors = multiprocessing.cpu_count()
 
 
+
+def fft_axis(x: NDArrayFloat, wavelength: float, z: float | None = None, shift: bool = True) -> NDArrayFloat:
+    """Coordinates of the FFT of a field sampled at x: frequencies fftfreq(N, dx) times wavelength (directions,
+    sin(theta)) or times wavelength * z (positions at the focal plane z of a lens).
+
+    Args:
+        x (np.array): equispaced positions of the field.
+        wavelength (float): wavelength.
+        z (float | None): None for directions, or distance (focal of a lens) for positions.
+        shift (bool): if True, centred order (fftshift), zero at the index N//2; if False, order of numpy.fft.
+
+    Returns:
+        np.array: coordinates of the FFT.
+    """
+    frequencies = np.fft.fftfreq(len(x), x[1] - x[0])
+    if shift:
+        frequencies = np.fft.fftshift(frequencies)
+    scale = wavelength if z is None else wavelength * z
+    return frequencies * scale
+
+
 class Scalar_field_X:
     """Class for unidimensional scalar fields.
 
@@ -689,10 +710,16 @@ class Scalar_field_X:
     ):
         """Far field diffraction pattern using Fast Fourier Transform (FFT).
 
+        Centred transform: the origin of x is the pixel N//2 (ifftshift before the FFT), so a field centred at
+        x = 0 with even symmetry has a real transform, and ifft gives the field back. The coordinates of the
+        output are fftshift(fftfreq(N, dx)) * wavelength (directions, sin(theta)) or * wavelength * z (positions
+        at the focal plane of a lens of focal z), see fft_axis.
+
         Args:
-            z (float): distance to the observation plane or focal of lens. If None the exit is in radians
-            shift (bool): if True, fftshift is performed
-            remove0 (bool): if True, central point is removed
+            z (float): focal of the lens (output in positions). If None (or 0) the output is in directions, sin(theta).
+            shift (bool): if True, fftshift is performed (zero frequency at the centre). If False, the values and
+                the coordinates are in the order of numpy.fft (zero frequency at index 0, not sorted).
+            remove0 (bool): if True, the zero frequency is removed
             matrix (bool):  if True only matrix is returned.  If False, returns Scalar_field_X
             new_field (bool): if True returns Scalar_field_X, else it puts in self
             verbose (bool): if True, prints info
@@ -703,7 +730,8 @@ class Scalar_field_X:
         """
 
         bk = get_backend(device)
-        ttf1 = bk.fft(bk.asarray(self.u))
+        ttf1 = bk.fft(bk.ifftshift(bk.asarray(self.u)))
+
         if remove0 is True:
             ttf1[0] = 0
 
@@ -714,22 +742,12 @@ class Scalar_field_X:
         if matrix is True:
             return ttf1
 
-        # x scaling - Infor
-        num_x = self.x.size
-        delta_x = self.x[1] - self.x[0]
-        freq_nyquist_x = 1 / (2 * delta_x)
-        kx = np.linspace(-freq_nyquist_x, freq_nyquist_x, num_x) * self.wavelength
-
         if z in (None, "", [], 0):
-            x_new = kx  # exit in angles (degrees)
-            if verbose is True:
-                print("z={}".format(z))
-                print("x0={},x1={}".format(x_new[0], x_new[-1]))
-        else:
-            x_new = kx * z  # exit distances at a obsrvation plane z
-            if verbose is True:
-                print("z={}".format(z))
-                print("x0={},x1={}".format(x_new[0], x_new[-1]))
+            z = None
+        x_new = fft_axis(self.x, self.wavelength, z, shift)
+        if verbose is True:
+            print("z={}".format(z))
+            print("x0={},x1={}".format(x_new[0], x_new[-1]))
 
         if new_field is True:
             field_output = Scalar_field_X(self.x, self.wavelength)
@@ -751,59 +769,53 @@ class Scalar_field_X:
         verbose: bool = False,
         device: str | None = None,
     ):
-        """Inverse Fast Fourier Transform (ifft) of the field.
+        """Inverse Fast Fourier Transform (ifft) of the field: the inverse of fft, with the same z and shift,
+        so fft and then ifft give the same field and the same coordinates.
+
+        The output is centred (origin at the pixel N//2), with coordinates fftshift(fftfreq(N, dx)) * wavelength
+        (* z), see fft_axis.
 
         Args:
-            z (float): distance to the observation plane or focal of lens
-            shift (bool): if True, fftshift is performed
-            remove0 (bool): if True, central point is removed
+            z (float): focal of the lens, as in fft. If None (or 0) the input is in directions, sin(theta).
+            shift (bool): if True, the input is centred (as fft with shift=True); if False, in the order of numpy.fft.
+            remove0 (bool): if True, the value at the origin of the output is removed
             matrix (bool):  if True only matrix is returned. If False, returns Scalar_field_X
             new_field (bool): if True returns Scalar_field_X, else it puts in self
             verbose (bool): if True, prints info
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
-            (array or Scalar_field_X or None): FFT of the input field
+            (array or Scalar_field_X or None): inverse FFT of the input field
         """
 
         bk = get_backend(device)
-        ttf1 = bk.ifft(bk.asarray(self.u))
+        ttf1 = bk.asarray(self.u)
+        if shift is True:
+            ttf1 = bk.ifftshift(ttf1)
+        ttf1 = bk.ifft(ttf1)
+
         if remove0 is True:
             ttf1[0] = 0
 
-        if shift is True:
-            ttf1 = bk.fftshift(ttf1)
-        ttf1 = bk.to_numpy(ttf1)
+        ttf1 = bk.to_numpy(bk.fftshift(ttf1))
 
         if matrix is True:
             return ttf1
 
-        # x scaling - Infor
-        num_x = self.x.size
-        delta_x = self.x[1] - self.x[0]
-        freq_nyquist_x = 1 / (2 * delta_x)
-        kx = np.linspace(-freq_nyquist_x, freq_nyquist_x, num_x) * self.wavelength
-
         if z in (None, "", [], 0):
-            x_new = kx  # exit in angles (radians)
-            if verbose is True:
-                print("x0={},x1={}".format(x_new[0], x_new[-1]))
-        else:
-            x_new = kx * z  # exit distances at a obsrvation plane z
-            if verbose is True:
-                print("x0={},x1={}".format(x_new[0], x_new[-1]))
+            z = None
+        x_new = fft_axis(self.x, self.wavelength, z, shift=True)
+        if verbose is True:
+            print("x0={},x1={}".format(x_new[0], x_new[-1]))
+
         if new_field is True:
             field_output = Scalar_field_X(self.x, self.wavelength)
             field_output.u = ttf1
-            if verbose is True:
-                print("x0={},x1={}".format(x_new[0], x_new[-1]))
             field_output.x = x_new
             return field_output
         else:
             self.u = ttf1
             self.x = x_new
-            if verbose is True:
-                print("x0={},x1={}".format(x_new[0], x_new[-1]))
 
     @check_none("x", "u", raise_exception=bool_raise_exception)
     def _RS_(

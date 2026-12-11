@@ -459,8 +459,8 @@ class Test_Scalar_fields_XZ:
 
         u_BPM = u1.u
 
-        diferencias = np.abs(u_RS) ** 2 - np.abs(u_BPM) ** 2
-        u1.u = diferencias
+        differences = np.abs(u_RS) ** 2 - np.abs(u_BPM) ** 2
+        u1.u = differences
         u1.draw(kind="intensity", logarithm=0.0, normalize=False)
         u1.save_data(filename=filename + ".npz", add_name="_diff")
         save_figure_test(newpath, func_name, add_name="_diff")
@@ -663,7 +663,7 @@ class Test_Scalar_fields_XZ:
         u1.draw(logarithm=True, normalize="maximum", draw_borders=True, min_incr=0.001)
         save_figure_test(newpath, func_name, add_name="_for")
 
-        # Hago la inverse y drawing los resultados
+        # inverse transform and drawing of the results
         u1.u[:, -1] = 1
         u2 = u1.BPM_back_propagation()
         # u2.draw_refractive_index(draw_borders=True, min_incr=0.001)
@@ -693,7 +693,7 @@ class Test_Scalar_fields_XZ:
         u1.draw_refractive_index(draw_borders=True, min_incr=0.001)
         u1.incident_field(u0, z0=80 * um)
 
-        # Hago la inverse y drawing los resultados
+        # inverse transform and drawing of the results
         u2 = u1.BPM_back_propagation()
         # u2.draw_incident_field(
         #     kind='intensity', logarithm=0., normalize=False, filename: str = '')

@@ -400,9 +400,9 @@ def phase2amplitude(u: NDArrayComplex):
     """
 
     phase = np.angle(u)
-    u_amplitud = phase
+    u_amplitude = phase
 
-    return u_amplitud
+    return u_amplitude
 
 
 def normalize(v: NDArray, order: int = 2):
@@ -509,11 +509,10 @@ def discretize(
         Trues = (ang) > (center + dist / 2)
         discretized_image[Trues] = np.exp(1j * heights[0])  # - np.pi
 
-        # esto no haría falta, pero es para tener tantos levels
-        # como decimos, no n+1 (-np.pi,np.pi)
+        # so that there are num_levels levels, not num_levels + 1 (-pi and pi are the same phase)
         phase = np.angle(discretized_image) / np.pi
         phase[phase == 1] = -1
-        phase = phase - phase.min()  # esto lo he puesto a última hora
+        phase = phase - phase.min()  # the phase starts at 0
         discretized_image = np.exp(1j * np.pi * phase)
 
         discretized_field = amplitude * discretized_image
@@ -640,8 +639,8 @@ def get_edges(
         t = np.abs(f)
     elif kind_transition == "phase":
         t = np.angle(f)
-    diferencias = np.diff(t)
-    t = np.concatenate((diferencias, np.array([0.0])))
+    differences = np.diff(t)
+    t = np.concatenate((differences, np.array([0.0])))
 
     raising = x[t > min_step] + 0.5 * incr_x
     falling = x[t < -min_step] + 0.5 * incr_x

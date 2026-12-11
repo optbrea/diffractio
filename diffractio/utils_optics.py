@@ -542,7 +542,7 @@ def MTF_ideal(
     """
 
     F_number = focal / diameter
-    freq_cut = 1000.0 / (wavelength * F_number)  # porque mido en micras
+    freq_cut = 1000.0 / (wavelength * F_number)  # lines/mm, as the wavelength is in um
 
     if frequencies is None:
         frequencies = np.linspace(0, 1.25 * freq_cut, 1000)
@@ -933,11 +933,11 @@ def transmitances_reflectances_kx(
 
     alpha = (n2 * k0) ** 2 - kx**2
     normal = alpha >= 0
-    reflexion_total = alpha < 0
+    total_reflection = alpha < 0
 
     kz_2 = np.zeros_like(kx, dtype=complex)
     kz_2[normal] = np.sqrt(alpha[normal])
-    kz_2[reflexion_total] = 1.0j * np.sqrt(-alpha[reflexion_total])
+    kz_2[total_reflection] = 1.0j * np.sqrt(-alpha[total_reflection])
 
     t_TM, t_TE, r_TM, r_TE = fresnel_equations_kx(kx, wavelength, n1, n2, outputs, has_draw=False)
 
@@ -1287,10 +1287,10 @@ def envelopes(angles: np.array, I_far: np.array, has_draw: bool = True, has_loga
         plt.figure(figsize=(20, 5))
         function(angles / degrees, I_far, "k")
         function(angles_maxima / degrees, I_maxima, "ro")
-        function(angles / degrees, I_max_interpolated, "r")  # nejor interpolacion por splines ?
+        function(angles / degrees, I_max_interpolated, "r")  # better with spline interpolation?
 
         function(angles_minima / degrees, I_minima, "bo")
-        function(angles / degrees, I_min_interpolated, "b")  # nejor interpolacion por splines ?
+        function(angles / degrees, I_min_interpolated, "b")  # better with spline interpolation?
 
         plt.xlim(angles[0] / degrees, angles[-1] / degrees)
         plt.xlabel(r"$\theta$ (degrees)")

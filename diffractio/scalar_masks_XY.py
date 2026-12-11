@@ -115,7 +115,6 @@ class Scalar_mask_XY(Scalar_field_XY):
             elif positive is True:
                 self.u = amp_min + (amp_max - amp_min) * np.abs(phase)
 
-        # hay que terminar
 
     @check_none("u", raise_exception=bool_raise_exception)
     def set_phase(self, q: bool = True, phase_min: float = 0.0, phase_max: float = np.pi):
@@ -275,9 +274,9 @@ class Scalar_mask_XY(Scalar_field_XY):
             filter = mask
 
         image = np.abs(self.u)
-        filtrado = np.abs(filter.u) / np.abs(filter.u.sum())
+        filter_normalized = np.abs(filter.u) / np.abs(filter.u.sum())
 
-        covolved_image = fft_convolution2d(image, filtrado)
+        covolved_image = fft_convolution2d(image, filter_normalized)
         minimum = 0.01 * covolved_image.max()
 
         if binarize is True:
@@ -595,7 +594,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         # Create the Path object of the polygon
         path = mpath.Path(i_vertices)
 
-        # Verificar si cada punto de la matriz está dentro del polígono
+        # check whether each point of the grid is inside the polygon
         in_polygon = path.contains_points(coordinates)
 
         # Check if each point in the array is inside the polygon
@@ -692,8 +691,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         Y = -slope * np.abs(Xrot - x0) + y0
         u = np.zeros_like(self.X)
 
-        ipasa = (Yrot < Y) & (Yrot > y0 - height)
-        u[ipasa] = 1
+        inside = (Yrot < Y) & (Yrot > y0 - height)
+        u[inside] = 1
         u[u > 1] = 1
         self.u = u
 
@@ -960,9 +959,9 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         _, Edge = np.meshgrid(self.x, edge)
 
-        ipasa = Edge < Xrot - x_edge
+        inside = Edge < Xrot - x_edge
 
-        self.u[ipasa] = level2
+        self.u[inside] = level2
         return edge
 
     @check_none("u", raise_exception=bool_raise_exception)
@@ -974,11 +973,11 @@ class Scalar_mask_XY(Scalar_field_XY):
             size (float): size of slit
             angle (float): angle of rotation in radians
         """
-        # Definicion de la slit
+        # slit
         xmin = -size / 2
         xmax = +size / 2
 
-        # Rotacion de la slit
+        # rotation of the slit
         Xrot, Yrot = self.__rotate__(angle, (x0, 0))
 
         u = np.zeros(np.shape(self.X))
@@ -1070,7 +1069,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         slit1 = Scalar_mask_XY(self.x, self.y, self.wavelength)
         slit2 = Scalar_mask_XY(self.x, self.y, self.wavelength)
 
-        # Definicion de las dos slits
+        # the two slits
         slit1.slit(x0=x0 - separation / 2, size=size, angle=angle)
         slit2.slit(x0=x0 + separation / 2, size=size, angle=angle)
 
@@ -1127,8 +1126,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         Xrot, Yrot = self.__rotate__(angle, (x0, y0))
 
         u = np.zeros(np.shape(self.X))
-        ipasa = (Xrot < xmax) & (Xrot > xmin) & (Yrot < ymax) & (Yrot > ymin)
-        u[ipasa] = 1
+        inside = (Xrot < xmax) & (Xrot > xmin) & (Yrot < ymax) & (Yrot > ymin)
+        u[inside] = 1
         self.u = u
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
@@ -1174,8 +1173,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         Xrot, Yrot = self.__rotate__(angle, (x0, y0))
 
         u = np.zeros(np.shape(self.X))
-        ipasa = Xrot**2 / radiusx**2 + Yrot**2 / radiusy**2 < 1
-        u[ipasa] = 1
+        inside = Xrot**2 / radiusx**2 + Yrot**2 / radiusy**2 < 1
+        u[inside] = 1
         self.u = u
 
     @check_none("X", "Y", raise_exception=bool_raise_exception)
@@ -1473,10 +1472,10 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         sol = asol + bsol
 
-        ipasa = r - abs(sol) < 0
-        u[ipasa] = 1
+        inside = r - abs(sol) < 0
+        u[inside] = 1
         self.u = u
-        return ipasa
+        return inside
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def ring(self, r0: tuple[float, float], radius1: tuple[float], radius2: tuple[float], angle: tuple[float] = 0.0):
@@ -1582,7 +1581,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             focal = (focal, focal)
 
         k = 2 * np.pi / self.wavelength
-        # La superposicion de ambas da lugar a la cross
+        # the sum of both gives the cross
 
         x0, y0 = r0
         f1, f2 = focal
@@ -1814,8 +1813,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         r = np.sqrt((self.X - x0) ** 2 + (self.Y - y0) ** 2)
 
         u_mask = np.zeros_like(self.X)
-        ipasa = r < radius
-        u_mask[ipasa] = 1
+        inside = r < radius
+        u_mask[inside] = 1
 
         if off_axis_angle == 0 * degrees:
             t_off_axis = 1
@@ -1847,8 +1846,8 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         if radius > 0:
             u_mask = np.zeros_like(self.X)
-            ipasa = r < radius
-            u_mask[ipasa] = 1
+            inside = r < radius
+            u_mask[inside] = 1
         else:
             u_mask = 1
 
@@ -1880,7 +1879,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         xp = self.X > 0
         xn = self.X <= 0
 
-        # Altura desde la base a la surface
+        # height from the base to the surface
         h = np.zeros_like(self.X)
         h[xp] = -2 * height / width * (self.X[xp] - x0) + 2 * height
         h[xn] = 2 * height / width * (self.X[xn] - x0) + 2 * height
@@ -1888,10 +1887,10 @@ class Scalar_mask_XY(Scalar_field_XY):
         iremove = h < 0
         h[iremove] = 0
 
-        # Region de transmitancia
+        # transmission region
         u = np.zeros(np.shape(self.X))
-        ipasa = np.abs(self.X - x0) < width
-        u[ipasa] = 1
+        inside = np.abs(self.X - x0) < width
+        u[inside] = 1
 
         self.u = u * np.exp(1.0j * k * (n - 1) * h)
 
@@ -1922,8 +1921,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             i1 = t > 0.5
             t[i1] = 1
         u = np.zeros(np.shape(self.X))
-        ipasa = r < radius
-        u[ipasa] = 1
+        inside = r < radius
+        u[inside] = 1
         self.u = u * t
 
     @check_none("X", "Y", raise_exception=bool_raise_exception)
@@ -1956,8 +1955,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             t[i1] = 1
 
         u = np.zeros(np.shape(self.X))
-        ipasa = r < radius
-        u[ipasa] = 1
+        inside = r < radius
+        u[inside] = 1
 
         self.u = u * t
 
@@ -2082,14 +2081,14 @@ class Scalar_mask_XY(Scalar_field_XY):
         """
 
         x0, y0 = r0
-        # distance de la generatriz al eje del cono
+        # distance from the generatrix to the axis of the cone
 
         Xrot, Yrot = self.__rotate__(angle, (x0, y0))
 
         r = np.sqrt((self.X - x0) ** 2 + (self.Y) ** 2)
-        x_posiciones = np.sqrt(np.abs((Xrot) ** 2 - (Yrot) ** 2))
+        x_positions = np.sqrt(np.abs((Xrot) ** 2 - (Yrot) ** 2))
 
-        t = (1 + np.sin(2 * np.pi * x_posiciones / period)) / 2
+        t = (1 + np.sin(2 * np.pi * x_positions / period)) / 2
         if is_binary is True:
             i0 = t <= 0.5
             t[i0] = 0
@@ -2097,8 +2096,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             t[i1] = 1
 
         u = np.zeros(np.shape(self.X))
-        ipasa = r < radius
-        u[ipasa] = 1
+        inside = r < radius
+        u[inside] = 1
 
         self.u = u * t
 
@@ -2165,10 +2164,10 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         x0, y0 = r0
 
-        # distance de la generatriz al eje del cono
+        # distance from the generatrix to the axis of the cone
         r = np.sqrt((self.X - x0) ** 2 + (self.Y - y0) ** 2)
         theta = np.arctan((self.Y - y0) / (self.X - x0))
-        # Region de transmitancia
+        # transmission region
         t = 0.5 * (1 + np.sin(2 * np.pi * np.sign(self.X) * ((r / period) ** p + (theta - phase) / (2 * np.pi))))
         if is_binary is True:
             i0 = t <= 0.5
@@ -2177,8 +2176,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             t[i1] = 1
 
         u = np.zeros(np.shape(self.X))
-        ipasa = r < radius
-        u[ipasa] = 1
+        inside = r < radius
+        u[inside] = 1
 
         self.u = u * t
 
@@ -2272,7 +2271,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         """
         Xrot, Yrot = self.__rotate__(angle, (x0, 0))
 
-        # Definicion de la sinusoidal
+        # sinusoidal profile
         self.u = amp_min + (amp_max - amp_min) * (1 + np.sin(2 * np.pi * (Xrot - x0) / period)) / 2
 
     @check_none("X", raise_exception=bool_raise_exception)
@@ -2306,8 +2305,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             t[i1] = 1
 
         u = np.zeros(np.shape(self.X))
-        ipasa = r < radius
-        u[ipasa] = 1
+        inside = r < radius
+        u[inside] = 1
 
         self.u = u * t
 
@@ -2369,8 +2368,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         """
         t = Scalar_mask_XY(self.x, self.y, self.wavelength)
         t.ronchi_grating(x0=x0, period=period, fill_factor=fill_factor, angle=angle)
-        amplitud = a_min + (a_max - a_min) * t.u
-        self.u = amplitud * np.exp(1j * phase * t.u)
+        amplitude = a_min + (a_max - a_min) * t.u
+        self.u = amplitude * np.exp(1j * phase * t.u)
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def blazed_grating(self, period: float, phase_max: float, x0: float, angle: float = 0 * degrees):
@@ -2386,7 +2385,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             blazed_grating(period=40*um, phase_max=2*np.pi, x0, angle=0*degrees)
         """
         k = 2 * np.pi / self.wavelength
-        # Inclinacion de las franjas
+        # tilt of the fringes
         Xrot, Yrot = self.__rotate__(angle, (x0, 0))
 
         num_periods = (self.x[-1] - self.x[0]) / period
@@ -2595,8 +2594,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         u = np.zeros(np.shape(self.X))
 
         random_part = np.random.randn(Yrot.shape[0], Yrot.shape[1])
-        ipasa = (Xrot - x0) ** 2 + (Yrot - y0) ** 2 - (radius + sigma * random_part) ** 2 < 0
-        u[ipasa] = 1
+        inside = (Xrot - x0) ** 2 + (Yrot - y0) ** 2 - (radius + sigma * random_part) ** 2 < 0
+        u[inside] = 1
         self.u = u
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
@@ -2616,7 +2615,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         ring1.circle_rough(r0, radius1, angle, sigma)
         ring2.circle_rough(r0, radius2, angle, sigma)
 
-        # Al restar ring2.u-ring1.u se logra la transmitancia en el interior
+        # ring2.u - ring1.u gives the transmittance between the two rings
         self.u = ring2.u - ring1.u
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
@@ -2695,8 +2694,8 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         # Definition of transmittance
         u = np.zeros_like(self.X)
-        ipasa = np.abs((Xrot) / radiusx) ** nx + np.abs((Yrot) / radiusy) ** ny < 1
-        u[ipasa] = 1
+        inside = np.abs((Xrot) / radiusx) ** nx + np.abs((Yrot) / radiusy) ** ny < 1
+        u[inside] = 1
         self.u = u
 
     @check_none("X", raise_exception=bool_raise_exception)
@@ -2752,9 +2751,9 @@ class Scalar_mask_XY(Scalar_field_XY):
         term2 = np.abs(np.sin(0.25 * m * Theta) / (radiusy / factor)) ** n3
         r_theta = (term1 + term2) ** (-1 / n1) * factor
 
-        ipasa = R < r_theta
+        inside = R < r_theta
 
-        u[ipasa] = 1
+        u[inside] = 1
         self.u = u
 
     def elliptical_phase(self, f1, f2, angle: float):
@@ -2810,8 +2809,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         u = np.zeros_like(self.X)
         X_sin1 = +size / 2 + amplitude1 * np.sin(2 * np.pi * Yrot / period1)
         X_sin2 = -size / 2 + amplitude2 * np.sin(2 * np.pi * Yrot / period2 + phase)
-        ipasa_1 = (X_sin1 > Xrot) & (X_sin2 < Xrot)
-        u[ipasa_1] = 1
+        inside_1 = (X_sin1 > Xrot) & (X_sin2 < Xrot)
+        u[inside_1] = 1
         self.u = u
 
     def crossed_slits(self, r0: tuple[float, float], slope: float, angle: float = 0 * degrees):
@@ -2843,17 +2842,17 @@ class Scalar_mask_XY(Scalar_field_XY):
         Y2 = slope_y * np.abs(Xrot)  # + y0
 
         if (slope_x > 0) and (slope_y < 0):
-            ipasa = (Yrot > Y1) | (Yrot < Y2)
+            inside = (Yrot > Y1) | (Yrot < Y2)
         elif (slope_x < 0) and (slope_y > 0):
-            ipasa = (Yrot < Y1) | (Yrot > Y2)
+            inside = (Yrot < Y1) | (Yrot > Y2)
         elif (slope_x < 0) and (slope_y < 0):
             Y2 = -Y2 + 2 * y0
-            ipasa = (Yrot < Y1) | (Yrot > Y2)
+            inside = (Yrot < Y1) | (Yrot > Y2)
         else:
             Y2 = -Y2 + 2 * y0
-            ipasa = (Yrot > Y1) | (Yrot < Y2)
+            inside = (Yrot > Y1) | (Yrot < Y2)
 
-        u[ipasa] = 1
+        u[inside] = 1
         self.u = u
 
     @check_none("X", "Y", raise_exception=bool_raise_exception)

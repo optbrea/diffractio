@@ -487,11 +487,11 @@ def add(self, other, kind: Options_add = "source"):
                 dist_o = np.abs(o.x-x4_center) * (np.abs(o.u)>0)
 
                 t.u = t.u+o.u
-                i_menor = dist_t<dist_o
-                i_mayor = dist_t>=dist_o
+                i_closer_self = dist_t<dist_o
+                i_closer_other = dist_t>=dist_o
 
-                t.u[i_menor*overlap] = t.u[i_menor*overlap]
-                t.u[i_mayor*overlap] = o.u[i_mayor*overlap]"""
+                t.u[i_closer_self*overlap] = t.u[i_closer_self*overlap]
+                t.u[i_closer_other*overlap] = o.u[i_closer_other*overlap]"""
         else:  # only for 1D
             print("not valid for 2D")
             t.u = self.u + other.u
@@ -509,11 +509,11 @@ def add(self, other, kind: Options_add = "source"):
             dist_other = np.abs(other.x - x4_center) * (np.abs(other.u) > 0)
 
             t.u = self.u + other.u
-            i_menor = dist_self < dist_other
-            i_mayor = dist_self >= dist_other
+            i_closer_self = dist_self < dist_other
+            i_closer_other = dist_self >= dist_other
 
-            t.u[i_menor * overlap] = self.u[i_menor * overlap]
-            t.u[i_mayor * overlap] = other.u[i_mayor * overlap]
+            t.u[i_closer_self * overlap] = self.u[i_closer_self * overlap]
+            t.u[i_closer_other * overlap] = other.u[i_closer_other * overlap]
 
     return t
 

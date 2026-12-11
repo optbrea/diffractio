@@ -69,7 +69,7 @@ class Scalar_source_X(Scalar_field_X):
             theta (float): angle in radians
             z0 (float): constant value for phase shift
         """
-        # Definicion del vector de onda
+        # wave vector
         k = 2 * np.pi / self.wavelength
         self.u = A * np.exp(1.0j * k * (self.x * np.sin(theta) + z0 * np.cos(theta)))
 
@@ -85,7 +85,7 @@ class Scalar_source_X(Scalar_field_X):
             theta (float): angle in radians
         """
         k = 2 * np.pi / self.wavelength
-        # distance de Rayleigh solo para una direccion.
+        # Rayleigh distance, only for one direction
         z_rayleigh = k * w0**2 / 2
 
         phaseGouy = np.arctan2(z0, z_rayleigh)
@@ -114,7 +114,7 @@ class Scalar_source_X(Scalar_field_X):
             theta (float): angle in radians
         """
         k = 2 * np.pi / self.wavelength
-        # distance de Rayleigh solo para una direccion.
+        # Rayleigh distance, only for one direction
         z_rayleigh = k * w0**2 / 2
 
         phaseGouy = np.arctan2(z0, z_rayleigh)
@@ -269,7 +269,7 @@ class Scalar_source_X(Scalar_field_X):
                 theta (float): angle in radians
                 z0 (float): constant value for phase shift
         """
-        # Definicion del vector de onda
+        # wave vector
         k = 2 * np.pi / self.wavelength
 
         self.u = np.zeros_like(self.x, dtype=complex)
@@ -311,9 +311,9 @@ class Scalar_source_X(Scalar_field_X):
         """
 
         t = np.zeros_like(self.x, dtype=complex)
-        distancia = x_range / num_beams
+        distance = x_range / num_beams
         for i in range(num_beams):
-            xi = x_central - x_range / 2 + distancia * (i + 0.5)
+            xi = x_central - x_range / 2 + distance * (i + 0.5)
             self.gauss_beam(x0=xi, w0=w0, z0=z0, A=A, theta=theta)
             t = t + self.u
         self.u = t

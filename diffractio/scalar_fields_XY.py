@@ -459,7 +459,7 @@ class Scalar_field_XY:
 
         # filename for txt
         name = filename.split(".")
-        nombreTxt = name[0] + ".txt"
+        filename_txt = name[0] + ".txt"
 
         # image
         plt.figure()
@@ -492,7 +492,7 @@ class Scalar_field_XY:
         plt.close()
 
         # important data
-        ofile = open(nombreTxt, "w")
+        ofile = open(filename_txt, "w")
         ofile.write("filename %s\n" % filename)
         ofile.write("date: {}\n".format(datetime.date.today()))
         if info is not None:
@@ -790,11 +790,11 @@ class Scalar_field_XY:
         Xrot, Yrot = self.__rotate__(angle, (x0, y0))
 
         pupil0 = np.zeros(np.shape(self.X))
-        ipasa = (Xrot) ** 2 / (radiusx + 1e-15) ** 2 + (Yrot) ** 2 / (radiusy**2 + 1e-15) < 1
-        pupil0[ipasa] = 1
+        inside = (Xrot) ** 2 / (radiusx + 1e-15) ** 2 + (Yrot) ** 2 / (radiusy**2 + 1e-15) < 1
+        pupil0[inside] = 1
         self.u = self.u * pupil0
         if kind == "inverse":
-            self.u[~ipasa] = 1
+            self.u[~inside] = 1
         return self
 
     """
@@ -1702,7 +1702,7 @@ class Scalar_field_XY:
         else:
             raise ValueError(f"Unknown kind: {kind}")
 
-        rango = image.max() - image.min()
+        value_range = image.max() - image.min()
 
         # default length: cover full image diagonal if not provided
         if length is None:
@@ -1743,7 +1743,7 @@ class Scalar_field_XY:
             plt.ylabel("profile ({})".format(kind))
             plt.tight_layout()
             plt.xlim(s_line.min(), s_line.max())
-            plt.ylim(image.min() - 0.01 * rango, image.max() + 0.01 * rango)
+            plt.ylim(image.min() - 0.01 * value_range, image.max() + 0.01 * value_range)
             plt.grid("on")
             plt.show()
 
@@ -1753,7 +1753,7 @@ class Scalar_field_XY:
             plt.xlabel(r"s $(\mu m)$")
             plt.ylabel("profile ({})".format(kind))
             plt.xlim(s_line.min(), s_line.max())
-            plt.ylim(image.min() - 0.01 * rango, image.max() + 0.01 * rango)
+            plt.ylim(image.min() - 0.01 * value_range, image.max() + 0.01 * value_range)
             plt.grid("on")
             plt.show()
 
@@ -2293,9 +2293,9 @@ class Scalar_field_XY:
             return amplitude
 
         if new_field is True:
-            u_salida = Scalar_field_XY(self.x, self.y, self.wavelength)
-            u_salida.u = amplitude
-            return u_salida
+            u_out = Scalar_field_XY(self.x, self.y, self.wavelength)
+            u_out.u = amplitude
+            return u_out
 
         else:
             self.u = amplitude
@@ -2318,9 +2318,9 @@ class Scalar_field_XY:
             return phase
 
         if new_field is True:
-            u_salida = Scalar_field_XY(self.x, self.y, self.wavelength)
-            u_salida.u = phase
-            return u_salida
+            u_out = Scalar_field_XY(self.x, self.y, self.wavelength)
+            u_out.u = phase
+            return u_out
 
         else:
             self.u = phase
@@ -2351,9 +2351,9 @@ class Scalar_field_XY:
             return only_amplitude
 
         if new_field is True:
-            u_salida = Scalar_field_XY(self.x, self.y, self.wavelength)
-            u_salida.u = only_amplitude
-            return u_salida
+            u_out = Scalar_field_XY(self.x, self.y, self.wavelength)
+            u_out.u = only_amplitude
+            return u_out
 
         else:
             self.u = only_amplitude
@@ -2433,17 +2433,17 @@ class Scalar_field_XY:
         kind: str = "amplitude",
         num_levels: int = 2,
         factor: float = 1,
-        phaseInicial: float = 0,
+        phase_initial: float = 0,
         new_field: bool = True,
         matrix: bool = False,
     ):
         """Discretize in a number of levels equal to num_levels.
 
         Args:
-            kind (str): "amplitude" o "phase"
+            kind (str): "amplitude" or "phase"
             num_levels (int): number of levels for the discretization
             factor (float): from the level, how area is binarized. if 1 everything is binarized,
-            phaseInicial (float): *
+            phase_initial (float): phase added before discretizing the phase (radians)
             new_field (bool): if True returns new field
             matrix (bool): if True it returns a matrix
 
@@ -2463,15 +2463,15 @@ class Scalar_field_XY:
 
             for i in range(num_levels):
                 center = posX / 2 + i * posX
-                abajo = amplitude * 256 > center - dist / 2
-                arriba = amplitude * 256 <= center + dist / 2
-                Trues = abajo * arriba
+                above_min = amplitude * 256 > center - dist / 2
+                below_max = amplitude * 256 <= center + dist / 2
+                Trues = above_min * below_max
                 discretized_image[Trues] = center / 256
 
             u_binarized = discretized_image * phase
 
         if kind == "phase":
-            ang = np.angle(self.get_phase(matrix=True, new_field=False)) + phaseInicial + np.pi
+            ang = np.angle(self.get_phase(matrix=True, new_field=False)) + phase_initial + np.pi
             ang = ang % (2 * np.pi)
             amplitude = self.get_amplitude(matrix=True, new_field=False)
 
@@ -2483,9 +2483,9 @@ class Scalar_field_XY:
 
             for i in range(num_levels + 1):
                 center = heights[i]
-                abajo = ang > (center - dist / 2)
-                arriba = ang <= (center + dist / 2)
-                Trues = abajo * arriba
+                above_min = ang > (center - dist / 2)
+                below_max = ang <= (center + dist / 2)
+                Trues = above_min * below_max
                 discretized_image[Trues] = np.exp(1j * center)  # - np.pi
 
             Trues = ang > (center + dist / 2)
@@ -2826,7 +2826,7 @@ class Scalar_field_XY:
         plt.subplot(1, 2, 2)
         phase = phase / degrees
 
-        # elimino la fase en la visualicion cuando no hay campo
+        # the phase is not drawn where there is no field
         h2 = plt.imshow(phase, interpolation="bilinear", aspect="auto", origin="lower", extent=extension)
         plt.xlabel(r"$x  (\mu m)$")
         plt.ylabel(r"$y  (\mu m)$")

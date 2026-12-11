@@ -288,7 +288,7 @@ class Scalar_field_XZ:
             x0 = (self.x[-1] + self.x[0]) / 2
             z0 = (self.z[-1] + self.z[0]) / 2
         else:
-            # Definicion de la rotation
+            # rotation
             x0, z0 = position
 
         Xrot = x0 + (self.X - x0) * np.cos(angle) + (self.Z - z0) * np.sin(angle)
@@ -433,76 +433,76 @@ class Scalar_field_XZ:
 
         Returns:
             (float): percentage_filtered
-            (np.array): lineas_filtradas
+            (np.array): filtered_lines
 
         References:
             Robert McLeod "Numerical Methods in Photonics Lecture Notes"  University of Colorado at Boulder, pag 204 (15/54)
         """
 
         if draw_check is True:
-            indice_sin_variar = deepcopy(self.n)
+            n_initial = deepcopy(self.n)
 
-        num_filtrados = 0
+        num_filtered = 0
 
         if type_filter == 1:
-            # Filtro 2D, pero solo ejecuta en una dirección
-            lineas_filtradas = np.ones_like(self.z)
+            # 2D filter, but it only acts along one direction
+            filtered_lines = np.ones_like(self.z)
 
-            filtro1 = np.zeros_like(self.n)
+            window1 = np.zeros_like(self.n)
             sizex, sizez = self.n.shape
             centerx, centerz = int(sizex / 2), int(sizez / 2)
-            filtro1[centerx - pixels_filtering : centerx + pixels_filtering, centerz - 1 : centerz + 1] = 1
-            filtro1 = filtro1 / sum(sum(filtro1))
-            self.n = fftshift(ifft2(fft2(self.n) * fft2(filtro1)))
+            window1[centerx - pixels_filtering : centerx + pixels_filtering, centerz - 1 : centerz + 1] = 1
+            window1 = window1 / sum(sum(window1))
+            self.n = fftshift(ifft2(fft2(self.n) * fft2(window1)))
             percentage_filtered = 0
 
         elif type_filter == 2:
-            # Filtro 1D, solo ejecuta cuando hay diferencias de índice eje x
-            lineas_filtradas = np.zeros_like(self.z)
-            filtro1 = np.zeros_like(self.x)
-            sizex = len(filtro1)
+            # 1D filter, only where the refractive index changes along x
+            filtered_lines = np.zeros_like(self.z)
+            window1 = np.zeros_like(self.x)
+            sizex = len(window1)
             centerx = (self.x[-1] + self.x[0]) / 2
 
-            filtro1 = np.exp(-((self.x - centerx) ** 2) / (2 * pixels_filtering**2))
-            filtro1 = filtro1 / sum(filtro1)
+            window1 = np.exp(-((self.x - centerx) ** 2) / (2 * pixels_filtering**2))
+            window1 = window1 / sum(window1)
             for i in range(len(self.z)):
                 max_diff = np.abs(np.diff(self.n[i, :])).max()
                 if max_diff > max_diff_filter:
-                    lineas_filtradas[i] = 1
-                    self.n[i, :] = fftshift(ifft(fft(self.n[i, :]) * fft(filtro1)))
-                    num_filtrados = num_filtrados + 1
-            percentage_filtered = 100 * num_filtrados / len(self.z)
+                    filtered_lines[i] = 1
+                    self.n[i, :] = fftshift(ifft(fft(self.n[i, :]) * fft(window1)))
+                    num_filtered = num_filtered + 1
+            percentage_filtered = 100 * num_filtered / len(self.z)
 
         elif type_filter == 3:
-            lineas_filtradas = np.zeros_like(self.x)
-            filtro1 = np.zeros_like(self.z)
-            sizez = len(filtro1)
+            filtered_lines = np.zeros_like(self.x)
+            window1 = np.zeros_like(self.z)
+            sizez = len(window1)
             centerz = int(sizez / 2)
-            filtro1[centerz - pixels_filtering : centerz + pixels_filtering] = 1
-            filtro1 = filtro1 / sum(filtro1)
+            window1[centerz - pixels_filtering : centerz + pixels_filtering] = 1
+            window1 = window1 / sum(window1)
             for i in range(len(self.x)):
                 max_diff = np.abs(np.diff(self.n[:, i])).max()
                 if max_diff > max_diff_filter:
-                    lineas_filtradas[i] = 1
-                    self.n[:, i] = fftshift(ifft(fft(self.n[:, i]) * fft(filtro1)))
-                    num_filtrados = num_filtrados + 1
-            percentage_filtered = 100 * num_filtrados / len(self.x)
+                    filtered_lines[i] = 1
+                    self.n[:, i] = fftshift(ifft(fft(self.n[:, i]) * fft(window1)))
+                    num_filtered = num_filtered + 1
+            percentage_filtered = 100 * num_filtered / len(self.x)
 
         if draw_check is True:
             plt.figure()
-            plt.plot(self.z, lineas_filtradas)
+            plt.plot(self.z, filtered_lines)
             plt.xlabel(r"z ($\mu m$)")
             plt.ylabel("filtered zone)")
             plt.title("detection of edges", fontsize=24)
 
-            diferencias_indice = np.abs(self.n - indice_sin_variar)
+            index_differences = np.abs(self.n - n_initial)
 
             extension = [self.z[0], self.z[-1], self.x[0], self.x[-1]]
 
             plt.figure()
 
             h1 = plt.imshow(
-                diferencias_indice, interpolation="bilinear", aspect="auto", origin="lower", extent=extension
+                index_differences, interpolation="bilinear", aspect="auto", origin="lower", extent=extension
             )
             plt.xlabel(r"z ($\mu m$)")
             plt.ylabel(r"x ($\mu m$)")
@@ -511,7 +511,7 @@ class Scalar_field_XZ:
             h1.set_cmap(cm.gray_r)
             plt.title("smooth_refractive_index: n variations", fontsize=24)
 
-        return percentage_filtered, lineas_filtradas
+        return percentage_filtered, filtered_lines
 
     def save_data(self, filename: str, add_name: str = "", description: str = "", verbose: bool = False):
         """Common save data function to be used in all the modules.
@@ -601,8 +601,7 @@ class Scalar_field_XZ:
 
         if x0 < self.x[0]:
             x0 = self.x[0]
-        if x1 > self.x[-1]:
-            x1 = self.x[-1]
+        x1 = min(x1, self.x[-1])
 
         if z0 < self.z[0]:
             z0 = self.z[0]
@@ -1427,7 +1426,7 @@ class Scalar_field_XZ:
             (list str) : algorithms, "RS" or "BPM"
             (list floats) : refr_index_RS, refractive indexes for RS
         """
-        # para estar seguros que cogemos bien BPM y no empezamos tarde
+        # margin to be sure that BPM starts before the object, not late
         dz_bpm = 25 * um
 
         variation = np.std(np.abs(self.n), axis=0)
@@ -1435,7 +1434,7 @@ class Scalar_field_XZ:
         z_transitions = [self.z[0]]
         num_transition = 0
 
-        # comprobamos inicio si es RS o BPM
+        # is the first plane RS (homogeneous) or BPM?
         if variation[0] < 1e-12:
             # print(("init {} - {}".format(variation[0], self.z[0])))
             algorithm = ["RS"]
@@ -1450,7 +1449,7 @@ class Scalar_field_XZ:
             if i == len(self.z) - 2:  # for the last one if RS. store last one
                 # print("a, the last one")
                 # print((algorithm[-1]))
-                # hay que calcular de todas formas, al menos una línea nueva
+                # a new line has to be computed anyway
                 num_transition = num_transition + 1
                 z_transitions.append(zi)
                 algorithm.append("RS")
@@ -1897,9 +1896,9 @@ class Scalar_field_XZ:
             plt.figure(facecolor="w", edgecolor="k")
             plt.plot(self.x, I_drawing, "k", linewidth=2)  # 'k-o'
             plt.axis([self.x[0], self.x[-1], I_drawing.min(), I_drawing.max()])
-            texto = "I(z=%d um, x)" % (z0)
+            text = "I(z=%d um, x)" % (z0)
             plt.xlabel(r"x ($\mu$m)")
-            plt.ylabel(texto)
+            plt.ylabel(text)
 
             if filename != "":
                 plt.savefig(filename, dpi=100, bbox_inches="tight", pad_inches=0.1)

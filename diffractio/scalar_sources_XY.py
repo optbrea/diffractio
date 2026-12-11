@@ -645,7 +645,7 @@ class Scalar_source_XY(Scalar_field_XY):
                 phi (float): angle in radians
                 z0 (float): constant value for phase shift
         """
-        # Definicion del vector de onda
+        # wave vector
         k = 2 * np.pi / self.wavelength
 
         self.u = np.zeros_like(self.u, dtype=complex)

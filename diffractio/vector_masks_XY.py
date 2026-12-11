@@ -253,8 +253,8 @@ class Vector_mask_XY(Vector_field_XY):
         Xrot, Yrot = self.__rotate__(angle, (x0, y0))
 
         pupil0 = np.zeros(np.shape(self.X))
-        ipasa = (Xrot) ** 2 / (radiusx + 1e-15) ** 2 + (Yrot) ** 2 / (radiusy**2 + 1e-15) < 1
-        pupil0[ipasa] = 1
+        inside = (Xrot) ** 2 / (radiusx + 1e-15) ** 2 + (Yrot) ** 2 / (radiusy**2 + 1e-15) < 1
+        pupil0[inside] = 1
         self.M00 = self.M00 * pupil0
         self.M01 = self.M01 * pupil0
         self.M10 = self.M10 * pupil0

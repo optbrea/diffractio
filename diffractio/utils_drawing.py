@@ -131,24 +131,24 @@ def draw_several_fields(
     order = [[1, 1], [2, 1], [3, 1], [2, 2], [3, 2], [3, 2]]
     length = [(10, 8), (10, 5), (11, 5), (9, 7), (12, 9), (12, 9)]
 
-    num_dibujos = len(fields)
-    fil = order[num_dibujos - 1][0]
-    col = order[num_dibujos - 1][1]
+    num_fields = len(fields)
+    num_columns = order[num_fields - 1][0]
+    num_rows = order[num_fields - 1][1]
 
     if figsize == None:
-        figsize = length[num_dibujos - 1]
+        figsize = length[num_fields - 1]
 
     id_fig = plt.figure(figsize=figsize, facecolor="w", edgecolor="k")
-    num_dibujos = len(fields)
+    num_fields = len(fields)
 
     percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
     if type(logarithm) in (int, float, bool):
         logarithm = logarithm * np.ones_like(fields)
 
-    for i in sorted(range(num_dibujos)):
+    for i in sorted(range(num_fields)):
         c = fields[i]
-        id_fig.add_subplot(col, fil, i + 1)
+        id_fig.add_subplot(num_rows, num_columns, i + 1)
         extension = (c.x.min(), c.x.max(), c.y.min(), c.y.max())
         amplitude, intensity, phase = field_parameters(c.u, has_amplitude_sign=True)
 

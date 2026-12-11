@@ -233,7 +233,7 @@ class Scalar_mask_X(Scalar_field_X):
         slit1 = Scalar_mask_X(self.x, self.wavelength)
         slit2 = Scalar_mask_X(self.x, self.wavelength)
 
-        # Definicion de las dos slits
+        # the two slits
         slit1.slit(x0=x0 - separation / 2, size=size)
         slit2.slit(x0=x0 + separation / 2, size=size)
         self.u = slit1.u + slit2.u
@@ -314,10 +314,10 @@ class Scalar_mask_X(Scalar_field_X):
         if radius == 0:
             t = 1
         else:
-            ipasa = np.abs(self.x - x0) > radius
-            t[ipasa] = 0.0
+            outside = np.abs(self.x - x0) > radius
+            t[outside] = 0.0
             remove_phase_out = np.angle(u)
-            remove_phase_out[ipasa] = 0
+            remove_phase_out[outside] = 0
             u = np.abs(u) * np.exp(1j * remove_phase_out)
 
         self.u = u * t
@@ -346,10 +346,10 @@ class Scalar_mask_X(Scalar_field_X):
         iremove = h < 0
         h[iremove] = 0
 
-        # Region de transmitancia
+        # transmission region
         u = np.zeros_like(self.x)
-        ipasa = np.abs(self.x - x0) < width
-        u[ipasa] = 1
+        inside = np.abs(self.x - x0) < width
+        u[inside] = 1
 
         self.u = u * np.exp(1.0j * k * (n - 1) * h)
         return h
@@ -364,7 +364,7 @@ class Scalar_mask_X(Scalar_field_X):
 
         k = 2 * np.pi / self.wavelength
 
-        # Definicion de la amplitude y la phase
+        # amplitude and phase
         if radius == 0:
             t = 1
 
@@ -478,10 +478,10 @@ class Scalar_mask_X(Scalar_field_X):
         Returns:
             h (np.array): heights [0,1] of lens.
         """
-        # Vector de onda
+        # wave vector
         k = 2 * np.pi / self.wavelength
 
-        # Definicion de la amplitude y la phase
+        # amplitude and phase
         if radius > 0:
             t1 = np.zeros_like(self.x)
             ix = (self.x < x0 + radius) & (self.x > x0 - radius)
@@ -596,18 +596,18 @@ class Scalar_mask_X(Scalar_field_X):
         num_particles = int(percentage * total_length / size)
         if percentage > 0.5:
             num_particles = int(num_particles * (1 + np.sqrt(percentage)))
-        # habria que quitar algo por los solapamientos
+        # the particles may overlap, so the covered fraction is a bit smaller
         positions = self.x[0] + total_length * np.random.rand(num_particles)
 
         dust = np.zeros_like(self.x)
         i_positions, _, _ = nearest2(self.x, positions)
         dust[i_positions] = 1
 
-        filtro = np.zeros_like(self.x)
+        window = np.zeros_like(self.x)
         num_pixels_2 = int(size / (2 * dx))
-        filtro[i_center - num_pixels_2 : i_center + num_pixels_2] = 1
+        window[i_center - num_pixels_2 : i_center + num_pixels_2] = 1
 
-        dust = fft_convolution1d(dust, filtro)
+        dust = fft_convolution1d(dust, window)
         dust[dust > 1] = 1
 
         self.u = 1 - dust
@@ -654,7 +654,7 @@ class Scalar_mask_X(Scalar_field_X):
             amp_min (float): minimum amplitude
             amp_max (float): maximum amplitude
         """
-        # Definicion de la sinusoidal
+        # sinusoidal profile
         self.u = amp_min + (amp_max - amp_min) * (1 + np.cos(2 * np.pi * (self.x - x0) / period)) / 2
 
         return self.u
@@ -791,10 +791,10 @@ class Scalar_mask_X(Scalar_field_X):
         if kind in ("amplitude_binary", "phase_binary"):
             levels = [0, 1]
             bin_level = 0.5
-            t_binaria = np.zeros_like(t, dtype="float")
-            t_binaria[t <= bin_level] = levels[0]
-            t_binaria[t > bin_level] = levels[1]
-            t = t_binaria
+            t_binary = np.zeros_like(t, dtype="float")
+            t_binary[t <= bin_level] = levels[0]
+            t_binary[t > bin_level] = levels[1]
+            t = t_binary
 
         if kind == "amplitude":
             self.u = t
@@ -802,15 +802,15 @@ class Scalar_mask_X(Scalar_field_X):
             self.u = np.exp(1.0j * phase_max * t)
             print(np.angle(self.u))
         elif kind == "amplitude_binary":
-            self.u = t_binaria
+            self.u = t_binary
         elif kind == "phase_binary":
-            self.u = np.exp(1.0j * phase_max * t_binaria)
+            self.u = np.exp(1.0j * phase_max * t_binary)
         else:
             print("kind of chirped_grating_q not well defined")
 
-        amplitud = self.u * mask.u
-        fase = np.angle(self.u) * (1 - mask.u)
-        self.u = amplitud * np.exp(1j * fase)
+        amplitude = self.u * mask.u
+        phase = np.angle(self.u) * (1 - mask.u)
+        self.u = amplitude * np.exp(1j * phase)
         px = (p0 + pa * (self.x - x0)) * mask.u
 
         return px, t
@@ -844,11 +844,11 @@ class Scalar_mask_X(Scalar_field_X):
             numpy.array: qx
         """
 
-        mascara = Scalar_mask_X(self.x, self.wavelength)
+        mask = Scalar_mask_X(self.x, self.wavelength)
 
         if length == 0 or length == self.x[-1] - self.x[0]:
             size = self.x[-1] - self.x[0]
-            mascara.u = np.ones_like(self.x)
+            mask.u = np.ones_like(self.x)
             x0 = self.x[0] - delta_x
         elif length < self.x[-1] - self.x[0]:
             size = length
@@ -872,7 +872,7 @@ class Scalar_mask_X(Scalar_field_X):
             return qx
         else:
             size = self.x[-1] - self.x[0]
-            mascara.u = np.ones_like(self.x)
+            mask.u = np.ones_like(self.x)
             print("possible error in chriped_grating_q: length > x[-1]-x[0]")
             x0 = self.x[0] - delta_x
 
@@ -887,10 +887,10 @@ class Scalar_mask_X(Scalar_field_X):
         if kind in ("amplitude_binary", "phase_binary"):
             levels = [0, 1]
             bin_level = 0.5
-            t_binaria = np.zeros_like(t, dtype="float")
-            t_binaria[t <= bin_level] = levels[0]
-            t_binaria[t > bin_level] = levels[1]
-            t = t_binaria
+            t_binary = np.zeros_like(t, dtype="float")
+            t_binary[t <= bin_level] = levels[0]
+            t_binary[t > bin_level] = levels[1]
+            t = t_binary
 
         if kind == "amplitude":
             self.u = t
@@ -898,16 +898,16 @@ class Scalar_mask_X(Scalar_field_X):
             self.u = np.exp(1.0j * phase_max * t)
             print(np.angle(self.u))
         elif kind == "amplitude_binary":
-            self.u = t_binaria
+            self.u = t_binary
         elif kind == "phase_binary":
-            self.u = np.exp(1.0j * phase_max * t_binaria)
+            self.u = np.exp(1.0j * phase_max * t_binary)
         else:
             print("kind of chirped_grating_q not well defined")
 
-        amplitud = self.u * mascara.u
-        fase = np.angle(self.u) * (1 - mascara.u)
-        self.u = amplitud * np.exp(1j * fase)
-        qx = (q0 + qa * (self.x - x0)) * mascara.u
+        amplitude = self.u * mask.u
+        phase = np.angle(self.u) * (1 - mask.u)
+        self.u = amplitude * np.exp(1j * phase)
+        qx = (q0 + qa * (self.x - x0)) * mask.u
 
         return qx, t
 
@@ -947,19 +947,19 @@ class Scalar_mask_X(Scalar_field_X):
         if kind in ("amplitude_binary", "phase_binary"):
             levels = [0, 1]
             bin_level = 0.5
-            t_binaria = np.zeros_like(t, dtype="float")
-            t_binaria[t <= bin_level] = levels[0]
-            t_binaria[t > bin_level] = levels[1]
-            t = t_binaria
+            t_binary = np.zeros_like(t, dtype="float")
+            t_binary[t <= bin_level] = levels[0]
+            t_binary[t > bin_level] = levels[1]
+            t = t_binary
 
         if kind == "amplitude":
             self.u = t
         elif kind == "phase":
             self.u = np.exp(1.0j * phase_max * t)
         elif kind == "amplitude_binary":
-            self.u = t_binaria
+            self.u = t_binary
         elif kind == "phase_binary":
-            self.u = np.exp(1.0j * phase_max * t_binaria)
+            self.u = np.exp(1.0j * phase_max * t_binary)
         self.u = cut_function(self.x, self.u, length, "")
 
         return t

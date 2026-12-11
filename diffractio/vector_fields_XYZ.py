@@ -49,7 +49,7 @@ Functions of the module: ``FP_WPM_schmidt_kernel``, ``FP_PWD_kernel_simple``, ``
 import copy
 import time
 
-from .__init__ import degrees, eps, mm, np, plt
+from .__init__ import degrees, mm, np, plt
 from .config import (
     bool_raise_exception,
     CONF_DRAWING,
@@ -1226,7 +1226,7 @@ def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, KX, KY, wavelength, dz, damping, xp=np
     ey0 = xp.where(grazing, 0, T10 * Exk + T11 * Eyk)
     ez0 = -(KX * ex0 + KY * ey0) / (kz_s)
 
-    # thesis Fertig 2011 (3.40) pág 66 I do not feel confident yet
+    # thesis Fertig 2011 (3.40) p. 66 I do not feel confident yet
     # H = k x E / (k0 Z0), with Ez = -(kx Ex + ky Ey) / kz_s (Fertig 2010, eq. 27). B64
     TM00 = -KX * KY
     TM01 = -(KY * KY + kz_s**2)
@@ -1244,29 +1244,3 @@ def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, KX, KY, wavelength, dz, damping, xp=np
 
     return ex0, ey0, ez0, hx0, hy0, hz0
 
-
-def _compute1Elipse__(x0: float, y0: float, A: float, B: float, theta: float, amplification: float = 1):
-    """computes polarization ellipse for drawing.
-
-    Args:
-        x0 (float): position x of ellipse
-        y0 (float): position y of ellipse
-        A (float): axis 1 of ellipse
-        B (float): axis 2 of ellipse
-        theta (float): angle of ellipse
-        amplification (float): increase of size of ellipse
-    """
-    # esto es para verlo más grande
-    A = A * amplification
-    B = B * amplification
-
-    fi = np.linspace(0, 2 * np.pi, 64)
-    cf = np.cos(fi - theta)
-    sf = np.sin(fi - theta)
-
-    r = 1 / np.sqrt(np.abs(cf / (A + eps) ** 2 + sf**2 / (B + eps) ** 2))
-
-    x = r * np.cos(fi) + x0
-    y = r * np.sin(fi) + y0
-
-    return x, y

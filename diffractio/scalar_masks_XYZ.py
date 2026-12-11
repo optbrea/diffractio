@@ -88,12 +88,12 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             Fi = eval(fi, v_globals, v_locals)
             F.append(Fi)
 
-        ipasa = np.ones_like(self.X, dtype=bool)
+        inside = np.ones_like(self.X, dtype=bool)
         for i, Fi in enumerate(F):
-            ipasa = np.bitwise_and(ipasa.astype(bool), Fi.astype(bool))
+            inside = np.bitwise_and(inside.astype(bool), Fi.astype(bool))
 
-        self.n[ipasa] = refractive_index
-        return ipasa
+        self.n[inside] = refractive_index
+        return inside
 
     @check_none("X", "Y", "Z", raise_exception=bool_raise_exception)
     def object_by_surfaces(
@@ -137,12 +137,12 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             result_condition = eval(fi, v_globals, v_locals)
             conditions.append(result_condition)
 
-        ipasa = conditions[0]
+        inside = conditions[0]
         for cond in conditions:
-            ipasa = ipasa & cond
+            inside = inside & cond
 
-        self.n[ipasa] = refractive_index
-        return ipasa
+        self.n[inside] = refractive_index
+        return inside
 
     def add_thin_mask(self, t, z0: float | None = None, h: float = 0.0, has_draw: bool = False):
         """Incident field for the experiment. It takes a Scalar_source_X field
@@ -325,11 +325,11 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
 
-        ipasa = (Xrot - x0) ** 2 / radiusx**2 + (Yrot - y0) ** 2 / radiusy**2 + (Zrot - z0) ** 2 / radiusz**2 < 1
+        inside = (Xrot - x0) ** 2 / radiusx**2 + (Yrot - y0) ** 2 / radiusy**2 + (Zrot - z0) ** 2 / radiusz**2 < 1
 
-        self.n[ipasa] = refractive_index
+        self.n[inside] = refractive_index
 
-        return ipasa
+        return inside
 
     @check_none("X", "Y", "Z", raise_exception=bool_raise_exception)
     def cube(
@@ -367,16 +367,16 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
 
-        ipasax1 = Xrot >= x0 - size_x / 2
-        ipasax2 = Xrot <= x0 + size_x / 2
-        ipasay1 = Yrot >= y0 - size_y / 2
-        ipasay2 = Yrot <= y0 + size_y / 2
-        ipasaz1 = Zrot >= z0 - size_z / 2
-        ipasaz2 = Zrot <= z0 + size_z / 2
-        ipasa = ipasax1 * ipasax2 * ipasay1 * ipasay2 * ipasaz1 * ipasaz2
-        self.n[ipasa] = refractive_index
+        inside_x1 = Xrot >= x0 - size_x / 2
+        inside_x2 = Xrot <= x0 + size_x / 2
+        inside_y1 = Yrot >= y0 - size_y / 2
+        inside_y2 = Yrot <= y0 + size_y / 2
+        inside_z1 = Zrot >= z0 - size_z / 2
+        inside_z2 = Zrot <= z0 + size_z / 2
+        inside = inside_x1 * inside_x2 * inside_y1 * inside_y2 * inside_z1 * inside_z2
+        self.n[inside] = refractive_index
 
-        return ipasa
+        return inside
 
     @check_none("X", "Y", "Z", raise_exception=bool_raise_exception)
     def cylinder(
@@ -414,14 +414,14 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
 
-        ipasar = (Xrot - x0) ** 2 / radiusx**2 + (Yrot - y0) ** 2 / radiusy**2 <= 1
-        ipasaz1 = Zrot >= z0 - length / 2
-        ipasaz2 = Zrot <= z0 + length / 2
-        ipasa = ipasar * ipasaz1 * ipasaz2
+        inside_r = (Xrot - x0) ** 2 / radiusx**2 + (Yrot - y0) ** 2 / radiusy**2 <= 1
+        inside_z1 = Zrot >= z0 - length / 2
+        inside_z2 = Zrot <= z0 + length / 2
+        inside = inside_r * inside_z1 * inside_z2
 
-        self.n[ipasa] = refractive_index
+        self.n[inside] = refractive_index
 
-        return ipasa
+        return inside
 
     def aspheric_lens(
         self,
@@ -577,7 +577,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         Fs = [cond1, cond2, cond3]
         v_globals = {"self": self, "np": np, "degrees": degrees}
 
-        ipasa = self.object_by_surfaces(r0, refractive_index, Fs, rotation, v_globals=v_globals)
+        inside = self.object_by_surfaces(r0, refractive_index, Fs, rotation, v_globals=v_globals)
 
         if mask is not None:
             pupil_xy = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength)
@@ -607,7 +607,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             )
         ) ** (-1)
 
-        return focal, ipasa
+        return focal, inside
 
     def lens(
         self,
@@ -647,7 +647,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         cx = (1 / radii[0], 1 / radii[1])
         Qx = (0, 0)
 
-        focal, ipasa = self.aspheric_lens(
+        focal, inside = self.aspheric_lens(
             r0=r0,
             refractive_index=refractive_index,
             thickness=thickness,
@@ -659,7 +659,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             rotation=rotation,
         )
 
-        return focal, ipasa
+        return focal, inside
 
     @check_none("x", "y", "z", raise_exception=bool_raise_exception)
     def stl(

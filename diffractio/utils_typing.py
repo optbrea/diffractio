@@ -27,7 +27,7 @@ NDArrayComplex = npt.NDArray[np.complexfloating]
 integer = np.integer
 
 
-# Para 3.12 o posterior, es decir, es muy nuevo
+# for Python 3.12 or later only
 # type point2D = tuple[float, float] | NDArray
 
 # some temporal helps

@@ -964,7 +964,7 @@ class Scalar_field_XYZ:
                 # quality=min(quality,parametros.quality);
                 field_output[ixini:ixfin, iyini:iyfin] = fieldij.u
 
-            # parametros.tiempo=tiempoTotal
+            # parameters.time = total_time
             # parametros.quality=quality
         return field_output
 
@@ -1769,10 +1769,10 @@ class Scalar_field_XYZ:
                     image.set_clim(vmax=intensity_global)
                 elif kind == "phase":
                     image.set_clim(-np.pi, np.pi)
-                texto = "z = {:2.3f} mm".format(self.z[i_prog] / mm)
+                text = "z = {:2.3f} mm".format(self.z[i_prog] / mm)
                 plt.xlabel(r"x (microns)")
                 plt.ylabel(r"y (microns)")
-                plt.title(texto)
+                plt.title(text)
                 plt.draw()
                 plt.savefig("{}_{:04.0f}.png".format(file, i_prog))
                 if verbose:
@@ -1795,10 +1795,10 @@ class Scalar_field_XYZ:
                         image.set_clim(vmax=intensity_global)
                     elif kind == "phase":
                         image.set_clim(-np.pi, np.pi)
-                    texto = "z = {:2.3f} mm".format(self.z[i_prog] / mm)
+                    text = "z = {:2.3f} mm".format(self.z[i_prog] / mm)
                     plt.xlabel(r"x (microns)")
                     plt.ylabel(r"y (microns)")
-                    plt.title(texto)
+                    plt.title(text)
                     plt.draw()
                     writer.grab_frame(facecolor="k")
                     if verbose:

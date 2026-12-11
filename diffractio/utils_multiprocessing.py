@@ -24,8 +24,7 @@ from multiprocessing import Pool
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 
 
-# Function inversa a la anterior
-class auxiliar_multiprocessing:
+class auxiliary_multiprocessing:
     def __init__(self):
         pass
 
@@ -61,8 +60,8 @@ class auxiliar_multiprocessing:
             for ind, elem in enumerate(var_iterable):
                 result[ind] = function(elem, dict_constants)
 
-        # Save and extract resultado
-        self.resultado = result
+        # save the result
+        self.result = result
         return result
 
     def method_single_proc(self, elem_iterable):

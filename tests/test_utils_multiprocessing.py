@@ -20,7 +20,7 @@ import time
 import numpy as np
 import pytest
 from diffractio import no_date
-from diffractio.utils_multiprocessing import auxiliar_multiprocessing, execute_multiprocessing
+from diffractio.utils_multiprocessing import auxiliary_multiprocessing, execute_multiprocessing
 
 if no_date is True:
     date = "0"
@@ -48,7 +48,7 @@ class Test_utils_math:
         N = 50000
         variable_process = np.linspace(0, 1, N)
         start = time.time()
-        sc = auxiliar_multiprocessing()
+        sc = auxiliary_multiprocessing()
         sc.execute_multiprocessing(function_to_test, variable_process, 1, 8)
         # print("{}".format(np.array(sc.result)))
         print("8 processes pool took {} seconds".format(time.time() - start))

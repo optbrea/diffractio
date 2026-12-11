@@ -159,7 +159,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         """
         import numexpr as ne
 
-        # Rotacion del square/square
+        # rotation of the coordinates
         Xrot, Zrot = self.__rotate__(angle, rotation_point)
 
         v_locals = {"self": self, "degrees": degrees, "um": um, "np": np}
@@ -176,17 +176,17 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
             conditions.append(result_condition)
 
-        # Transmitancia de los puntos interiores
-        ipasa = conditions[0]
+        # points inside all the surfaces
+        inside = conditions[0]
         for cond in conditions:
-            ipasa = ipasa & cond
+            inside = inside & cond
 
         if verbose is True:
             print(("n = {}".format(refractive_index)))
 
         if isinstance(refractive_index, (int, float, complex)):
-            self.n[ipasa] = refractive_index
-            return ipasa
+            self.n[inside] = refractive_index
+            return inside
         else:
             v_locals = {"self": self, "np": np, "degrees": degrees, "um": um}
             tmp_refractive_index = refractive_index
@@ -195,8 +195,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             v_locals["Z"] = Zrot
 
             refractive_index = eval(tmp_refractive_index, v_globals, v_locals)
-            self.n[ipasa] = refractive_index[ipasa]
-            return ipasa
+            self.n[inside] = refractive_index[inside]
+            return inside
 
     @check_none("x", "z", raise_exception=bool_raise_exception)
     def extrude_mask(
@@ -274,9 +274,9 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Xrot, Zrot = self.__rotate__(angle, r_rot)
 
-        ipasa = (Xrot > z_sides[0]) & (Xrot < z_sides[1]) & (Zrot < F2) & (Zrot > F1)
-        self.n[ipasa] = refractive_index
-        return ipasa
+        inside = (Xrot > z_sides[0]) & (Xrot < z_sides[1]) & (Zrot < F2) & (Zrot > F1)
+        self.n[inside] = refractive_index
+        return inside
 
     @check_none("x", "z", raise_exception=bool_raise_exception)
     def mask_from_array(
@@ -335,20 +335,20 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         i_z1, _, _ = nearest2(self.z, F1)
         i_z2, _, _ = nearest2(self.z, F2)
-        ipasa1 = np.zeros_like(self.n, dtype=bool)
+        inside1 = np.zeros_like(self.n, dtype=bool)
         for i, xi in enumerate(self.x):
-            ipasa1[i_z1[i] : i_z2[i], i] = True
+            inside1[i_z1[i] : i_z2[i], i] = True
 
         if x_sides is None:
-            self.n[ipasa1] = refractive_index
-            return ipasa1
+            self.n[inside1] = refractive_index
+            return inside1
 
         else:
-            ipasa2 = Xrot < x_sides[1]
-            ipasa3 = Xrot > x_sides[0]
+            inside2 = Xrot < x_sides[1]
+            inside3 = Xrot > x_sides[0]
 
-            self.n[ipasa1 * ipasa2 * ipasa3] = refractive_index
-            return ipasa1 * ipasa2 * ipasa3
+            self.n[inside1 * inside2 * inside3] = refractive_index
+            return inside1 * inside2 * inside3
 
     # @check_none('x', 'z', raise_exception=bool_raise_exception)
     # def mask_from_array_proposal(
@@ -412,37 +412,37 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
     #     i_z1, _, _ = nearest2(self.z, F1)
     #     i_z2, _, _ = nearest2(self.z, F2)
-    #     ipasa = np.zeros_like(self.n, dtype=bool)
+    #     inside = np.zeros_like(self.n, dtype=bool)
 
     #     for i, xi in enumerate(self.x):
     #         minor, mayor = min(i_z1[i], i_z2[i]), max(i_z1[i], i_z2[i])
-    #         ipasa[i, minor:mayor] = True
+    #         inside[i, minor:mayor] = True
 
     #     if refractive_index_mask not in (None, "", []):
-    #         ipasa_substrate = np.zeros_like(self.u)
+    #         inside_substrate = np.zeros_like(self.u)
     #         z_subst_0 = np.max(F1)
     #         z_subst_1 = np.min(F2)
 
     #         i_z1, _, _ = nearest(self.z, z_subst_0)
     #         i_z2, _, _ = nearest(self.z, z_subst_1)
-    #         ipasa_substrate[:, i_z1:i_z2] = refractive_index_substrate
+    #         inside_substrate[:, i_z1:i_z2] = refractive_index_substrate
 
     #     if x_sides is None:
-    #         self.n[ipasa] = refractive_index_mask
+    #         self.n[inside] = refractive_index_mask
     #         if refractive_index_mask not in (None, "", []):
-    #             ipasa_substrate[:, i_z1:i_z2] = refractive_index_substrate
-    #             self.n[ipasa_substrate] = refractive_index_substrate
+    #             inside_substrate[:, i_z1:i_z2] = refractive_index_substrate
+    #             self.n[inside_substrate] = refractive_index_substrate
 
-    #         return ipasa
+    #         return inside
 
     #     else:
-    #         ipasa2 = Xrot < x_sides[1]
-    #         ipasa3 = Xrot > x_sides[0]
+    #         inside2 = Xrot < x_sides[1]
+    #         inside3 = Xrot > x_sides[0]
 
-    #         self.n[ipasa * ipasa2 * ipasa3] = refractive_index_mask
-    #         self.n[ipasa_substrate] = refractive_index_substrate
+    #         self.n[inside * inside2 * inside3] = refractive_index_mask
+    #         self.n[inside_substrate] = refractive_index_substrate
 
-    #         return ipasa * ipasa2 * ipasa3
+    #         return inside * inside2 * inside3
 
     @check_none("x", "z", raise_exception=bool_raise_exception)
     def insert_array_masks(
@@ -848,8 +848,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Fs = [cond1]
 
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
-        return ipasa
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
+        return inside
 
     def layer(
         self,
@@ -878,8 +878,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Fs = [cond1, cond2]
 
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
-        return ipasa
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
+        return inside
 
     def square(
         self,
@@ -926,9 +926,9 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Fs = [cond1, cond2, cond3, cond4]
 
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={"np": np})
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={"np": np})
 
-        return ipasa
+        return inside
 
     @check_none("n", raise_exception=bool_raise_exception)
     def slit(
@@ -967,15 +967,15 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Fs1 = [cond1, cond2]
 
-        ipasa_slit = self.object_by_surfaces(r0, refractive_index, Fs1, angle, v_globals={})
+        inside_slit = self.object_by_surfaces(r0, refractive_index, Fs1, angle, v_globals={})
 
         Fs2 = [cond1, cond2, cond3, cond4]
         if refractive_index_center not in ("", [], 0):
-            ipasa = self.object_by_surfaces(r0, refractive_index_center, Fs2, angle, v_globals={})
+            inside = self.object_by_surfaces(r0, refractive_index_center, Fs2, angle, v_globals={})
         elif refractive_index_center in ("", [], 0):
-            ipasa = self.object_by_surfaces(r0, 1, Fs2, angle, v_globals={})
-            self.n[ipasa] = n_back[ipasa]
-        return ipasa_slit != ipasa
+            inside = self.object_by_surfaces(r0, 1, Fs2, angle, v_globals={})
+            self.n[inside] = n_back[inside]
+        return inside_slit != inside
 
     def shaped_slit(
         self,
@@ -1121,8 +1121,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Fs = [cond]
 
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
-        return ipasa
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
+        return inside
 
     def semi_cylinder(
         self,
@@ -1156,8 +1156,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Fs = [cond1, cond2]
 
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
-        return ipasa
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
+        return inside
 
     def super_ellipse(
         self,
@@ -1210,11 +1210,11 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         Xrot, Zrot = self.__rotate__(angle, (x0, z0))
 
         # Definition of transmittance
-        ipasa = (np.abs((Xrot - x0) / radiusx) ** nx + np.abs((Zrot - z0) / radiusz) ** nz) < 1
+        inside = (np.abs((Xrot - x0) / radiusx) ** nx + np.abs((Zrot - z0) / radiusz) ** nz) < 1
 
-        self.n[ipasa] = refractive_index
+        self.n[inside] = refractive_index
 
-        return ipasa
+        return inside
 
     def aspheric_surface_z(
         self,
@@ -1264,8 +1264,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         Fs = [cond]
         v_globals = {"self": self, "np": np, "degrees": degrees}
 
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals=v_globals)
-        return ipasa
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals=v_globals)
+        return inside
 
     def aspheric_lens(
         self,
@@ -1297,7 +1297,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Returns:
             focal (float): focal length (thick lens formula)
-            ipasa (numpy.array): bool array with positions inside the lens
+            inside (numpy.array): bool array with positions inside the lens
         """
         x0, z0 = r0
         if isinstance(angle, (float, int, complex)):
@@ -1366,7 +1366,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         Fs = [cond1, cond2, cond3, cond4]
         v_globals = {"self": self, "np": np, "degrees": degrees}
 
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals=v_globals)
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals=v_globals)
 
         if cx[0] != 0:
             r1 = 1 / cx[0]
@@ -1390,7 +1390,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             )
         ) ** (-1)
 
-        return focal, ipasa
+        return focal, inside
 
     def lens(
         self,
@@ -1423,7 +1423,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         cx = (1 / radii[0], 1 / radii[1])
 
-        focal, ipasa = self.aspheric_lens(r0, angle, refractive_index, cx, thickness, size)
+        focal, inside = self.aspheric_lens(r0, angle, refractive_index, cx, thickness, size)
 
         if mask is not None:
             mask_thickness = mask[0]
@@ -1436,7 +1436,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
                 refractive_index=mask_n,
             )
 
-        return focal, ipasa
+        return focal, inside
 
     def wedge(
         self,
@@ -1467,8 +1467,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         cond3 = "(Xrot-{})<{}*(Zrot-{})".format(x0, np.tan(angle_wedge), z0)
         Fs = [cond1, cond2, cond3]
 
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
-        return ipasa
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
+        return inside
 
     def prism(
         self,
@@ -1500,8 +1500,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Fs = [cond1, cond2, cond3]
 
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
-        return ipasa
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
+        return inside
 
     def biprism(
         self,
@@ -1527,8 +1527,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         else:
             angle, rotation_point = angle
 
-        vuelta = 1
-        if vuelta == 1:
+        orientation = 1
+        if orientation == 1:
             cond1 = "Zrot>{}".format(z0)
             cond2 = "Zrot-({})<{}*(Xrot-{})".format(z0 + height, -2 * height / length, x0)
             cond3 = "Zrot-({})<{}*(Xrot-{})".format(z0 + height, 2 * height / length, x0)
@@ -1539,8 +1539,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Fs = [cond1, cond2, cond3]
 
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
-        return ipasa
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
+        return inside
 
     def polygon(self, vertices: np.ndarray, refractive_index: complex):
         """
@@ -1608,18 +1608,18 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Fs = [cond]
 
-        ipasa1 = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
+        inside1 = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
 
         t1 = Scalar_mask_XZ(x=self.x, z=self.z, wavelength=self.wavelength)
         t1.square(r0=(x0, z0), size=(3 * R1, 3 * R2), angle=angle, refractive_index=2)
-        ipasa2 = t1.n > self.n_background
-        ipasa2 = np.logical_not(ipasa2)
+        inside_square = t1.n > self.n_background
+        outside_square = np.logical_not(inside_square)
 
-        self.n[ipasa2] = self.n_background
+        self.n[outside_square] = self.n_background
 
-        ipasa = ipasa1 * ipasa2
+        inside = inside1 * outside_square
 
-        return ipasa1
+        return inside1
 
     def ronchi_grating(
         self,
@@ -1707,11 +1707,11 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             2 * np.pi * (Xrot - x0 - Dx) / period
         )
         c2 = Zrot > z0
-        conditionZ = c1 * c2  # no es sin, es square
+        conditionZ = c1 * c2  # a cosine profile limited by z0, not a sine
         conditionX = (Xrot > x0 - length / 2) * (Xrot < x0 + length / 2)
-        ipasa = conditionZ * conditionX
-        self.n[ipasa] = refractive_index
-        return ipasa
+        inside = conditionZ * conditionX
+        self.n[inside] = refractive_index
+        return inside
 
     def blazed_grating(
         self, r0: tuple[float, float], period: float, blazed_order: int, refractive_index: float, thickness: float
@@ -1820,8 +1820,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         cond4 = "Zrot>{}".format(z0)
         Fs = [cond1, cond2, cond3, cond4]
         v_globals = {"self": self, "np": np, "degrees": degrees, "um": um}
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals=v_globals)
-        return ipasa
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals=v_globals)
+        return inside
 
     @check_none("x", "z", raise_exception=bool_raise_exception)
     def rough_sheet(
@@ -1846,7 +1846,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             rotation_point (float, float): rotation point
 
         Returns:
-            (numpy.array): ipasa, indexes [iz,ix] of surface
+            (numpy.array): inside, indexes [iz,ix] of surface
 
         References:
             According to Ogilvy p.224
@@ -1879,7 +1879,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Fs = [cond1, cond2, cond3]
 
-        ipasa = self.object_by_surfaces(rotation_point, refractive_index, Fs, 0, v_globals={})
+        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, 0, v_globals={})
 
         i_z, _, _ = nearest2(self.z, z0 + sizez - fx)
         i_final = len(self.z)
@@ -1888,4 +1888,4 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         if angle != 0:
             self.rotate_field(angle, rotation_point, n_background=self.n_background)
-        return ipasa
+        return inside

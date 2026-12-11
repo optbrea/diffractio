@@ -53,7 +53,7 @@ from scipy.interpolate import RectBivariateSpline
 from py_pol.jones_matrix import Jones_matrix
 from py_pol.jones_vector import Jones_vector
 
-from .__init__ import degrees, eps, mm, np, plt, um
+from .__init__ import degrees, mm, np, plt, um
 from .backend import get_backend
 from .config import bool_raise_exception, CONF_DRAWING, Draw_Vector_XY_Options, get_vector_options
 from .utils_typing import NDArrayFloat
@@ -404,8 +404,8 @@ class Vector_field_XY:
         Xrot, Yrot = self.__rotate__(angle, (x0, y0))
 
         pupil0 = np.zeros(np.shape(self.X))
-        ipasa = (Xrot) ** 2 / (radiusx + 1e-15) ** 2 + (Yrot) ** 2 / (radiusy**2 + 1e-15) < 1
-        pupil0[ipasa] = 1
+        inside = (Xrot) ** 2 / (radiusx + 1e-15) ** 2 + (Yrot) ** 2 / (radiusy**2 + 1e-15) < 1
+        pupil0[inside] = 1
         self.Ex = self.Ex * pupil0
         self.Ey = self.Ey * pupil0
         self.Ez = self.Ez * pupil0
@@ -484,7 +484,7 @@ class Vector_field_XY:
 
     #     e0x, e0y, _ = self.get()
 
-    #     # estas son las components justo en la posicion pedida
+    #     # these are the components at the requested position
     #     Ex = e0x.RS(z=z,
     #                 n=n,
     #                 new_field=True,
@@ -2028,34 +2028,6 @@ class Vector_field_XY:
         plt.subplots_adjust(0.01, 0.01, 0.99, 0.95, 0.05, 0.05)
 
         return h
-
-
-def _compute1Elipse__(x0: float, y0: float, A: float, B: float, theta: float, h: float = 0, amplification: float = 1):
-    """computes polarization ellipse for drawing
-
-    Args:
-        x0 (float): position x of ellipse
-        y0 (float): position y of ellipse
-        A (float): axis 1 of ellipse
-        B (float): axis 2 of ellipse
-        theta (float): angle of ellipse
-        h (float): to remove
-        amplification (float): increase of size of ellipse
-    """
-    # esto es para verlo más grande
-    A = A * amplification
-    B = B * amplification
-
-    fi = np.linspace(0, 2 * np.pi, 64)
-    cf = np.cos(fi - theta)
-    sf = np.sin(fi - theta)
-
-    r = 1 / np.sqrt(np.abs(cf / (A + eps) ** 2 + sf**2 / (B + eps) ** 2))
-
-    x = r * np.cos(fi) + x0
-    y = r * np.sin(fi) + y0
-
-    return x, y
 
 
 def draw2D_XY(

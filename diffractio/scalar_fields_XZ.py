@@ -55,8 +55,9 @@ import matplotlib.animation as animation
 import matplotlib.cm as cm
 from numpy import concatenate, pi
 from numpy.lib.scimath import sqrt as csqrt
-from scipy.fftpack import fft, fft2, fftshift, ifft, ifft2
+from scipy.fftpack import fft, fftshift
 from scipy.interpolate import RectBivariateSpline
+from scipy.ndimage import gaussian_filter1d, uniform_filter1d
 
 from .__init__ import np, plt
 from .__init__ import num_max_processors, degrees, mm, seconds, um
@@ -425,9 +426,18 @@ class Scalar_field_XZ:
         """
         Technique to remove artifacts in BPM propagation.
 
+        The filters are centred on a pixel (they do not move n) and the edges of the window are extended.
+
+        Useful for BPM. Not for WPM: the smoothed index has many different values and WPM computes one
+        propagation for each of them in each plane z, so it becomes very slow. With WPM, discretize the index
+        instead (Scalar_mask_XZ.discretize_refractive_index).
+
         Args:
-            type_filter (int): 1 - 2D, 2 - 1D z (selective), 3 - 1D x (selective)
-            pixels_filtering (int): num_pixels used for filtering
+            type_filter (int): 1 - box along z, everywhere; 2 - Gaussian along x, only in the planes z where n
+                changes along x (selective); 3 - box along z, only in the positions x where n changes along z
+                (selective)
+            pixels_filtering (int): half width of the box (2 pixels_filtering + 1 pixels) or sigma of the
+                Gaussian, in pixels
             max_diff_filter (float): maximum difference of n in profile between two adjancted pixels to use selective filtering
             draw_check (bool): draw the differences.
 
@@ -444,48 +454,42 @@ class Scalar_field_XZ:
 
         num_filtered = 0
 
-        if type_filter == 1:
-            # 2D filter, but it only acts along one direction
-            filtered_lines = np.ones_like(self.z)
+        # filters centred on a pixel, with the edges of the window extended (no circular convolution)
+        def smooth(n, axis, kind):
+            if kind == "box":
+                function = lambda values: uniform_filter1d(
+                    values, size=2 * pixels_filtering + 1, axis=axis, mode="nearest"
+                )
+            else:
+                function = lambda values: gaussian_filter1d(values, sigma=pixels_filtering, axis=axis, mode="nearest")
+            return function(np.real(n)) + 1j * function(np.imag(n))
 
-            window1 = np.zeros_like(self.n)
-            sizex, sizez = self.n.shape
-            centerx, centerz = int(sizex / 2), int(sizez / 2)
-            window1[centerx - pixels_filtering : centerx + pixels_filtering, centerz - 1 : centerz + 1] = 1
-            window1 = window1 / sum(sum(window1))
-            self.n = fftshift(ifft2(fft2(self.n) * fft2(window1)))
-            percentage_filtered = 0
+        if type_filter == 1:
+            # box of 2 pixels_filtering + 1 pixels along z, everywhere
+            filtered_lines = np.ones_like(self.z)
+            self.n = smooth(self.n, axis=0, kind="box")
+            percentage_filtered = 100
 
         elif type_filter == 2:
-            # 1D filter, only where the refractive index changes along x
+            # Gaussian along x (sigma = pixels_filtering pixels), only in the planes z where n changes along x
             filtered_lines = np.zeros_like(self.z)
-            window1 = np.zeros_like(self.x)
-            sizex = len(window1)
-            centerx = (self.x[-1] + self.x[0]) / 2
-
-            window1 = np.exp(-((self.x - centerx) ** 2) / (2 * pixels_filtering**2))
-            window1 = window1 / sum(window1)
             for i in range(len(self.z)):
-                max_diff = np.abs(np.diff(self.n[i, :])).max()
-                if max_diff > max_diff_filter:
+                if np.abs(np.diff(self.n[i, :])).max() > max_diff_filter:
                     filtered_lines[i] = 1
-                    self.n[i, :] = fftshift(ifft(fft(self.n[i, :]) * fft(window1)))
-                    num_filtered = num_filtered + 1
+            rows = filtered_lines == 1
+            self.n[rows, :] = smooth(self.n[rows, :], axis=1, kind="gauss")
+            num_filtered = int(rows.sum())
             percentage_filtered = 100 * num_filtered / len(self.z)
 
         elif type_filter == 3:
+            # box of 2 pixels_filtering + 1 pixels along z, only in the positions x where n changes along z
             filtered_lines = np.zeros_like(self.x)
-            window1 = np.zeros_like(self.z)
-            sizez = len(window1)
-            centerz = int(sizez / 2)
-            window1[centerz - pixels_filtering : centerz + pixels_filtering] = 1
-            window1 = window1 / sum(window1)
             for i in range(len(self.x)):
-                max_diff = np.abs(np.diff(self.n[:, i])).max()
-                if max_diff > max_diff_filter:
+                if np.abs(np.diff(self.n[:, i])).max() > max_diff_filter:
                     filtered_lines[i] = 1
-                    self.n[:, i] = fftshift(ifft(fft(self.n[:, i]) * fft(window1)))
-                    num_filtered = num_filtered + 1
+            columns = filtered_lines == 1
+            self.n[:, columns] = smooth(self.n[:, columns], axis=0, kind="box")
+            num_filtered = int(columns.sum())
             percentage_filtered = 100 * num_filtered / len(self.x)
 
         if draw_check is True:

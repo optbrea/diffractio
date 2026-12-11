@@ -393,3 +393,33 @@ def test_CZT_XY(z, xout, yout):
     u_cpu, u_gpu = getattr(u_cpu, "u", u_cpu), getattr(u_gpu, "u", u_gpu)
     assert type(u_gpu) is np.ndarray
     assert relative_error(u_gpu, u_cpu) < 1e-10
+
+
+def vector_result(E):
+    """The three components of a result of VCZT (a vector field or a tuple of three numbers)."""
+    return (E.Ex, E.Ey, E.Ez) if hasattr(E, "Ex") else E
+
+
+@needs_gpu
+@pytest.mark.parametrize("z", [500 * um, np.array([-300, 200, 500]) * um])
+@pytest.mark.parametrize("xout", [None, 2 * um])
+def test_VCZT_X(z, xout):
+    u = field_X()
+    E = Diffractio("vector", "field", x=x, wavelength=wavelength)
+    E.Ex, E.Ey = u.u, 0.5j * u.u
+    cpu = vector_result(E.VCZT(z, xout, device="cpu"))
+    gpu = vector_result(E.VCZT(z, xout, device="gpu"))
+    for c, g in zip(cpu, gpu):
+        assert relative_error(np.asarray(g), np.asarray(c)) < 1e-10
+
+
+@needs_gpu
+@pytest.mark.parametrize("z", [500 * um, np.array([-300, 200, 500]) * um])
+@pytest.mark.parametrize("xout, yout", [(None, None), (2 * um, 0.0), (np.linspace(-30 * um, 50 * um, 77), 0.0)])
+def test_VCZT_XY(z, xout, yout):
+    E = field_vector_XY()
+    cpu = vector_result(E.VCZT(z, xout, yout, device="cpu"))
+    gpu = vector_result(E.VCZT(z, xout, yout, device="gpu"))
+    for c, g in zip(cpu, gpu):
+        assert type(g) is np.ndarray or np.isscalar(g)
+        assert relative_error(np.asarray(g), np.asarray(c)) < 1e-10

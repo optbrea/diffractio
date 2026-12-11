@@ -46,6 +46,7 @@ Functions of the module: ``draw2D_XY``.
 
 from matplotlib import rcParams
 import copy
+import time
 
 from numpy import gradient
 from scipy.fftpack import fft2, fftshift, ifft2
@@ -72,7 +73,7 @@ from .utils_common import get_instance_size_MB
 
 from .utils_drawing import normalize_draw, normalize_draw_group, reduce_matrix_size, draw_edges
 from .utils_math import nearest
-from .scalar_fields_XY import Scalar_field_XY
+from .scalar_fields_XY import Scalar_field_XY, CZT_planes
 from .scalar_masks_XY import Scalar_mask_XY
 
 
@@ -827,178 +828,97 @@ class Vector_field_XY:
         self.Ez = Ez
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
-    def VCZT(self, z, xout=None, yout=None, verbose: bool = False):
-        """Vector Z Chirped Transform algorithm (VCZT)
+    def VCZT(self, z, xout=None, yout=None, verbose: bool = False, device: str | None = None):
+        """Vector Z Chirped Transform algorithm (VCZT): vector Rayleigh-Sommerfeld propagation (as VRS, Ye 2013)
+        to an output window of any size and position, with the chirp z-transform (see Scalar_field_XY.CZT).
 
-        The code for this algorithm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
-        vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
+            Ex = CZT[Ex0],   Ey = CZT[Ey0],   Ez = -(RS_x[Ex0] + RS_y[Ey0])
 
-        However, the convolution Kernel has been changed to Rayleigh-Sommerfeld.
+        RS_x and RS_y are the convolutions with the kernels dG/dx = dG/dz (x - x') / z and dG/dy = dG/dz (y - y') / z, so
+        RS_x[Ex0] = (x CZT[Ex0] - CZT[x' Ex0]) / z, and the same for y: Ez is computed with two more CZT.
+        The propagated field is transverse (div E = 0).
 
         Args:
-            z (float): diffraction distance
-            xout (np.array): x array with positions of the output plane
-            yout (np.array): y array with positions of the output plane
-            verbose (bool): If True prints some information
+            z (float or np.array): diffraction distance
+            xout (float or np.array): x array with positions of the output plane (equispaced)
+            yout (float or np.array): y array with positions of the output plane (equispaced)
+            verbose (bool): If True it prints the time.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
-            E_out (variable): Output field. It depends on the size of xout, yout, and z.
+            One z: (Ex, Ey, Ez) complex numbers at one point, Vector_field_X for a line in x or in y,
+                Vector_field_XY for a plane.
+            Several z: Vector_field_Z at one point, Vector_field_XZ for a line in x or in y,
+                Vector_field_XYZ for a plane.
 
         References:
-            - [Light: Science and Applications, 9(1), (2020)]
+            - Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and vector diffraction using the
+              Bluestein method." Light: Science & Applications 9.1 (2020): 119.
+            - H. Ye et al., Laser Phys. Lett. 10, 065004 (2013). DOI: 10.1088/1612-2011/10/6/065004
         """
+        time1 = time.time()
+
         if xout is None:
             xout = self.x
-
         if yout is None:
             yout = self.y
 
-        k = 2 * np.pi / self.wavelength
+        zs = np.atleast_1d(np.asarray(z, dtype=float))
+        xs = np.atleast_1d(np.asarray(xout, dtype=float))
+        ys = np.atleast_1d(np.asarray(yout, dtype=float))
+        num_z, num_x, num_y = len(zs), len(xs), len(ys)
+        bk = get_backend(device)
 
-        if isinstance(z, (float, int)):
-            num_z = 1
-            # print("z = 0 dim")
-        else:
-            num_z = len(z)
-            # print("z = 1 dim")
+        def czt(u):
+            return CZT_planes(u, self.x, self.y, self.wavelength, zs, xs, ys, bk)  # shape (num_z, num_y, num_x)
 
-        if isinstance(xout, (float, int)):
-            num_x = 1
-            # print("x = 0 dim")
-            xstart = xout
-            xend = xout
-        else:
-            num_x = len(xout)
-            # print("x = 1 dim")
+        X_out, Y_out, Z = xs[None, None, :], ys[None, :, None], zs[:, None, None]
+        Ex = czt(self.Ex)
+        Ey = czt(self.Ey)
+        Ez = -(X_out * Ex - czt(self.X * self.Ex) + Y_out * Ey - czt(self.Y * self.Ey)) / Z
 
-            xstart = xout[0]
-            xend = xout[-1]
-
-        if isinstance(yout, (float, int)):
-            num_y = 1
-            # print("y = 0 dim")
-            ystart = yout
-            yend = yout
-        else:
-            num_y = len(yout)
-            # print("y = 1 dim")
-
-            ystart = yout[0]
-            yend = yout[-1]
-
-        e0xm, e0ym, _ = self.get("E")
-        e0x = Scalar_field_XY(self.x, self.y, self.wavelength)
-        e0x.u = e0xm
-        e0y = Scalar_field_XY(self.x, self.y, self.wavelength)
-        e0y.u = e0ym
-        e0z = Scalar_field_XY(self.x, self.y, self.wavelength)
-        e0z.u = np.zeros_like(e0x.u)
+        if verbose:
+            print(f"VCZT: num x, num y, num z = {num_x}, {num_y}, {num_z}, time = {time.time() - time1:2.4f} s")
 
         if num_z == 1:
-            r = np.sqrt(self.X**2 + self.Y**2 + z**2)
-            e0z_u = e0x.u * self.X / r + e0y.u * self.Y / r
-            e0z_u = e0z_u * z / r
-            e0z.u = e0z_u
-
-            e0x = e0x.CZT(z, xout, yout)
-            e0y = e0y.CZT(z, xout, yout)
-            e0z = e0z.CZT(z, xout, yout)
-
             if num_x == 1 and num_y == 1:
-                return e0x, e0y, e0z
-
-            elif num_x > 1 and num_y == 1:
+                return Ex[0, 0, 0], Ey[0, 0, 0], Ez[0, 0, 0]
+            if num_y == 1:
                 from diffractio.vector_fields_X import Vector_field_X
 
-                E_out = Vector_field_X(xout, self.wavelength)
-                E_out.Ex = e0x.u
-                E_out.Ey = e0y.u
-                E_out.Ez = e0z.u
+                E_out = Vector_field_X(xs, self.wavelength)
+                E_out.Ex, E_out.Ey, E_out.Ez = Ex[0, 0, :], Ey[0, 0, :], Ez[0, 0, :]
                 return E_out
-            elif num_x == 1 and num_y > 1:
+            if num_x == 1:
                 from diffractio.vector_fields_X import Vector_field_X
 
-                E_out = Vector_field_X(yout, self.wavelength)
-                E_out.Ex = e0x.u
-                E_out.Ey = e0y.u
-                E_out.Ez = e0z.u
+                E_out = Vector_field_X(ys, self.wavelength)
+                E_out.Ex, E_out.Ey, E_out.Ez = Ex[0, :, 0], Ey[0, :, 0], Ez[0, :, 0]
                 return E_out
-            elif num_x > 1 and num_y > 1:
-                from diffractio.vector_fields_XY import Vector_field_XY
+            E_out = Vector_field_XY(xs, ys, self.wavelength)
+            E_out.Ex, E_out.Ey, E_out.Ez = Ex[0], Ey[0], Ez[0]
+            return E_out
 
-                E_out = Vector_field_XY(xout, yout, self.wavelength)
-                E_out.Ex = e0x.u
-                E_out.Ey = e0y.u
-                E_out.Ez = e0z.u
-                return E_out
+        if num_x == 1 and num_y == 1:
+            from diffractio.vector_fields_Z import Vector_field_Z
 
-        elif num_z > 1:
-            if verbose is True:
-                print("1/3", end="\r")
-            e0x_zs = e0x.CZT(z, xout, yout, verbose=verbose)
-            if verbose is True:
-                print("2/3", end="\r")
-            e0y_zs = e0y.CZT(z, xout, yout, verbose=verbose)
-            if verbose is True:
-                print("3/3", end="\r")
-            e0z_zs = e0x_zs.duplicate()
+            E_out = Vector_field_Z(zs, self.wavelength)
+            E_out.Ex, E_out.Ey, E_out.Ez = Ex[:, 0, 0], Ey[:, 0, 0], Ez[:, 0, 0]
+            return E_out
+        if num_y == 1 or num_x == 1:
+            from diffractio.vector_fields_XZ import Vector_field_XZ
 
-            u_zs = np.zeros_like(e0x_zs.u)
+            line = (slice(None), 0, slice(None)) if num_y == 1 else (slice(None), slice(None), 0)
+            E_out = Vector_field_XZ(xs if num_y == 1 else ys, zs, self.wavelength)
+            E_out.Ex, E_out.Ey, E_out.Ez = Ex[line], Ey[line], Ez[line]
+            return E_out
 
-            for i, z_now in enumerate(z):
-                if verbose:
-                    print("{}/{}".format(i, num_z), end="\r")
+        from diffractio.vector_fields_XYZ import Vector_field_XYZ
 
-                r = np.sqrt(self.X**2 + self.Y**2 + z_now**2)
-                e0z_u = e0x.u * self.X / r + e0y.u * self.Y / r
-                e0z_u = e0z_u * z_now / r
-                e0z.u = e0z_u
-
-                e0z_u = e0z.CZT(z_now, xout, yout)
-
-                if num_x == 1 and num_y == 1:
-                    e0z_zs.u[i] = e0z_u
-
-                elif num_x > 1 and num_y == 1:
-                    e0z_zs.u[i, :] = e0z_u.u
-                elif num_x > 1 and num_y > 1:
-                    e0z_zs.u[:, :, i] = e0z_u.u
-
-            if num_x == 1 and num_y == 1:
-                from diffractio.vector_fields_Z import Vector_field_Z
-
-                E_out = Vector_field_Z(z, self.wavelength)
-                E_out.Ex = e0x_zs.u
-                E_out.Ey = e0y_zs.u
-                E_out.Ez = e0z_zs.u
-                return E_out
-
-            elif num_x > 1 and num_y == 1:
-                from diffractio.vector_fields_XZ import Vector_field_XZ
-
-                E_out = Vector_field_XZ(xout, z, self.wavelength)
-                E_out.Ex = e0x_zs.u
-                E_out.Ey = e0y_zs.u
-                E_out.Ez = e0z_zs.u
-                return E_out
-
-            elif num_x == 1 and num_y > 1:
-                from diffractio.vector_fields_XZ import Vector_field_XZ
-
-                E_out = Vector_field_XZ(yout, z, self.wavelength)
-                E_out.Ex = e0x_zs.u
-                E_out.Ey = e0y_zs.u
-                E_out.Ez = e0z_zs.u
-                return E_out
-
-            elif num_x > 1 and num_y > 1:
-                from diffractio.vector_fields_XYZ import Vector_field_XYZ
-
-                E_out = Vector_field_XYZ(xout, yout, z, self.wavelength)
-                E_out.Ex = e0x_zs.u
-                E_out.Ey = e0y_zs.u
-                E_out.Ez = e0z_zs.u
-                return E_out
+        E_out = Vector_field_XYZ(xs, ys, zs, self.wavelength)
+        # shape (num_y, num_x, num_z)
+        E_out.Ex, E_out.Ey, E_out.Ez = np.moveaxis(Ex, 0, -1), np.moveaxis(Ey, 0, -1), np.moveaxis(Ez, 0, -1)
+        return E_out
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def normalize(self, kind: str = "amplitude"):

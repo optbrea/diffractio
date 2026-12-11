@@ -1558,36 +1558,7 @@ class Scalar_field_XY:
         ys = np.atleast_1d(np.asarray(yout, dtype=float))
         num_z, num_x, num_y = len(zs), len(xs), len(ys)
 
-        bk = get_backend(device)
-        xp = bk.xp
-        k = 2 * np.pi / self.wavelength
-        dx = self.x[1] - self.x[0]
-        dy = self.y[1] - self.y[0]
-
-        # a row of x and a column of y, for the input and output planes: kernels by broadcasting
-        U = bk.asarray(self.u)
-        X_in, Y_in = bk.asarray(self.x)[None, None, :], bk.asarray(self.y)[None, :, None]
-        X_out, Y_out = bk.asarray(xs)[None, None, :], bk.asarray(ys)[None, :, None]
-        u_zs = np.zeros((num_z, num_y, num_x), dtype=complex)
-
-        def compute(group):
-            """CZT to the planes zs[group] (all with the same sign of z)."""
-            Z = bk.asarray(zs[group])[:, None, None]
-            sign = 1 if zs[group[0]] > 0 else -1
-            S = U * _kernel_RS(X_in, Y_in, self.wavelength, Z, 1, "z", xp, sign)
-            S = chirp_z_sum(S, self.x, xs, k / Z, bk, axis=-1)  # sum in x'
-            S = chirp_z_sum(S, self.y, ys, k / Z, bk, axis=-2)  # sum in y'
-            C = 1j * self.wavelength * xp.abs(Z) * xp.exp(-1j * k * Z)
-            S *= C * dx * dy * _kernel_RS(X_out, Y_out, self.wavelength, Z, 1, "z", xp, sign)
-            u_zs[group] = bk.to_numpy(S)
-
-        # each plane needs about 4 arrays of the size of the FFTs
-        size_x = fast_len(len(self.x) + num_x - 1)
-        size_y = fast_len(len(self.y) + num_y - 1)
-        num_planes = bk.group_size(4 * 16 * max(len(self.y), num_y) * max(size_x, size_y), num_z)
-        for indexes in (np.flatnonzero(zs > 0), np.flatnonzero(zs <= 0)):
-            bk.compute_in_groups(compute, indexes, num_planes)
-        bk.free_memory()
+        u_zs = CZT_planes(self.u, self.x, self.y, self.wavelength, zs, xs, ys, get_backend(device))
 
         if verbose:
             print(f"CZT: num x, num y, num z = {num_x}, {num_y}, {num_z}, time = {time.time() - time1:2.4f} s")
@@ -3081,6 +3052,45 @@ def kernelRSinverse(
         complex np.array: kernel
     """
     return _kernel_RS(X, Y, wavelength, z, n, kind, xp, sign=-1)
+
+
+def CZT_planes(u, x, y, wavelength: float, zs, xs, ys, bk):
+    """Internal: CZT of the field u(x, y) to the planes zs and the positions xs, ys (see Scalar_field_XY.CZT).
+
+    Returns:
+        np.array of shape (len(zs), len(ys), len(xs)).
+    """
+    xp = bk.xp
+    k = 2 * np.pi / wavelength
+    dx = x[1] - x[0]
+    dy = y[1] - y[0]
+    num_z, num_x, num_y = len(zs), len(xs), len(ys)
+
+    # a row of x and a column of y, for the input and output planes: kernels by broadcasting
+    U = bk.asarray(u)
+    X_in, Y_in = bk.asarray(x)[None, None, :], bk.asarray(y)[None, :, None]
+    X_out, Y_out = bk.asarray(xs)[None, None, :], bk.asarray(ys)[None, :, None]
+    u_zs = np.zeros((num_z, num_y, num_x), dtype=complex)
+
+    def compute(group):
+        """CZT to the planes zs[group] (all with the same sign of z)."""
+        Z = bk.asarray(zs[group])[:, None, None]
+        sign = 1 if zs[group[0]] > 0 else -1
+        S = U * _kernel_RS(X_in, Y_in, wavelength, Z, 1, "z", xp, sign)
+        S = chirp_z_sum(S, x, xs, k / Z, bk, axis=-1)  # sum in x'
+        S = chirp_z_sum(S, y, ys, k / Z, bk, axis=-2)  # sum in y'
+        C = 1j * wavelength * xp.abs(Z) * xp.exp(-1j * k * Z)
+        S *= C * dx * dy * _kernel_RS(X_out, Y_out, wavelength, Z, 1, "z", xp, sign)
+        u_zs[group] = bk.to_numpy(S)
+
+    # each plane needs about 4 arrays of the size of the FFTs
+    size_x = fast_len(len(x) + num_x - 1)
+    size_y = fast_len(len(y) + num_y - 1)
+    num_planes = bk.group_size(4 * 16 * max(len(y), num_y) * max(size_x, size_y), num_z)
+    for indexes in (np.flatnonzero(zs > 0), np.flatnonzero(zs <= 0)):
+        bk.compute_in_groups(compute, indexes, num_planes)
+    bk.free_memory()
+    return u_zs
 
 
 def _kernel_RS(X, Y, wavelength: float, z, n: float, kind: str, xp, sign: int):

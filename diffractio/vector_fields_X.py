@@ -319,7 +319,7 @@ class Vector_field_X:
         self.Ey = self.Ey / maximum
         self.Ez = self.Ez / maximum
 
-    def VCZT(self, z, xout=None, verbose: bool = False, device: str | None = None):
+    def VCZT(self, z, xout=None, verbose: bool = False, device: str | None = None, check: bool = False):
         """Vector Z Chirped Transform algorithm (VCZT): vector Rayleigh-Sommerfeld propagation (as VRS, Ye 2013)
         to an output window of any size and position, with the chirp z-transform (see Scalar_field_X.CZT).
 
@@ -333,6 +333,7 @@ class Vector_field_X:
             xout (float or np.array): x array with positions of the output plane (equispaced)
             verbose (bool): If True it prints the time.
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            check (bool): If True, the result is compared (Ex and Ey) with the direct sum of RS at a few output points (in the plane with the smallest |z|) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
 
         Returns:
             One z, one x: (Ex, Ey, Ez), complex numbers.
@@ -354,11 +355,12 @@ class Vector_field_X:
         xs = np.atleast_1d(np.asarray(xout, dtype=float))
         bk = get_backend(device)
 
-        def czt(u):
-            return CZT_planes(u, self.x, self.wavelength, zs, xs, bk)  # shape (num_z, num_x)
+        def czt(u, check_u=False):
+            # shape (num_z, num_x); check_u: warning if z is too short for CZT (only for Ex and Ey)
+            return CZT_planes(u, self.x, self.wavelength, zs, xs, bk, check_u)
 
-        Ex = czt(self.Ex)
-        Ey = czt(self.Ey)
+        Ex = czt(self.Ex, check)
+        Ey = czt(self.Ey, check)
         Ez = -(xs[None, :] * Ex - czt(self.x * self.Ex)) / zs[:, None]
 
         if verbose is True:

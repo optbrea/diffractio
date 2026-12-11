@@ -18,8 +18,9 @@ import copy
 import importlib
 import datetime
 import multiprocessing
-
+import os
 import sys
+import warnings
 from typing import get_args
 import numpy as np
 import psutil
@@ -28,6 +29,17 @@ from scipy.io import loadmat, savemat
 from scipy.ndimage import center_of_mass
 
 from .config import bool_raise_exception, Options_add, Options_sub, Options_rmul, get_scalar_options, get_vector_options
+
+
+def warn_user(message: str, category=UserWarning):
+    """warnings.warn pointing to the first line outside diffractio (the code of the user), as
+    skip_file_prefixes does in Python >= 3.12.
+    """
+    folder = os.path.dirname(os.path.abspath(__file__))
+    level, frame = 2, sys._getframe(1)
+    while frame is not None and frame.f_code.co_filename.startswith(folder):
+        frame, level = frame.f_back, level + 1
+    warnings.warn(message, category, stacklevel=level)
 
 
 def import_optional(module: str, extra: str):

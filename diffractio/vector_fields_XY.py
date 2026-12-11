@@ -828,7 +828,7 @@ class Vector_field_XY:
         self.Ez = Ez
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
-    def VCZT(self, z, xout=None, yout=None, verbose: bool = False, device: str | None = None):
+    def VCZT(self, z, xout=None, yout=None, verbose: bool = False, device: str | None = None, check: bool = False):
         """Vector Z Chirped Transform algorithm (VCZT): vector Rayleigh-Sommerfeld propagation (as VRS, Ye 2013)
         to an output window of any size and position, with the chirp z-transform (see Scalar_field_XY.CZT).
 
@@ -844,6 +844,7 @@ class Vector_field_XY:
             yout (float or np.array): y array with positions of the output plane (equispaced)
             verbose (bool): If True it prints the time.
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            check (bool): If True, the result is compared (Ex and Ey) with the direct sum of RS at a few output points (in the plane with the smallest |z|) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
 
         Returns:
             One z: (Ex, Ey, Ez) complex numbers at one point, Vector_field_X for a line in x or in y,
@@ -869,12 +870,13 @@ class Vector_field_XY:
         num_z, num_x, num_y = len(zs), len(xs), len(ys)
         bk = get_backend(device)
 
-        def czt(u):
-            return CZT_planes(u, self.x, self.y, self.wavelength, zs, xs, ys, bk)  # shape (num_z, num_y, num_x)
+        def czt(u, check_u=False):
+            # shape (num_z, num_y, num_x); check_u: warning if z is too short for CZT (only for Ex and Ey)
+            return CZT_planes(u, self.x, self.y, self.wavelength, zs, xs, ys, bk, check_u)
 
         X_out, Y_out, Z = xs[None, None, :], ys[None, :, None], zs[:, None, None]
-        Ex = czt(self.Ex)
-        Ey = czt(self.Ey)
+        Ex = czt(self.Ex, check)
+        Ey = czt(self.Ey, check)
         Ez = -(X_out * Ex - czt(self.X * self.Ex) + Y_out * Ey - czt(self.Y * self.Ey)) / Z
 
         if verbose:

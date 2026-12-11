@@ -71,6 +71,7 @@ from .utils_common import (
     oversampling,
     get_scalar,
     get_instance_size_MB,
+    warn_user,
 )
 from .utils_drawing import normalize_draw
 from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, chirp_z_sum, get_k, nearest2, warn_WPM_cost
@@ -990,6 +991,7 @@ class Scalar_field_X:
         xout: float | NDArrayFloat | None,
         verbose: float = False,
         device: str | None = None,
+        check: bool = False,
     ):
         r"""Chirped z-transform: Rayleigh-Sommerfeld propagation to an output window of any size and position.
 
@@ -1009,6 +1011,7 @@ class Scalar_field_X:
             xout (float or np.array): x array with positions of the output plane (equispaced)
             verbose (bool): If True it prints the time.
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            check (bool): If True, the result is compared with the direct sum of RS at a few output points (in the plane with the smallest |z|) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
 
         Returns:
             One z, one x: np.array with one value.
@@ -1027,7 +1030,7 @@ class Scalar_field_X:
         zs = np.atleast_1d(np.asarray(z, dtype=float))
         xs = np.atleast_1d(np.asarray(xout, dtype=float))
 
-        u_zs = CZT_planes(self.u, self.x, self.wavelength, zs, xs, get_backend(device))
+        u_zs = CZT_planes(self.u, self.x, self.wavelength, zs, xs, get_backend(device), check)
 
         if verbose is True:
             print(f"CZT: {len(zs)} planes z, {len(xs)} points x, time = {time.time() - time1:2.4f} s")
@@ -1755,8 +1758,9 @@ def kernelRSinverse(
     return _kernel_RS(x, wavelength, z, n, kind, fast, xp, sign=-1)
 
 
-def CZT_planes(u, x, wavelength: float, zs, xs, bk):
+def CZT_planes(u, x, wavelength: float, zs, xs, bk, check: bool = False):
     """Internal: CZT of the field u(x) to the planes zs and the positions xs (see Scalar_field_X.CZT).
+    If check is True, it warns when the error of CZT in the plane with the smallest |z| is larger than 5 % (CZT_error).
 
     Returns:
         np.array of shape (len(zs), len(xs)).
@@ -1782,8 +1786,36 @@ def CZT_planes(u, x, wavelength: float, zs, xs, bk):
     num_planes = bk.group_size(4 * 16 * fast_len(len(x) + len(xs) - 1), len(zs))
     for indexes in (np.flatnonzero(zs > 0), np.flatnonzero(zs <= 0)):
         bk.compute_in_groups(compute, indexes, num_planes)
+
+    if check is True:
+        i = np.argmin(np.abs(zs))
+        error = CZT_error(u, x, wavelength, zs[i], xs, u_zs[i], bk)
+        if error > 0.05:
+            warn_user(
+                f"CZT: error of {error:.0%} at z = {zs[i]:.4g} um (compared with RS at a few points): "
+                "z is too short for the approximation of CZT. Use RS or a larger z."
+            )
     bk.free_memory()
     return u_zs
+
+
+def CZT_error(u, x, wavelength: float, z: float, xs, u_czt, bk, num_points: int = 32) -> float:
+    """Internal: error of the CZT u_czt (positions xs, plane z) at num_points output points equispaced in the
+    window. The reference is the direct sum of RS with the exact kernel.
+
+    Returns:
+        float: || u_czt - u_RS || / || u_RS || at the points (an estimation of the relative error in the window).
+    """
+    m = len(xs)
+    indexes = np.unique(((np.arange(num_points) + 0.5) * m / num_points).astype(int))
+
+    xp = bk.xp
+    sign = 1 if z > 0 else -1
+    X_points = bk.asarray(xs[indexes])[:, None]
+    kernel = _kernel_RS(X_points - bk.asarray(x)[None, :], wavelength, z, 1, "z", True, xp, sign)  # fast: H1 asymptotic
+    u_rs = bk.to_numpy((kernel * bk.asarray(u)[None, :]).sum(axis=1)) * (x[1] - x[0])
+    norm = np.linalg.norm(u_rs)
+    return float(np.linalg.norm(u_czt[indexes] - u_rs) / norm) if norm > 0 else 0.0
 
 
 def _kernel_RS(x, wavelength: float, z, n: float, kind: str, fast: bool, xp, sign: int):

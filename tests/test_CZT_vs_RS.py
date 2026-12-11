@@ -93,3 +93,58 @@ def test_CZT_XY_several_z_same_as_one_z():
         plane = t.CZT(float(z_now), x, x).u
         np.testing.assert_allclose(u_xyz[:, :, i], plane, rtol=1e-10, atol=1e-14)
         np.testing.assert_allclose(u_xz[i, :], plane[64, :], rtol=1e-10, atol=1e-14)
+
+
+# warning when the distance is too short for the approximation of CZT --------------------------------
+
+
+def lens_XY(x, focal):
+    t = Scalar_mask_XY(x, x, wavelength)
+    t.lens(r0=(0, 0), radius=x.max(), focal=focal)
+    return t
+
+
+def test_CZT_X_warns_if_too_close():
+    """At 1 mm, a slit of 20 um seen in +-500 um: CZT has an error of 12 % (RS as reference)."""
+    x = np.linspace(-500 * um, 500 * um, 4097)
+    t = Scalar_mask_X(x, wavelength)
+    t.slit(x0=0, size=20 * um)
+    with pytest.warns(UserWarning, match="CZT"):
+        t.CZT(1 * mm, x, check=True)
+
+
+def test_CZT_XY_warns_if_too_close():
+    """A lens of 250 um propagated only 25 um (error of 100 %)."""
+    x = np.linspace(-125 * um, 125 * um, 512)
+    t = lens_XY(x, 1 * mm)
+    with pytest.warns(UserWarning, match="CZT"):
+        t.CZT(25 * um, x, x, check=True)
+
+
+@pytest.mark.filterwarnings("error")
+def test_CZT_does_not_warn_if_far():
+    x = np.linspace(-500 * um, 500 * um, 4097)
+    slit_X(x).CZT(10 * mm, x, check=True)
+    slit_X(x).CZT(np.array([10, 30]) * mm, x[::8], check=True)
+    x = np.linspace(-125 * um, 125 * um, 512)
+    t = lens_XY(x, 1 * mm)
+    t.CZT(1 * mm, np.linspace(-15 * um, 15 * um, 128), np.linspace(-15 * um, 15 * um, 128), check=True)
+    x = np.linspace(-250 * um, 250 * um, 257)
+    square_XY(x).CZT(5 * mm, x, x, check=True)
+
+
+@pytest.mark.filterwarnings("error")
+def test_CZT_does_not_check_by_default():
+    """The check costs about as much as CZT: only with check=True."""
+    x = np.linspace(-125 * um, 125 * um, 512)
+    lens_XY(x, 1 * mm).CZT(25 * um, x, x)
+
+
+def test_VCZT_warns_if_too_close():
+    from diffractio.vector_fields_XY import Vector_field_XY
+
+    x = np.linspace(-125 * um, 125 * um, 512)
+    E = Vector_field_XY(x, x, wavelength)
+    E.Ex = lens_XY(x, 1 * mm).u
+    with pytest.warns(UserWarning, match="CZT"):
+        E.VCZT(25 * um, x, x, check=True)

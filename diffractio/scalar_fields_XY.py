@@ -90,7 +90,7 @@ from .utils_optics import encircled_energy as _encircled_energy, radius_encircle
 from .scalar_fields_X import RS_quality, Scalar_field_X
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
-from .utils_common import get_instance_size_MB, import_optional
+from .utils_common import get_instance_size_MB, import_optional, warn_user
 
 percentage_intensity_config = CONF_DRAWING["percentage_intensity"]
 
@@ -1516,6 +1516,7 @@ class Scalar_field_XY:
         yout: NDArrayFloat | None = None,
         verbose: bool = False,
         device: str | None = None,
+        check: bool = False,
     ):
         r"""Chirped Z Transform algorithm for XY Scheme. z, xout, and yout parameters can be numbers or arrays.
         The output Scheme depends on this input parameters.
@@ -1537,6 +1538,7 @@ class Scalar_field_XY:
             yout (np.array): y np.array with positions of the output plane (equispaced)
             verbose (bool): If True, it prints the time.
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            check (bool): If True, the result is compared with the direct sum of RS at a few output points (in the plane with the smallest |z|) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
 
         Returns:
             u_out: Scalar_field_** depending of the input scheme. When all the parameters are numbers, it returns the complex field at that point.
@@ -1558,7 +1560,7 @@ class Scalar_field_XY:
         ys = np.atleast_1d(np.asarray(yout, dtype=float))
         num_z, num_x, num_y = len(zs), len(xs), len(ys)
 
-        u_zs = CZT_planes(self.u, self.x, self.y, self.wavelength, zs, xs, ys, get_backend(device))
+        u_zs = CZT_planes(self.u, self.x, self.y, self.wavelength, zs, xs, ys, get_backend(device), check)
 
         if verbose:
             print(f"CZT: num x, num y, num z = {num_x}, {num_y}, {num_z}, time = {time.time() - time1:2.4f} s")
@@ -3054,8 +3056,9 @@ def kernelRSinverse(
     return _kernel_RS(X, Y, wavelength, z, n, kind, xp, sign=-1)
 
 
-def CZT_planes(u, x, y, wavelength: float, zs, xs, ys, bk):
+def CZT_planes(u, x, y, wavelength: float, zs, xs, ys, bk, check: bool = False):
     """Internal: CZT of the field u(x, y) to the planes zs and the positions xs, ys (see Scalar_field_XY.CZT).
+    If check is True, it warns when the error of CZT in the plane with the smallest |z| is larger than 5 % (CZT_error).
 
     Returns:
         np.array of shape (len(zs), len(ys), len(xs)).
@@ -3089,8 +3092,40 @@ def CZT_planes(u, x, y, wavelength: float, zs, xs, ys, bk):
     num_planes = bk.group_size(4 * 16 * max(len(y), num_y) * max(size_x, size_y), num_z)
     for indexes in (np.flatnonzero(zs > 0), np.flatnonzero(zs <= 0)):
         bk.compute_in_groups(compute, indexes, num_planes)
+
+    if check is True:
+        i = np.argmin(np.abs(zs))
+        error = CZT_error(u, x, y, wavelength, zs[i], xs, ys, u_zs[i], bk)
+        if error > 0.05:
+            warn_user(
+                f"CZT: error of {error:.0%} at z = {zs[i]:.4g} um (compared with RS at a few points): "
+                "z is too short for the approximation of CZT. Use RS or a larger z."
+            )
     bk.free_memory()
     return u_zs
+
+
+def CZT_error(u, x, y, wavelength: float, z: float, xs, ys, u_czt, bk, num_points: int = 5) -> float:
+    """Internal: error of the CZT u_czt (shape (len(ys), len(xs)), plane z) at a grid of num_points x num_points
+    output points equispaced in the window. The reference is the direct sum of RS with the exact kernel.
+
+    Returns:
+        float: || u_czt - u_RS || / || u_RS || at the points (an estimation of the relative error in the window).
+    """
+    position = lambda m: np.unique(((np.arange(num_points) + 0.5) * m / num_points).astype(int))
+    points = [(j, i) for j in position(len(ys)) for i in position(len(xs))]
+
+    xp = bk.xp
+    sign = 1 if z > 0 else -1
+    U = bk.asarray(u)
+    X_in, Y_in = bk.asarray(x)[None, :], bk.asarray(y)[:, None]
+    u_rs = np.zeros(len(points), dtype=complex)
+    for n, (j, i) in enumerate(points):
+        kernel = _kernel_RS(xs[i] - X_in, ys[j] - Y_in, wavelength, z, 1, "z", xp, sign)
+        u_rs[n] = complex(bk.to_numpy((kernel * U).sum())) * (x[1] - x[0]) * (y[1] - y[0])
+    u_points = np.array([u_czt[j, i] for j, i in points])
+    norm = np.linalg.norm(u_rs)
+    return float(np.linalg.norm(u_points - u_rs) / norm) if norm > 0 else 0.0
 
 
 def _kernel_RS(X, Y, wavelength: float, z, n: float, kind: str, xp, sign: int):

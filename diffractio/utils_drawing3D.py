@@ -360,7 +360,7 @@ def draw(
 
     elif drawing == "slices":
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
-        pl.add_mesh(grid.slice_orthogonal(*center), cmap=cmap, scalar_bar_args=SCALAR_BAR)
+        pl.add_mesh(grid.slice_orthogonal(x=center[0], y=center[1], z=center[2]), cmap=cmap, scalar_bar_args=SCALAR_BAR)
         add_borders(pl)
         set_view(pl, camera_position)
 

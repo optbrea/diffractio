@@ -170,9 +170,13 @@ def test_draw_XYZ_isovalue(monkeypatch):
         return np.sqrt(((surface.points - center) ** 2).sum(axis=1)).mean()
 
     surface = pl.meshes[-1]
-    # pyvista 0.49: some actors (slider, texts) have mapper None
+    # pyvista 0.49: some actors (slider, texts) have mapper None, and the dataset of the mapper is
+    # not the same Python object as pl.meshes[-1]: the actor is found by its number of points
+    # (the other actor with a mapper is the outline, with 8 points)
     actor = next(
-        a for a in pl.renderer.actors.values() if getattr(a, "mapper", None) is not None and a.mapper.dataset is surface
+        a
+        for a in pl.renderer.actors.values()
+        if getattr(a, "mapper", None) is not None and a.mapper.dataset.n_points == surface.n_points
     )
     assert np.isclose(actor.prop.opacity, 0.5)
     # intensity 0.2 at r = w sqrt(ln(5) / 2) = 10.1 um

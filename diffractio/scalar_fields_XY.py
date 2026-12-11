@@ -185,7 +185,7 @@ class Scalar_field_XY:
 
         if self.type == "Scalar_mask_XY":
             t = add(self, other, kind="mask")
-        elif self.type == "Scalar_source_XY" or "Scalar_field_XY":
+        else:  # Scalar_source_XY and Scalar_field_XY
             t = add(self, other, kind="source")
 
         t.type = self.type
@@ -259,7 +259,7 @@ class Scalar_field_XY:
 
         if self.type == "Scalar_mask_XY":
             t = rmul(self, number, kind="intensity")
-        elif self.type == "Scalar_source_XY" or "Scalar_field_XY":
+        else:  # Scalar_source_XY and Scalar_field_XY
             t = rmul(self, number, kind="amplitude")
 
         return t

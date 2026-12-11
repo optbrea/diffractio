@@ -502,41 +502,43 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Args:
             num_repetitions (int, int): Number of repetitions of the mask
-            position (string or number,number): 'center', 'previous' or initial position. Initial x
+            position (string or number,number): 'center' (centred at (0, 0)), 'previous' (starts at the first
+                point of the structure) or (x, z) of the first point.
             new_field (bool): If True, a new mask is produced, else, the mask is modified.
+
+        Returns:
+            Scalar_mask_XZ if new_field is True, else None.
 
         """
 
         n_new = np.tile(self.n, (num_repetitions[1], num_repetitions[0]))
 
-        x_min = self.x[0]
-        x_max = self.x[-1]
+        # the structure is copied: the same step dx, dz (B05), num_repetitions times the number of points
+        dx = self.x[1] - self.x[0]
+        dz = self.z[1] - self.z[0]
+        x_new = np.arange(num_repetitions[0] * len(self.x)) * dx
+        z_new = np.arange(num_repetitions[1] * len(self.z)) * dz
 
-        z_min = self.z[0]
-        z_max = self.z[-1]
+        if isinstance(position, str) and position == "center":
+            x_new = x_new - (x_new[-1] + x_new[0]) / 2
+            z_new = z_new - (z_new[-1] + z_new[0]) / 2
+        elif isinstance(position, str) and position == "previous":  # starts where the structure starts (B03)
+            x_new = x_new + self.x[0]
+            z_new = z_new + self.z[0]
+        else:  # (x, z) of the first point (B04)
+            x_new = x_new + position[0]
+            z_new = z_new + position[1]
 
-        x_new = np.linspace(num_repetitions[0] * x_min, num_repetitions[0] * x_max, num_repetitions[0] * len(self.z))
-        z_new = np.linspace(num_repetitions[1] * z_min, num_repetitions[1] * z_max, num_repetitions[1] * len(self.z))
+        if new_field is True:
+            t_new = Scalar_mask_XZ(x=x_new, z=z_new, wavelength=self.wavelength, n_background=self.n_background)
+            t_new.n = n_new
+            return t_new
 
-        center_x = (x_new[-1] + x_new[0]) / 2
-        center_z = (z_new[-1] + z_new[0]) / 2
-
-        if position == "center":
-            x_new = x_new - center_x
-            z_new = z_new - center_z
-
-        elif position == "previous":
-            x_new = x_new - x_new[0] + x0[0]
-            z_new = z_new - z_new[0] + z0[0]
-
-        elif isinstance(position, np.array):
-            x_new = x_new - x_new[0] + position[0]
-            z_new = z_new - z_new[0] + position[1]
-
-        t_new = Scalar_mask_XZ(x=x_new, z=z_new, wavelength=self.wavelength)
-        t_new.n = n_new
-
-        return t_new
+        self.x = x_new
+        self.z = z_new
+        self.X, self.Z = np.meshgrid(x_new, z_new)
+        self.n = n_new
+        self.u = np.zeros_like(n_new, dtype=complex)
 
     # @check_none('x', 'z', 'u', raise_exception=bool_raise_exception)
     def add_surfaces(

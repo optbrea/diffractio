@@ -36,7 +36,7 @@ Main methods:
 
     * Field and data: ``duplicate``, ``clear_field``, ``clear_refractive_index``, ``normalize``,
       ``cut_resample``, ``oversampling``, ``xy_2_xyz``, ``save_data``, ``load_data``
-    * Propagation: ``incident_field``, ``RS``, ``RS_amplification``, ``BPM``, ``PWD``, ``WPM``,
+    * Propagation: ``incident_field``, ``RS``, ``BPM``, ``PWD``, ``WPM``,
       ``final_field``
     * Cuts: ``to_Scalar_field_XY``, ``to_Scalar_field_XZ``, ``to_Scalar_field_YZ``, ``to_Scalar_field_Z``
     * Parameters: ``intensity``, ``average_intensity``, ``check_intensity``, ``encircled_energy``,
@@ -223,7 +223,7 @@ class Scalar_field_XYZ:
 
         if self.type == "Scalar_mask_XYZ":
             t = add(self, other, kind="refractive_index")
-        elif self.type == "Scalar_source_XYZ" or "Scalar_field_XYZ":
+        else:  # Scalar_source_XYZ and Scalar_field_XYZ
             t = add(self, other, kind="source")
 
         return t
@@ -261,7 +261,7 @@ class Scalar_field_XYZ:
 
         if self.type == "Scalar_mask_XYZ":
             t = sub(self, other, kind="refractive_index")
-        elif self.type == "Scalar_source_XYZ" or "Scalar_field_XYZ":
+        else:  # Scalar_source_XYZ and Scalar_field_XYZ
             t = sub(self, other, kind="source")
 
         return t
@@ -923,52 +923,6 @@ class Scalar_field_XYZ:
             bk.compute_in_groups(compute, indexes, num_planes)
         U_fft = None  # frees the memory of the FFT
         bk.free_memory()
-
-    @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
-    def RS_amplification(self, amplification: tuple[int, int] = (1, 1)):
-        """Rayleigh Sommerfeld propagation algorithm. it performs amplification
-
-        Args:
-            amplification (int,int): number of fields
-
-        Returns:
-           Scalar_field_XY:
-        """
-
-        x0 = self.x[0]
-        y0 = self.y[0]
-        x1 = self.x[-1]
-        y1 = self.y[-1]
-        nx = len(self.x)
-        ny = len(self.y)
-
-        Gx = np.linspace(x0 * amplification, x1 * amplification, nx * amplification)
-        Gy = np.linspace(y0 * amplification, y1 * amplification, ny * amplification)
-
-        field_output = Scalar_field_XY(Gx, Gy, self.wavelength)
-
-        fieldij = Scalar_field_XYZ(self.x, self.y, self.wavelength)
-        for ix in range(0, amplification):
-            ixini = ix * nx
-            ixfin = (ix + 1) * nx - 1
-            xini = Gx[ixini]
-            xfin = Gx[ixfin]
-            for iy in range(0, amplification):
-                iyini = iy * ny
-                iyfin = (iy + 1) * ny - 1
-                yini = Gy[iyini]
-                yfin = Gy[iyfin]
-
-                xij = np.linspace(xini, xfin, nx)
-                yij = np.linspace(yini, yfin, ny)
-
-                fieldij.propagacionRS(xij, yij)
-                # quality=min(quality,parametros.quality);
-                field_output[ixini:ixfin, iyini:iyfin] = fieldij.u
-
-            # parameters.time = total_time
-            # parametros.quality=quality
-        return field_output
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def BPM(

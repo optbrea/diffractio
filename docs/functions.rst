@@ -144,12 +144,11 @@ Functions: 7, 1 internal
 scalar_fields_XYZ.py
 --------------------
 
-Class **Scalar_field_XYZ**: 40 methods, 9 internal
+Class **Scalar_field_XYZ**: 39 methods, 9 internal
 
   - BPM
   - PWD
   - RS
-  - RS_amplification
   - WPM
   - add
   - average_intensity

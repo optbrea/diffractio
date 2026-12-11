@@ -54,11 +54,8 @@ class auxiliary_multiprocessing:
             pool.join()
         # When only one core is asked, don't go to multiprocessing
         else:
-            N = len(var_iterable)
-            result = range(N)
             print("Starting process in only 1 core")
-            for ind, elem in enumerate(var_iterable):
-                result[ind] = function(elem, dict_constants)
+            result = [function(elem, dict_constants) for elem in var_iterable]
 
         # save the result
         self.result = result

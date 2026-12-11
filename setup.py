@@ -44,7 +44,6 @@ setup(
         "Programming Language :: Python :: 3.14",
     ],
     description="Optical Diffraction and Interference (scalar and vectorial)",
-    entry_points={"console_scripts": ["diffractio=diffractio.cli:main"]},
     install_requires=requirements,
     extras_require=extras_require,
     python_requires=">=3.10",

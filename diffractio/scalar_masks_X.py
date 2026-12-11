@@ -640,7 +640,7 @@ class Scalar_mask_X(Scalar_field_X):
 
         for n, a in fourier:
             t += a * np.exp(
-                1j * 2 * np.pi * n * self.x / period
+                1j * 2 * np.pi * n * (self.x - x0) / period
             )  # Calculates the transmittance only in the defined region.
 
         self.u = t

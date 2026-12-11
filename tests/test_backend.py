@@ -342,3 +342,54 @@ def test_RS_XZ(num_planes):
     u_gpu.RS(num_planes=num_planes, device="gpu")
     assert type(u_gpu.u) is np.ndarray
     assert relative_error(u_gpu.u, u_cpu.u) < 1e-10
+
+
+# CZT ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("num_out", [1, 37, 300])
+def test_chirp_z_sum_direct_sum(num_out):
+    """chirp_z_sum (Bluestein) gives the direct sum sum_n v_n exp(-i alpha x_n X_l), one alpha per row."""
+    from diffractio.utils_math import chirp_z_sum
+
+    rng = np.random.default_rng(1)
+    x_in = np.linspace(-2, 3, 101)
+    x_out = np.linspace(-3, 5, num_out) if num_out > 1 else np.array([0.7])
+    v = rng.normal(size=(3, 101)) + 1j * rng.normal(size=(3, 101))
+    alpha = np.array([0.3, -1.1, 2.0])[:, None]
+    S = chirp_z_sum(v, x_in, x_out, alpha, get_backend("cpu"))
+    direct = (v[:, None, :] * np.exp(-1j * alpha[:, :, None] * x_out[None, :, None] * x_in[None, None, :])).sum(-1)
+    assert relative_error(S, direct) < 1e-12
+
+
+@needs_gpu
+@pytest.mark.parametrize("z", [500 * um, np.array([-300, 200, 500]) * um])
+@pytest.mark.parametrize("xout", [None, 3 * um, np.linspace(-30 * um, 50 * um, 77)])
+def test_CZT_X(z, xout):
+    u = field_X()
+    xout = u.x if xout is None else xout
+    u_cpu = u.CZT(z, xout, device="cpu")
+    u_gpu = u.CZT(z, xout, device="gpu")
+    u_cpu, u_gpu = getattr(u_cpu, "u", u_cpu), getattr(u_gpu, "u", u_gpu)
+    assert type(u_gpu) is np.ndarray
+    assert relative_error(u_gpu, u_cpu) < 1e-10
+
+
+@needs_gpu
+def test_CZT_points():
+    u = field_X()
+    z = np.array([-300, 200, 500, 800]) * um
+    xs = np.array([0, 10, -20, 5]) * um
+    assert relative_error(u.CZT_points(z, xs, device="gpu"), u.CZT_points(z, xs, device="cpu")) < 1e-10
+
+
+@needs_gpu
+@pytest.mark.parametrize("z", [500 * um, np.array([-300, 200, 500]) * um])
+@pytest.mark.parametrize("xout, yout", [(None, None), (2 * um, None), (np.linspace(-30 * um, 50 * um, 77), 0.0)])
+def test_CZT_XY(z, xout, yout):
+    u = field_XY()
+    u_cpu = u.CZT(z, xout, yout, device="cpu")
+    u_gpu = u.CZT(z, xout, yout, device="gpu")
+    u_cpu, u_gpu = getattr(u_cpu, "u", u_cpu), getattr(u_gpu, "u", u_gpu)
+    assert type(u_gpu) is np.ndarray
+    assert relative_error(u_gpu, u_cpu) < 1e-10

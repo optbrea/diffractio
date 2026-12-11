@@ -54,7 +54,6 @@ from numpy import angle, concatenate, linspace, pi, shape, sqrt
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fftshift, ifft, ifftshift
 from scipy.interpolate import interp1d
-from scipy.special import hankel1
 
 from .__init__ import degrees, mm, np, plt
 
@@ -74,7 +73,7 @@ from .utils_common import (
     get_instance_size_MB,
 )
 from .utils_drawing import normalize_draw
-from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, Bluestein_dft_x, get_k, nearest2, warn_WPM_cost
+from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, chirp_z_sum, get_k, nearest2, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
 from .utils_multiprocessing import execute_multiprocessing
 from .utils_optics import degree_of_paraxiality, field_parameters, normalize_field
@@ -985,156 +984,114 @@ class Scalar_field_X:
             self.quality = qualities
 
     @check_none("x")
-    def CZT(self, z: float | NDArrayFloat, xout: float | NDArrayFloat | None, verbose: float = False):
-        """Chirped z-transform.
+    def CZT(
+        self,
+        z: float | NDArrayFloat,
+        xout: float | NDArrayFloat | None,
+        verbose: float = False,
+        device: str | None = None,
+    ):
+        r"""Chirped z-transform: Rayleigh-Sommerfeld propagation to an output window of any size and position.
 
         The code for this algorithm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
         vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
 
-        However, the convolution Kernel has been changed to Rayleigh-Sommerfeld.
+        However, the convolution Kernel has been changed to Rayleigh-Sommerfeld. The distance between the points
+        is R(x - x') ~ R(x) + R(x') - z - x x' / z, so the RS kernel G is approximately
+
+            G(x - x', z) ~ C(z) G(x, z) G(x', z) exp(-i k x x' / z),    C(z) = -i sqrt(lambda |z|) exp(-i k z + sign(z) 3 pi i / 4)
+
+        (C(z) removes the phase kz and the amplitude of one of the two kernels). The sum in x' is computed with the
+        chirp z-transform (utils_math.chirp_z_sum). Good approximation far enough from the mask (as Fresnel).
 
         Args:
             z (float or np.array): diffraction distance
-            xout (float or np.array): x array with positions of the output plane
-            verbose (bool): If True it prints information.
-
+            xout (float or np.array): x array with positions of the output plane (equispaced)
+            verbose (bool): If True it prints the time.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
-            u_out: Complex amplitude of the outgoing light beam
+            One z, one x: np.array with one value.
+            One z, several x: Scalar_field_X.
+            Several z, one x: Scalar_field_Z.
+            Several z, several x: Scalar_field_XZ.
 
         References:
             [Light: Science and Applications, 9(1), (2020)]
         """
+        time1 = time.time()
 
         if xout is None:
             xout = self.x
 
+        zs = np.atleast_1d(np.asarray(z, dtype=float))
+        xs = np.atleast_1d(np.asarray(xout, dtype=float))
+
+        bk = get_backend(device)
+        xp = bk.xp
         k = 2 * np.pi / self.wavelength
-
-        if isinstance(z, (float, int)):
-            num_z = 1
-            # print("z = 0 dim")
-        else:
-            num_z = len(z)
-            # print("z = 1 dim")
-
-        if isinstance(xout, (float, int)):
-            num_x = 1
-            # print("x = 0 dim")
-            xstart = xout
-            xend = xout
-
-        else:
-            num_x = len(xout)
-            # print("x = 1 dim")
-
-            xstart = xout[0]
-            xend = xout[-1]
-
         dx = self.x[1] - self.x[0]
 
-        if num_z == 1:
-            delta_out = np.zeros(2)
-            if num_x > 1:
-                delta_out[0] = (xend - xstart) / (num_x - 1)
+        U = bk.asarray(self.u)
+        X_in = bk.asarray(self.x)[None, :]
+        X_out = bk.asarray(xs)[None, :]
+        u_zs = np.zeros((len(zs), len(xs)), dtype=complex)
 
-            # calculating scalar diffraction below
-            R = np.sqrt(xout**2 + z**2)
-            if z >= 0:
-                F0 = (0.5j * k * z / R) * hankel1(1, k * R)
-            else:
-                F0 = (-0.5j * k * z / R) * hankel1(1, k * R).conjugate()
+        def compute(group):
+            """CZT to the planes zs[group] (all with the same sign of z)."""
+            Z = bk.asarray(zs[group])[:, None]
+            sign = 1 if zs[group[0]] > 0 else -1
+            S = chirp_z_sum(U * _kernel_RS(X_in, self.wavelength, Z, 1, "z", False, xp, sign), self.x, xs, k / Z, bk)
+            C = -1j * xp.sqrt(self.wavelength * xp.abs(Z)) * xp.exp(-1j * k * Z + sign * 0.75j * np.pi)
+            u_zs[group, :] = bk.to_numpy(C * dx * _kernel_RS(X_out, self.wavelength, Z, 1, "z", False, xp, sign) * S)
 
-            R = np.sqrt(self.x**2 + z**2)
-            if z >= 0:
-                F = (0.5j * k * z / R) * hankel1(1, k * R)
-            else:
-                F = (-0.5j * k * z / R) * hankel1(1, k * R).conjugate()
+        # each plane needs about 4 arrays of the size of the FFTs
+        num_planes = bk.group_size(4 * 16 * fast_len(len(self.x) + len(xs) - 1), len(zs))
+        for indexes in (np.flatnonzero(zs > 0), np.flatnonzero(zs <= 0)):
+            bk.compute_in_groups(compute, indexes, num_planes)
+        bk.free_memory()
 
-            u0 = self.u * F
+        if verbose is True:
+            print(f"CZT: {len(zs)} planes z, {len(xs)} points x, time = {time.time() - time1:2.4f} s")
 
-            fs = self.wavelength * z / dx  # dimension of the imaging plane
-            fx1 = xstart + fs / 2
-            fx2 = xend + fs / 2
-            u0 = Bluestein_dft_x(u0, fx1, fx2, fs, num_x)
+        if len(zs) == 1:
+            if len(xs) == 1:
+                return u_zs[0]
+            u_out = Scalar_field_X(xs, self.wavelength)
+            u_out.u = u_zs[0]
+            return u_out
 
-            k_factor = np.sqrt(np.abs(z) * self.wavelength) * dx
+        if len(xs) == 1:
+            from diffractio.scalar_fields_Z import Scalar_field_Z
 
-            u0 = F0 * u0 * k_factor
-            # obtain the complex amplitude of the outgoing light beam
+            u_out = Scalar_field_Z(z=zs, wavelength=self.wavelength)
+            u_out.u = u_zs[:, 0]  # one x position: u has shape (num_z,)
+            return u_out
 
-            if num_x == 1:
-                return 1j * u0
-            else:
-                u_out = Scalar_field_X(xout, self.wavelength)
-                u_out.u = 1j * u0
+        from diffractio.scalar_fields_XZ import Scalar_field_XZ
 
-        else:
-            u_zs = np.zeros((len(z), num_x), dtype=complex)
-            num_z = len(z)
-            for i, z_now in enumerate(z):
-                if verbose is True:
-                    print("{}/{}".format(i, num_z), sep="\r", end="\r")
-                delta_out = np.zeros(2)
-                if num_x > 1:
-                    delta_out[0] = (xend - xstart) / (num_x - 1)
-
-                # calculating scalar diffraction below
-
-                R = np.sqrt(xout**2 + z_now**2)
-                if z_now >= 0:
-                    F0 = (0.5j * k * z_now / R) * hankel1(1, k * R)
-                else:
-                    F0 = (-0.5j * k * z_now / R) * hankel1(1, k * R).conjugate()
-
-                R = np.sqrt(self.x**2 + z_now**2)
-                if z_now >= 0:
-                    F = (0.5j * k * z_now / R) * hankel1(1, k * R)
-                else:
-                    F = (-0.5j * k * z_now / R) * hankel1(1, k * R).conjugate()
-
-                u0 = self.u * F
-
-                fs = self.wavelength * z_now / dx  # dimension of the imaging plane
-                fx1 = xstart + fs / 2
-                fx2 = xend + fs / 2
-                u0 = Bluestein_dft_x(u0, fx1, fx2, fs, num_x)
-
-                u0 = F0 * u0  # obtain the complex amplitude of the outgoing light beam
-
-                k_factor = np.sqrt(np.abs(z_now) * self.wavelength) * dx
-
-                u_zs[i, :] = u0 * k_factor
-
-            if num_x == 1:
-                from diffractio.scalar_fields_Z import Scalar_field_Z
-
-                u_out = Scalar_field_Z(z=z, wavelength=self.wavelength)
-                u_out.u = 1j * u_zs[:, 0]  # one x position: u has shape (num_z,)
-                return u_out
-            else:
-                from diffractio.scalar_fields_XZ import Scalar_field_XZ
-
-                u_out = Scalar_field_XZ(xout, z, self.wavelength)
-                u_out.u = 1j * u_zs
-
+        u_out = Scalar_field_XZ(xs, zs, self.wavelength)
+        u_out.u = u_zs
         return u_out
 
     def CZT_points(
-        self, z: NDArrayFloat, x: NDArrayFloat, verbose: float = False, has_draw: bool = False
+        self,
+        z: NDArrayFloat,
+        x: NDArrayFloat,
+        verbose: float = False,
+        has_draw: bool = False,
+        device: str | None = None,
     ) -> NDArrayFloat:
-        """Chirped z-transform for arrays of points z = f(x)
+        """Chirped z-transform for arrays of points (z[i], x[i]): the same as CZT(z[i], x[i]) for every point.
 
-        The code for this algorithm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
-        vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
-
-        However, the convolution Kernel has been changed to Rayleigh-Sommerfeld.
+        As there is only one output position for each z, the sum in x' of CZT is computed directly (see CZT).
 
         Args:
             z (float or np.array): diffraction distance
             x (float or np.array): x array with positions of the output plane
-            verbose (bool): If True it prints information.
+            verbose (bool): If True it prints the time.
             has_draw (bool): If True it draws the far field pattern.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             u_out: Complex amplitude of the outgoing light beam
@@ -1142,52 +1099,41 @@ class Scalar_field_X:
         References:
             [Light: Science and Applications, 9(1), (2020)]
         """
+        time1 = time.time()
 
         if len(z) != len(x):
             raise ValueError(f"z and x arrays must have the same length. Got z: {len(z)}, x: {len(x)}")
 
+        zs = np.asarray(z, dtype=float)
+        xs = np.asarray(x, dtype=float)
+
+        bk = get_backend(device)
+        xp = bk.xp
         k = 2 * np.pi / self.wavelength
-
-        num_z = len(z)
-
-        u_out = np.zeros_like(x, dtype=complex)
-
         dx = self.x[1] - self.x[0]
 
-        for i in range(num_z):
-            if verbose is True:
-                print("{}/{}".format(i, num_z), sep="\r", end="\r")
+        U = bk.asarray(self.u)
+        X_in = bk.asarray(self.x)[None, :]
+        u_out = np.zeros(len(zs), dtype=complex)
 
-            x_now = x[i]
-            z_now = z[i]
+        def compute(group):
+            """CZT to the points group (all with the same sign of z): one row of the sum for each point."""
+            Z = bk.asarray(zs[group])[:, None]
+            X_out = bk.asarray(xs[group])[:, None]
+            sign = 1 if zs[group[0]] > 0 else -1
+            v = U * _kernel_RS(X_in, self.wavelength, Z, 1, "z", False, xp, sign)
+            S = (v * xp.exp(-1j * k / Z * X_in * X_out)).sum(axis=-1)
+            C = -1j * xp.sqrt(self.wavelength * xp.abs(Z)) * xp.exp(-1j * k * Z + sign * 0.75j * np.pi)
+            u_point = C * dx * _kernel_RS(X_out, self.wavelength, Z, 1, "z", False, xp, sign)
+            u_out[group] = bk.to_numpy(u_point[:, 0] * S)
 
-            xstart = x_now
-            xend = x_now
+        num_points = bk.group_size(4 * 16 * len(self.x), len(zs))
+        for indexes in (np.flatnonzero(zs > 0), np.flatnonzero(zs <= 0)):
+            bk.compute_in_groups(compute, indexes, num_points)
+        bk.free_memory()
 
-            # calculating scalar diffraction below
-            R = np.sqrt(x_now**2 + z_now**2)
-            if z_now >= 0:
-                F0 = (0.5j * k * z_now / R) * hankel1(1, k * R)
-            else:
-                F0 = (-0.5j * k * z_now / R) * hankel1(1, k * R).conjugate()
-
-            R = np.sqrt(self.x**2 + z_now**2)
-            if z_now >= 0:
-                F = (0.5j * k * z_now / R) * hankel1(1, k * R)
-            else:
-                F = (-0.5j * k * z_now / R) * hankel1(1, k * R).conjugate()
-
-            u0 = self.u * F
-
-            fs = self.wavelength * z_now / dx
-            fx1 = xstart + fs / 2
-            fx2 = xend + fs / 2
-
-            u0 = Bluestein_dft_x(u0, fx1, fx2, fs, 1)
-            k_factor = np.sqrt(np.abs(z_now) * self.wavelength) * dx
-            u0 = F0 * u0 * k_factor
-
-            u_out[i] = 1j * u0
+        if verbose is True:
+            print(f"CZT_points: {len(zs)} points, time = {time.time() - time1:2.4f} s")
 
         if has_draw:
             I_far = np.abs(u_out) ** 2

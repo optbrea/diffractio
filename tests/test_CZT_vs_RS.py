@@ -1,0 +1,95 @@
+"""CZT gives the same complex field as RS (verified), far enough for its approximation (B10, B100).
+
+B10: the centre of CZT was shifted one pixel (Bluestein took the output one position later).
+B100: CZT had an extra global phase, exp(i (kz - 3 pi / 4)) in X and exp(ikz) in XY, because the phase kz
+was in the two RS factors (input and output) of the kernel.
+"""
+
+import numpy as np
+import pytest
+
+from diffractio import mm, um
+from diffractio.scalar_masks_X import Scalar_mask_X
+from diffractio.scalar_masks_XY import Scalar_mask_XY
+
+wavelength = 0.6328 * um
+
+
+def relative_difference(u, u_reference):
+    return np.linalg.norm(u - u_reference) / np.linalg.norm(u_reference)
+
+
+def slit_X(x):
+    t = Scalar_mask_X(x, wavelength)
+    t.slit(x0=0, size=100 * um)
+    return t
+
+
+def square_XY(x):
+    t = Scalar_mask_XY(x, x, wavelength)
+    t.square(r0=(0, 0), size=100 * um)
+    return t
+
+
+@pytest.mark.parametrize("z", [10 * mm, -10 * mm, 30 * mm])
+def test_CZT_X_same_as_RS(z):
+    x = np.linspace(-500 * um, 500 * um, 4097)
+    t = slit_X(x)
+    u_rs = t.RS(z=z, new_field=True, verbose=False).u
+    u_czt = t.CZT(z, x).u
+    assert relative_difference(u_czt, u_rs) < 5e-3
+
+
+def test_CZT_X_other_output_windows():
+    """Output windows smaller than the input, not centred, and an input grid that is not centred."""
+    z = 10 * mm
+    x = np.linspace(-400 * um, 600 * um, 4097)
+    t = slit_X(x)
+    u_rs = t.RS(z=z, new_field=True, verbose=False).u
+    for window in [slice(1000, 3001, 4), slice(2000, 2601, 1), slice(1500, 1501, 1)]:
+        u_czt = t.CZT(z, x[window])
+        u_czt = u_czt.u if hasattr(u_czt, "u") else u_czt
+        assert relative_difference(u_czt, u_rs[window]) < 5e-3, window
+
+
+def test_CZT_X_points_same_as_CZT():
+    x = np.linspace(-500 * um, 500 * um, 2049)
+    t = slit_X(x)
+    z = np.array([5 * mm, 10 * mm, -10 * mm, 20 * mm])
+    x_points = np.array([0, 30 * um, -50 * um, 120 * um])
+    u_points = t.CZT_points(z, x_points)
+    for i in range(len(z)):
+        u_one = t.CZT(float(z[i]), float(x_points[i]))
+        np.testing.assert_allclose(u_points[i], np.squeeze(u_one), rtol=1e-10)
+
+
+@pytest.mark.parametrize("z", [5 * mm, 20 * mm, -5 * mm])
+def test_CZT_XY_same_as_RS(z):
+    x = np.linspace(-250 * um, 250 * um, 513)
+    t = square_XY(x)
+    u_rs = t.RS(z=z, new_field=True, verbose=False).u
+    u_czt = t.CZT(z, x, x).u
+    assert relative_difference(u_czt, u_rs) < 1e-2
+
+
+def test_CZT_XY_lines_and_point_same_as_plane():
+    x = np.linspace(-250 * um, 250 * um, 257)
+    t = square_XY(x)
+    z = 10 * mm
+    plane = t.CZT(z, x, x).u
+    i0 = 128  # x[i0] = 0
+    np.testing.assert_allclose(t.CZT(z, x, 0.0).u, plane[i0, :], rtol=1e-10, atol=1e-14)
+    np.testing.assert_allclose(t.CZT(z, 0.0, x).u, plane[:, i0], rtol=1e-10, atol=1e-14)
+    np.testing.assert_allclose(t.CZT(z, 0.0, 0.0), plane[i0, i0], rtol=1e-10)
+
+
+def test_CZT_XY_several_z_same_as_one_z():
+    x = np.linspace(-250 * um, 250 * um, 129)
+    t = square_XY(x)
+    z = np.array([-5 * mm, 5 * mm, 10 * mm])
+    u_xyz = t.CZT(z, x, x).u
+    u_xz = t.CZT(z, x, 0.0).u
+    for i, z_now in enumerate(z):
+        plane = t.CZT(float(z_now), x, x).u
+        np.testing.assert_allclose(u_xyz[:, :, i], plane, rtol=1e-10, atol=1e-14)
+        np.testing.assert_allclose(u_xz[i, :], plane[64, :], rtol=1e-10, atol=1e-14)

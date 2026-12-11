@@ -83,7 +83,7 @@ from .utils_common import (
     is_empty,
 )
 from .utils_drawing import draw2D, normalize_draw, prepare_drawing, reduce_matrix_size
-from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, Bluestein_dft_xy, warn_WPM_cost
+from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, chirp_z_sum, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
 from .utils_optics import beam_width_2D, degree_of_paraxiality, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
@@ -1509,20 +1509,34 @@ class Scalar_field_XY:
         return u_iter, u_out_gv, u_out_roi, u_axis_x, u_axis_z, u_max, z_max
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
-    def CZT(self, z: float, xout: NDArrayFloat | None = None, yout: NDArrayFloat | None = None, verbose: bool = False):
-        """Chirped Z Transform algorithm for XY Scheme. z, xout, and yout parameters can be numbers or arrays.
+    def CZT(
+        self,
+        z: float,
+        xout: NDArrayFloat | None = None,
+        yout: NDArrayFloat | None = None,
+        verbose: bool = False,
+        device: str | None = None,
+    ):
+        r"""Chirped Z Transform algorithm for XY Scheme. z, xout, and yout parameters can be numbers or arrays.
         The output Scheme depends on this input parameters.
 
         The code for this algorithm is based on "Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and
         vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
 
-        However, the convolution Kernel has been changed to Rayleigh-Sommerfeld.
+        However, the convolution Kernel has been changed to Rayleigh-Sommerfeld. The distance between the points
+        is R ~ R(x, y) + R(x', y') - |z| - (x x' + y y') / z, so the RS kernel G is approximately
+
+            G(x - x', y - y', z) ~ C(z) G(x, y, z) G(x', y', z) exp(-i k (x x' + y y') / z),    C(z) = i lambda |z| exp(-i k z)
+
+        (C(z) removes the phase kz and the amplitude of one of the two kernels). The sums in x' and y' are computed
+        with the chirp z-transform (utils_math.chirp_z_sum). Good approximation far enough from the mask (as Fresnel).
 
         Args:
             z (float): diffraction distance
-            xout (np.array): x np.array with positions of the output plane
-            yout (np.array): y np.array with positions of the output plane
-            verbose (bool): If True, it prints some information
+            xout (np.array): x np.array with positions of the output plane (equispaced)
+            yout (np.array): y np.array with positions of the output plane (equispaced)
+            verbose (bool): If True, it prints the time.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             u_out: Scalar_field_** depending of the input scheme. When all the parameters are numbers, it returns the complex field at that point.
@@ -1531,6 +1545,7 @@ class Scalar_field_XY:
         References:
                 [Light: Science and Applications, 9(1), (2020)]
         """
+        time1 = time.time()
 
         if xout is None:
             xout = self.x
@@ -1538,259 +1553,78 @@ class Scalar_field_XY:
         if yout is None:
             yout = self.y
 
+        zs = np.atleast_1d(np.asarray(z, dtype=float))
+        xs = np.atleast_1d(np.asarray(xout, dtype=float))
+        ys = np.atleast_1d(np.asarray(yout, dtype=float))
+        num_z, num_x, num_y = len(zs), len(xs), len(ys)
+
+        bk = get_backend(device)
+        xp = bk.xp
         k = 2 * np.pi / self.wavelength
-
-        if isinstance(z, (float, int)):
-            num_z = 1
-            # print("z = 0 dim")
-        else:
-            num_z = len(z)
-            # print("z = 1 dim")
-
-        if isinstance(xout, (float, int)):
-            num_x = 1
-            # print("x = 0 dim")
-            xstart = xout
-            xend = xout
-        else:
-            num_x = len(xout)
-            # print("x = 1 dim")
-
-            xstart = xout[0]
-            xend = xout[-1]
-
-        if isinstance(yout, (float, int)):
-            num_y = 1
-            # print("y = 0 dim")
-            ystart = yout
-            yend = yout
-        else:
-            num_y = len(yout)
-            # print("y = 1 dim")
-
-            ystart = yout[0]
-            yend = yout[-1]
-
         dx = self.x[1] - self.x[0]
         dy = self.y[1] - self.y[0]
 
-        delta_out = np.zeros(2)
-        if num_x > 1:
-            delta_out[0] = (xend - xstart) / (num_x - 1)
+        # a row of x and a column of y, for the input and output planes: kernels by broadcasting
+        U = bk.asarray(self.u)
+        X_in, Y_in = bk.asarray(self.x)[None, None, :], bk.asarray(self.y)[None, :, None]
+        X_out, Y_out = bk.asarray(xs)[None, None, :], bk.asarray(ys)[None, :, None]
+        u_zs = np.zeros((num_z, num_y, num_x), dtype=complex)
 
-        if num_y > 1:
-            delta_out[1] = (yend - ystart) / (num_y - 1)
+        def compute(group):
+            """CZT to the planes zs[group] (all with the same sign of z)."""
+            Z = bk.asarray(zs[group])[:, None, None]
+            sign = 1 if zs[group[0]] > 0 else -1
+            S = U * _kernel_RS(X_in, Y_in, self.wavelength, Z, 1, "z", xp, sign)
+            S = chirp_z_sum(S, self.x, xs, k / Z, bk, axis=-1)  # sum in x'
+            S = chirp_z_sum(S, self.y, ys, k / Z, bk, axis=-2)  # sum in y'
+            C = 1j * self.wavelength * xp.abs(Z) * xp.exp(-1j * k * Z)
+            S *= C * dx * dy * _kernel_RS(X_out, Y_out, self.wavelength, Z, 1, "z", xp, sign)
+            u_zs[group] = bk.to_numpy(S)
 
-        Xout, Yout = np.meshgrid(xout, yout)
+        # each plane needs about 4 arrays of the size of the FFTs
+        size_x = fast_len(len(self.x) + num_x - 1)
+        size_y = fast_len(len(self.y) + num_y - 1)
+        num_planes = bk.group_size(4 * 16 * max(len(self.y), num_y) * max(size_x, size_y), num_z)
+        for indexes in (np.flatnonzero(zs > 0), np.flatnonzero(zs <= 0)):
+            bk.compute_in_groups(compute, indexes, num_planes)
+        bk.free_memory()
 
         if verbose:
-            print("num x, num y, num z = {}, {}, {}".format(num_x, num_y, num_z))
+            print(f"CZT: num x, num y, num z = {num_x}, {num_y}, {num_z}, time = {time.time() - time1:2.4f} s")
 
         if num_z == 1:
-            # calculating scalar diffraction below
-            # F0 = np.exp(1j * k * z) / (1j * self.wavelength * z) * np.exp(
-            #     1j * k/2 / z * (Xout**2 + Yout**2))
-            # F = np.exp(1j * k/2 / z * (self.X**2 + self.Y**2))
-
-            R1 = np.sqrt(Xout**2 + Yout**2 + z**2)
-            R2 = np.sqrt(self.X**2 + self.Y**2 + z**2)
-
-            if z > 0:
-                F0 = 1 / (2 * np.pi) * np.exp(1.0j * k * R1) * z / R1**2 * (1 / R1 - 1.0j * k)
-                F = 1 / (2 * np.pi) * np.exp(1.0j * k * R2) * z / R2**2 * (1 / R2 - 1.0j * k)
-            else:
-                F0 = 1 / (2 * np.pi) * np.exp(-1.0j * k * R1) * z / R1**2 * (1 / R1 + 1.0j * k)
-                F = 1 / (2 * np.pi) * np.exp(-1.0j * k * R2) * z / R2**2 * (1 / R2 + 1.0j * k)
-
-            k_factor = z * dx * dy * self.wavelength
-
-            # using Bluestein method to calculate the complex amplitude of the outgoing light beam
-
-            # one-dimensional FFT in one direction
-            fsx = self.wavelength * z / dx  # dimension of the imaging plane
-            fsy = self.wavelength * z / dy  # dimension of the imaging plane
-
             if num_x == 1 and num_y == 1:
-                u0 = self.u * F
-                fy1 = ystart + fsy / 2
-                fy2 = yend + fsy / 2
-                u0 = Bluestein_dft_xy(u0, fy1, fy2, fsy, num_y)
-                # one-dimensional FFT in the other direction
-                fx1 = xstart + fsx / 2
-                fx2 = xend + fsx / 2
-                u0 = Bluestein_dft_xy(u0, fx1, fx2, fsx, num_x)
-                u0 = F0 * u0 * k_factor  # obtain the complex amplitude of the outgoing light beam
-
-            elif num_x > 1 and num_y > 1:
-                u0 = self.u * F
-
-                fy1 = ystart + fsy / 2
-                fy2 = yend + fsy / 2
-                u0 = Bluestein_dft_xy(u0, fy1, fy2, fsy, num_y)
-
-                fx1 = xstart + fsx / 2
-                fx2 = xend + fsx / 2
-                u0 = Bluestein_dft_xy(u0, fx1, fx2, fsx, num_x)
-                u0 = F0 * u0 * k_factor  # obtain the complex amplitude of the outgoing light beam
-
-            elif num_x > 1 and num_y == 1:
-                u0 = self.u * F
-                u0 = u0.transpose()
-
-                # one-dimensional FFT in the other direction
-                fx1 = xstart + fsx / 2
-                fx2 = xend + fsx / 2
-                u0 = Bluestein_dft_xy(u0, fx1, fx2, fsx, num_x)
-
-                fy1 = ystart + fsy / 2
-                fy2 = yend + fsy / 2
-                u0 = Bluestein_dft_xy(u0, fy1, fy2, fsy, num_y)
-
-                u0 = F0 * u0 * k_factor  # obtain the complex amplitude of the outgoing light beam
-
-            elif num_x == 1 and num_y > 1:
-                u0 = self.u * F
-                fy1 = ystart + fsy / 2
-                fy2 = yend + fsy / 2
-                u0 = Bluestein_dft_xy(u0, fy1, fy2, fsy, num_y)
-
-                fx1 = xstart + fsx / 2
-                fx2 = xend + fsx / 2
-                u0 = Bluestein_dft_xy(u0, fx1, fx2, fsx, num_x)
-
-                # one-dimensional FFT in the other direction
-                u0 = F0 * u0.transpose() * k_factor  # obtain the complex amplitude of the outgoing light beam
-
-            u0 = u0.squeeze()
-
-            if num_x == 1 and num_y == 1:
-                # just 1 number
-                return 1j * u0.mean()
-
-            elif num_x > 1 and num_y == 1:
-                u_out = Scalar_field_X(xout, self.wavelength)
-                u_out.u = 1j * u0.transpose()[:, 0]
+                return u_zs[0, 0, 0]
+            if num_y == 1:
+                u_out = Scalar_field_X(xs, self.wavelength)
+                u_out.u = u_zs[0, 0, :]
                 return u_out
-
-            elif num_x == 1 and num_y > 1:
-                u_out = Scalar_field_X(yout, self.wavelength)
-                u_out.u = 1j * u0[:, 0]
-
+            if num_x == 1:
+                u_out = Scalar_field_X(ys, self.wavelength)
+                u_out.u = u_zs[0, :, 0]
                 return u_out
+            u_out = Scalar_field_XY(xs, ys, self.wavelength)
+            u_out.u = u_zs[0]
+            return u_out
 
-            elif num_x > 1 and num_y > 1:
-                from diffractio.scalar_fields_XY import Scalar_field_XY
+        if num_x == 1 and num_y == 1:
+            u_out = Scalar_field_Z(zs, self.wavelength)
+            u_out.u = u_zs[:, 0, 0]
+            return u_out
+        if num_y == 1:
+            u_out = Scalar_field_XZ(xs, zs, self.wavelength)
+            u_out.u = u_zs[:, 0, :]
+            return u_out
+        if num_x == 1:
+            u_out = Scalar_field_XZ(ys, zs, self.wavelength)
+            u_out.u = u_zs[:, :, 0]
+            return u_out
 
-                u_out = Scalar_field_XY(xout, yout, self.wavelength)
-                u_out.u = 1j * u0
-                return u_out
+        from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
 
-        elif num_z > 1:
-            u_zs = np.zeros((num_y, num_x, num_z), dtype=complex)
-            u_zs = u_zs.squeeze()
-            Xout, Yout = np.meshgrid(xout, yout)
-
-            for i, z_now in enumerate(z):
-                if verbose is True:
-                    print("{}/{}".format(i, num_z), sep="\r", end="\r")
-
-                R1 = np.sqrt(Xout**2 + Yout**2 + z_now**2)
-                R2 = np.sqrt(self.X**2 + self.Y**2 + z_now**2)
-
-                if z_now > 0:
-                    F0 = 1 / (2 * np.pi) * np.exp(1.0j * k * R1) * z_now / R1**2 * (1 / R1 - 1.0j * k)
-                    F = 1 / (2 * np.pi) * np.exp(1.0j * k * R2) * z_now / R2**2 * (1 / R2 - 1.0j * k)
-                else:
-                    F0 = 1 / (2 * np.pi) * np.exp(-1.0j * k * R1) * z_now / R1**2 * (1 / R1 + 1.0j * k)
-                    F = 1 / (2 * np.pi) * np.exp(-1.0j * k * R2) * z_now / R2**2 * (1 / R2 + 1.0j * k)
-
-                u0 = self.u * F
-
-                # one-dimensional FFT in one direction
-                fsx = self.wavelength * z_now / dx
-                fsy = self.wavelength * z_now / dy
-
-                # if num_x > 1 and num_y == 1:
-                #     fx1 = xstart + fsx/2
-                #     fx2 = xend + fsx/2
-                #     u0 = Bluestein_dft_xy(u0, fx1, fx2, fsx, num_x)
-
-                #     fy1 = ystart + fsy/2
-                #     fy2 = yend + fsy/2
-                #     u0 = Bluestein_dft_xy(u0, fy1, fy2, fsy, num_y)
-
-                if num_x > 1 and num_y == 1:
-                    fy1 = ystart + fsy / 2
-                    fy2 = yend + fsy / 2
-                    u0 = Bluestein_dft_xy(u0, fy1, fy2, fsy, num_y)
-                    u0 = u0.transpose()
-
-                    fx1 = xstart + fsx / 2
-                    fx2 = xend + fsx / 2
-                    u0 = Bluestein_dft_xy(u0, fx1, fx2, fsx, num_x)
-
-                elif num_x == 1 and num_y > 1:
-                    fy1 = ystart + fsy / 2
-                    fy2 = yend + fsy / 2
-                    u0 = Bluestein_dft_xy(u0, fy1, fy2, fsy, num_y)
-                    fx1 = xstart + fsx / 2
-                    fx2 = xend + fsx / 2
-                    u0 = Bluestein_dft_xy(u0, fx1, fx2, fsx, num_x)
-                    u0 = u0.transpose()
-
-                elif num_x == 1 and num_y == 1:
-                    fy1 = ystart + fsy / 2
-                    fy2 = yend + fsy / 2
-                    u0 = Bluestein_dft_xy(u0, fy1, fy2, fsy, num_y)
-
-                    fx1 = xstart + fsx / 2
-                    fx2 = xend + fsx / 2
-                    u0 = Bluestein_dft_xy(u0, fx1, fx2, fsx, num_x)
-
-                elif num_x > 1 and num_y > 1:
-                    fy1 = ystart + fsy / 2
-                    fy2 = yend + fsy / 2
-                    u0 = Bluestein_dft_xy(u0, fy1, fy2, fsy, num_y)
-
-                    fx1 = xstart + fsx / 2
-                    fx2 = xend + fsx / 2
-                    u0 = Bluestein_dft_xy(u0, fx1, fx2, fsx, num_x)
-
-                u0 = F0 * u0
-                k_factor = z_now * dx * dy * self.wavelength
-
-                if num_x == 1 and num_y == 1:
-                    u_zs[i] = u0.mean() * k_factor
-                elif num_x > 1 and num_y == 1:
-                    u_zs[:, i] = u0[0, :] * k_factor
-                elif num_x == 1 and num_y > 1:
-                    u_zs[:, i] = u0[:, 0] * k_factor  # cambiado
-                elif num_x > 1 and num_y > 1:
-                    u_zs[:, :, i] = u0 * k_factor
-
-            if num_x == 1 and num_y == 1:
-                u_out = Scalar_field_Z(z, self.wavelength)
-                u_out.u = 1j * u_zs
-                return u_out
-
-            elif num_x > 1 and num_y == 1:
-                u_out = Scalar_field_XZ(xout, z, self.wavelength)
-                u_out.u = 1j * u_zs.transpose()
-                return u_out
-
-            elif num_x == 1 and num_y > 1:
-                u_out = Scalar_field_XZ(yout, z, self.wavelength)
-                u_out.u = 1j * u_zs.transpose()
-                return u_out
-
-            elif num_x > 1 and num_y > 1:
-                from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
-
-                u_out = Scalar_field_XYZ(xout, yout, z, self.wavelength)
-                u_out.u = 1j * u_zs
-                return u_out
-
-        return 1j * u_out
+        u_out = Scalar_field_XYZ(xs, ys, zs, self.wavelength)
+        u_out.u = np.moveaxis(u_zs, 0, -1)  # shape (num_y, num_x, num_z)
+        return u_out
 
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def profile(

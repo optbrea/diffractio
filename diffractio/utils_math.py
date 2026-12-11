@@ -150,6 +150,70 @@ def Bluestein_dft_xy(x, f1, f2, fs, mout):
     return b
 
 
+def chirp_z_sum(v, x_in: NDArrayFloat, x_out: NDArrayFloat, alpha, bk, axis: int = -1):
+    r"""Sum along `axis`, for every output position X_l:
+
+        S_l = sum_n v_n exp(-i alpha x_n X_l)
+
+    computed with the chirp z-transform (Bluestein 1968): with n l = (n^2 + l^2 - (l - n)^2) / 2 the sum is a
+    convolution, computed with 3 FFTs of a fast size >= len(x_in) + len(x_out) - 1, instead of
+    len(x_in) * len(x_out) products. Used by the CZT propagation (alpha = k / z).
+
+    Args:
+        v (array): values in the device (numpy or cupy array).
+        x_in (np.array): positions of v along axis, equispaced.
+        x_out (np.array): output positions, equispaced (only the first, the last and the number are used).
+            It may have only one position.
+        alpha (float or array): a number, or an array in the device with the same number of dimensions as v
+            and size 1 along axis (for example one value k / z for each plane z).
+        bk (Backend): device of the computation (diffractio.backend.get_backend).
+        axis (int): axis of the sum.
+
+    Returns:
+        array in the device, as v but with len(x_out) values along axis.
+
+    Reference:
+        - Hu, Y., Wang, Z., Wang, X., Ji, S., Zhang, C., Li, J., Zhu, W., Wu, D.,  Chu, J. (2020). "Efficient full-path optical calculation of scalar and vector diffraction using the Bluestein method". Light: Science and Applications, 9(1). https://doi.org/10.1038/s41377-020-00362-z
+    """
+    from .backend import fast_len
+
+    xp = bk.xp
+    v = xp.moveaxis(v, axis, -1)
+    if getattr(alpha, "ndim", 0) == v.ndim:
+        alpha = xp.moveaxis(alpha, axis, -1)
+
+    num_in, num_out = v.shape[-1], len(x_out)
+    x0, dx = x_in[0], x_in[1] - x_in[0]
+    X0 = x_out[0]
+    n = bk.asarray(np.arange(num_in, dtype=float))
+
+    if num_out == 1:  # one output position: the sum itself
+        S = (v * xp.exp(-1j * alpha * (x0 + n * dx) * X0)).sum(axis=-1, keepdims=True)
+        return xp.moveaxis(S, -1, axis)
+
+    DX = (x_out[-1] - x_out[0]) / (num_out - 1)
+    l = bk.asarray(np.arange(num_out, dtype=float))
+    w = alpha * dx * DX
+
+    # exp(-i alpha x_n X_l) = exp(-i alpha x0 X_l) exp(-i alpha dx X0 n) exp(-i w n l),
+    # and exp(-i w n l) = exp(-i w n^2 / 2) exp(-i w l^2 / 2) exp(i w (l - n)^2 / 2)
+    size = fast_len(num_in + num_out - 1)
+    y = xp.zeros(v.shape[:-1] + (size,), dtype=complex)
+    y[..., :num_in] = v * xp.exp(-1j * alpha * dx * X0 * n - 0.5j * w * n**2)
+
+    # chirp exp(i w j^2 / 2) for j = l - n, from -(num_in - 1) to num_out - 1 (negative j at the end: circular)
+    j = np.arange(size, dtype=float)
+    j[num_out:] -= size
+    chirp = xp.exp(0.5j * w * bk.asarray(j) ** 2)
+
+    y = bk.fft(y, overwrite_x=True)
+    y *= bk.fft(chirp, overwrite_x=True)
+    y = bk.ifft(y, overwrite_x=True)
+
+    S = y[..., :num_out] * xp.exp(-1j * alpha * x0 * (X0 + l * DX) - 0.5j * w * l**2)
+    return xp.moveaxis(S, -1, axis)
+
+
 def find_local_extrema(kind: str, y: NDArrayFloat, x: NDArrayFloat, pixels_interpolation: float = 0.0):
     """Determine local minima in a numpy np.array.
 

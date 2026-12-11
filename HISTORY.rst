@@ -42,6 +42,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Continuous integration (GitHub Actions) runs again: the runner installs the system libraries that PySide6 and pyvista need (libEGL, libGL) and draws off screen. Tests also run on the v2 branch.
 
+  - Vector_field_XY.VRS: Ez is now the convolution of Ex0 and Ey0 with dG/dx and dG/dy (Ye et al. 2013, kernels kind='x' and 'y'), which depend on the direction from each input point to each output point. Before, the input field was multiplied by X/r with the input coordinates and propagated with the kernel kind='0': Ez had errors of 1-2 % for focused beams and was wrong for radial polarization, and the field did not satisfy div E = 0. With new_field=True the input field is no longer changed (it took the axes of the output). VRS accepts device='cpu' | 'gpu'. VCZT keeps the old approximation of Ez until CZT has the kernels 'x' and 'y'.
+
   - Vector XZ: BWPM algorithm, FP_WPM revised, drawing of the electric field E.
 
   - Vector_field_XYZ.BWPM: bidirectional propagation in 3D, with the 2x2 reflection matrix of Wende et al. 2023 (eqs. 8-9), which couples Ex and Ey when the plane of incidence is not xz or yz, and the same multiple reflections (num_iterations, tolerance, solver) as in XZ. The round trips do not keep Ez and H, to save memory.

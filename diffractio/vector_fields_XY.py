@@ -770,19 +770,28 @@ class Vector_field_XY:
         new_field: bool = True,
         verbose: bool = False,
         amplification: tuple[int, int] = (1, 1),
+        device: str | None = None,
     ):
         """Fast-Fourier-Transform  method for numerical integration of diffraction Vector Rayleigh-Sommerfeld formula.
+
+        Ye et al. 2013, with G = exp(ikR)/R and R the distance from each input point to each output point:
+            Ex = RS of Ex0 with the kernel dG/dz (kind='z'), and the same for Ey,
+            Ez = -(RS of Ex0 with the kernel dG/dx (kind='x') + RS of Ey0 with dG/dy (kind='y')).
+        The kernels dG/dx and dG/dy are proportional to (x - x')/R and (y - y')/R: the direction from
+        each input point to each output point. The propagated field is transverse (div E = 0).
 
         Args:
             z (float): distance to observation plane.
                 if z<0 inverse propagation is executed
             n (float): refractive index
-            new_field (bool): if False the computation goes to self.u. If True a new instance is produced
-
-            verbose (bool): if True it writes to shell. Not implemented yet
+            new_field (bool): if False the computation goes to self. If True a new instance is produced
+                (and self is not changed).
+            verbose (bool): if True it writes the quality of the sampling to shell.
+            amplification (int, int): number of output windows in x and y (see Scalar_field_XY.RS).
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
-            if New_field is True: Scalar_field_X, else None
+            if new_field is True: Vector_field_XY, else None
 
         References:
 
@@ -791,37 +800,31 @@ class Vector_field_XY:
             http://stacks.iop.org/1612-202X/10/i=6/a=065004?key=crossref.890761f053b56d7a9eeb8fc6da4d9b4e
         """
 
-        e0xm, e0ym, _ = self.get("E")
-
         e0x = Scalar_field_XY(self.x, self.y, self.wavelength)
-        e0x.u = e0xm
+        e0x.u = self.Ex
         e0y = Scalar_field_XY(self.x, self.y, self.wavelength)
-        e0y.u = e0ym
-        e0z = Scalar_field_XY(self.x, self.y, self.wavelength)
-        e0z.u = np.zeros_like(e0x.u)
+        e0y.u = self.Ey
 
-        # estas son las components justo en la posicion pedida
-        Ex = e0x.RS(z=z, n=n, new_field=True, kind="z", verbose=verbose, amplification=amplification)
-        Ey = e0y.RS(z=z, n=n, new_field=True, kind="z", verbose=verbose, amplification=amplification)
-
-        r = np.sqrt(self.X**2 + self.Y**2 + z**2)
-        e0z.u = e0x.u * self.X / r + e0y.u * self.Y / r
-        Ez = e0z.RS(z=z, n=n, new_field=True, kind="0", verbose=verbose, amplification=amplification)
-
-        self.x = Ex.x
-        self.y = Ey.y
+        options = dict(z=z, n=n, new_field=True, verbose=verbose, amplification=amplification, device=device)
+        Ex = e0x.RS(kind="z", **options)
+        Ey = e0y.RS(kind="z", **options)
+        Ez_x = e0x.RS(kind="x", **options)
+        Ez_y = e0y.RS(kind="y", **options)
+        Ez = -(Ez_x.u + Ez_y.u)
 
         if new_field is True:
-            EM = Vector_field_XY(self.x, self.y, self.wavelength)
+            EM = Vector_field_XY(Ex.x, Ex.y, self.wavelength)
             EM.Ex = Ex.u
             EM.Ey = Ey.u
-            EM.Ez = Ez.u
+            EM.Ez = Ez
             return EM
 
-        else:
-            self.Ex = Ex.u
-            self.Ey = Ey.u
-            self.Ez = Ez.u
+        self.x = Ex.x
+        self.y = Ex.y
+        self.X, self.Y = np.meshgrid(self.x, self.y)
+        self.Ex = Ex.u
+        self.Ey = Ey.u
+        self.Ez = Ez
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def VCZT(self, z, xout=None, yout=None, verbose: bool = False):

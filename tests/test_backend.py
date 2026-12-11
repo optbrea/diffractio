@@ -247,3 +247,15 @@ def test_RS_XYZ(num_planes):
     u_gpu.RS(num_planes=num_planes, device="gpu")
     assert type(u_gpu.u) is np.ndarray
     assert relative_error(u_gpu.u, u_cpu.u) < 1e-12
+
+
+@needs_gpu
+@pytest.mark.parametrize("amplification", [(1, 1), (2, 1)])
+def test_VRS(amplification):
+    E = field_vector_XY()
+    cpu = E.VRS(z=200 * um, amplification=amplification, device="cpu")
+    gpu = E.VRS(z=200 * um, amplification=amplification, device="gpu")
+    for name in ("Ex", "Ey", "Ez"):
+        assert type(getattr(gpu, name)) is np.ndarray
+        assert relative_error(getattr(gpu, name), getattr(cpu, name)) < 1e-12
+    np.testing.assert_array_equal(gpu.x, cpu.x)

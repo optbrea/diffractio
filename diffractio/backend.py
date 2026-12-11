@@ -144,15 +144,18 @@ class Backend:
 
     # FFT: in the CPU, scipy.fft with several threads ---------------------------------------------
 
-    def fft(self, a, axis=-1):
+    def fft(self, a, n=None, axis=-1, overwrite_x=False):
+        """1D FFT. With n, a is padded with zeros to n points first.
+        With overwrite_x=True the result may be written in a itself (less memory); a is then lost."""
         if self.is_gpu:
-            return self.fft_module.fft(a, axis=axis)
-        return self.fft_module.fft(a, axis=axis, workers=num_threads)
+            return self.fft_module.fft(a, n=n, axis=axis, overwrite_x=overwrite_x)
+        return self.fft_module.fft(a, n=n, axis=axis, overwrite_x=overwrite_x, workers=num_threads)
 
-    def ifft(self, a, axis=-1):
+    def ifft(self, a, axis=-1, overwrite_x=False):
+        """Inverse 1D FFT. With overwrite_x=True the result may be written in a itself."""
         if self.is_gpu:
-            return self.fft_module.ifft(a, axis=axis)
-        return self.fft_module.ifft(a, axis=axis, workers=num_threads)
+            return self.fft_module.ifft(a, axis=axis, overwrite_x=overwrite_x)
+        return self.fft_module.ifft(a, axis=axis, overwrite_x=overwrite_x, workers=num_threads)
 
     def fft2(self, a, s=None, axes=(-2, -1), overwrite_x=False):
         """2D FFT. With s = (rows, columns), a is padded with zeros to that size first.
@@ -167,11 +170,57 @@ class Backend:
             return self.fft_module.ifft2(a, axes=axes, overwrite_x=overwrite_x)
         return self.fft_module.ifft2(a, axes=axes, overwrite_x=overwrite_x, workers=num_threads)
 
+    # computing in groups ------------------------------------------------------------------------
+
+    def group_size(self, bytes_per_item: float, num_items: int, reserved: float = 0) -> int:
+        """Number of items (planes z, ...) that are computed together.
+
+        In the GPU, as many as fit in 70 % of its free memory (minus `reserved` bytes); in the CPU, as many
+        as fit in 1 GB. At least 1 and at most num_items.
+        """
+        if self.is_gpu:
+            available = self.memory_info()[0] * 0.7 - reserved
+        else:
+            available = 1e9
+        return max(1, min(int(available // bytes_per_item), num_items))
+
+    def compute_in_groups(self, compute, indexes, group_size: int):
+        """Calls compute(group) for consecutive groups of the array `indexes`, of group_size elements.
+
+        If the memory runs out (MemoryError, also cupy.cuda.memory.OutOfMemoryError), the memory of the GPU
+        is freed and the group is computed again with half the size. With groups of 1, the error is raised.
+        """
+        start = 0
+        while start < len(indexes):
+            group = indexes[start : start + group_size]
+            try:
+                compute(group)
+            except MemoryError:
+                self.free_memory()
+                if group_size == 1:
+                    raise MemoryError("not enough memory for one element of the computation") from None
+                group_size = group_size // 2
+                continue
+            start += len(group)
+
     def fftshift(self, a, axes=None):
         return self.fft_module.fftshift(a, axes=axes)
 
     def ifftshift(self, a, axes=None):
         return self.fft_module.ifftshift(a, axes=axes)
+
+
+def hankel1(x, xp=np):
+    """Hankel function of the first kind and order 1 for real x: H1(x) = J1(x) + i Y1(x).
+
+    Exact (Bessel functions J1 and Y1 of scipy.special, or of cupyx.scipy.special if xp is cupy), also in the
+    near field. For real x it is the same as scipy.special.hankel1(1, x) and 3 times faster in the CPU.
+    """
+    if xp is np:
+        import scipy.special as special
+    else:
+        import cupyx.scipy.special as special
+    return special.j1(x) + 1j * special.y1(x)
 
 
 def fast_len(size: int) -> int:

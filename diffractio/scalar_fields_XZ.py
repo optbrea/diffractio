@@ -53,7 +53,7 @@ from copy import deepcopy
 
 import matplotlib.animation as animation
 import matplotlib.cm as cm
-from numpy import concatenate, gradient, pi, zeros
+from numpy import concatenate, gradient, pi
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fft2, fftshift, ifft, ifft2
 from scipy.interpolate import RectBivariateSpline
@@ -87,7 +87,8 @@ from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rot
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
 from .utils_optics import FWHM1D, beam_width_1D, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
-from .scalar_fields_X import PWD_kernel, RS_quality, Scalar_field_X, WPM_schmidt_kernel, kernelRS, kernelRSinverse
+from .backend import get_backend
+from .scalar_fields_X import PWD_kernel, RS_planes, RS_quality, Scalar_field_X, WPM_schmidt_kernel
 from .scalar_masks_X import Scalar_mask_X
 from .scalar_sources_X import Scalar_source_X
 
@@ -947,34 +948,30 @@ class Scalar_field_XZ:
         c_backpropagation.BPM(has_edges=False, verbose=verbose)
         return self._from_reversed(c_backpropagation)
 
-    def _RS_single_z(self, i: int):
-        """Internal: RS propagation to self.z[i]. Used by RS with several threads.
-
-        Uses the same kernel choice as the sequential loop in RS:
-        kernelRS for z >= 0 and kernelRSinverse for z < 0.
-        """
-        if self.z[i] >= 0:
-            H = kernelRS(self.xtemp, self.wavelength, self.z[i], self.n_background, kind="z", fast=self.fast)
-        else:
-            H = kernelRSinverse(self.xtemp, self.wavelength, self.z[i], self.n_background, kind="z", fast=self.fast)
-
-        dx = self.x[1] - self.x[0]
-
-        S = ifft(fft(self.Utemp) * fft(H)) * dx
-        nx = len(self.x)
-        return S[nx - 1 :]
-
-    def RS(self, xout: float | None = None, verbose: bool = False, num_processors: int = num_max_processors):
+    def RS(
+        self,
+        xout: float | None = None,
+        verbose: bool = False,
+        num_processors: int = num_max_processors,
+        num_planes: int | None = None,
+        device: str | None = None,
+    ):
         """Rayleigh Sommerfeld propagation algorithm (Shen and Wang 2006).
 
-        Every plane z is the field given by Scalar_field_X.RS at that distance,
-        on the same x grid.
+        Every plane z is the field given by Scalar_field_X.RS at that distance, on the same x grid.
+        The FFT of the incident field self.u0 is computed once. The planes are independent: in the CPU
+        they are computed with several threads (num_processors), and in the GPU (or with num_processors=1)
+        in groups of num_planes (the kernel of all the planes of a group and their FFTs together).
 
         Args:
             xout (float): not used; the output grid is always self.x. Kept for compatibility.
             verbose (bool): shows the quality of algorithm (>1 good)
-            num_processors (int): number of threads used to compute the z positions in parallel.
-                If 1, the computation is sequential.
+            num_processors (int): number of threads used to compute the z positions in parallel, in the CPU.
+                If 1 (and always in the GPU), the planes are computed in groups of num_planes.
+            num_planes (int | None): number of planes z computed together. None: as many as fit in the
+                free memory of the GPU, or in 1 GB in the CPU. If the GPU runs out of memory, the
+                computation is repeated with groups of half the size.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             Processing time
@@ -982,7 +979,6 @@ class Scalar_field_XZ:
 
         time1 = time.time()
 
-        nx = len(self.x)
         dx = self.x[1] - self.x[0]
 
         # x - varsigma for all pairs (Shen 2006, Eq. 35). Output grid = input grid.
@@ -998,30 +994,30 @@ class Scalar_field_XZ:
             if verbose is True:
                 print("Good result: factor {:2.2f}".format(self.quality), sep="\r", end="\r")
 
-        # field
-        U = zeros(2 * nx - 1, dtype=complex)
-        U[0:nx] = self.u0.u
-        self.Utemp = U
+        bk = get_backend(device)
+        U_fft = bk.fft(bk.asarray(self.u0.u), n=self.u0.RS_fft_size())
 
-        self.xtemp = xext
+        def compute(group):
+            """RS to the planes self.z[group] (all with the same sign of z)."""
+            planes = RS_planes(U_fft, xext, self.z[group], self.wavelength, self.n_background, "z", self.fast, bk)
+            self.u[group, :] = bk.to_numpy(planes)
 
-        if num_processors == 1:
-            for i_z, z in enumerate(self.z):
-                if z >= 0:
-                    H = kernelRS(xext, self.wavelength, z, self.n_background, kind="z", fast=self.fast)
-                else:
-                    H = kernelRSinverse(xext, self.wavelength, z, self.n_background, kind="z", fast=self.fast)
-
-                # convolution by FFT
-                S = ifft(fft(U) * fft(H)) * dx
-                self.u[i_z, :] = S[nx - 1 :]  # hasta el final
-        else:
-            # Threads, not processes: they share memory, so the field is not
-            # copied for each z. FFT and kernels release the GIL.
+        # the positive z use kernelRS and the negative ones kernelRSinverse: separate groups
+        groups_by_sign = (np.flatnonzero(self.z > 0), np.flatnonzero(self.z <= 0))
+        if num_processors > 1 and not bk.is_gpu:
+            # Threads, not processes: they share memory, so the field is not copied for each z.
+            # FFT and kernels release the GIL.
             with ThreadPoolExecutor(max_workers=num_processors) as executor:
-                t = list(executor.map(self._RS_single_z, range(len(self.z))))
-            for i in range(len(self.z)):
-                self.u[i, :] = t[i]
+                list(executor.map(lambda i: compute([i]), range(len(self.z))))
+        else:
+            if num_planes is None:
+                # each plane needs about 4 arrays of the padded size (kernel, distances and intermediate results)
+                num_planes = bk.group_size(4 * U_fft.nbytes, len(self.z), reserved=U_fft.nbytes)
+            for indexes in groups_by_sign:
+                bk.compute_in_groups(compute, indexes, num_planes)
+        U_fft = None  # frees the memory of the FFT
+        bk.free_memory()
+
         time2 = time.time()
 
         if verbose is True:

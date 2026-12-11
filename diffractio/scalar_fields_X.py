@@ -50,7 +50,7 @@ import multiprocessing
 import time
 
 
-from numpy import angle, concatenate, exp, linspace, pi, shape, sqrt, zeros
+from numpy import angle, concatenate, linspace, pi, shape, sqrt
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fftshift, ifft, ifftshift
 from scipy.interpolate import interp1d
@@ -58,7 +58,8 @@ from scipy.special import hankel1
 
 from .__init__ import degrees, mm, np, plt
 
-from .backend import get_backend
+from .backend import fast_len, get_backend
+from .backend import hankel1 as hankel1_xp
 from .config import bool_raise_exception, Draw_X_Options, get_scalar_options, empty_types
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from .utils_common import (
@@ -817,6 +818,8 @@ class Scalar_field_X:
         kind: str = "z",
         xout: float | None = None,
         verbose: bool = True,
+        device: str | None = None,
+        U_fft=None,
     ):
         r"""Rayleigh-Sommerfeld propagation to one output window of the same size as the input.
 
@@ -837,6 +840,9 @@ class Scalar_field_X:
             kind (str): 'z', 'x' or '0': kernel (see kernelRS)
             xout (float): first position of the output window. If None, self.x[0].
             verbose (bool): if True it writes to shell
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            U_fft (array | None): FFT of the field padded to RS_fft_size, in the device. RS computes it
+                once for all the windows. If None, it is computed here.
 
         Returns:
             (Scalar_field_X or numpy.array or None)
@@ -853,7 +859,6 @@ class Scalar_field_X:
 
         xout = self.x + xout - self.x[0]
 
-        nx = len(xout)
         dx = self.x[1] - self.x[0]
 
         # x - varsigma for all pairs (Shen 2006, Eq. 35)
@@ -867,16 +872,11 @@ class Scalar_field_X:
             else:
                 print("- Needs denser sampling: factor {:2.2f}".format(self.quality))
 
-        U = zeros(2 * nx - 1, dtype=complex)
-        U[0:nx] = self.u
-
-        if z > 0:
-            H = kernelRS(xext, self.wavelength, z, n, kind=kind, fast=fast)
-        else:
-            H = kernelRSinverse(xext, self.wavelength, z, n, kind=kind, fast=fast)
-
-        S = ifft(fft(U) * fft(H)) * dx
-        u_out = S[nx - 1 :]
+        bk = get_backend(device)
+        if U_fft is None:
+            U_fft = bk.fft(bk.asarray(self.u), n=self.RS_fft_size())
+        u_out = RS_planes(U_fft, xext, [z], self.wavelength, n, kind, fast, bk)[0]
+        u_out = bk.to_numpy(u_out)
 
         if matrix is True:
             return u_out
@@ -890,6 +890,10 @@ class Scalar_field_X:
             self.x = xout
             self.u = u_out
 
+    def RS_fft_size(self) -> int:
+        """Size of the FFTs of RS: at least 2 * len(x) - 1, rounded up to a fast size."""
+        return fast_len(2 * len(self.x) - 1)
+
     @check_none("x", "u", raise_exception=bool_raise_exception)
     def RS(
         self,
@@ -902,6 +906,7 @@ class Scalar_field_X:
         fast: bool = False,
         kind: str = "z",
         verbose: bool = True,
+        device: str | None = None,
     ):
         """Fast-Fourier-Transform method for numerical integration of diffraction Rayleigh-Sommerfeld formula.
 
@@ -920,6 +925,7 @@ class Scalar_field_X:
             fast (bool): Instead of using Hankel function for RS kernel uses its asymptotic expression
             kind (str): 'z'. In some circunstamces the function is used for other integrals
             verbose (bool): if True it writes to shell
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             If matrix is True: numpy.array
@@ -942,14 +948,28 @@ class Scalar_field_X:
 
         x0 = xout + np.arange(num_total) * dx
 
+        # the FFT of the field is the same for all the windows: computed once
+        bk = get_backend(device)
+        U_fft = bk.fft(bk.asarray(self.u), n=self.RS_fft_size())
+
         u_field = np.zeros_like(x0, dtype=complex)
         qualities = np.zeros(amplification)
         for i in range(amplification):
             xshape = slice(i * num_pixels, (i + 1) * num_pixels)
             u_field[xshape] = self._RS_(
-                z=z, n=n, matrix=True, fast=fast, kind=kind, xout=x0[i * num_pixels], verbose=verbose
+                z=z,
+                n=n,
+                matrix=True,
+                fast=fast,
+                kind=kind,
+                xout=x0[i * num_pixels],
+                verbose=verbose,
+                device=device,
+                U_fft=U_fft,
             )
             qualities[i] = self.quality
+        del U_fft
+        bk.free_memory()
 
         if matrix is True:
             return u_field
@@ -1725,7 +1745,49 @@ def RS_quality(rho_max: float, z: float, wavelength: float, dx: float) -> float:
     return float(d_rho / (2 * dx))
 
 
-def kernelRS(x: NDArrayFloat, wavelength: float, z: float, n: float = 1.0, kind: str = "z", fast: bool = False):
+def RS_planes(U_fft, xext: NDArrayFloat, zs, wavelength: float, n: float, kind: str, fast: bool, bk):
+    """Rayleigh-Sommerfeld propagation of one 1D field to several distances z, computed together.
+
+    Linear convolution with FFT (Shen and Wang 2006, Eqs. 30-35): the field and the kernel are padded with zeros
+    to the size of U_fft, at least 2 nx - 1, so that the convolution does not wrap around.
+    Used by Scalar_field_X.RS (one plane) and Scalar_field_XZ.RS (several planes).
+
+    Args:
+        U_fft (array): FFT of the field padded with zeros (Scalar_field_X.RS_fft_size), in the device.
+        xext (np.array): x - varsigma for all the pairs of points, 2 nx - 1 values (Shen 2006, Eq. 35).
+        zs (list or np.array): distances, all positive (kernelRS) or all negative or 0 (kernelRSinverse).
+        wavelength (float): wavelength in vacuum.
+        n (float): refractive index of the medium.
+        kind (str): 'z', 'x' or '0': kernel (see kernelRS).
+        fast (bool): asymptotic expression of the Hankel function instead of the exact one.
+        bk (Backend): device of the computation (diffractio.backend.get_backend).
+
+    Returns:
+        array in the device, shape (len(zs), nx): the field at each distance.
+    """
+    xp = bk.xp
+    nx = (len(xext) + 1) // 2
+    dx = xext[1] - xext[0]
+
+    # a row of x and a column of z: the kernel of all the distances is built by broadcasting
+    X = bk.asarray(xext)[None, :]
+    Z = bk.asarray(np.asarray(zs, dtype=float))[:, None]
+    if zs[0] > 0:
+        kernel = kernelRS(X, wavelength, Z, n, kind=kind, fast=fast, xp=xp)
+    else:
+        kernel = kernelRSinverse(X, wavelength, Z, n, kind=kind, fast=fast, xp=xp)
+
+    # padded with zeros, and the FFTs computed on the same array: fewer large arrays at the same time
+    H = xp.zeros((len(zs), U_fft.shape[-1]), dtype=complex)
+    H[:, : 2 * nx - 1] = kernel
+    del kernel
+    H = bk.fft(H, overwrite_x=True)
+    H *= U_fft
+    H = bk.ifft(H, overwrite_x=True)
+    return H[:, nx - 1 : 2 * nx - 1] * dx
+
+
+def kernelRS(x: NDArrayFloat, wavelength: float, z: float, n: float = 1.0, kind: str = "z", fast: bool = False, xp=np):
     r"""Kernel for RS propagation. It uses the hankel transform.
 
     There is a 'fast' version based on :math:`hk_1 = \sqrt{2/(\pi \, k \, R)}  e^{i  (k \, R - 3  \pi / 4)}` which approximates the result.
@@ -1733,10 +1795,11 @@ def kernelRS(x: NDArrayFloat, wavelength: float, z: float, n: float = 1.0, kind:
     Args:
         x (numpy.array): positions x
         wavelength (float): wavelength of incident fields
-        z (float): distance for propagation
+        z (float): distance for propagation (a number, or an array that broadcasts with x)
         n (float): refractive index of background
         kind (str): 'z', 'x', '0': for simplifying vector propagation
         fast (bool): If True  The approximation is much faster. According to https://dlmf.nist.gov/10.2#E5
+        xp (module): numpy, or cupy to compute it on the GPU (x must be a cupy array)
 
     Returns:
         (complex array): kernel
@@ -1745,50 +1808,51 @@ def kernelRS(x: NDArrayFloat, wavelength: float, z: float, n: float = 1.0, kind:
         - https://dlmf.nist.gov/10.2#E5
         - F. Shen and A. Wang, “Fast-Fourier-transform based numerical integration method for the Rayleigh-Sommerfeld diffraction formula,” Appl. Opt., vol. 45, no. 6, pp. 1102–1110, 2006.
     """
-    k = 2 * pi * n / wavelength
-    R = sqrt(x**2 + z**2)
-
-    if fast is False:
-        hk1 = hankel1(1, k * R)
-    elif fast is True:
-        hk1 = sqrt(2 / (pi * k * R)) * exp(1.0j * (k * R - 3 * pi / 4))
-
-    if kind == "z":
-        return (0.5j * k * z / R) * hk1
-    elif kind == "x":
-        return (0.5j * k * x / R) * hk1
-    elif kind == "0":
-        return (0.5j * k) * hk1
+    return _kernel_RS(x, wavelength, z, n, kind, fast, xp, sign=1)
 
 
-def kernelRSinverse(x: NDArrayFloat, wavelength: float, z: float, n: float = 1.0, kind: str = "z", fast: bool = False):
-    """Kernel for inverse RS propagation. See also kernelRS
+def kernelRSinverse(
+    x: NDArrayFloat, wavelength: float, z: float, n: float = 1.0, kind: str = "z", fast: bool = False, xp=np
+):
+    """Kernel for inverse RS propagation. It uses the hankel transform.
 
     Args:
         x (numpy.array): positions x
         wavelength (float): wavelength of incident fields
-        z (float): distance for propagation
+        z (float): distance for propagation (a number, or an array that broadcasts with x)
         n (float): refractive index of background
         kind (str): 'z', 'x', '0': for simplifying vector propagation
         fast (bool): If True  The approximation is much faster. According to https://dlmf.nist.gov/10.2#E5
+        xp (module): numpy, or cupy to compute it on the GPU (x must be a cupy array)
 
     Returns:
-        complex array: kernel
+        (complex array): kernel
     """
-    k = 2 * pi * n / wavelength
-    R = sqrt(x**2 + z**2)
+    return _kernel_RS(x, wavelength, z, n, kind, fast, xp, sign=-1)
 
-    if fast is False:
-        hk1 = hankel1(1, k * R).conjugate()
-    elif fast is True:
-        hk1 = sqrt(2 / (pi * k * R)) * exp(-1.0j * (k * R - 3 * pi / 4))
 
-    if kind == "z":
-        return (-0.5j * k * z / R) * hk1
-    elif kind == "x":
-        return (-0.5j * k * x / R) * hk1
-    elif kind == "0":
-        return (-0.5j * k) * hk1
+def _kernel_RS(x, wavelength: float, z, n: float, kind: str, fast: bool, xp, sign: int):
+    """Internal: 1D kernel of RS, direct (sign=1) or inverse (sign=-1, complex conjugate):
+
+        sign * i k / 2 * A / R * H1(k R),   R = sqrt(x**2 + z**2),   A = z, x or R for kind = 'z', 'x', '0'
+
+    with H1 the Hankel function of the first kind and order 1 (J1 + i Y1, exact), or its asymptotic
+    expression sqrt(2 / (pi k R)) exp(i (k R - 3 pi / 4)) if fast is True. In the inverse kernel H1 is conjugated.
+    """
+    if kind not in ("z", "x", "0"):
+        raise ValueError(f"kind must be 'z', 'x' or '0', not {kind!r}")
+    k = 2 * np.pi * n / wavelength
+    R = xp.sqrt(x**2 + z**2)
+
+    if fast is True:
+        hk1 = xp.sqrt(2 / (np.pi * k * R)) * xp.exp(sign * 1.0j * (k * R - 3 * np.pi / 4))
+    else:
+        hk1 = hankel1_xp(k * R, xp)
+        if sign == -1:
+            hk1 = hk1.conj()
+
+    A = {"z": z, "x": x, "0": R}[kind]
+    return (sign * 0.5j * k) * A / R * hk1
 
 
 def kernelFresnel(x: NDArrayFloat, wavelength: float, z: float, n: float = 1.0):

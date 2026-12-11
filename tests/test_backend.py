@@ -259,3 +259,86 @@ def test_VRS(amplification):
         assert type(getattr(gpu, name)) is np.ndarray
         assert relative_error(getattr(gpu, name), getattr(cpu, name)) < 1e-12
     np.testing.assert_array_equal(gpu.x, cpu.x)
+
+
+# RS in X and XZ (Hankel function) ----------------------------------------------------------------
+
+
+def RS_X_direct_sum(u, z, xout, n=1.0):
+    """1D Rayleigh-Sommerfeld integral as a direct Riemann sum: h = i k z / (2 R) H1(k R)."""
+    from scipy.special import hankel1
+
+    k = 2 * np.pi * n / u.wavelength
+    dx = u.x[1] - u.x[0]
+    result = np.zeros(len(xout), dtype=complex)
+    for i, x_out in enumerate(xout):
+        R = np.sqrt((x_out - u.x) ** 2 + z**2)
+        result[i] = (u.u * 0.5j * k * z / R * hankel1(1, k * R)).sum() * dx
+    return result
+
+
+@pytest.mark.parametrize("amplification", [1, 3])
+def test_RS_X_direct_sum(amplification):
+    """X.RS (FFT convolution, padded to a fast size) is the direct sum of the integral. 51 points: 2N-1 = 101
+    is not a fast FFT size."""
+    xs = np.linspace(-20 * um, 22 * um, 51)
+    u = Diffractio("scalar", "source", x=xs, wavelength=wavelength)
+    u.gauss_beam(x0=1 * um, w0=6 * um, z0=0, theta=0.05)
+    out = u.RS(z=25 * um, amplification=amplification, n=1.2, new_field=True, verbose=False, device="cpu")
+    exact = RS_X_direct_sum(u, 25 * um, out.x, n=1.2)
+    assert relative_error(out.u, exact) < 1e-10
+
+
+@needs_gpu
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"z": 500 * um},
+        {"z": -500 * um},
+        {"z": 500 * um, "amplification": 3},
+        {"z": 500 * um, "fast": True},
+        {"z": 500 * um, "n": 1.5, "kind": "0"},
+        {"z": 500 * um, "kind": "x"},
+        {"z": 500 * um, "xout": -30 * um},
+    ],
+)
+def test_RS_X(options):
+    u = field_X()
+    cpu = u.RS(new_field=True, verbose=False, device="cpu", **options)
+    gpu = u.RS(new_field=True, verbose=False, device="gpu", **options)
+    assert type(gpu.u) is np.ndarray
+    assert relative_error(gpu.u, cpu.u) < 1e-10
+    np.testing.assert_array_equal(gpu.x, cpu.x)
+    np.testing.assert_array_equal(gpu.quality, cpu.quality)
+
+
+def field_XZ(zs):
+    xs = np.linspace(-40 * um, 40 * um, 301)
+    u0 = Diffractio("scalar", "source", x=xs, wavelength=wavelength)
+    u0.gauss_beam(x0=3 * um, w0=8 * um, z0=0, theta=0.03)
+    u = Diffractio("scalar", "field", x=xs, z=zs, wavelength=wavelength, n_background=1.2)
+    u.incident_field(u0)
+    return u0, u
+
+
+@pytest.mark.parametrize("num_processors, num_planes", [(1, None), (1, 1), (1, 3), (4, None)])
+def test_RS_XZ_same_as_X(num_processors, num_planes):
+    """XZ.RS (FFT of u0 once, groups of planes or threads) gives the same field as X.RS plane by plane."""
+    zs = np.array([-60, -20, 10, 40, 80, 150, 300]) * um
+    u0, u = field_XZ(zs)
+    u.RS(num_processors=num_processors, num_planes=num_planes, device="cpu")
+    for iz, z in enumerate(zs):
+        plane = u0.RS(z=z, n=1.2, matrix=True, verbose=False, device="cpu")
+        assert relative_error(u.u[iz, :], plane) < 1e-12
+
+
+@needs_gpu
+@pytest.mark.parametrize("num_planes", [None, 2])
+def test_RS_XZ(num_planes):
+    zs = np.array([-60, -20, 10, 40, 80, 150, 300]) * um
+    _, u_cpu = field_XZ(zs)
+    _, u_gpu = field_XZ(zs)
+    u_cpu.RS(device="cpu")
+    u_gpu.RS(num_planes=num_planes, device="gpu")
+    assert type(u_gpu.u) is np.ndarray
+    assert relative_error(u_gpu.u, u_cpu.u) < 1e-10

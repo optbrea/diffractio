@@ -910,31 +910,19 @@ class Scalar_field_XYZ:
             qualities = [RS_quality(rho_max, z, wavelength, dx) for z in self.z]
             print("RS quality (>1 good): from {:2.2f} to {:2.2f}".format(min(qualities), max(qualities)))
 
+        def compute(group):
+            """RS to the planes self.z[group] (all with the same sign of z)."""
+            planes = RS_planes(U_fft, xext, yext, self.z[group], self.wavelength, self.n_background, "z", bk)
+            self.u[:, :, group] = np.moveaxis(bk.to_numpy(planes), 0, -1)
+
         if num_planes is None:
             # each plane needs about 4 arrays of the padded size (kernel, distances and intermediate results)
-            bytes_plane = 4 * shape[0] * shape[1] * 16
-            free = bk.memory_info()[0] * 0.7 - U_fft.nbytes if bk.is_gpu else 1e9
-            num_planes = int(free // bytes_plane)
-        num_planes = max(1, min(num_planes, len(self.z)))
+            num_planes = bk.group_size(4 * U_fft.nbytes, len(self.z), reserved=U_fft.nbytes)
 
         # the positive z use kernelRS and the negative ones kernelRSinverse: separate groups
         for indexes in (np.flatnonzero(self.z > 0), np.flatnonzero(self.z <= 0)):
-            start = 0
-            while start < len(indexes):
-                group = indexes[start : start + num_planes]
-                try:
-                    planes = RS_planes(U_fft, xext, yext, self.z[group], self.wavelength, self.n_background, "z", bk)
-                except MemoryError:  # also cupy.cuda.memory.OutOfMemoryError
-                    bk.free_memory()
-                    if num_planes == 1:
-                        raise MemoryError(
-                            f"RS: not enough memory for one plane z ({shape[0]} x {shape[1]} padded points)"
-                        ) from None
-                    num_planes = num_planes // 2
-                    continue
-                self.u[:, :, group] = np.moveaxis(bk.to_numpy(planes), 0, -1)
-                del planes
-                start += len(group)
+            bk.compute_in_groups(compute, indexes, num_planes)
+        U_fft = None  # frees the memory of the FFT
         bk.free_memory()
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)

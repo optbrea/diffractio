@@ -83,7 +83,7 @@ from .utils_common import (
 )
 from .utils_drawing import draw2D, normalize_draw, prepare_drawing, reduce_matrix_size
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, chirp_z_sum, warn_WPM_cost
-from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
+from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import beam_width_2D, degree_of_paraxiality, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .scalar_fields_X import RS_quality, Scalar_field_X, WPM_step, fft_axis
@@ -1058,11 +1058,8 @@ class Scalar_field_XY:
         rho_max = np.sqrt(np.abs(xext).max() ** 2 + np.abs(yext).max() ** 2)
         self.quality = RS_quality(rho_max, z, self.wavelength / n, max(dx, dy))
 
-        if verbose is True:
-            if self.quality > 1:
-                print("Good result: factor {:2.2f}".format(self.quality), end="\r")
-            else:
-                print("- Needs denser sampling: factor {:2.2f}\n".format(self.quality))
+        if U_fft is None:  # called alone: RS checks all its windows together
+            warn_RS_quality(self.quality, verbose)
 
         bk = get_backend(device)
         if U_fft is None:
@@ -1172,6 +1169,7 @@ class Scalar_field_XY:
                     U_fft=U_fft,
                 )
                 qualities[j, i] = self.quality
+        warn_RS_quality(qualities.min(), verbose)
         del U_fft
         bk.free_memory()  # gives the memory back to the GPU (it is large)
 

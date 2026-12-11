@@ -76,7 +76,7 @@ from .utils_common import (
 )
 from .utils_drawing import normalize_draw
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
-from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
+from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import FWHM2D, beam_width_2D, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .utils_typing import NDArrayFloat
@@ -900,12 +900,14 @@ class Scalar_field_XYZ:
         xext = np.concatenate((self.x[0] - u0.x[:0:-1], self.x - u0.x[0]))
         yext = np.concatenate((self.y[0] - u0.y[:0:-1], self.y - u0.y[0]))
 
+        rho_max = np.sqrt(np.abs(xext).max() ** 2 + np.abs(yext).max() ** 2)
+        dx = max(self.x[1] - self.x[0], self.y[1] - self.y[0])
+        wavelength = self.wavelength / self.n_background
+        qualities = [RS_quality(rho_max, z, wavelength, dx) for z in self.z]
+        self.quality = min(qualities)
         if verbose is True:
-            rho_max = np.sqrt(np.abs(xext).max() ** 2 + np.abs(yext).max() ** 2)
-            dx = max(self.x[1] - self.x[0], self.y[1] - self.y[0])
-            wavelength = self.wavelength / self.n_background
-            qualities = [RS_quality(rho_max, z, wavelength, dx) for z in self.z]
             print("RS quality (>1 good): from {:2.2f} to {:2.2f}".format(min(qualities), max(qualities)))
+        warn_RS_quality(self.quality)
 
         def compute(group):
             """RS to the planes self.z[group] (all with the same sign of z)."""

@@ -1092,6 +1092,26 @@ def warn_WPM_power(power: NDArray, reference: float, tolerance: float, method: s
     return growth
 
 
+def warn_RS_quality(quality: float, verbose: bool = False) -> None:
+    """Warns if the sampling of a Rayleigh-Sommerfeld propagation is too coarse (quality < 1, see RS_quality). B62
+
+    The warning is given also with verbose=False, since the result is wrong. With verbose=True and
+    quality >= 1 it prints the quality.
+
+    Args:
+        quality (float): the lowest quality of the propagation (RS_quality).
+        verbose (bool): if True, prints the quality when it is good.
+    """
+    if quality < 1:
+        warnings.warn(
+            f"RS: the sampling is too coarse (quality {quality:.2f} < 1) and the result may be wrong. Use a "
+            "smaller step dx, a smaller window or a larger distance z (see get_RS_minimum_z).",
+            stacklevel=_stacklevel_outside_diffractio(),
+        )
+    elif verbose:
+        print("Good result: factor {:2.2f}".format(quality))
+
+
 def _stacklevel_outside_diffractio() -> int:
     """stacklevel for warnings.warn, called from this function's caller, that points to the first
     line outside the diffractio package (the user's code), whatever the decorators in between."""

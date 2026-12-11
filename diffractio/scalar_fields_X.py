@@ -75,7 +75,7 @@ from .utils_common import (
 )
 from .utils_drawing import normalize_draw
 from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, chirp_z_sum, get_k, nearest2, warn_WPM_cost
-from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
+from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_multiprocessing import execute_multiprocessing
 from .utils_optics import degree_of_paraxiality, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
@@ -876,11 +876,8 @@ class Scalar_field_X:
 
         self.quality = RS_quality(np.abs(xext).max(), z, self.wavelength / n, dx)
 
-        if verbose is True:
-            if self.quality > 1:
-                print("Good result: factor {:2.2f}".format(self.quality))
-            else:
-                print("- Needs denser sampling: factor {:2.2f}".format(self.quality))
+        if U_fft is None:  # called alone: RS checks all its windows together
+            warn_RS_quality(self.quality, verbose)
 
         bk = get_backend(device)
         if U_fft is None:
@@ -978,6 +975,7 @@ class Scalar_field_X:
                 U_fft=U_fft,
             )
             qualities[i] = self.quality
+        warn_RS_quality(qualities.min(), verbose)
         del U_fft
         bk.free_memory()
 

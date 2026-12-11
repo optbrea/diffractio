@@ -85,7 +85,7 @@ from .utils_common import (
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, prepare_drawing
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rotate_image, warn_WPM_cost
-from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
+from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import FWHM1D, beam_width_1D, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .backend import get_backend
@@ -979,12 +979,7 @@ class Scalar_field_XZ:
 
         self.quality = RS_quality(np.abs(xext).max(), np.abs(self.z).min(), self.wavelength / self.n_background, dx)
 
-        # when computation is performed: quality is determined
-        if self.quality < 1:
-            print("- Needs denser sampling: factor: {:2.2f}".format(self.quality))
-        else:
-            if verbose is True:
-                print("Good result: factor {:2.2f}".format(self.quality), sep="\r", end="\r")
+        warn_RS_quality(self.quality, verbose)
 
         bk = get_backend(device)
         U_fft = bk.fft(bk.asarray(self.u0.u), n=self.u0.RS_fft_size())

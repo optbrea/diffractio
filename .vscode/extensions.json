@@ -13,6 +13,7 @@
         "njpwerner.autodocstring",
         // Git
         "mhutchie.git-graph",
+        "github.vscode-github-actions",
         // Qt / PySide6 windows
         "seanwu.vscode-qt-for-python",
         // LaTeX (papers) and Markdown (notes)

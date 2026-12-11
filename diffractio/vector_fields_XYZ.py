@@ -984,7 +984,6 @@ class Vector_field_XYZ:
             filename (str): filename to save
         """
 
-        plt.figure()
         ufield = self.to_Vector_field_XZ(y0=y0)
         h1 = ufield.draw(kind, logarithm, normalize, draw_borders, filename, **kwargs)
 
@@ -1011,7 +1010,6 @@ class Vector_field_XYZ:
             filename (str): filename to save
         """
 
-        plt.figure()
         ufield = self.to_Vector_field_YZ(x0=x0)
         h1 = ufield.draw(kind, logarithm, normalize, draw_borders, filename, **kwargs)
 

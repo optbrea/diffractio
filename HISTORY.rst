@@ -86,6 +86,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - CZT (Scalar_field_X and Scalar_field_XY) gives the same complex field as RS far enough from the mask. Before, the field was shifted one pixel (B10: Bluestein took the output one position later, with an output step (xend - xstart) / N instead of / (N - 1)) and it had an extra global phase, exp(i (kz - 3 pi / 4)) in X and exp(ikz) in XY, with the opposite sign for negative z in XY (B100: the phase kz was in the two RS factors of the kernel). The intensity was right, but not chaining CZT or adding the field to others. The input grid does not need to be centred, and CZT with one output point or line gives the same values as the full plane. New tests/test_CZT_vs_RS.py.
   - VCZT (Vector_field_X and Vector_field_XY): Ez is now -(RS_x[Ex0] + RS_y[Ey0]), as in VRS. The kernel dG/dx is dG/dz (x - x') / z, so RS_x[Ex0] = (x CZT[Ex0] - CZT[x' Ex0]) / z, exactly, with two more CZT. Before, Ez was the CZT of Ex0 x' z / r^2 (+ Ey0 y' z / r^2), with the input coordinates only (the same error as B99 in VRS): Ez had relative errors close to 100 % (much smaller than the right value) and the field did not satisfy div E = 0 (B101). Now VCZT gives the same Ex, Ey and Ez as VRS (error < 1e-2 at 3 mm). New tests/test_VCZT_vs_VRS.py.
 
+  - Scalar_field_XYZ.draw_XZ and Vector_field_XYZ.draw_XZ, draw_YZ opened an empty figure before the drawing (B104). New tests/test_draw_XYZ_profiles.py.
+
   - incident_field(u0, z0) and other functions raised ValueError with numpy >= 2 when z0 or num_points was a numpy number (comparison with []). New utils_common.is_empty.
 
   - oversampling failed in X, Z and XYZ, and swapped the axes in XY and XZ when the factors were different.

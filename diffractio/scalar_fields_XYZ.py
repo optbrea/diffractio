@@ -1577,9 +1577,7 @@ class Scalar_field_XYZ:
             filename (str): filename to save
         """
 
-        plt.figure()
         ufield = self.to_Scalar_field_XZ(y0=y0)
-        # ufield.u = ufield.u.transpose()  # TODO: check if it is necessary
         h1 = ufield.draw(kind, logarithm, normalize, draw_borders, filename, **kwargs)
 
         return h1

@@ -17,6 +17,8 @@ About functiong
    source/functioning/multiprocessing.ipynb
    source/functioning/parallel_RS_threads.ipynb
    source/functioning/gpu_fft.ipynb
+   source/functioning/gpu_rs.ipynb
+   source/functioning/gpu_propagation.ipynb
    source/functioning/power_z_propagation.ipynb
    source/functioning/WPM_ws.ipynb
    source/functioning/has_edges.ipynb

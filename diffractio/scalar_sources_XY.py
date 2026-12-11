@@ -40,6 +40,7 @@ from .utils_common import check_none
 from .utils_optics import roughness_2D
 from .config import bool_raise_exception
 from .scalar_fields_XY import Scalar_field_XY
+from .scalar_sources_X import gauss_beam_parameters
 from .utils_math import fZernike, laguerre_polynomial_nk
 
 
@@ -104,66 +105,26 @@ class Scalar_source_XY(Scalar_field_XY):
         theta: float = 0.0,
         phi: float = 0.0,
     ):
-        """Gauss Beam.
+        """Gaussian beam with its waist w0 at z = z0 (z0 > 0: converging beam at z = 0).
+
+        u = A sqrt(w0x / wx) sqrt(w0y / wy) exp(-x'^2 / wx^2 - y'^2 / wy^2)
+            exp(i [-k (z0x + z0y) / 2 + k x''^2 / (2 R_x) + k y''^2 / (2 R_y) + (psi_x + psi_y) / 2]),
+        with x', y' the coordinates from r0 rotated alpha, x'', y'' the coordinates from r0 rotated beta, and the
+        widths, radii of curvature and Gouy phases of scalar_sources_X.gauss_beam_parameters. With w0x = w0y and
+        z0x = z0y it is the standard Gaussian beam, A (w0 / w) exp(-r^2 / w^2) exp(i [-k z0 + k r^2 / (2 R) + psi]).
+        The power does not depend on z0.
 
         Args:
             r0 (float, float): (x,y) position of center
-            w0 (float, float): (wx,wy) minimum beam width
-            z0 (float): (z0x, z0y) position of beam width for each axis (could be different)
+            w0 (float, float): (w0x, w0y) beam waist (radius at 1/e^2 of the intensity)
+            z0 (float, float): (z0x, z0y) position of the waist for each axis (could be different: astigmatic beam)
             alpha (float): rotation angle of the axis of the elliptical gaussian amplitude
             beta (float): rotation angle of the axis of the main directions of the wavefront (it can be different from alpha)
-            A (float): maximum amplitude
+            A (float): maximum amplitude at the waist
             theta (float): angle in radians (angle of k with respect to z))
-
+            phi (float): angle in radians (azimuth of k)
         """
-
-        if isinstance(w0, (float, int, complex)):
-            w0 = (w0, w0)
-
-        if isinstance(z0, (float, int, complex)):
-            z0 = (z0, z0)
-
-        w0x, w0y = w0
-        # w0 = np.sqrt(w0x * w0y)
-        x0, y0 = r0
-        z0x, z0y = z0
-        k = 2 * np.pi / self.wavelength
-
-        # only for x axis.
-        z_rayleigh_x = k * w0x**2 / 2
-        z_rayleigh_y = k * w0y**2 / 2
-
-        phaseGouy_x = np.arctan2(z0x, z_rayleigh_x)
-        phaseGouy_y = np.arctan2(z0y, z_rayleigh_y)
-
-        wx = w0x * np.sqrt(1 + (z0x / z_rayleigh_x) ** 2)
-        wy = w0y * np.sqrt(1 + (z0y / z_rayleigh_y) ** 2)
-
-        if z0x == 0:
-            R_x = 1e10
-        else:
-            R_x = -z0x * (1 + (z_rayleigh_x / z0x) ** 2)
-
-        if z0y == 0:
-            R_y = 1e10
-        else:
-            R_y = -z0y * (1 + (z_rayleigh_y / z0y) ** 2)
-
-        amplitude = (
-            A
-            * (w0x / wx)
-            * (w0y / wy)
-            * np.exp(-((self.X * np.cos(alpha) + self.Y * np.sin(alpha) - x0) ** 2) / (wx**2))
-            * np.exp(-((-self.X * np.sin(alpha) + self.Y * np.cos(alpha) - y0) ** 2) / (wy**2))
-        )
-        phase1 = np.exp(1.0j * k * (self.X * np.sin(theta) * np.cos(phi) + self.Y * np.sin(theta) * np.sin(phi)))
-        phase2 = np.exp(
-            1j * (k * z0x - phaseGouy_x + k * ((self.X * np.cos(beta) + self.Y * np.sin(beta)) ** 2) / (2 * R_x))
-        ) * np.exp(
-            1j * (k * z0y - phaseGouy_y + k * ((-self.X * np.sin(beta) + self.Y * np.cos(beta)) ** 2) / (2 * R_y))
-        )
-
-        self.u = amplitude * phase1 * phase2
+        self.super_gauss_beam(r0, w0, z0, power=2.0, alpha=alpha, beta=beta, A=A, theta=theta, phi=phi)
 
     @check_none("X", "Y", raise_exception=bool_raise_exception)
     def super_gauss_beam(
@@ -178,67 +139,57 @@ class Scalar_source_XY(Scalar_field_XY):
         theta: float = 0.0,
         phi: float = 0.0,
     ):
-        """Gauss Beam.
+        """Super-Gaussian beam, exp(-|x'/wx|^power_x - |y'/wy|^power_y), with the widths, curvatures and phases
+        of gauss_beam (power = 2 is gauss_beam).
 
         Args:
             r0 (float, float): (x,y) position of center
-            w0 (float, float): (wx,wy) minimum beam width
-            z0 (float): (z0x, z0y) position of beam width for each axis (could be different)
-            power (float): power of the super-Gaussian profile
+            w0 (float, float): (w0x, w0y) minimum beam width
+            z0 (float, float): (z0x, z0y) position of beam width for each axis (could be different)
+            power (float, float): (power_x, power_y) powers of the super-Gaussian profile
             alpha (float): rotation angle of the axis of the elliptical gaussian amplitude
             beta (float): rotation angle of the axis of the main directions of the wavefront (it can be different from alpha)
             A (float): maximum amplitude
             theta (float): angle in radians (angle of k with respect to z))
-
+            phi (float): angle in radians (azimuth of k)
         """
 
-        if isinstance(w0, (float, int, complex)):
+        if isinstance(w0, (float, int, complex, np.number)):
             w0 = (w0, w0)
 
-        if isinstance(z0, (float, int, complex)):
+        if isinstance(z0, (float, int, complex, np.number)):
             z0 = (z0, z0)
 
-        if isinstance(power, (float, int, complex)):
+        if isinstance(power, (float, int, complex, np.number)):
             power = (power, power)
 
         w0x, w0y = w0
-        # w0 = np.sqrt(w0x * w0y)
         x0, y0 = r0
         z0x, z0y = z0
         powx, powy = power
         k = 2 * np.pi / self.wavelength
 
-        z_rayleigh_x = k * w0x**2 / 2
-        z_rayleigh_y = k * w0y**2 / 2
+        wx, inv_R_x, psi_x = gauss_beam_parameters(self.wavelength, w0x, z0x)
+        wy, inv_R_y, psi_y = gauss_beam_parameters(self.wavelength, w0y, z0y)
 
-        phaseGouy_x = np.arctan2(z0x, z_rayleigh_x)
-        phaseGouy_y = np.arctan2(z0y, z_rayleigh_y)
-
-        wx = w0x * np.sqrt(1 + (z0x / z_rayleigh_x) ** 2)
-        wy = w0y * np.sqrt(1 + (z0y / z_rayleigh_y) ** 2)
-
-        if z0x == 0:
-            R_x = 1e10
-        else:
-            R_x = -z0x * (1 + (z_rayleigh_x / z0x) ** 2)
-
-        if z0y == 0:
-            R_y = 1e10
-        else:
-            R_y = -z0y * (1 + (z_rayleigh_y / z0y) ** 2)
+        X = self.X - x0
+        Y = self.Y - y0
+        X_alpha = X * np.cos(alpha) + Y * np.sin(alpha)
+        Y_alpha = -X * np.sin(alpha) + Y * np.cos(alpha)
+        X_beta = X * np.cos(beta) + Y * np.sin(beta)
+        Y_beta = -X * np.sin(beta) + Y * np.cos(beta)
 
         amplitude = (
             A
-            * (w0x / wx)
-            * (w0y / wy)
-            * np.exp(-(np.abs((self.X * np.cos(alpha) + self.Y * np.sin(alpha) - x0)) ** powx) / (wx**powx))
-            * np.exp(-(np.abs((-self.X * np.sin(alpha) + self.Y * np.cos(alpha) - y0)) ** powy) / (wy**powy))
+            * np.sqrt(w0x / wx)
+            * np.sqrt(w0y / wy)
+            * np.exp(-(np.abs(X_alpha) ** powx) / (wx**powx))
+            * np.exp(-(np.abs(Y_alpha) ** powy) / (wy**powy))
         )
         phase1 = np.exp(1.0j * k * (self.X * np.sin(theta) * np.cos(phi) + self.Y * np.sin(theta) * np.sin(phi)))
         phase2 = np.exp(
-            1j * (k * z0x - phaseGouy_x + k * ((self.X * np.cos(beta) + self.Y * np.sin(beta)) ** 2) / (2 * R_x))
-        ) * np.exp(
-            1j * (k * z0y - phaseGouy_y + k * ((-self.X * np.sin(beta) + self.Y * np.cos(beta)) ** 2) / (2 * R_y))
+            1j
+            * (-k * (z0x + z0y) / 2 + (psi_x + psi_y) / 2 + k * X_beta**2 * inv_R_x / 2 + k * Y_beta**2 * inv_R_y / 2)
         )
 
         self.u = amplitude * phase1 * phase2
@@ -252,49 +203,52 @@ class Scalar_source_XY(Scalar_field_XY):
         radius: float = 0.0,
         normalize: bool = False,
     ):
-        """Spherical wave.
+        """Spherical wave from a point source at (x0, y0, z0): A exp(-i sign(z0) k R) / R,
+        with R = sqrt((x - x0)^2 + (y - y0)^2 + z0^2), as in Scalar_source_X.spherical_wave.
+
+        With z0 = (z0x, z0y) and z0x != z0y the wave is astigmatic: curvature 1/z0x along x and 1/z0y
+        along y, A exp(-i k [sign(z0x) (R_x - |z0x|) + sign(z0y) (R_y - |z0y|)
+        + (z0x + z0y) / 2]) / sqrt(R_x R_y), with R_x = sqrt((x - x0)^2 + z0x^2),
+        R_y = sqrt((y - y0)^2 + z0y^2). It is the paraxial point source when z0x = z0y. z0x = 0 (or z0y = 0)
+        means no curvature along x (or y).
 
         Args:
-            A (float): maximum amplitude
             r0 (float, float): (x,y) position of source
-            z0 (float) or (float, float): z0 or (zx0, zy0) position of source. When two parameters, the source is stigmatic
+            z0 (float) or (float, float): z0 or (z0x, z0y) position of source. With two different values,
+                the source is astigmatic
+            A (float): maximum amplitude
             radius (float): radius for mask
-            normalize (bool): If True, maximum of field is 1
+            normalize (bool): If True, maximum of the amplitude is 1
         """
 
         k = 2 * np.pi / self.wavelength
         x0, y0 = r0
-        if isinstance(z0, (int, float)):
+        if isinstance(z0, (int, float, np.number)):
             z0 = (z0, z0)
         z0x, z0y = z0
 
         R2 = (self.X - x0) ** 2 + (self.Y - y0) ** 2
-
-        if z0x == 0:
-            R_x = 1e10
-        else:
-            R_x = np.sqrt((self.X - x0) ** 2 + z0x**2)
-
-        if z0y == 0:
-            R_y = 1e10
-        else:
-            R_y = np.sqrt((self.Y - y0) ** 2 + z0y**2)
 
         if radius > 0:
             amplitude = R2 <= radius**2
         else:
             amplitude = 1
 
-        self.u = (
-            amplitude
-            * A
-            * np.exp(-1.0j * np.sign(z0x) * k * R_x)
-            * np.exp(-1.0j * np.sign(z0y) * k * R_y)
-            / np.sqrt(R_x * R_y)
-        )
+        if z0x == z0y and z0x != 0:
+            R = np.sqrt(R2 + z0x**2)
+            self.u = amplitude * A * np.exp(-1.0j * np.sign(z0x) * k * R) / R
+        else:
+            phase = k * (z0x + z0y) / 2
+            R_xy = 1.0
+            for X, z0_i in ((self.X - x0, z0x), (self.Y - y0, z0y)):
+                if z0_i != 0:
+                    R_i = np.sqrt(X**2 + z0_i**2)
+                    phase = phase + np.sign(z0_i) * k * (R_i - abs(z0_i))
+                    R_xy = R_xy * R_i
+            self.u = amplitude * A * np.exp(-1.0j * phase) / np.sqrt(R_xy)
 
         if normalize is True:
-            self.u = self.u / np.abs(self.u.max() + 1.012034e-12)
+            self.u = self.u / (np.abs(self.u).max() + 1.012034e-12)
 
     def wavelets(
         self, kind: str, x0s: NDArray, y0s: NDArray, z0s: NDArray, As: NDArray, phases: NDArray = 0.0, w0: float = 0.0

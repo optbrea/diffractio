@@ -37,6 +37,28 @@ from .config import bool_raise_exception
 from .scalar_fields_X import Scalar_field_X
 
 
+def gauss_beam_parameters(wavelength: float, w0: float, z0: float) -> tuple[float, float, float]:
+    """Width, curvature and Gouy phase of a Gaussian beam whose waist w0 is at z = z0, at the plane z = 0.
+
+    Standard definitions with the convention exp(+i k z): z_R = k w0^2 / 2, the plane is at -z0 from the waist,
+    w = w0 sqrt(1 + (z0 / z_R)^2), 1/R = -z0 / (z0^2 + z_R^2) and psi = arctan(z0 / z_R).
+
+    Args:
+        wavelength (float): wavelength
+        w0 (float): beam waist (radius at 1/e^2 of the intensity)
+        z0 (float): position of the waist
+
+    Returns:
+        (w, inv_R, psi): width, 1/R (0 at the waist) and Gouy phase at z = 0.
+    """
+    k = 2 * np.pi / wavelength
+    z_rayleigh = k * w0**2 / 2
+    w = w0 * np.sqrt(1 + (z0 / z_rayleigh) ** 2)
+    inv_R = -z0 / (z0**2 + z_rayleigh**2)
+    psi = np.arctan2(z0, z_rayleigh)
+    return w, inv_R, psi
+
+
 class Scalar_source_X(Scalar_field_X):
     """Class for unidimensional scalar sources.
 
@@ -75,35 +97,31 @@ class Scalar_source_X(Scalar_field_X):
 
     @check_none("x", raise_exception=bool_raise_exception)
     def gauss_beam(self, x0: float, w0: float, z0: float, A: float = 1, theta: float = 0.0):
-        """Gauss Beam.
+        """Gaussian beam with its waist w0 at z = z0 (z0 > 0: converging beam at z = 0).
+
+        u = A sqrt(w0 / w) exp(-(x - x0)^2 / w^2) exp(i [-k z0 + k (x - x0)^2 / (2 R) + psi / 2]), with the
+        width w, the radius of curvature R and the Gouy phase psi of gauss_beam_parameters. In one dimension the
+        amplitude is sqrt(w0 / w) and the Gouy phase psi / 2, so the power does not depend on z0.
 
         Args:
             x0 (float): x position of center
-            w0 (float): minimum beam width
-            z0 (float): position of beam width
-            A (float): maximum amplitude
+            w0 (float): beam waist (radius at 1/e^2 of the intensity)
+            z0 (float): position of the waist
+            A (float): maximum amplitude at the waist
             theta (float): angle in radians
         """
         k = 2 * np.pi / self.wavelength
-        # Rayleigh distance, only for one direction
-        z_rayleigh = k * w0**2 / 2
+        w, inv_R, psi = gauss_beam_parameters(self.wavelength, w0, z0)
 
-        phaseGouy = np.arctan2(z0, z_rayleigh)
-
-        w = w0 * np.sqrt(1 + (z0 / z_rayleigh) ** 2)
-        if z0 == 0:
-            R = 1e10
-        else:
-            R = -z0 * (1 + (z_rayleigh / z0) ** 2)
-        amplitude = A * w0 / w * np.exp(-((self.x - x0) ** 2) / (w**2))
+        amplitude = A * np.sqrt(w0 / w) * np.exp(-((self.x - x0) ** 2) / (w**2))
         phase1 = np.exp(1j * k * ((self.x - x0) * np.sin(theta)))  # rotation
-        phase2 = np.exp(1j * (-k * z0 - phaseGouy + k * (self.x - x0) ** 2 / (2 * R)))
+        phase2 = np.exp(1j * (-k * z0 + psi / 2 + k * (self.x - x0) ** 2 * inv_R / 2))
 
         self.u = amplitude * phase1 * phase2
 
     @check_none("x", raise_exception=bool_raise_exception)
     def super_gauss_beam(self, x0: float, w0: float, z0: float, power: float = 2.0, A: float = 1, theta: float = 0.0):
-        """Supergaus beam. exp(-(|x-x0|/w0)**power).
+        """Super-Gaussian beam, exp(-(|x - x0| / w)^power), with the width, curvature and phases of gauss_beam.
 
         Args:
             x0 (float): x position of center
@@ -114,19 +132,11 @@ class Scalar_source_X(Scalar_field_X):
             theta (float): angle in radians
         """
         k = 2 * np.pi / self.wavelength
-        # Rayleigh distance, only for one direction
-        z_rayleigh = k * w0**2 / 2
+        w, inv_R, psi = gauss_beam_parameters(self.wavelength, w0, z0)
 
-        phaseGouy = np.arctan2(z0, z_rayleigh)
-
-        w = w0 * np.sqrt(1 + (z0 / z_rayleigh) ** 2)
-        if z0 == 0:
-            R = 1e10
-        else:
-            R = -z0 * (1 + (z_rayleigh / z0) ** 2)
-        amplitude = A * w0 / w * np.exp(-(np.abs((self.x - x0)) ** power) / (np.abs(w) ** power))
+        amplitude = A * np.sqrt(w0 / w) * np.exp(-(np.abs(self.x - x0) ** power) / (np.abs(w) ** power))
         phase1 = np.exp(1j * k * ((self.x - x0) * np.sin(theta)))  # rotation
-        phase2 = np.exp(1j * (-k * z0 - phaseGouy + k * (self.x - x0) ** 2 / (2 * R)))
+        phase2 = np.exp(1j * (-k * z0 + psi / 2 + k * (self.x - x0) ** 2 * inv_R / 2))
 
         self.u = amplitude * phase1 * phase2
 
@@ -140,18 +150,16 @@ class Scalar_source_X(Scalar_field_X):
             A (float): maximum amplitude
             x0 (float): x position of source
             z0 (float): z position of source
-            mask (bool): If true, masks the spherical wave with radius
-            normalize (bool): If True, maximum of field is 1
+            normalize (bool): If True, maximum of the amplitude is 1
         """
         k = 2 * np.pi / self.wavelength
 
         Rz = np.sqrt((self.x - x0) ** 2 + z0**2)
 
-        # Onda esferica
         self.u = A * np.exp(-1.0j * np.sign(z0) * k * Rz) / Rz
 
         if normalize is True:
-            self.u = self.u / np.abs(self.u.max() + 1.012034e-12)
+            self.u = self.u / (np.abs(self.u).max() + 1.012034e-12)
 
     @check_none("x", raise_exception=bool_raise_exception)
     def wavelets(self, kind: str, x0s: NDArray, z0s: NDArray, As: NDArray, phases: NDArray = 0, w0: float = 0.0):

@@ -94,6 +94,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - Drawings of Vector_field_XZ (intensity, intensities, phases, E, E2H2, poynting_vector, poynting_vector_averaged, poynting_total, energy_density, irradiance, param_ellipses) placed the colorbar with fig.add_axes and then called tight_layout, which warned 'Axes that are not compatible with tight_layout', cut the labels and overlapped the panels of E2H2 and param_ellipses (B105). Now the figures use layout='constrained' and fig.colorbar(..., ax=axs), with the colorbar below the panels. Tests in tests/test_vector_draw_XZ.py.
 
+  - The borders of the refractive index (draw_borders=True) in the drawings of Vector_field_XZ and Vector_field_XY had points of size 0.1 that could hardly be seen; now 0.5 (utils_drawing.draw_edges).
+
   - Scalar_field_XYZ.draw_XZ and Vector_field_XYZ.draw_XZ, draw_YZ opened an empty figure before the drawing (B104). New tests/test_draw_XYZ_profiles.py.
 
   - incident_field(u0, z0) and other functions raised ValueError with numpy >= 2 when z0 or num_points was a numpy number (comparison with []). New utils_common.is_empty.
@@ -223,6 +225,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 * Documentation and tests:
 
   - Code in English: the variable ipasa (points inside the object of a mask) is now inside (outside where it meant the points outside), and the other Spanish names and comments are translated (draw_several_fields: num_rows, num_columns). Scalar_field_XY.discretize: argument phaseInicial renamed phase_initial; utils_multiprocessing.auxiliar_multiprocessing renamed auxiliary_multiprocessing. Removed _compute1Elipse__ of vector_fields_XY and vector_fields_XYZ, never called. Notebook WPM: introduction with the references and the characteristics of WPM.
+
+  - pytest-xdist in requirements_dev.txt: pytest -n auto runs the tests in parallel (about 3 min to 1 min with 24 cores).
 
   - Compatible with pyvista 0.49 and vtk 9.7: test_draw_XYZ_isovalue finds the actor of the isosurface by its number of points (the mapper keeps a copy of the mesh), and draw_XYZ(drawing='slices') passes x, y, z of slice_orthogonal as keywords (positional arguments will raise TypeError in pyvista 0.50). The tests on GitHub failed since pyvista 0.49.
 

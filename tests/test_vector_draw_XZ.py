@@ -222,3 +222,11 @@ def test_colorbar_below_without_tight_layout_warning(field, kind):
         if box.width > box.height:  # horizontal colorbar of the figure: below the panels
             assert box.y1 <= bottom_of_panels + 1e-3
     plt.close("all")
+
+
+def test_borders_visible(field):
+    """The points of the borders had ms=0.1 and could hardly be seen; now ms=0.5."""
+    field.draw("intensity", draw_borders=True)
+    ax = next(ax for ax in plt.gcf().axes if ax.images)
+    assert ax.lines and ax.lines[0].get_markersize() == 0.5
+    plt.close("all")

@@ -355,19 +355,15 @@ def reduce_matrix_size(
     return image
 
 
-def draw_edges(vector_field, plt, draw_borders: bool = True, color: str = "w.", ms: float = 0.1) -> None:
-    """
-    draw_edges _summary_
-
-    _extended_summary_
+def draw_edges(vector_field, plt, draw_borders: bool = True, color: str = "w.", ms: float = 0.5) -> None:
+    """Draws the borders of the refractive index of the field over the current drawing.
 
     Args:
-        vector_field (Vector_field_XY | Vector_field_XZ): _description_
-        plt (_type_): _description_
-        scale (str, optional): _description_. Defaults to 'scaled'.
-        draw_borders (bool, optional): _description_. Defaults to True.
-        color (str, optional): _description_. Defaults to 'w.'.
-        ms (float, optional): _description_. Defaults to 0.05.
+        vector_field (Vector_field_XY | Vector_field_XZ): field with refractive index.
+        plt (matplotlib.pyplot | matplotlib.axes.Axes): where the borders are drawn.
+        draw_borders (bool, optional): If True, draws the borders. Defaults to True.
+        color (str, optional): format of the points. Defaults to 'w.'.
+        ms (float, optional): size of the points of the borders. Defaults to 0.5.
     """
     min_incr: float = 0.0005
 

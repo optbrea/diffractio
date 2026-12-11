@@ -4,6 +4,7 @@
 
 pytest
 pytest-cov
+pytest-xdist
 coverage
 ruff
 tox

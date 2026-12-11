@@ -293,8 +293,10 @@ class Scalar_field_XZ:
             # rotation
             x0, z0 = position
 
-        Xrot = x0 + (self.X - x0) * np.cos(angle) + (self.Z - z0) * np.sin(angle)
-        Zrot = z0 - (self.X - x0) * np.sin(angle) + (self.Z - z0) * np.cos(angle)
+        # a positive angle rotates the objects counterclockwise around +y (from +z towards +x), as XY around +z
+        # and XYZ around +y (right-hand rule). The coordinates are rotated by -angle. B63
+        Xrot = x0 + (self.X - x0) * np.cos(angle) - (self.Z - z0) * np.sin(angle)
+        Zrot = z0 + (self.X - x0) * np.sin(angle) + (self.Z - z0) * np.cos(angle)
         return Xrot, Zrot
 
     def size(self, verbose: bool = False):
@@ -356,31 +358,35 @@ class Scalar_field_XZ:
     def rotate_field(
         self, angle: float, center_rotation: tuple[float, float], kind: str = "all", n_background: float = 1.0
     ):
-        """Rotate all the image a certain angle
+        """Rotates the refractive index and/or the field an angle around a point, with the same criterion as the
+        masks (__rotate__): a positive angle is counterclockwise around +y (from +z towards +x).
 
         Args:
             angle (float): angle to rotate, in radians
-            center_rotation (float, float): (z,x) position for rotation
+            center_rotation (float, float): (x, z) position of the centre of rotation
             kind (str): 'all', 'n', 'field'
-            n_background (float): refractive index of zone incoming
+            n_background (float): refractive index of the zones that come from outside the window
+
+        Before, x and z were swapped in rotate_image (a remnant of the old (nx, nz) arrays), and every index
+        below 1.2 was set to the background. B63
         """
-        angle = -angle
+        from scipy.ndimage import map_coordinates
+
+        Xrot, Zrot = self.__rotate__(angle, center_rotation)
+        # pixel coordinates (row = z, column = x) of the point of the unrotated image seen at each pixel
+        coordinates = [(Zrot - self.z[0]) / (self.z[1] - self.z[0]), (Xrot - self.x[0]) / (self.x[1] - self.x[0])]
+
+        def rotate(image, order, fill):
+            real = map_coordinates(np.real(image), coordinates, order=order, mode="constant", cval=np.real(fill))
+            imag = map_coordinates(np.imag(image), coordinates, order=order, mode="constant", cval=np.imag(fill))
+            return real + 1j * imag
 
         if kind in ("n", "all"):
-            n_real_rotate = rotate_image(self.z, self.x, np.real(self.n), angle * 180 / pi, center_rotation)
-            n_imag_rotate = rotate_image(self.z, self.x, np.imag(self.n), angle * 180 / pi, center_rotation)
-            n_rotate = n_real_rotate + 1j * n_imag_rotate
-            n_rotate[n_rotate < n_background] = n_background
-            self.n = n_rotate
-            self.n[self.n < 1.2] = self.n_background
-
-        self.surface_detection(has_draw=False)
+            self.n = rotate(self.n, 0, n_background)  # nearest pixel: the values of n are kept
+            self.surface_detection(has_draw=False)
 
         if kind in ("field", "all"):
-            u_real_rotate = rotate_image(self.z, self.x, np.real(self.u), angle * 180 / pi, center_rotation)
-            u_imag_rotate = rotate_image(self.z, self.x, np.imag(self.u), angle * 180 / pi, center_rotation)
-            u_rotate = u_real_rotate + 1j * u_imag_rotate
-            self.u = u_rotate
+            self.u = rotate(self.u, 1, 0)
 
     @check_none("u", raise_exception=bool_raise_exception)
     def clear_field(self):

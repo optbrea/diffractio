@@ -56,6 +56,16 @@ from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_masks_X import Scalar_mask_X
 
 
+def _angle_and_rotation_point(angle, rotation_point, r0):
+    """(angle, rotation_point) of a mask. angle may also be (angle, rotation_point), as before. If rotation_point
+    is None, r0. B63"""
+    if isinstance(angle, (tuple, list)):
+        angle, rotation_point = angle
+    if rotation_point is None:
+        rotation_point = r0
+    return angle, rotation_point
+
+
 class Scalar_mask_XZ(Scalar_field_XZ):
     """Class for working with XZ scalar masks.
 
@@ -902,18 +912,13 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         """
 
         x0, z0 = r0
-        if rotation_point is None:
-            rotation_point = r0
 
         if isinstance(size, (float, int, complex)):
             sizex, sizez = size, size
         else:
             sizex, sizez = size
 
-        if isinstance(angle, (float, int, complex)):
-            rotation_point = r0
-        else:
-            angle, rotation_point = angle
+        angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
 
         # Definition of square/square
         xmin = x0 - sizex / 2
@@ -1168,6 +1173,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         refractive_index: complex,
         n: tuple[int, int] = (2, 2),
         angle: float = 0 * degrees,
+        rotation_point: tuple[float, float] | None = None,
     ):
         """Super_ellipse. Abs((Xrot - x0) / radiusx)^n1 + Abs((Zrot - z0)) / radiusz )^n2
 
@@ -1209,7 +1215,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             radiusx, radiusz = radius
 
         # Rotation of the super-ellipse
-        Xrot, Zrot = self.__rotate__(angle, (x0, z0))
+        angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, (x0, z0))
+        Xrot, Zrot = self.__rotate__(angle, rotation_point)
 
         # Definition of transmittance
         inside = (np.abs((Xrot - x0) / radiusx) ** nx + np.abs((Zrot - z0) / radiusz) ** nz) < 1
@@ -1229,7 +1236,9 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         a4: float,
         side: str,
         angle: float = 0 * degrees,
+        rotation_point: tuple[float, float] | None = None,
     ):
+
         """Define an aspheric surface
 
         Args:
@@ -1245,10 +1254,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         x0, z0 = r0
 
-        if isinstance(angle, (float, int, complex)):
-            rotation_point = r0
-        else:
-            angle, rotation_point = angle
+        angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
 
         if side == "right":
             sign = ">"
@@ -1284,6 +1290,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         a5: tuple[float, float] = (0, 0),
         a6: tuple[float, float] = (0, 0),
         a7=(0, 0),
+        rotation_point: tuple[float, float] | None = None,
     ):
         """Define an aspheric surface as defined in Gomez-Pedrero.
 
@@ -1302,10 +1309,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             inside (numpy.array): bool array with positions inside the lens
         """
         x0, z0 = r0
-        if isinstance(angle, (float, int, complex)):
-            rotation_point = r0
-        else:
-            angle, rotation_point = angle
+        angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
 
         cx1, cx2 = cx
         Qx1, Qx2 = Qx
@@ -1403,6 +1407,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         refractive_index: float,
         angle: float = 0 * degrees,
         mask: tuple | None = (50 * um, 1 + 2.05j),
+        rotation_point: tuple[float, float] | None = None,
     ):
         """
         Lens defined by two radii of curvature and thickness.
@@ -1426,24 +1431,21 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         cx = (1 / radii[0], 1 / radii[1])
 
-        focal, inside = self.aspheric_lens(r0, angle, refractive_index, cx, thickness, size)
+        angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
+        focal, inside = self.aspheric_lens(r0, angle, refractive_index, cx, thickness, size, rotation_point=rotation_point)
 
         if mask is not None:
             mask_thickness = mask[0]
             mask_n = mask[1]
 
             # pupil centred at the centre of the lens, rotated with it
-            if isinstance(angle, (float, int, complex)):
-                angle_pupil, rotation_point = angle, r0
-            else:
-                angle_pupil, rotation_point = angle
 
             self.slit(
                 r0=(r0[0], r0[1] + thickness / 2 - mask_thickness / 2),
                 aperture=size,
                 depth=mask_thickness,
                 refractive_index=mask_n,
-                angle=angle_pupil,
+                angle=angle,
                 rotation_point=rotation_point,
             )
 
@@ -1521,6 +1523,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         height: float,
         refractive_index: complex | float | str,
         angle: float = 0 * degrees,
+        rotation_point: tuple[float, float] | None = None,
     ):
         """Fresnel biprism.
 
@@ -1533,10 +1536,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         """
 
         x0, z0 = r0
-        if isinstance(angle, (float, int, complex)):
-            rotation_point = r0
-        else:
-            angle, rotation_point = angle
+        angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
 
         orientation = 1
         if orientation == 1:
@@ -1608,29 +1608,18 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             M. Fernandez Guasti, M. De la Cruz Heredia "diffraction pattern of a circle/square aperture" J.Mod.Opt. 40(6) 1073-1080 (1993)
 
         """
-
         x0, z0 = r0
-        if rotation_point is None:
-            rotation_point = r0
+        angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
 
-        cond = "(Xrot**2 / {R1}**2 + Zrot**2 / {R2}**2 - {s}**2 * Xrot**2 * Zrot**2 / ({R1}**2 * {R2}**2)) < 1".format(
-            R1=R1, R2=R2, s=s
-        )
-
-        Fs = [cond]
-
-        inside1 = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
-
-        t1 = Scalar_mask_XZ(x=self.x, z=self.z, wavelength=self.wavelength)
-        t1.square(r0=(x0, z0), size=(3 * R1, 3 * R2), angle=angle, refractive_index=2)
-        inside_square = t1.n > self.n_background
-        outside_square = np.logical_not(inside_square)
-
-        self.n[outside_square] = self.n_background
-
-        inside = inside1 * outside_square
-
-        return inside1
+        # centred at r0 and limited to a rectangle 3 R1 x 3 R2 (the curve is open for s > 0). Before, it was
+        # centred at (0, 0) and everything outside the rectangle, also other objects, was set to the background. B63
+        X, Z = "(Xrot-({}))".format(x0), "(Zrot-({}))".format(z0)
+        Fs = [
+            "({X}**2/{R1}**2 + {Z}**2/{R2}**2 - {s}**2*{X}**2*{Z}**2/({R1}**2*{R2}**2)) < 1".format(X=X, Z=Z, R1=R1, R2=R2, s=s),
+            "np.abs({})<{}".format(X, 1.5 * R1),
+            "np.abs({})<{}".format(Z, 1.5 * R2),
+        ]
+        return self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={"np": np})
 
     def ronchi_grating(
         self,
@@ -1644,6 +1633,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         heigth_substrate: float,
         refractive_index_substrate: float,
         angle: float = 0 * degrees,
+        rotation_point: tuple[float, float] | None = None,
     ):
         """Insert a ronchi grating in background.
 
@@ -1659,32 +1649,23 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             refractive_index_substrate (float, str): refractive index of substrate,  1.5 + 1.0j
             angle (float): angle of rotation of the semi-plane, in radians
         """
-
         x0, z0 = r0
+        angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
 
-        Xrot, Zrot = self.__rotate__(angle, r0)
-
-        t0 = Scalar_mask_X(x=self.x, wavelength=self.wavelength)
-        t0.ronchi_grating(x0=Dx, period=period, fill_factor=fill_factor)
-
-        self.extrude_mask(
-            t=t0,
-            z0=z0 + heigth_substrate / 2,
-            z1=z0 + heigth_substrate / 2 + height,
-            refractive_index=refractive_index,
-            angle=angle,
-        )
-
+        # substrate: a rectangle centred at r0; lines: from the top of the substrate, where
+        # cos(2 pi (x - Dx) / period) <= cos(pi fill_factor), as Scalar_mask_X.ronchi_grating. Before, the lines
+        # were extruded without rotation and the rows outside the grating were set to the background. B63
         if heigth_substrate > 0:
-            self.square(r0, (length, heigth_substrate), refractive_index_substrate, angle)
-        self.slit(
-            r0=(x0, z0 + heigth_substrate / 2),
-            aperture=length,
-            depth=height,
-            refractive_index=self.n_background,
-            refractive_index_center="",
-            angle=angle,
-        )
+            self.square(r0, (length, heigth_substrate), refractive_index_substrate, angle, rotation_point)
+
+        z_base = z0 + heigth_substrate / 2
+        Fs = [
+            "np.abs(Xrot-({}))<{}".format(x0, length / 2),
+            "Zrot>={}".format(z_base),
+            "Zrot<{}".format(z_base + height),
+            "np.cos(2*np.pi*(Xrot-({}))/{})<={}".format(Dx, period, np.cos(np.pi * fill_factor)),
+        ]
+        return self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={"np": np})
 
     def sine_grating(
         self,
@@ -1696,6 +1677,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         Dx: float,
         refractive_index: complex | float | str,
         angle: float = 0 * degrees,
+        rotation_point: tuple[float, float] | None = None,
     ):
         """Insert a sine grating in background.
 
@@ -1712,7 +1694,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         """
 
         x0, z0 = r0
-        Xrot, Zrot = self.__rotate__(angle, r0)
+        angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
+        Xrot, Zrot = self.__rotate__(angle, rotation_point)
 
         c1 = Zrot < z0 + heigth_substrate - heigth_sine / 2 + heigth_sine / 2 * np.cos(
             2 * np.pi * (Xrot - x0 - Dx) / period
@@ -1807,6 +1790,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         length: float,
         refractive_index: complex | float | str,
         angle: float = 0 * degrees,
+        rotation_point: tuple[float, float] | None = None,
     ):
         """Probe with a sinusoidal shape.
 
@@ -1820,12 +1804,10 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         """
 
         x0, z0 = r0
-        if isinstance(angle, (float, int, complex)):
-            rotation_point = r0
-        else:
-            angle, rotation_point = angle
+        angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
 
-        cond1 = "Zrot<{}+{}/2*np.cos(2*np.pi*Xrot/{})".format(length - z0, length, base)
+        # cosine profile from z0: length at x0 and 0 at x0 +- base/2 (before, from length - z0)
+        cond1 = "Zrot<{}+{}/2*(1+np.cos(2*np.pi*(Xrot-{})/{}))".format(z0, length, x0, base)
         cond2 = "Xrot<{}".format(x0 + base / 2)
         cond3 = "Xrot>{}".format(x0 - base / 2)
         cond4 = "Zrot>{}".format(z0)

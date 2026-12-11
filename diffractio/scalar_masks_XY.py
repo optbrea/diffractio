@@ -617,8 +617,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         i_vertices = np.array(range(num_vertices + 1))
         angles = 2 * np.pi * i_vertices / num_vertices
 
-        x_vertices = radius * np.cos(angles - angle + 90 * degrees)
-        y_vertices = radius * np.sin(angles - angle + 90 * degrees)
+        x_vertices = radius * np.cos(angles + angle + 90 * degrees)
+        y_vertices = radius * np.sin(angles + angle + 90 * degrees)
 
         vertices = np.column_stack((x_vertices, y_vertices))
 
@@ -645,12 +645,12 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         phase_shift = 2 * np.pi / (2 * num_peaks)
 
-        x_vertices_max = radii[0] * np.cos(angles - angle + 90 * degrees)
-        y_vertices_max = radii[0] * np.sin(angles - angle + 90 * degrees)
+        x_vertices_max = radii[0] * np.cos(angles + angle + 90 * degrees)
+        y_vertices_max = radii[0] * np.sin(angles + angle + 90 * degrees)
         vertices_max = np.column_stack((x_vertices_max, y_vertices_max))
 
-        x_vertices_min = radii[1] * np.cos(angles - angle + phase_shift + 90 * degrees)
-        y_vertices_min = radii[1] * np.sin(angles - angle + phase_shift + 90 * degrees)
+        x_vertices_min = radii[1] * np.cos(angles + angle + phase_shift + 90 * degrees)
+        y_vertices_min = radii[1] * np.sin(angles + angle + phase_shift + 90 * degrees)
         vertices_min = np.column_stack((x_vertices_min, y_vertices_min))
 
         # Find the maximum number of rows between both matrices
@@ -685,13 +685,11 @@ class Scalar_mask_XY(Scalar_field_XY):
         else:
             x0, y0 = r0
 
-        # Rotation of the super-ellipse
-        Xrot, Yrot = self.__rotate__(angle)
-
-        Y = -slope * np.abs(Xrot - x0) + y0
+        # rotation around the vertex r0, not around the centre of the window
+        Xrot, Yrot = self.__rotate__(angle, (x0, y0))
         u = np.zeros_like(self.X)
 
-        inside = (Yrot < Y) & (Yrot > y0 - height)
+        inside = (Yrot < -slope * np.abs(Xrot)) & (Yrot > -height)
         u[inside] = 1
         u[u > 1] = 1
         self.u = u
@@ -892,10 +890,8 @@ class Scalar_mask_XY(Scalar_field_XY):
                 [[0,1],[100,50]]), angle = 0*degrees, invert=False)
         """
 
-        Xrot, Yrot = self.__rotate__(angle)
-        Yrot = Yrot
-
         x0, y0 = r0
+        Xrot, Yrot = self.__rotate__(angle, (x0, y0))  # around r0, not around the centre of the window
 
         u = np.zeros_like(self.X)
 
@@ -904,21 +900,21 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         _, num_coefs_a = a_coef.shape
         for i in range(num_coefs_a):
-            asol = asol + a_coef[1][i] * np.cos(2 * np.pi * a_coef[0][i] * (Yrot - y0) / period)
+            asol = asol + a_coef[1][i] * np.cos(2 * np.pi * a_coef[0][i] * Yrot / period)
 
         if b_coef is not None:
             _, num_coefs_b = b_coef.shape
             for i in range(num_coefs_b):
-                bsol = bsol + b_coef[1][i] * np.sin(2 * np.pi * b_coef[0][i] * (Yrot - y0) / period)
+                bsol = bsol + b_coef[1][i] * np.sin(2 * np.pi * b_coef[0][i] * Yrot / period)
 
         sol = asol + bsol
 
         if invert is True:
-            u[(Xrot - x0 > sol)] = 1
-            u[(Xrot - x0 < sol)] = 0
+            u[(Xrot > sol)] = 1
+            u[(Xrot < sol)] = 0
         else:
-            u[(Xrot - x0 < sol)] = 1
-            u[(Xrot - x0 > sol)] = 0
+            u[(Xrot < sol)] = 1
+            u[(Xrot > sol)] = 0
 
         self.u = u
 
@@ -950,8 +946,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             NDArray: edge
         """
 
-        Xrot, Yrot = self.__rotate__(angle)
-        Yrot = Yrot
+        Xrot, Yrot = self.__rotate__(angle, (x_edge, 0))  # around the edge, as two_levels
 
         self.u = level1 * np.ones(self.X.shape)
 
@@ -959,7 +954,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         _, Edge = np.meshgrid(self.x, edge)
 
-        inside = Edge < Xrot - x_edge
+        inside = Edge < Xrot
 
         self.u[inside] = level2
         return edge
@@ -1397,9 +1392,11 @@ class Scalar_mask_XY(Scalar_field_XY):
         x0, y0 = r0
         powx, powy = power
 
-        amplitude = np.exp(
-            -(np.abs((self.X * np.cos(angle) + self.Y * np.sin(angle) - x0)) ** powx) / ((sizex / 2) ** powx)
-        ) * np.exp(-(np.abs((-self.X * np.sin(angle) + self.Y * np.cos(angle) - y0)) ** powy) / (sizey / 2) ** powy)
+        # rotation around r0, not around (0, 0)
+        Xrot, Yrot = self.__rotate__(angle, (x0, y0))
+        amplitude = np.exp(-(np.abs(Xrot) ** powx) / ((sizex / 2) ** powx)) * np.exp(
+            -(np.abs(Yrot) ** powy) / (sizey / 2) ** powy
+        )
 
         self.u = amplitude
         return self
@@ -2589,12 +2586,12 @@ class Scalar_mask_XY(Scalar_field_XY):
         """
 
         x0, y0 = r0
-        Xrot, Yrot = self.__rotate__(angle)
+        Xrot, Yrot = self.__rotate__(angle, (x0, y0))  # around r0, not around the centre of the window
 
         u = np.zeros(np.shape(self.X))
 
         random_part = np.random.randn(Yrot.shape[0], Yrot.shape[1])
-        inside = (Xrot - x0) ** 2 + (Yrot - y0) ** 2 - (radius + sigma * random_part) ** 2 < 0
+        inside = Xrot**2 + Yrot**2 - (radius + sigma * random_part) ** 2 < 0
         u[inside] = 1
         self.u = u
 

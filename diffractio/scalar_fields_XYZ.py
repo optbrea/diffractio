@@ -81,9 +81,9 @@ from .utils_optics import FWHM2D, beam_width_2D, field_parameters, normalize_fie
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .utils_typing import NDArrayFloat
 from .backend import get_backend
-from .scalar_fields_X import RS_quality
-from .scalar_fields_XY import PWD_kernel, RS_planes, Scalar_field_XY, WPM_schmidt_kernel
-from .scalar_fields_XZ import BPM_steps, Scalar_field_XZ
+from .scalar_fields_X import RS_quality, WPM_step
+from .scalar_fields_XY import PWD_kernel, RS_planes, Scalar_field_XY
+from .scalar_fields_XZ import Scalar_field_XZ, step_by_step
 from .vector_fields_XZ import Vector_field_XZ
 from .vector_fields_XY import Vector_field_XY
 
@@ -983,7 +983,7 @@ class Scalar_field_XYZ:
 
         Paraxial split-step method, with free space as reference for the diffraction step.
         u[:, :, 0] is the incident field u0. Fields already in u (incident_field with z0) are added at
-        their planes and propagated, as in WPM. See scalar_fields_XZ.BPM_steps.
+        their planes and propagated, as in WPM. See scalar_fields_XZ.step_by_step.
 
         Args:
             has_edges (bool or np.array): If True absorbing edges are used. If np.array, 0 or 1 for each z.
@@ -1004,8 +1004,12 @@ class Scalar_field_XYZ:
         kx = get_k(self.x, flavour="-")
         ky = get_k(self.y, flavour="-")
 
+        bk = get_backend(device)
         # paraxial transfer function of free space for one step dz
-        transfer = np.exp(-1j * dz * (kx[None, :] ** 2 + ky[:, None] ** 2) / (2 * k0))
+        transfer = bk.asarray(np.exp(-1j * dz * (kx[None, :] ** 2 + ky[:, None] ** 2) / (2 * k0)))
+
+        def step(field, n):
+            return bk.ifft2(bk.fft2(field) * transfer) * bk.xp.exp(1j * k0 * dz * n)
 
         if has_edges is False:
             has_filter = np.zeros_like(self.z)
@@ -1027,7 +1031,7 @@ class Scalar_field_XYZ:
         self.u[:, :, 0] = self.u0.u
         # planes z along the first axis: views of u and n
         u_planes, n_planes = np.moveaxis(self.u, -1, 0), np.moveaxis(self.n, -1, 0)
-        BPM_steps(u_planes, n_planes, transfer, filter_function, has_filter, k0, dz, get_backend(device), num_planes, verbose)
+        step_by_step(u_planes, n_planes, step, filter_function, has_filter, bk, num_planes, verbose, "BPM")
 
     @check_none("x", "y", "z", raise_exception=bool_raise_exception)
     def PWD(self, n: float | None = None, matrix: bool = False, verbose: bool = False):
@@ -1077,7 +1081,15 @@ class Scalar_field_XYZ:
             return self.u
 
     @check_none("x", "y", "z", raise_exception=bool_raise_exception)
-    def WPM(self, has_edges: bool = True, pow_edge: int = 80, verbose: bool = False, kappa: float = 0.0):
+    def WPM(
+        self,
+        has_edges: bool = True,
+        pow_edge: int = 80,
+        verbose: bool = False,
+        kappa: float = 0.0,
+        device: str | None = None,
+        num_planes: int | None = None,
+    ):
         """
         WPM Methods.
         'schmidt method is very fast, only needs discrete number of refractive indexes'
@@ -1090,6 +1102,9 @@ class Scalar_field_XYZ:
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
                 refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
                 than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            num_planes (int | None): planes moved together to the device (n and the field); None: as many as fit
+                in the memory. The result does not depend on it.
 
         A warning is given if the power sum |u|^2 grows along z, which happens in these structures.
 
@@ -1102,60 +1117,42 @@ class Scalar_field_XYZ:
         """
 
         k0 = 2 * np.pi / self.wavelength
-        x = self.x
-        y = self.y
-        z = self.z
-        # dx = x[1] - x[0]
-        # dy = y[1] - y[0]
-        dz = z[1] - z[0]
+        dz = self.z[1] - self.z[0]
 
         self._restart_from_sources()
         self.u[:, :, 0] = self.u0.u
         has_sources = np.any(self.u[:, :, 1:] != 0)
-        kx = get_k(x, flavour="+")
-        ky = get_k(y, flavour="+")
-
-        KX, KY = np.meshgrid(kx, ky)
-
-        k_perp2 = KX**2 + KY**2
-        # k_perp = np.sqrt(k_perp2)
-
         if has_edges is False:
             has_filter = np.zeros_like(self.z)
-        elif isinstance(has_edges, int):
+        elif isinstance(has_edges, int):  # True or an integer
             has_filter = np.ones_like(self.z)
         else:
-            has_filter = has_edges
+            has_filter = np.asarray(has_edges)
 
         width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
         width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2  # B70
         x_center = (self.x[-1] + self.x[0]) / 2
         y_center = (self.y[-1] + self.y[0]) / 2
 
-        px = (np.abs(self.X[:, :, 0] - x_center) / width_edge_x) ** pow_edge
-        py = (np.abs(self.Y[:, :, 0] - y_center) / width_edge_y) ** pow_edge
+        px = (np.abs(self.x[None, :] - x_center) / width_edge_x) ** pow_edge
+        py = (np.abs(self.y[:, None] - y_center) / width_edge_y) ** pow_edge
         filter_function = np.exp(-px - py)
 
         warn_WPM_cost(num_refractive_indexes(self.n[:, :, :-1], axis=-1), self.x.size * self.y.size)
 
         t1 = time.time()
 
-        num_steps = len(self.z)
-        for j in range(1, num_steps):
-            if has_filter[j] == 0:
-                filter_edge = 1
-            else:
-                filter_edge = filter_function
+        bk = get_backend(device)
+        # kx**2 + ky**2 in the order of the FFT
+        k_perp2 = bk.asarray(get_k(self.x, flavour="-")[None, :] ** 2 + get_k(self.y, flavour="-")[:, None] ** 2)
 
-            damping = WPM_damping(np.sqrt(k_perp2), self.n[:, :, j - 1], k0, dz, kappa)
-            self.u[:, :, j] = (
-                self.u[:, :, j]
-                + WPM_schmidt_kernel(self.u[:, :, j - 1], self.n[:, :, j - 1], k0, k_perp2, dz, damping=damping)
-                * filter_edge
-            )
+        def step(field, n):
+            damping = WPM_damping(bk.xp.sqrt(k_perp2), n, k0, dz, kappa, bk.xp)
+            return WPM_step(field, n, k_perp2, k0, dz, damping, bk)
 
-            if verbose is True:
-                print("{}/{}".format(j, num_steps), sep="\r", end="\r")
+        # planes z along the first axis: views of u and n
+        u_planes, n_planes = np.moveaxis(self.u, -1, 0), np.moveaxis(self.n, -1, 0)
+        step_by_step(u_planes, n_planes, step, filter_function, has_filter, bk, num_planes, verbose, "WPM")
 
         t2 = time.time()
 

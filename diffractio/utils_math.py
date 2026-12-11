@@ -1132,7 +1132,7 @@ WPM_POWER_TOLERANCE_VECTOR = 0.05  # growth of the Poynting flux that gives a wa
 WPM_KAPPA_BAND = 0.15  # relative half width of the band damped by kappa, around the cut-off n_min k0
 
 
-def WPM_damping(k_perp: NDArray, n: NDArray, k0: float, dz: float, kappa: float) -> NDArray | float:
+def WPM_damping(k_perp: NDArray, n: NDArray, k0: float, dz: float, kappa: float, xp=np) -> NDArray | float:
     """Damping exp(-kappa k0 dz) of the plane waves close to the cut-off of the lowest refractive index of
     the plane, ``|k_perp|`` = n_min k0 (Schmidt et al. 2016, sec. 2.2: kz -> kz + i kappa).
 
@@ -1147,15 +1147,16 @@ def WPM_damping(k_perp: NDArray, n: NDArray, k0: float, dz: float, kappa: float)
         k0 (float): wavenumber in vacuum.
         dz (float): step.
         kappa (float): damping in units of k0 (per unit length). 0: no damping.
+        xp (module): numpy or cupy, the module of k_perp and n.
 
     Returns:
         np.array or 1: factor that multiplies the propagator.
     """
     if not kappa:
         return 1.0
-    k_cut = np.min(np.real(n)) * k0
-    band = np.abs(np.abs(k_perp) - k_cut) < WPM_KAPPA_BAND * k_cut
-    return np.where(band, np.exp(-kappa * k0 * dz), 1.0)
+    k_cut = xp.min(xp.real(n)) * k0
+    band = xp.abs(xp.abs(k_perp) - k_cut) < WPM_KAPPA_BAND * k_cut
+    return xp.where(band, np.exp(-kappa * k0 * dz), 1.0)
 
 
 def warn_WPM_power(power: NDArray, reference: float, tolerance: float, method: str) -> float:

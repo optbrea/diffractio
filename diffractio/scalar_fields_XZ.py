@@ -88,7 +88,7 @@ from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
 from .utils_optics import FWHM1D, beam_width_1D, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .backend import get_backend
-from .scalar_fields_X import PWD_kernel, RS_planes, RS_quality, Scalar_field_X, WPM_schmidt_kernel
+from .scalar_fields_X import PWD_kernel, RS_planes, RS_quality, Scalar_field_X, WPM_step
 from .scalar_masks_X import Scalar_mask_X
 from .scalar_sources_X import Scalar_source_X
 
@@ -780,7 +780,7 @@ class Scalar_field_XZ:
         device: str | None = None,
         num_planes: int | None = None,
     ):
-        """Beam propagation method (BPM): one call of BPM_steps for all the planes (see BPM)."""
+        """Beam propagation method (BPM): one call of step_by_step for all the planes (see BPM)."""
         dn = np.abs(np.diff(self.n).max())
         dz = self.z[1] - self.z[0]
 
@@ -790,14 +790,18 @@ class Scalar_field_XZ:
         k0 = 2 * np.pi / self.wavelength
         # kx in the order of the FFT (no shifts), for even and odd numbers of points
         kx = get_k(self.x, flavour="-")
-        # paraxial transfer function of free space for one step dz
-        transfer = np.exp(-1j * dz * kx**2 / (2 * k0))
-
         has_filter, filter_function = self._BPM_filters(has_edges, pow_edge)
+
+        bk = get_backend(device)
+        # paraxial transfer function of free space for one step dz
+        transfer = bk.asarray(np.exp(-1j * dz * kx**2 / (2 * k0)))
+
+        def step(field, n):
+            return bk.ifft(bk.fft(field) * transfer) * bk.xp.exp(1j * k0 * dz * n)
 
         self._restart_from_sources()
         self.u[0, :] = self.u0.u
-        BPM_steps(self.u, self.n, transfer, filter_function, has_filter, k0, dz, get_backend(device), num_planes, verbose)
+        step_by_step(self.u, self.n, step, filter_function, has_filter, bk, num_planes, verbose, "BPM")
 
         if matrix is True:
             return self.u
@@ -1061,6 +1065,8 @@ class Scalar_field_XZ:
         matrix: bool = False,
         verbose: bool = False,
         kappa: float = 0.0,
+        device: str | None = None,
+        num_planes: int | None = None,
     ):
         """
         WPM Method. 'schmidt method is very fast, only needs discrete number of refractive indexes'
@@ -1076,6 +1082,10 @@ class Scalar_field_XZ:
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
                 refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
                 than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+                Only for kind='schmidt'.
+            num_planes (int | None): planes moved together to the device (n and the field); None: as many as fit
+                in the memory. The result does not depend on it.
 
         A warning is given if the power sum |u|^2 grows along z, which happens in these structures.
 
@@ -1090,17 +1100,13 @@ class Scalar_field_XZ:
         k0 = 2 * np.pi / self.wavelength
         x = self.x
         z = self.z
-        dx = x[1] - x[0]
         dz = z[1] - z[0]
 
         self._restart_from_sources()
         self.u[0, :] = self.u0.u
         has_sources = np.any(self.u[1:] != 0)
-        kx = get_k(x, flavour="+")
-        k_perp2 = kx**2
+        kx = get_k(x, flavour="+")  # centred, for kind='scalar'
         k_perp = kx
-
-        X, KP = np.meshgrid(x, k_perp)
 
         if has_edges is False:
             has_filter = np.zeros_like(self.z)
@@ -1123,20 +1129,22 @@ class Scalar_field_XZ:
 
         t1 = time.time()
 
-        num_steps = len(self.z)
-        for j in range(1, num_steps):
-            if has_filter[j] == 0:
-                filter_edge = 1
-            else:
-                filter_edge = filter_function
+        if kind == "schmidt":
+            bk = get_backend(device)
+            k_perp2 = bk.asarray(get_k(x, flavour="-") ** 2)  # order of the FFT
 
-            damping = WPM_damping(kx, self.n[j - 1, :], k0, dz, kappa)
-            if kind == "schmidt":
-                self.u[j, :] = (
-                    self.u[j, :]
-                    + WPM_schmidt_kernel(self.u[j - 1, :], self.n[j - 1, :], k0, k_perp2, dz, damping) * filter_edge
-                )
-            elif kind == "scalar":
+            def step(field, n):
+                damping = WPM_damping(bk.xp.sqrt(k_perp2), n, k0, dz, kappa, bk.xp)
+                return WPM_step(field, n, k_perp2, k0, dz, damping, bk)
+
+            step_by_step(self.u, self.n, step, filter_function, has_filter, bk, num_planes, verbose, "WPM")
+
+        elif kind == "scalar":
+            if get_backend(device).is_gpu:
+                raise ValueError("WPM with kind='scalar' is only computed in the CPU")
+            for j in range(1, len(self.z)):
+                filter_edge = filter_function if has_filter[j] else 1
+                damping = WPM_damping(kx, self.n[j - 1, :], k0, dz, kappa)
                 Nj, KP = np.meshgrid(self.n[j - 1, :], k_perp)
                 X, UJ = np.meshgrid(x, fftshift(fft(self.u[j - 1, :])) * damping)
 
@@ -1147,9 +1155,6 @@ class Scalar_field_XZ:
 
                 uj = np.mean(WXj * Pj, 0)
                 self.u[j, :] = self.u[j, :] + uj * filter_edge
-
-            if verbose is True:
-                print("WPM: {}/{}".format(j, num_steps), sep="\r", end="\r")
 
         t2 = time.time()
         if verbose is True:
@@ -2100,22 +2105,19 @@ class Scalar_field_XZ:
         zZ.on_changed(__update__)
 
 
-def BPM_steps(u, n, transfer, filter_edge, has_filter, k0: float, dz: float, bk, num_planes=None, verbose=False):
-    """Internal: split-step BPM, plane by plane, along the first axis of u and n (the planes z).
+def step_by_step(u, n, step, filter_edge, has_filter, bk, num_planes=None, verbose=False, name=""):
+    """Internal: propagation plane by plane (BPM, WPM) along the first axis of u and n (the planes z).
 
     u[0] is the incident field and u[j] the sources at the plane j (zero if there are none). The step j - 1 -> j is
 
-        field = ifft(fft(u[j - 1]) * transfer) * exp(i k0 n[j - 1] dz)   (* filter_edge if has_filter[j])
+        field = step(u[j - 1], n[j - 1])   (* filter_edge if has_filter[j])
         u[j] = u[j] + field
 
-    with a 1D FFT for planes of one dimension (XZ) and a 2D FFT for planes of two dimensions (XYZ). u is changed in
-    place (it may be a view, as np.moveaxis(u, -1, 0) in XYZ). Each step needs the previous one, so the planes
-    cannot be computed at the same time: blocks of num_planes planes of u and n are moved together to the device
-    (None: as many as fit in the memory) and the field of the last plane stays in the device.
+    where step works with arrays in the device of bk (1D planes for XZ, 2D planes for XYZ). u is changed in place
+    (it may be a view, as np.moveaxis(u, -1, 0) in XYZ). Each step needs the previous one, so the planes cannot be
+    computed at the same time: blocks of num_planes planes of u and n are moved together to the device (None: as
+    many as fit in the memory) and the field of the last plane stays in the device.
     """
-    xp = bk.xp
-    fft, ifft = (bk.fft2, bk.ifft2) if u.ndim == 3 else (bk.fft, bk.ifft)
-    transfer = bk.asarray(transfer)
     filter_edge = bk.asarray(filter_edge)
     num_z = u.shape[0]
     if num_planes is None:
@@ -2125,11 +2127,11 @@ def BPM_steps(u, n, transfer, filter_edge, has_filter, k0: float, dz: float, bk,
     for start in range(1, num_z, num_planes):
         stop = min(start + num_planes, num_z)
         if verbose is True:
-            print(f"BPM: {stop - 1}/{num_z - 1}", end="\r")
+            print(f"{name}: {stop - 1}/{num_z - 1}", end="\r")
         n_block = bk.asarray(n[start - 1 : stop - 1])
         u_block = bk.asarray(u[start:stop], dtype=complex)  # the sources
         for i in range(stop - start):
-            field = ifft(fft(field) * transfer) * xp.exp(1j * k0 * dz * n_block[i])
+            field = step(field, n_block[i])
             if has_filter[start + i]:
                 field = field * filter_edge
             field = u_block[i] + field

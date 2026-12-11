@@ -1224,6 +1224,7 @@ class Scalar_field_X:
         pow_edge: int = 80,
         verbose: bool = False,
         kappa: float = 0.0,
+        device: str | None = None,
     ):
         """WPM method used for very dense sampling. It does not storages the intensity distribution at propagation, but only selected areas. The areas to be stored are:
             - global view with a desired sampling given by num_sampling.
@@ -1245,6 +1246,8 @@ class Scalar_field_X:
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
                 refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
                 than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+                The field stays in the device; only the stored parts are moved to the computer.
 
         Returns:
             u_iter (Scalar_field_X): final field
@@ -1268,8 +1271,9 @@ class Scalar_field_X:
         dx = self.x[1] - self.x[0]
         dz = zs[1] - zs[0]
 
-        kx = get_k(self.x, flavour="+")
-        k_perp2 = kx**2
+        bk = get_backend(device)
+        xp = bk.xp
+        k_perp2 = bk.asarray(get_k(self.x, flavour="-") ** 2)  # order of the FFT
 
         if has_edges is False:
             has_filter = np.zeros_like(zs)
@@ -1339,43 +1343,45 @@ class Scalar_field_X:
         iz_out_gv = 0
         iz_out_roi = 0
 
+        field = bk.asarray(self.u)
+        filter_function = bk.asarray(filter_function)
         for j in range(1, num_steps):
-            if has_filter[j] == 0:
-                filter_edge = 1
-            else:
-                filter_edge = filter_function
-
             refractive_index = fn(self.x, np.array([zs[j - 1]]), self.wavelength)
             if j == 1:
                 # estimated with the first plane
                 warn_WPM_cost(np.full(num_steps - 1, np.unique(refractive_index).size), self.x.size)
 
-            damping = WPM_damping(kx, refractive_index, k0, dz, kappa)
-            u_iter.u = WPM_schmidt_kernel(u_iter.u, refractive_index, k0, k_perp2, dz, damping) * filter_edge
-            power = max(power, np.sum(np.abs(u_iter.u) ** 2))
+            n = bk.asarray(refractive_index).reshape(field.shape)  # fn may give (ny, nx, 1)
+            damping = WPM_damping(xp.sqrt(k_perp2), n, k0, dz, kappa, xp)
+            field = WPM_step(field, n, k_perp2, k0, dz, damping, bk)
+            if has_filter[j]:
+                field = field * filter_function
+            intensity = xp.abs(field) ** 2
+            power = max(power, float(xp.sum(intensity)))
 
+            # only the stored parts of the field are moved to the computer
             if x_pos is not None:
-                u_axis_x.u[j] = u_iter.u[index_x_axis]
+                u_axis_x.u[j] = complex(field[index_x_axis])
 
             if z_pos is not None:
                 if j == index_zpos:
-                    u_axis_z.u = u_iter.u
+                    u_axis_z.u = bk.to_numpy(field)
 
             if num_sampling is not None:
                 if j in indexes_z_gv:
-                    u_out_gv.u[iz_out_gv, :] = u_iter.u[indexes_x_gv]
+                    u_out_gv.u[iz_out_gv, :] = bk.to_numpy(field[bk.asarray(indexes_x_gv)])
                     iz_out_gv = iz_out_gv + 1
 
             if ROI is not None:
                 if j in indexes_z_roi:
-                    u_out_roi.u[iz_out_roi, :] = u_iter.u[indexes_x_roi]
+                    u_out_roi.u[iz_out_roi, :] = bk.to_numpy(field[bk.asarray(indexes_x_roi)])
                     iz_out_roi = iz_out_roi + 1
 
             if get_u_max is True:
-                current_intensity = np.max(np.abs(u_iter.u) ** 2)
+                current_intensity = float(xp.max(intensity))
                 if current_intensity > I_max:
-                    I_max = u_iter.intensity().max()
-                    u_max.u = u_iter.u
+                    I_max = current_intensity
+                    u_max.u = bk.to_numpy(field)
                     z_max = zs[j]
 
             if verbose is True:
@@ -1387,6 +1393,8 @@ class Scalar_field_X:
 
         warn_WPM_power(np.array([power]), power_0, WPM_POWER_TOLERANCE_SCALAR, "WPM")
 
+        u_iter.u = bk.to_numpy(field)
+        bk.free_memory()
         return u_iter, u_out_gv, u_out_roi, u_axis_x, u_axis_z, u_max, z_max
 
     def to_far_field(
@@ -1882,6 +1890,34 @@ def PWD_kernel(u: NDArrayComplex, n: NDArrayComplex, k0: float, k_perp2: NDArray
     H = np.exp(1j * dz * csqrt(n**2 * k0**2 - k_perp2))
 
     return ifft(ifftshift(H * Ek))
+
+
+def WPM_step(field, n, k_perp2, k0: float, dz: float, damping, bk):
+    """Internal: one step dz of WPM (Schmidt et al. 2016) for the field of a plane, 1D or 2D, in the device of bk.
+
+    One FFT of the field, and one inverse FFT for each refractive index of the plane, kept at the pixels with
+    this index (as WPM_schmidt_kernel, in the order of the FFT, without shifts).
+
+    Args:
+        field (array): field at the plane, in the device.
+        n (array): refractive index at the plane, in the device.
+        k_perp2 (array): kx**2 (+ ky**2), in the order of the FFT (get_k with flavour '-').
+        k0 (float): wavenumber.
+        dz (float): step.
+        damping (array or float): from WPM_damping (kappa).
+        bk (Backend): device.
+
+    Returns:
+        array: field at the next plane, in the device.
+    """
+    xp = bk.xp
+    fft, ifft = (bk.fft2, bk.ifft2) if field.ndim == 2 else (bk.fft, bk.ifft)
+    Ek = fft(field) * damping
+    result = xp.zeros_like(Ek)
+    for n_m in bk.to_numpy(xp.unique(n)):
+        H = xp.exp(1j * dz * xp.sqrt((n_m * k0) ** 2 - k_perp2 + 0j))
+        result = xp.where(n == n_m, ifft(H * Ek), result)
+    return result
 
 
 def WPM_schmidt_kernel(u, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex, dz: float, damping=1.0):

@@ -87,7 +87,7 @@ from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
 from .utils_optics import beam_width_2D, degree_of_paraxiality, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
-from .scalar_fields_X import RS_quality, Scalar_field_X
+from .scalar_fields_X import RS_quality, Scalar_field_X, WPM_step
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
 from .utils_common import get_instance_size_MB, import_optional, warn_user
@@ -1296,6 +1296,7 @@ class Scalar_field_XY:
         matrix: bool = False,
         verbose: bool = False,
         kappa: float = 0.0,
+        device: str | None = None,
     ):
         """WPM method used for very dense sampling. It does not storages the intensity distribution at propagation, but only selected areas. The areas to be stored are:
             - global view with a desired sampling given by num_sampling.
@@ -1322,6 +1323,8 @@ class Scalar_field_XY:
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
                 refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
                 than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+                The field stays in the device; only the stored parts are moved to the computer.
 
         Returns:
             u_iter (Scalar_field_XY): field at the last plane
@@ -1351,13 +1354,10 @@ class Scalar_field_XY:
 
         u_iter = Scalar_field_XY(self.x, self.y, self.wavelength)
 
-        kx = get_k(x, flavour="+")
-        ky = get_k(y, flavour="+")
-
-        KX, KY = np.meshgrid(kx, ky)
-
-        k_perp2 = KX**2 + KY**2
-        k_perp = np.sqrt(k_perp2)
+        bk = get_backend(device)
+        xp = bk.xp
+        # kx**2 + ky**2 in the order of the FFT
+        k_perp2 = bk.asarray(get_k(x, flavour="-")[None, :] ** 2 + get_k(y, flavour="-")[:, None] ** 2)
 
         if has_edges is False:
             has_filter = np.zeros_like(zs)
@@ -1385,11 +1385,6 @@ class Scalar_field_XY:
         else:
             u_max = None
             z_max = None
-
-        # Storing intensities at axis (x=0,0)
-        intensities = np.zeros_like(zs)
-        index_x_axis, _, _ = nearest(x, 0.0)
-        index_y_axis, _, _ = nearest(y, 0.0)
 
         # Storing intensities at axis (x=x_pos)
         if r_pos is not None:
@@ -1449,50 +1444,47 @@ class Scalar_field_XY:
         iz_out_gv = 0
         iz_out_roi = 0
 
+        field = bk.asarray(self.u)
+        filter_function = bk.asarray(filter_function)
         for j in range(1, num_steps):
-            if has_filter[j] == 0:
-                filter_edge = 1
-            else:
-                filter_edge = filter_function
-
             refractive_index = fn(x, y, np.array([zs[j - 1]]), self.wavelength)
             if j == 1:
                 # estimated with the first plane
                 warn_WPM_cost(np.full(num_steps - 1, np.unique(refractive_index).size), x.size * y.size)
 
-            damping = WPM_damping(np.sqrt(k_perp2), refractive_index, k0, dz, kappa)
-            u_iter.u = WPM_schmidt_kernel(u_iter.u, refractive_index, k0, k_perp2, dz, damping=damping) * filter_edge
-            power = max(power, np.sum(np.abs(u_iter.u) ** 2))
+            n = bk.asarray(refractive_index).reshape(field.shape)  # fn may give (ny, nx, 1)
+            damping = WPM_damping(xp.sqrt(k_perp2), n, k0, dz, kappa, xp)
+            field = WPM_step(field, n, k_perp2, k0, dz, damping, bk)
+            if has_filter[j]:
+                field = field * filter_function
+            intensity = xp.abs(field) ** 2
+            power = max(power, float(xp.sum(intensity)))
 
-            current_intensity = np.max(np.abs(u_iter.u) ** 2)
-            intensities[j] = u_iter.intensity().transpose()[index_x_axis, index_y_axis]
-
+            # only the stored parts of the field are moved to the computer
             if r_pos is not None:
-                u_axis_x.u[j] = u_iter.u[index_y_axis, index_x_axis]
+                u_axis_x.u[j] = complex(field[index_y_axis, index_x_axis])
 
             if z_pos is not None:
                 if j == index_zpos:
-                    u_axis_z.u = u_iter.u
+                    u_axis_z.u = bk.to_numpy(field)
 
             if num_sampling is not None:
                 if j in indexes_z_gv:
-                    u_out_gv.u[:, :, iz_out_gv] = u_iter.u[indexes_Y_gv, indexes_X_gv]
+                    u_out_gv.u[:, :, iz_out_gv] = bk.to_numpy(field[bk.asarray(indexes_Y_gv), bk.asarray(indexes_X_gv)])
                     u_out_gv.n[:, :, iz_out_gv] = refractive_index[indexes_Y_gv, indexes_X_gv]
                     iz_out_gv = iz_out_gv + 1
 
             if ROI is not None:
                 if j in indexes_z_roi:
-                    u_out_roi.u[:, :, iz_out_roi] = u_iter.u[indexes_Y_roi, indexes_X_roi]
-
+                    u_out_roi.u[:, :, iz_out_roi] = bk.to_numpy(field[bk.asarray(indexes_Y_roi), bk.asarray(indexes_X_roi)])
                     u_out_roi.n[:, :, iz_out_roi] = refractive_index[indexes_Y_roi, indexes_X_roi]
-
                     iz_out_roi = iz_out_roi + 1
 
             if get_u_max is True:
-                current_intensity = np.max(np.abs(u_iter.u) ** 2)
+                current_intensity = float(xp.max(intensity))
                 if current_intensity > I_max:
-                    I_max = u_iter.intensity().max()
-                    u_max.u = u_iter.u
+                    I_max = current_intensity
+                    u_max.u = bk.to_numpy(field)
                     z_max = zs[j]
 
             if verbose is True:
@@ -1506,6 +1498,8 @@ class Scalar_field_XY:
 
         warn_WPM_power(np.array([power]), power_0, WPM_POWER_TOLERANCE_SCALAR, "WPM")
 
+        u_iter.u = bk.to_numpy(field)
+        bk.free_memory()
         return u_iter, u_out_gv, u_out_roi, u_axis_x, u_axis_z, u_max, z_max
 
     @check_none("x", "y", raise_exception=bool_raise_exception)

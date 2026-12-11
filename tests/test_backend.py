@@ -485,3 +485,89 @@ def test_BPM_blocks_same_result(num_planes):
     reference.BPM(num_planes=1, device="cpu")
     u.BPM(num_planes=num_planes, device="cpu")
     np.testing.assert_allclose(u.u, reference.u, rtol=0, atol=1e-12)
+
+
+# WPM: the same blocks of planes as BPM, one inverse FFT for each refractive index ---------------------
+
+
+@needs_gpu
+@pytest.mark.parametrize("has_edges", [True, False, 60 * um])
+@pytest.mark.parametrize("kappa", [0.0, 0.3])
+def test_WPM_XZ(has_edges, kappa):
+    cpu, gpu = lens_XZ(), lens_XZ()
+    cpu.WPM(has_edges=has_edges, kappa=kappa, device="cpu")
+    gpu.WPM(has_edges=has_edges, kappa=kappa, device="gpu")
+    assert type(gpu.u) is np.ndarray
+    assert relative_error(gpu.u, cpu.u) < 1e-10
+
+
+@needs_gpu
+@pytest.mark.parametrize("kappa", [0.0, 0.3])
+def test_WPM_XYZ(kappa):
+    cpu, gpu = lens_XYZ(), lens_XYZ()
+    cpu.WPM(kappa=kappa, device="cpu")
+    gpu.WPM(kappa=kappa, device="gpu")
+    assert type(gpu.u) is np.ndarray
+    assert relative_error(gpu.u, cpu.u) < 1e-10
+
+
+@pytest.mark.parametrize("num_planes", [1, 7, None])
+def test_WPM_blocks_same_result(num_planes):
+    reference, u = lens_XZ(), lens_XZ()
+    reference.WPM(num_planes=1, device="cpu")
+    u.WPM(num_planes=num_planes, device="cpu")
+    np.testing.assert_allclose(u.u, reference.u, rtol=0, atol=1e-12)
+    reference, u = lens_XYZ(), lens_XYZ()
+    reference.WPM(num_planes=1, device="cpu")
+    u.WPM(num_planes=num_planes, device="cpu")
+    np.testing.assert_allclose(u.u, reference.u, rtol=0, atol=1e-12)
+
+
+def index_X(x, z, wavelength):
+    """Three refractive indexes, one of them complex. Shape (len(z), len(x)), squeezed."""
+    X, Z = np.meshgrid(x, z)
+    core = (np.abs(X) < 25 * um) & (Z > 20 * um) & (Z < 60 * um)
+    return np.squeeze(1 + 0.5 * core + (0.2 + 0.001j) * ((X > 30 * um) & (Z > 40 * um)))
+
+
+def index_XY(x, y, z, wavelength):
+    X, Y = np.meshgrid(x, y)
+    core = (X**2 + Y**2 < (15 * um) ** 2) & (z[0] > 10 * um) & (z[0] < 40 * um)
+    return 1 + 0.5 * core + (0.2 + 0.001j) * ((X > 20 * um) & (z[0] > 20 * um))
+
+
+def assert_same_outputs(cpu, gpu):
+    """The outputs of WPM of X and XY: fields, None or numbers."""
+    for c, g in zip(cpu, gpu):
+        if c is None:
+            assert g is None
+        elif hasattr(c, "u"):
+            assert type(g.u) is np.ndarray
+            assert relative_error(g.u, c.u) < 1e-10
+        else:
+            assert c == pytest.approx(g)
+
+
+@needs_gpu
+@pytest.mark.parametrize("kappa", [0.0, 0.3])
+def test_WPM_X(kappa):
+    xs = np.linspace(-60 * um, 60 * um, 1024)
+    u0 = Diffractio("scalar", "source", x=xs, wavelength=wavelength)
+    u0.gauss_beam(x0=3 * um, w0=20 * um, z0=0, theta=0.02)
+    zs = np.linspace(0, 100 * um, 200)
+    options = dict(
+        fn=index_X, zs=zs, num_sampling=(256, 50), ROI=(xs[400:600], zs[50:150]),
+        x_pos=5 * um, z_pos=50 * um, get_u_max=True, verbose=False, kappa=kappa,
+    )
+    assert_same_outputs(u0.WPM(device="cpu", **options), u0.WPM(device="gpu", **options))
+
+
+@needs_gpu
+def test_WPM_XY():
+    xs = np.linspace(-30 * um, 30 * um, 64)
+    ys = np.linspace(-20 * um, 25 * um, 48)
+    u0 = Diffractio("scalar", "source", x=xs, y=ys, wavelength=wavelength)
+    u0.gauss_beam(r0=(2 * um, 0), w0=(10 * um, 12 * um), z0=0, theta=0.02, phi=0.4)
+    zs = np.linspace(0, 60 * um, 40)
+    options = dict(fn=index_XY, zs=zs, z_pos=30 * um, get_u_max=True, verbose=False)
+    assert_same_outputs(u0.WPM(device="cpu", **options), u0.WPM(device="gpu", **options))

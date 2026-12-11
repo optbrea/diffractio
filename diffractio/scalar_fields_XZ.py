@@ -1536,6 +1536,21 @@ class Scalar_field_XZ:
             percentage_intensity (None or number): If None it takes from CONF_DRAWING['percentage_intensity'], else uses this value
         """
 
+        if kind == "refractive_index":
+            # the refractive index has its own method (colormap, borders, real or imaginary part)
+            if colormap_kind in ("", [], None, True):
+                colormap_kind = cm.Blues
+            return self.draw_refractive_index(
+                draw_borders=draw_borders,
+                filename=filename,
+                scale=scale,
+                min_incr=min_incr,
+                reduce_matrix=reduce_matrix,
+                colorbar_kind=colorbar_kind,
+                colormap_kind=colormap_kind,
+                edge_matrix=edge_matrix,
+            )
+
         if reduce_matrix is False:
             amplitude, intensity, phase = field_parameters(self.u, True)
 

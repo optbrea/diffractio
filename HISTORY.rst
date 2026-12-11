@@ -88,6 +88,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - utils_math.filter_edge_1D and filter_edge_2D were larger than 1 at one side with an odd exponent (negative base). Now they use the absolute value: a super-Gaussian, symmetric for any exponent. New tests/test_filter_edge.py.
 
+  - Scalar_field_XZ.draw(kind='refractive_index') printed 'bad kind parameter' instead of drawing the refractive index; now it calls draw_refractive_index, as in Vector_field_XZ. Notebook WPM uses it. New tests/test_draw_refractive_index_XZ.py.
+
   - surface_detection of Scalar_field_XZ, Scalar_field_XY, Scalar_field_XYZ, Vector_field_XZ and Vector_field_XY uses one common function, utils_optics.detect_surfaces(n, axes, mode, min_incr), with the same defaults in all of them (mode=1, min_incr=0.01). mode=1 (numpy.diff) puts one point at each step of |n|, along each axis, at the midpoint between the two pixels: the borders drawn with draw_borders=True are one pixel thick instead of two, and have no shift of half a pixel. Fixed: XYZ raised ValueError with mode=1 (B106) and returned x instead of y; XY (a plane cut from an XYZ field) returned x and y swapped; with the previous defaults (numpy.gradient, min_incr=0.1) steps of n smaller than 0.2 were not detected; Vector_field_XY.refractive_index_from_scalarXY passed an argument that does not exist. New tests/test_surface_detection.py.
 
   - Scalar_field_XYZ.draw_XZ and Vector_field_XYZ.draw_XZ, draw_YZ opened an empty figure before the drawing (B104). New tests/test_draw_XYZ_profiles.py.

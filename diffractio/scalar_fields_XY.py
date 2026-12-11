@@ -82,6 +82,7 @@ from .utils_common import (
     is_empty,
 )
 from .utils_drawing import draw2D, normalize_draw, prepare_drawing, reduce_matrix_size
+from .utils_math import planes_with_edges, uniform_step
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, chirp_z_sum, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import beam_width_2D, degree_of_paraxiality, detect_surfaces, field_parameters, normalize_field
@@ -1222,8 +1223,8 @@ class Scalar_field_XY:
             r_pos (float, float) or None: If not None, the field along z at (x, y) = r_pos is stored.
             z_pos (float or None): If not None, the field at the plane z_pos is stored.
             get_u_max (bool): If True, returns field at z position with maximum intensity.
-            has_edges (bool or np.array): If True absorbing edges are used. An array of len(zs)
-                gives, for each z, whether the edges are used.
+            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z.
             pow_edge (float): If has_edges, power of the supergaussian.
             matrix (bool): not used.
             verbose (bool): If True prints information.
@@ -1257,7 +1258,7 @@ class Scalar_field_XY:
         y = self.y
         dx = x[1] - x[0]
         dy = y[1] - y[0]
-        dz = zs[1] - zs[0]
+        dz = uniform_step(zs, "WPM")
 
         u_iter = Scalar_field_XY(self.x, self.y, self.wavelength)
 
@@ -1266,12 +1267,7 @@ class Scalar_field_XY:
         # kx**2 + ky**2 in the order of the FFT
         k_perp2 = bk.asarray(get_k(x, flavour="-")[None, :] ** 2 + get_k(y, flavour="-")[:, None] ** 2)
 
-        if has_edges is False:
-            has_filter = np.zeros_like(zs)
-        elif isinstance(has_edges, int):
-            has_filter = np.ones_like(zs)
-        else:
-            has_filter = has_edges
+        has_filter = planes_with_edges(has_edges, zs)
 
         width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
         width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2  # B70

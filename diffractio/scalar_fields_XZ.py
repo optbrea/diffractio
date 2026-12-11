@@ -84,6 +84,7 @@ from .utils_common import (
 )
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, prepare_drawing
+from .utils_math import planes_with_edges, uniform_step
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rotate_image, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import FWHM1D, beam_width_1D, detect_surfaces, field_parameters, normalize_field
@@ -755,16 +756,7 @@ class Scalar_field_XZ:
 
     def _BPM_filters(self, has_edges, pow_edge: float):
         """Internal: for each z, whether the absorbing edges are used (0 or 1), and the edge filter."""
-        if has_edges is False:
-            has_filter = np.zeros_like(self.z)
-        elif has_edges is True:
-            has_filter = np.ones_like(self.z)
-        elif isinstance(has_edges, (int, float)):
-            has_filter = np.zeros_like(self.z)
-            iz, _, _ = nearest(self.z, has_edges)
-            has_filter[iz:] = 1
-        else:
-            has_filter = np.asarray(has_edges)
+        has_filter = planes_with_edges(has_edges, self.z)
 
         width_edge = 0.9 * (self.x[-1] - self.x[0]) / 2
         x_center = (self.x[-1] + self.x[0]) / 2
@@ -783,7 +775,7 @@ class Scalar_field_XZ:
     ):
         """Beam propagation method (BPM): one call of step_by_step for all the planes (see BPM)."""
         dn = np.abs(np.diff(self.n).max())
-        dz = self.z[1] - self.z[0]
+        dz = uniform_step(self.z, "BPM")
 
         q1 = (0.25 * self.wavelength / 2 * dn / dz, 0.25 * (self.x[-1] - self.x[0]) ** 2 / self.wavelength / dz)
         self.quality = q1
@@ -825,7 +817,8 @@ class Scalar_field_XZ:
         their planes and propagated, as in WPM.
 
         Args:
-            has_edges (bool, float or np.array): If True absorbing edges are used. If float, from this z on. If np.array, they are 0 or 1 depending if at this z position filtering is performed.
+            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z.
             pow_edge (float): If has_edges, power of the supergaussian
             division (False, int): If False nothing, else divides the BPM algorithm in executions of `division` steps. Same result as without division.
             matrix (bool): if True returns a matrix else
@@ -1030,7 +1023,7 @@ class Scalar_field_XZ:
 
         """
         dx = self.x[1] - self.x[0]
-        dz = self.z[1] - self.z[0]
+        dz = uniform_step(self.z, "PWD")
         k0 = 2 * np.pi / self.wavelength
 
         if n is None:
@@ -1070,8 +1063,8 @@ class Scalar_field_XZ:
 
         Args:
             kind (str): 'schmidt', 'scalar'
-            has_edges (bool): If True absorbing edges are used.
-                It can be a float, indicanting z value when edges start
+            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z.
             pow_edge (float): If has_edges, power of the supergaussian
             matrix (bool): if True returns a matrix else
             verbose (bool): If True prints information
@@ -1096,7 +1089,7 @@ class Scalar_field_XZ:
         k0 = 2 * np.pi / self.wavelength
         x = self.x
         z = self.z
-        dz = z[1] - z[0]
+        dz = uniform_step(z, "WPM")
 
         self._restart_from_sources()
         self.u[0, :] = self.u0.u
@@ -1104,16 +1097,7 @@ class Scalar_field_XZ:
         kx = get_k(x, flavour="+")  # centred, for kind='scalar'
         k_perp = kx
 
-        if has_edges is False:
-            has_filter = np.zeros_like(self.z)
-        elif has_edges is True:
-            has_filter = np.ones_like(self.z)
-        elif isinstance(has_edges, (int, float)):
-            has_filter = np.zeros_like(self.z)
-            iz, _, _ = nearest(self.z, has_edges)
-            has_filter[iz:] = 1
-        else:
-            has_filter = has_edges
+        has_filter = planes_with_edges(has_edges, self.z)
 
         width_edge = 0.95 * (self.x[-1] - self.x[0]) / 2
         x_center = (self.x[-1] + self.x[0]) / 2

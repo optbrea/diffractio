@@ -1092,6 +1092,55 @@ def warn_WPM_power(power: NDArray, reference: float, tolerance: float, method: s
     return growth
 
 
+def planes_with_edges(has_edges, z: NDArray) -> NDArray:
+    """For each plane z, 1 if the absorbing edges are applied there and 0 if not. The same in all the methods. B72
+
+    Args:
+        has_edges (bool, float or array): True (all the planes), False (none), a number (the planes from this
+            position z on) or an array with one value per plane.
+        z (np.array): positions of the planes.
+
+    Returns:
+        np.array: 0 or 1 for each plane.
+    """
+    if has_edges is False or has_edges is None:
+        return np.zeros(len(z))
+    if has_edges is True:
+        return np.ones(len(z))
+    if np.ndim(has_edges) == 0:
+        planes = np.zeros(len(z))
+        iz, _, _ = nearest(np.asarray(z), has_edges)
+        planes[iz:] = 1
+        return planes
+    planes = np.asarray(has_edges)
+    if planes.size != len(z):
+        raise ValueError(f"has_edges has {planes.size} values, and there are {len(z)} planes z.")
+    return planes
+
+
+def uniform_step(z: NDArray, method: str) -> float:
+    """Step dz of equispaced positions z. The methods that advance plane by plane (BPM, WPM, PWD) use one dz for
+    all the planes: with other positions the result was wrong without any warning. B75
+
+    Args:
+        z (np.array): positions of the planes.
+        method (str): name of the method, for the message.
+
+    Returns:
+        float: z[1] - z[0].
+    """
+    z = np.asarray(z)
+    if z.size < 2:
+        raise ValueError(f"{method}: at least two positions z are needed.")
+    steps = np.diff(z)
+    if not np.allclose(steps, steps[0], rtol=1e-6, atol=0):
+        raise ValueError(
+            f"{method}: the positions z must be equispaced (steps from {steps.min():.4g} to {steps.max():.4g}), "
+            "since all the planes are computed with the same step dz. Use np.linspace."
+        )
+    return float(steps[0])
+
+
 def warn_RS_quality(quality: float, verbose: bool = False) -> None:
     """Warns if the sampling of a Rayleigh-Sommerfeld propagation is too coarse (quality < 1, see RS_quality). B62
 

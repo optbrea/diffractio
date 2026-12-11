@@ -74,6 +74,7 @@ from .utils_common import (
     warn_user,
 )
 from .utils_drawing import normalize_draw
+from .utils_math import planes_with_edges, uniform_step
 from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, chirp_z_sum, get_k, nearest2, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_multiprocessing import execute_multiprocessing
@@ -1248,7 +1249,8 @@ class Scalar_field_X:
             x_pos (float or None): If not None, a high density longitudinal array with the field at x_pos position is stored.
             z_pos (float or None): If not None, a high density transversal array with the field at z_pos is stored.
             get_u_max (bool): If True, returns field at z position with maximum intensity.
-            has_edges (bool): If True absorbing edges are used.
+            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z.
             pow_edge (float): If has_edges, power of the supergaussian.
             verbose (bool): If True prints information.
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
@@ -1277,18 +1279,13 @@ class Scalar_field_X:
 
         k0 = 2 * np.pi / self.wavelength
         dx = self.x[1] - self.x[0]
-        dz = zs[1] - zs[0]
+        dz = uniform_step(zs, "WPM")
 
         bk = get_backend(device)
         xp = bk.xp
         k_perp2 = bk.asarray(get_k(self.x, flavour="-") ** 2)  # order of the FFT
 
-        if has_edges is False:
-            has_filter = np.zeros_like(zs)
-        elif isinstance(has_edges, int):
-            has_filter = np.ones_like(zs)
-        else:
-            has_filter = has_edges
+        has_filter = planes_with_edges(has_edges, zs)
 
         width_edge = 0.95 * (self.x[-1] - self.x[0]) / 2
         x_center = (self.x[-1] + self.x[0]) / 2

@@ -71,6 +71,7 @@ from .utils_common import get_instance_size_MB
 
 from .utils_drawing import normalize_draw, reduce_matrix_size
 from .backend import get_backend
+from .utils_math import planes_with_edges, uniform_step
 from .utils_math import get_k, nearest
 from .utils_math import WPM_damping
 from .utils_optics import normalize_field, fresnel_equations_kx
@@ -466,7 +467,8 @@ class Vector_field_XYZ:
 
 
         Args:
-            has_edges (bool): If True absorbing edges are used.
+            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z.
             pow_edge (float): If has_edges, power of the supergaussian
             matrix (bool): if True returns a matrix else
             verbose (bool): If True prints information
@@ -523,16 +525,7 @@ class Vector_field_XYZ:
 
     def _edge_filters(self, has_edges, pow_edge: int):
         """Internal: for each plane z, 0 (no filter) or 1 (absorbing edges), and the supergaussian filter in x, y."""
-        if has_edges is False:
-            has_filter = np.zeros_like(self.z)
-        elif has_edges is True:
-            has_filter = np.ones_like(self.z)
-        elif isinstance(has_edges, (int, float)):
-            has_filter = np.zeros_like(self.z)
-            iz, _, _ = nearest(self.z, has_edges)
-            has_filter[iz:] = 1
-        else:
-            has_filter = np.asarray(has_edges)
+        has_filter = planes_with_edges(has_edges, self.z)
 
         width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
         width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2
@@ -568,7 +561,7 @@ class Vector_field_XYZ:
         """
         bk = get_backend(device)
         k0 = 2 * np.pi / self.wavelength
-        dz = self.z[1] - self.z[0]
+        dz = uniform_step(self.z, "WPM")
         kx = bk.asarray(get_k(self.x, flavour="+"))
         ky = bk.asarray(get_k(self.y, flavour="+"))
         KX, KY = bk.xp.meshgrid(kx, ky)
@@ -627,7 +620,8 @@ class Vector_field_XYZ:
         iteration, up to 30). The result keeps the forward and the backward fields.
 
         Args:
-            has_edges (bool, optional): If True absorbing edges are used. Defaults to True.
+            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z. Defaults to True.
             pow_edge (int, optional): Power of the supergaussian. Defaults to 80.
             matrix (bool, optional): If True returns ((Ex, Ey, Ez), (Hx, Hy, Hz)) of the whole field.
             num_iterations (int, optional): maximum number of round trips (forward and backward passes). 1: one
@@ -732,7 +726,7 @@ class Vector_field_XYZ:
         if not has_sources:  # the net flux cannot be larger than the incident one
             k0 = 2 * np.pi / self.wavelength
             kx, ky = get_k(self.x, flavour="+"), get_k(self.y, flavour="+")
-            dz = self.z[1] - self.z[0]
+            dz = uniform_step(self.z, "WPM")
             n0, n1 = self.n[:, :, 0], self.n[:, :, 1]
             E1, H1 = FP_WPM_schmidt_kernel(self.Ex0, self.Ey0, n0, n1, k0, kx, ky, self.wavelength, dz)
             reference = _poynting_flux(E1, H1, axis=(0, 1))

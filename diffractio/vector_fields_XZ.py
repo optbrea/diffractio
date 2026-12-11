@@ -77,6 +77,7 @@ from .utils_common import (
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, normalize_draw_group, reduce_matrix_size, draw_edges, draw2D
 from .backend import get_backend
+from .utils_math import planes_with_edges, uniform_step
 from .utils_math import get_k, nearest
 from .utils_math import WPM_POWER_TOLERANCE_VECTOR, WPM_damping, warn_WPM_power
 from .utils_optics import detect_surfaces, fresnel_equations_kx, normalize_field
@@ -630,7 +631,8 @@ class Vector_field_XZ:
         WPM Method. 'schmidt methodTrue is very fast, only needs discrete number of refractive indexes'
 
         Args:
-            has_edges (bool): If True absorbing edges are used.
+            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z.
             pow_edge (float): If has_edges, power of the supergaussian
             matrix (bool): if True returns a matrix else
             verbose (bool): If True prints information
@@ -682,16 +684,7 @@ class Vector_field_XZ:
 
     def _edge_filters(self, has_edges, pow_edge: int):
         """Internal: for each plane z, 0 (no filter) or 1 (absorbing edges), and the supergaussian filter in x."""
-        if has_edges is False:
-            has_filter = np.zeros_like(self.z)
-        elif has_edges is True:
-            has_filter = np.ones_like(self.z)
-        elif isinstance(has_edges, (int, float)):
-            has_filter = np.zeros_like(self.z)
-            iz, _, _ = nearest(self.z, has_edges)
-            has_filter[iz:] = 1
-        else:
-            has_filter = np.asarray(has_edges)
+        has_filter = planes_with_edges(has_edges, self.z)
 
         width_edge = 0.95 * (self.x[-1] - self.x[0]) / 2
         x_center = (self.x[-1] + self.x[0]) / 2
@@ -720,7 +713,7 @@ class Vector_field_XZ:
         """
         bk = get_backend(device)
         k0 = 2 * np.pi / self.wavelength
-        dz = self.z[1] - self.z[0]
+        dz = uniform_step(self.z, "WPM")
         kx = bk.asarray(get_k(self.x, flavour="+"))
         wavelength = self.wavelength
 
@@ -770,7 +763,8 @@ class Vector_field_XZ:
         field is a forward pass from s plus the backward pass of its reflections.
 
         Args:
-            has_edges (bool, optional): If True absorbing edges are used. Defaults to True.
+            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z. Defaults to True.
             pow_edge (int, optional): Power of the supergaussian. Defaults to 80.
             matrix (bool, optional): If True returns ((Ex, Ey, Ez), (Hx, Hy, Hz)) of the whole field.
             num_iterations (int, optional): maximum number of forward and backward passes K. 1: one reflection at
@@ -872,7 +866,7 @@ class Vector_field_XZ:
         if not has_sources:  # the net flux cannot be larger than the incident one
             k0 = 2 * np.pi / self.wavelength
             kx = get_k(self.x, flavour="+")
-            dz = self.z[1] - self.z[0]
+            dz = uniform_step(self.z, "WPM")
             E1, H1 = FP_WPM_schmidt_kernel(self.Ex0, self.Ey0, self.n[0], self.n[1], k0, kx, self.wavelength, dz)
             reference = _poynting_flux(E1, H1)
             fields = (self.Ex, self.Ey), (self.Hx, self.Hy)

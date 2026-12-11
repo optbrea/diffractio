@@ -477,6 +477,9 @@ class Vector_field_XYZ:
             num_planes (int): planes moved together to the device (None: as many as fit in its memory).
 
         A warning is given if the flux of the Poynting vector grows along z, which happens in these structures.
+        Plane waves that are evanescent in the medium of a pixel are not transmitted as propagating waves in
+        the next plane (B103). With TM light and curved surfaces of high contrast (n = 1.5 in air) the power
+        can still grow some tens of percent, by waves close to grazing incidence: use kappa ~ 0.05 then.
 
         References:
 
@@ -1201,6 +1204,10 @@ def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, KX, KY, wavelength, dz, damping, xp=np
     kz_r = xp.where(grazing, 1, kz_r)
     kz_s = xp.where(grazing, 1, kz_s)
 
+    # a plane wave evanescent in the first medium carries no flux: it is not transmitted as a propagating wave
+    # in the second one, where |t_TM a| ~ 2 near the cut-off created power at each step. B103
+    removed = grazing | ((Kperp2 > xp.real(n1) ** 2 * k0**2) & (Kperp2 < xp.real(n2) ** 2 * k0**2))
+
     P = xp.exp(1j * kz_s * dz) * damping
     # Gamma / (kr ks) of Wende 2022 (eqs. 5-7), with Gamma = kz_s kr**2 / kz_r
     a = kr * kz_s / (ks * kz_r)
@@ -1222,8 +1229,8 @@ def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, KX, KY, wavelength, dz, damping, xp=np
     T10 = T01
     T11 = P * (t_TM * a * uy**2 + t_TE * ux**2)
 
-    ex0 = xp.where(grazing, 0, T00 * Exk + T01 * Eyk)
-    ey0 = xp.where(grazing, 0, T10 * Exk + T11 * Eyk)
+    ex0 = xp.where(removed, 0, T00 * Exk + T01 * Eyk)
+    ey0 = xp.where(removed, 0, T10 * Exk + T11 * Eyk)
     ez0 = -(KX * ex0 + KY * ey0) / (kz_s)
 
     # thesis Fertig 2011 (3.40) p. 66 I do not feel confident yet

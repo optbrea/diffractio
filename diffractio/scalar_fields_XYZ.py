@@ -55,7 +55,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import matplotlib.animation as anim
 from numpy import cos, diff, gradient, sin
-from scipy.fftpack import fft2, ifft2
 from scipy.interpolate import RegularGridInterpolator
 
 from .__init__ import degrees, mm, np, plt, num_max_processors
@@ -84,7 +83,7 @@ from .utils_typing import NDArrayFloat
 from .backend import get_backend
 from .scalar_fields_X import RS_quality
 from .scalar_fields_XY import PWD_kernel, RS_planes, Scalar_field_XY, WPM_schmidt_kernel
-from .scalar_fields_XZ import Scalar_field_XZ
+from .scalar_fields_XZ import BPM_steps, Scalar_field_XZ
 from .vector_fields_XZ import Vector_field_XZ
 from .vector_fields_XY import Vector_field_XY
 
@@ -972,65 +971,63 @@ class Scalar_field_XYZ:
         return field_output
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
-    def BPM(self, has_edges: bool = True, pow_edge: int = 80, verbose: bool = False):
+    def BPM(
+        self,
+        has_edges: bool = True,
+        pow_edge: int = 80,
+        verbose: bool = False,
+        device: str | None = None,
+        num_planes: int | None = None,
+    ):
         """3D Beam propagation method (BPM).
 
         Paraxial split-step method, with free space as reference for the diffraction step.
-        u[:, :, 0] is the incident field u0, as in WPM.
+        u[:, :, 0] is the incident field u0. Fields already in u (incident_field with z0) are added at
+        their planes and propagated, as in WPM. See scalar_fields_XZ.BPM_steps.
 
         Args:
             has_edges (bool or np.array): If True absorbing edges are used. If np.array, 0 or 1 for each z.
             pow_edge (float): If has_edges, power of the supergaussian
             verbose (bool): shows data process by screen
-
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            num_planes (int | None): planes moved together to the device (n and the field); None: as many as fit
+                in the memory. The result does not depend on it.
 
         References:
             Algorithm in "Engineering optics with matlab" pag 119
         """
 
         k0 = 2 * np.pi / self.wavelength
-        num_z = len(self.z)
         dz = self.z[1] - self.z[0]
 
         # kx, ky in the order of the FFT (no shifts), for even and odd numbers of points
         kx = get_k(self.x, flavour="-")
         ky = get_k(self.y, flavour="-")
-        KX, KY = np.meshgrid(kx, ky)
 
         # paraxial transfer function of free space for one step dz
-        phase1 = np.exp(-1j * dz * (KX**2 + KY**2) / (2 * k0))
+        transfer = np.exp(-1j * dz * (kx[None, :] ** 2 + ky[:, None] ** 2) / (2 * k0))
 
         if has_edges is False:
             has_filter = np.zeros_like(self.z)
-        elif isinstance(has_edges, int):
+        elif isinstance(has_edges, int):  # True or an integer
             has_filter = np.ones_like(self.z)
         else:
-            has_filter = has_edges
+            has_filter = np.asarray(has_edges)
 
         width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
         width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2  # B70
         x_center = (self.x[-1] + self.x[0]) / 2
         y_center = (self.y[-1] + self.y[0]) / 2
 
-        filter_x = np.exp(-((np.abs(self.X[:, :, 0] - x_center) / width_edge_x) ** pow_edge))
-        filter_y = np.exp(-((np.abs(self.Y[:, :, 0] - y_center) / width_edge_y) ** pow_edge))
+        filter_x = np.exp(-((np.abs(self.x[None, :] - x_center) / width_edge_x) ** pow_edge))
+        filter_y = np.exp(-((np.abs(self.y[:, None] - y_center) / width_edge_y) ** pow_edge))
         filter_function = filter_x * filter_y
 
         self._restart_from_sources()
         self.u[:, :, 0] = self.u0.u
-        for j in range(1, num_z):
-            if has_filter[j] == 0:
-                filter_edge = 1
-            else:
-                filter_edge = filter_function
-
-            if verbose is True:
-                print("BPM 3D: {}/{}".format(j, num_z), end="\r")
-
-            phase2 = np.exp(1j * self.n[:, :, j - 1] * k0 * dz)
-            field = ifft2(fft2(self.u[:, :, j - 1]) * phase1) * phase2
-            # the filter acts on the field that goes on propagating
-            self.u[:, :, j] = self.u[:, :, j] + field * filter_edge
+        # planes z along the first axis: views of u and n
+        u_planes, n_planes = np.moveaxis(self.u, -1, 0), np.moveaxis(self.n, -1, 0)
+        BPM_steps(u_planes, n_planes, transfer, filter_function, has_filter, k0, dz, get_backend(device), num_planes, verbose)
 
     @check_none("x", "y", "z", raise_exception=bool_raise_exception)
     def PWD(self, n: float | None = None, matrix: bool = False, verbose: bool = False):

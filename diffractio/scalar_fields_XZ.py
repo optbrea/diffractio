@@ -771,24 +771,16 @@ class Scalar_field_XZ:
         return has_filter, filter_function
 
     @check_none("x", "z", "n")
-    def __BPM__(self, has_edges: bool = True, pow_edge: int = 80, matrix: bool = False, verbose: bool = False):
-        """Beam propagation method (BPM).
-
-        Paraxial split-step method, with free space as reference for the diffraction step.
-        u[0] is the incident field u0. Fields already in u (incident_field with z0) are added at
-        their planes and propagated, as in WPM.
-
-        Args:
-            has_edges (bool, float or np.array): If True absorbing edges are used. If float, from
-                this z on. If np.array, 0 or 1 for each z.
-            pow_edge (float): If has_edges, power of the supergaussian
-            matrix (bool): if True returns matrix, else goes to self.u
-            verbose (bool): shows data process by screen
-
-        References:
-            Algorithm in "Engineering optics with matlab" pag 119
-
-        """
+    def __BPM__(
+        self,
+        has_edges: bool = True,
+        pow_edge: int = 80,
+        matrix: bool = False,
+        verbose: bool = False,
+        device: str | None = None,
+        num_planes: int | None = None,
+    ):
+        """Beam propagation method (BPM): one call of BPM_steps for all the planes (see BPM)."""
         dn = np.abs(np.diff(self.n).max())
         dz = self.z[1] - self.z[0]
 
@@ -796,30 +788,16 @@ class Scalar_field_XZ:
         self.quality = q1
 
         k0 = 2 * np.pi / self.wavelength
-        num_z = len(self.z)
-
         # kx in the order of the FFT (no shifts), for even and odd numbers of points
         kx = get_k(self.x, flavour="-")
         # paraxial transfer function of free space for one step dz
-        phase1 = np.exp(-1j * dz * kx**2 / (2 * k0))
+        transfer = np.exp(-1j * dz * kx**2 / (2 * k0))
 
         has_filter, filter_function = self._BPM_filters(has_edges, pow_edge)
 
         self._restart_from_sources()
         self.u[0, :] = self.u0.u
-        for j in range(1, num_z):
-            if has_filter[j] == 0:
-                filter_edge = 1
-            else:
-                filter_edge = filter_function
-
-            if verbose is True:
-                print("BPM: {}/{}".format(j, num_z), sep="\r", end="\r")
-
-            phase2 = np.exp(1j * self.n[j - 1, :] * k0 * dz)
-            field = ifft(fft(self.u[j - 1, :]) * phase1) * phase2
-            # the filter acts on the field that goes on propagating
-            self.u[j, :] = self.u[j, :] + field * filter_edge
+        BPM_steps(self.u, self.n, transfer, filter_function, has_filter, k0, dz, get_backend(device), num_planes, verbose)
 
         if matrix is True:
             return self.u
@@ -832,8 +810,14 @@ class Scalar_field_XZ:
         division: bool = False,
         matrix: bool = False,
         verbose: bool = False,
+        device: str | None = None,
+        num_planes: int | None = None,
     ):
         """Beam propagation method (BPM).
+
+        Paraxial split-step method, with free space as reference for the diffraction step.
+        u[0] is the incident field u0. Fields already in u (incident_field with z0) are added at
+        their planes and propagated, as in WPM.
 
         Args:
             has_edges (bool, float or np.array): If True absorbing edges are used. If float, from this z on. If np.array, they are 0 or 1 depending if at this z position filtering is performed.
@@ -841,6 +825,9 @@ class Scalar_field_XZ:
             division (False, int): If False nothing, else divides the BPM algorithm in executions of `division` steps. Same result as without division.
             matrix (bool): if True returns a matrix else
             verbose (bool): shows data process by screen
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            num_planes (int | None): planes moved together to the device (n and the field); None: as many as fit
+                in the memory. The result does not depend on it.
 
         References:
         Algorithm in "Engineering optics with matlab" pag 119.
@@ -849,7 +836,7 @@ class Scalar_field_XZ:
         t1 = time.time()
 
         if division is False:
-            self.__BPM__(has_edges, pow_edge, False, verbose)
+            self.__BPM__(has_edges, pow_edge, False, verbose, device, num_planes)
 
         else:
             has_filter, _ = self._BPM_filters(has_edges, pow_edge)
@@ -873,7 +860,7 @@ class Scalar_field_XZ:
                     ui.u0 = Scalar_field_X(x=self.x, wavelength=self.wavelength, n_background=self.n_background)
                     ui.u0.u = self.u[start, :].copy()
 
-                ui.__BPM__(has_filter[sl], pow_edge, False, False)
+                ui.__BPM__(has_filter[sl], pow_edge, False, False, device, num_planes)
                 self.u[sl, :] = ui.u
                 start = stop
 
@@ -2111,6 +2098,44 @@ class Scalar_field_XZ:
         axS = plt.axes([0.15, 0.15, 0.75, 0.03], facecolor=axcolor)
         zZ = plt.Slider(axS, "z (um)", self.z[0], self.z[-1], valinit=self.z.min())
         zZ.on_changed(__update__)
+
+
+def BPM_steps(u, n, transfer, filter_edge, has_filter, k0: float, dz: float, bk, num_planes=None, verbose=False):
+    """Internal: split-step BPM, plane by plane, along the first axis of u and n (the planes z).
+
+    u[0] is the incident field and u[j] the sources at the plane j (zero if there are none). The step j - 1 -> j is
+
+        field = ifft(fft(u[j - 1]) * transfer) * exp(i k0 n[j - 1] dz)   (* filter_edge if has_filter[j])
+        u[j] = u[j] + field
+
+    with a 1D FFT for planes of one dimension (XZ) and a 2D FFT for planes of two dimensions (XYZ). u is changed in
+    place (it may be a view, as np.moveaxis(u, -1, 0) in XYZ). Each step needs the previous one, so the planes
+    cannot be computed at the same time: blocks of num_planes planes of u and n are moved together to the device
+    (None: as many as fit in the memory) and the field of the last plane stays in the device.
+    """
+    xp = bk.xp
+    fft, ifft = (bk.fft2, bk.ifft2) if u.ndim == 3 else (bk.fft, bk.ifft)
+    transfer = bk.asarray(transfer)
+    filter_edge = bk.asarray(filter_edge)
+    num_z = u.shape[0]
+    if num_planes is None:
+        num_planes = bk.group_size(3 * u[0].nbytes, num_z)
+
+    field = bk.asarray(u[0])
+    for start in range(1, num_z, num_planes):
+        stop = min(start + num_planes, num_z)
+        if verbose is True:
+            print(f"BPM: {stop - 1}/{num_z - 1}", end="\r")
+        n_block = bk.asarray(n[start - 1 : stop - 1])
+        u_block = bk.asarray(u[start:stop], dtype=complex)  # the sources
+        for i in range(stop - start):
+            field = ifft(fft(field) * transfer) * xp.exp(1j * k0 * dz * n_block[i])
+            if has_filter[start + i]:
+                field = field * filter_edge
+            field = u_block[i] + field
+            u_block[i] = field
+        u[start:stop] = bk.to_numpy(u_block)
+    bk.free_memory()
 
 
 def __update__(val: float):

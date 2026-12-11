@@ -423,3 +423,65 @@ def test_VCZT_XY(z, xout, yout):
     for c, g in zip(cpu, gpu):
         assert type(g) is np.ndarray or np.isscalar(g)
         assert relative_error(np.asarray(g), np.asarray(c)) < 1e-10
+
+
+# BPM: plane by plane, with blocks of planes in the device ------------------------------------------
+
+
+def lens_XZ():
+    xs = np.linspace(-60 * um, 60 * um, 512)
+    zs = np.linspace(0, 150 * um, 300)
+    u0 = Diffractio("scalar", "source", x=xs, wavelength=wavelength)
+    u0.gauss_beam(x0=3 * um, w0=20 * um, z0=0, theta=0.02)
+    u = Diffractio("scalar", "mask", x=xs, z=zs, wavelength=wavelength)
+    u.incident_field(u0)
+    u.incident_field(u0, z0=80 * um)  # a source inside the volume
+    u.cylinder(r0=(0, 50 * um), radius=(25 * um, 25 * um), refractive_index=1.5 + 0.002j)
+    return u
+
+
+def lens_XYZ():
+    """Not square on purpose (64 x 48): it checks the order of the axes."""
+    xs = np.linspace(-30 * um, 30 * um, 64)
+    ys = np.linspace(-20 * um, 25 * um, 48)
+    zs = np.linspace(0, 60 * um, 40)
+    u0 = Diffractio("scalar", "source", x=xs, y=ys, wavelength=wavelength)
+    u0.gauss_beam(r0=(2 * um, 0), w0=(10 * um, 12 * um), z0=0, theta=0.02, phi=0.4)
+    u = Diffractio("scalar", "mask", x=xs, y=ys, z=zs, wavelength=wavelength)
+    u.incident_field(u0)
+    u.sphere(r0=(0, 0, 25 * um), radius=(12 * um, 12 * um, 12 * um), refractive_index=1.5 + 0.002j)
+    return u
+
+
+@needs_gpu
+@pytest.mark.parametrize("has_edges", [True, False, 60 * um])
+@pytest.mark.parametrize("division", [False, 70])
+def test_BPM_XZ(has_edges, division):
+    cpu, gpu = lens_XZ(), lens_XZ()
+    cpu.BPM(has_edges=has_edges, division=division, device="cpu")
+    gpu.BPM(has_edges=has_edges, division=division, device="gpu")
+    assert type(gpu.u) is np.ndarray
+    assert relative_error(gpu.u, cpu.u) < 1e-10
+
+
+@needs_gpu
+@pytest.mark.parametrize("has_edges", [True, False])
+def test_BPM_XYZ(has_edges):
+    cpu, gpu = lens_XYZ(), lens_XYZ()
+    cpu.BPM(has_edges=has_edges, device="cpu")
+    gpu.BPM(has_edges=has_edges, device="gpu")
+    assert type(gpu.u) is np.ndarray
+    assert relative_error(gpu.u, cpu.u) < 1e-10
+
+
+@pytest.mark.parametrize("num_planes", [1, 7, None])
+def test_BPM_blocks_same_result(num_planes):
+    """Blocks of planes (moved together to the device) give the same field as plane by plane."""
+    reference, u = lens_XZ(), lens_XZ()
+    reference.BPM(num_planes=1, device="cpu")
+    u.BPM(num_planes=num_planes, device="cpu")
+    np.testing.assert_allclose(u.u, reference.u, rtol=0, atol=1e-12)
+    reference, u = lens_XYZ(), lens_XYZ()
+    reference.BPM(num_planes=1, device="cpu")
+    u.BPM(num_planes=num_planes, device="cpu")
+    np.testing.assert_allclose(u.u, reference.u, rtol=0, atol=1e-12)

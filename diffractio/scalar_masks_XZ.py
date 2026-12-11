@@ -1248,6 +1248,12 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             Qx (float): Conic constant
             side (str): 'left', 'right'
 
+        Reference:
+            Standard sag of an aspheric surface, z(r) = c r^2 / (1 + sqrt(1 - (1 + Q) c^2 r^2)) + a2 r^4 + a3 r^6 + ...,
+            with c = 1/R the curvature and Q the conic constant: ISO 10110-12 (Optics and photonics. Preparation of
+            drawings for optical elements and systems. Part 12: Aspheric surfaces) and
+            https://en.wikipedia.org/wiki/Aspheric_lens
+
         Returns:
             numpy.array   : Bool array with positions inside the surface
         """
@@ -1263,11 +1269,14 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         else:
             print("possible error in aspheric")
 
-        params = dict(x0=x0, z0=z0, cx=cx, Qx=Qx, a2=a2, a3=a3, a4=a4, sign=sign)
-
-        cond = "Zrot{sign}{z0}+{cx}*(Xrot-{x0})**2/(1+np.sqrt(1-(1+{Qx})*{cx}**2*(Xrot-{x0})**2+{a2}*(Xrot-{x0})**4+{a3}*(Xrot-{x0})**6)+{a4}*(Xrot-{x0})**8)".format(
-            **params
-        )
+        params = dict(x0=x0, z0=z0, cx=cx, Qx=Qx, a2=a2, a3=a3, a4=a4)
+        # each number between parentheses ("-0.025**2" is -(0.025**2) in Python) and the standard sag: before, a2 and
+        # a3 were inside the square root and a4 in the denominator (B111)
+        params = {key: "({})".format(value) for key, value in params.items()}
+        cond = (
+            "Zrot{sign}{z0}+{cx}*(Xrot-{x0})**2/(1+np.sqrt(1-(1+{Qx})*{cx}**2*(Xrot-{x0})**2))"
+            "+{a2}*(Xrot-{x0})**4+{a3}*(Xrot-{x0})**6+{a4}*(Xrot-{x0})**8"
+        ).format(sign=sign, **params)
 
         Fs = [cond]
         v_globals = {"self": self, "np": np, "degrees": degrees}
@@ -1303,6 +1312,12 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             size (float): diameter of lens
             Qx (float, float): conic constants
             a2, a3, a4, a5, a6, a7 (float, float): aspheric coefficients of x**4, x**6, ..., x**14
+
+        Reference:
+            Standard sag of an aspheric surface, z(r) = c r^2 / (1 + sqrt(1 - (1 + Q) c^2 r^2)) + a2 r^4 + a3 r^6 + ...,
+            with c = 1/R the curvature and Q the conic constant: ISO 10110-12 (Optics and photonics. Preparation of
+            drawings for optical elements and systems. Part 12: Aspheric surfaces) and
+            https://en.wikipedia.org/wiki/Aspheric_lens
 
         Returns:
             focal (float): focal length (thick lens formula)
@@ -1354,12 +1369,14 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             sign1=sign1,
             sign2=sign2,
         )
+        # each number between parentheses: "-0.025**2" is -(0.025**2) in Python (B110)
+        params = {key: value if key.startswith("sign") else "({})".format(value) for key, value in params.items()}
 
         cond1 = "Zrot{sign1}{d1}+{cx1}*(Xrot-{x0})**2/(1+np.sqrt(1-(1+{Qx1})*{cx1}**2*(Xrot-{x0})**2))+{a21}*(Xrot-{x0})**4+{a31}*(Xrot-{x0})**6+{a41}*(Xrot-{x0})**8+{a51}*(Xrot-{x0})**10+{a61}*(Xrot-{x0})**12+{a71}*(Xrot-{x0})**14".format(
             **params
         )
 
-        cond2 = "Zrot{sign2}{d2}+{cx2}*(Xrot-{x0})**2/(1+np.sqrt(1+(1+{Qx2})*{cx2}**2*(Xrot-{x0})**2))+{a22}*(Xrot-{x0})**4+{a32}*(Xrot-{x0})**6+{a42}*(Xrot-{x0})**8+{a52}*(Xrot-{x0})**10+{a62}*(Xrot-{x0})**12+{a72}*(Xrot-{x0})**14".format(
+        cond2 = "Zrot{sign2}{d2}+{cx2}*(Xrot-{x0})**2/(1+np.sqrt(1-(1+{Qx2})*{cx2}**2*(Xrot-{x0})**2))+{a22}*(Xrot-{x0})**4+{a32}*(Xrot-{x0})**6+{a42}*(Xrot-{x0})**8+{a52}*(Xrot-{x0})**10+{a62}*(Xrot-{x0})**12+{a72}*(Xrot-{x0})**14".format(
             **params
         )
 
@@ -1423,7 +1440,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
                 the lens, centred at the centre of the lens and rotated with it. Defaults to (50 * um, 1 + 2.05j).
 
         Reference:
-            https://en.wikipedia.org/wiki/Focal_length
+            Focal length (thick lens formula): https://en.wikipedia.org/wiki/Focal_length
+            Surfaces: see aspheric_lens (standard sag, ISO 10110-12)
 
         Returns:
             focal: focal distance of the lens (theoretical)

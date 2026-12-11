@@ -451,9 +451,14 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
                 if 'axis': angle (float) and axis (tuple[float,float,float])
                 if 'point': angle (tuple[float,float,float]) and point (tuple[float,float,float])
 
+        Reference:
+            Standard sag of an aspheric surface, z(r) = c r^2 / (1 + sqrt(1 - (1 + Q) c^2 r^2)) + a2 r^4 + a3 r^6 + ...,
+            with c = 1/R the curvature and Q the conic constant: ISO 10110-12 (Optics and photonics. Preparation of
+            drawings for optical elements and systems. Part 12: Aspheric surfaces) and
+            https://en.wikipedia.org/wiki/Aspheric_lens
+
         Example:
             rotation = dict(kind = 'axis', point=(0,0,0), axis=(1,0,0), angle=5*degrees)
-
 
         Returns:
             numpy.array   : Bool array with positions inside the surface
@@ -527,6 +532,9 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             sign1=sign1,
             sign2=sign2,
         )
+        # each number between parentheses: "-0.025**2" is -(0.025**2) in Python. The second surface had
+        # sqrt(1 + ...) instead of sqrt(1 - ...) (B110)
+        params = {key: value if key.startswith("sign") else "({})".format(value) for key, value in params.items()}
 
         cond1 = (
             "Zrot{sign1}{d1}+{cx1}*("
@@ -553,7 +561,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         cond2 = (
             "Zrot{sign2}{d2}+{cx2}*("
             + R
-            + ")**2/(1+np.sqrt(1+(1+{Qx2})*{cx2}**2*("
+            + ")**2/(1+np.sqrt(1-(1+{Qx2})*{cx2}**2*("
             + R
             + ")**2))+{a22}*("
             + R
@@ -637,7 +645,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
                 the lens, centred at the centre of the lens (not rotated). Defaults to (50 * um, 1 + 2.05j).
 
         Reference:
-            https://en.wikipedia.org/wiki/Focal_length
+            Focal length (thick lens formula): https://en.wikipedia.org/wiki/Focal_length
+            Surfaces: see aspheric_lens (standard sag, ISO 10110-12)
 
 
         Example:

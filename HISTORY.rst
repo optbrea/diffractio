@@ -36,6 +36,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - PySide6 replaces PyQt5 for external windows ('%matplotlib qt').
 
+  - Continuous integration (GitHub Actions) runs again: the runner installs the system libraries that PySide6 and pyvista need (libEGL, libGL) and draws off screen. Tests also run on the v2 branch.
+
   - Vector XZ: BWPM algorithm, FP_WPM revised, drawing of the electric field E.
 
   - Vector_field_XYZ.BWPM: bidirectional propagation in 3D, with the 2x2 reflection matrix of Wende et al. 2023 (eqs. 8-9), which couples Ex and Ey when the plane of incidence is not xz or yz, and the same multiple reflections (num_iterations, tolerance, solver) as in XZ. The round trips do not keep Ez and H, to save memory.

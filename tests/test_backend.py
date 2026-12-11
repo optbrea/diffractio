@@ -148,3 +148,67 @@ def test_backend_tools():
     bk.synchronize()
     bk.free_memory()
     assert type(bk.to_numpy(a)) is np.ndarray
+
+
+# RS ----------------------------------------------------------------------------------------------
+
+
+def RS_direct_sum(u, z, xout, yout, n=1.0):
+    """Rayleigh-Sommerfeld integral as a direct Riemann sum, point by point (slow, small fields only)."""
+    k = 2 * np.pi * n / u.wavelength
+    dx, dy = u.x[1] - u.x[0], u.y[1] - u.y[0]
+    result = np.zeros((len(yout), len(xout)), dtype=complex)
+    for j, y_out in enumerate(yout):
+        for i, x_out in enumerate(xout):
+            R = np.sqrt((x_out - u.X) ** 2 + (y_out - u.Y) ** 2 + z**2)
+            g = 1 / (2 * np.pi) * np.exp(1j * k * R) * z / R**2 * (1 / R - 1j * k)
+            result[j, i] = (u.u * g).sum() * dx * dy
+    return result
+
+
+@pytest.mark.parametrize("amplification", [(1, 1), (2, 1)])
+def test_RS_XY_direct_sum(amplification):
+    """RS (FFT convolution) is the direct sum of the integral. 23 x 18 points: sizes 2N-1 = 45 and 35
+    are not fast FFT sizes, so this also checks the padding to a fast size."""
+    xs = np.linspace(-10 * um, 12 * um, 23)
+    ys = np.linspace(-8 * um, 9 * um, 18)
+    u = Diffractio("scalar", "source", x=xs, y=ys, wavelength=wavelength)
+    u.gauss_beam(r0=(1 * um, 0), w0=(4 * um, 5 * um), z0=0, theta=0.05, phi=0.3)
+    z = 15 * um
+    out = u.RS(z=z, amplification=amplification, n=1.2, new_field=True, device="cpu")
+    exact = RS_direct_sum(u, z, out.x, out.y, n=1.2)
+    assert relative_error(out.u, exact) < 1e-12
+
+
+@needs_gpu
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"z": 500 * um},
+        {"z": -500 * um},
+        {"z": 500 * um, "amplification": (2, 1)},
+        {"z": 500 * um, "n": 1.5, "kind": "0"},
+        {"z": 500 * um, "xout": -20 * um, "yout": 10 * um},
+    ],
+)
+def test_RS_XY(options):
+    """Not square on purpose (256 x 200): it checks the order of the axes."""
+    u = field_XY()
+    cpu = u.RS(new_field=True, device="cpu", **options)
+    gpu = u.RS(new_field=True, device="gpu", **options)
+    assert type(gpu.u) is np.ndarray
+    assert relative_error(gpu.u, cpu.u) < 1e-12
+    np.testing.assert_array_equal(gpu.x, cpu.x)
+    np.testing.assert_array_equal(gpu.y, cpu.y)
+    np.testing.assert_array_equal(gpu.quality, cpu.quality)
+    matrix = u.RS(matrix=True, device="gpu", **options)
+    assert type(matrix) is np.ndarray and relative_error(matrix, cpu.u) < 1e-12
+
+
+@needs_gpu
+def test_RS_XY_in_place():
+    u_cpu, u_gpu = field_XY(), field_XY()
+    u_cpu.RS(z=500 * um, new_field=False, device="cpu")
+    u_gpu.RS(z=500 * um, new_field=False, device="gpu")
+    assert type(u_gpu.u) is np.ndarray
+    assert relative_error(u_gpu.u, u_cpu.u) < 1e-12

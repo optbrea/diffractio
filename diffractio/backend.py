@@ -154,10 +154,11 @@ class Backend:
             return self.fft_module.ifft(a, axis=axis)
         return self.fft_module.ifft(a, axis=axis, workers=num_threads)
 
-    def fft2(self, a, axes=(-2, -1)):
+    def fft2(self, a, s=None, axes=(-2, -1)):
+        """2D FFT. With s = (rows, columns), a is padded with zeros to that size first."""
         if self.is_gpu:
-            return self.fft_module.fft2(a, axes=axes)
-        return self.fft_module.fft2(a, axes=axes, workers=num_threads)
+            return self.fft_module.fft2(a, s=s, axes=axes)
+        return self.fft_module.fft2(a, s=s, axes=axes, workers=num_threads)
 
     def ifft2(self, a, axes=(-2, -1)):
         if self.is_gpu:
@@ -169,6 +170,15 @@ class Backend:
 
     def ifftshift(self, a, axes=None):
         return self.fft_module.ifftshift(a, axes=axes)
+
+
+def fast_len(size: int) -> int:
+    """Smallest size >= size whose FFT is fast (product of small primes), in the CPU and in the GPU.
+
+    A convolution padded with zeros up to this size gives the same result and can be much faster:
+    for example 2047 = 23 * 89 is slow and 2048 = 2**11 is fast.
+    """
+    return scipy.fft.next_fast_len(size)
 
 
 # internal ----------------------------------------------------------------------------------------

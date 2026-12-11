@@ -1408,8 +1408,11 @@ class Scalar_field_X:
         Compute the far field of a source or mask.
 
 
-        The function calculates the far field (in angles) of a mask or source using the CZT function.
-        In fact, the CZT function is used to compute the far field, and the x positions are computed considering far field.
+        Fraunhofer sum at the angles asked: at a distance z_obs, far enough (z_obs >> size^2 / wavelength),
+            u(theta) = cos(theta) sqrt(1 / (wavelength z_obs)) sum_x' u(x') exp(-i k x' sin(theta)) dx',
+        the asymptotic form of Rayleigh-Sommerfeld (without the phase k z_obs). The direction is exact also at
+        large angles. With angles equispaced in sin(theta) the sum is computed with the chirp z-transform (fast);
+        with other angles, directly (len(x) * len(angles) products).
 
         Args:
             angles (np.array): Angles to compute the far field.
@@ -1426,10 +1429,23 @@ class Scalar_field_X:
             size_frame = self.x[-1] - self.x[0]
             z_obs = np.pi * size_frame**2 / self.wavelength
 
-        xout = np.sin(angles) * z_obs
-
-        u_far = self.CZT(z=z_obs, xout=xout)
-        I_far = u_far.intensity()
+        k = 2 * np.pi / self.wavelength
+        angles = np.asarray(angles, dtype=float)
+        sines = np.sin(angles)
+        dx = self.x[1] - self.x[0]
+        steps = np.diff(sines)
+        if len(sines) > 2 and np.allclose(steps, steps[0], rtol=1e-6, atol=0):
+            # angles equispaced in sin(theta): the sum is computed with the chirp z-transform (3 FFTs)
+            bk = get_backend()
+            u_far = bk.to_numpy(chirp_z_sum(bk.asarray(self.u, dtype=complex), self.x, sines, k, bk)) * dx
+        else:
+            # any angles: direct sum, in blocks of angles (matrices of about 2e6 elements)
+            u_far = np.zeros(angles.shape, dtype=complex)
+            block = max(1, 2_000_000 // len(self.x))
+            for i in range(0, len(angles), block):
+                u_far[i : i + block] = np.exp(-1j * k * np.outer(sines[i : i + block], self.x)) @ self.u * dx
+        u_far = u_far * np.cos(angles) / np.sqrt(self.wavelength * z_obs)
+        I_far = np.abs(u_far) ** 2
 
         if has_logarithm:
             function = plt.semilogy

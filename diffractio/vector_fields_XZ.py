@@ -1168,7 +1168,7 @@ class Vector_field_XZ:
         intensity = reduce_matrix_size(self.reduce_matrix, self.x, self.z, intensity)
         intensity = normalize_draw(intensity, logarithm, normalize, cut_value)
 
-        fig, axs = plt.subplots(nrows=1, ncols=1)
+        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=1)
 
         id_fig, ax, IDimage = draw2D_xz(
             intensity,
@@ -1184,9 +1184,7 @@ class Vector_field_XZ:
         draw_edges(self, plt, draw_borders, **kwargs)
 
         IDimage.set_clim(vmin=0)
-        cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
-        plt.tight_layout()
+        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
 
         return id_fig, ax, IDimage
 
@@ -1227,7 +1225,7 @@ class Vector_field_XZ:
         x0 = self.x
 
         if draw_z is False:
-            fig, axs = plt.subplots(nrows=1, ncols=2, sharex=True, figsize=(1.5 * tx, 1 * ty))
+            fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=2, sharex=True, figsize=(1.5 * tx, 1 * ty))
             plt.subplot(1, 2, 1)
             id_fig, ax, IDimage = draw2D_xz(
                 intensity1, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$I_x$", cmap=cmap
@@ -1244,11 +1242,10 @@ class Vector_field_XZ:
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(0, intensity_max)
 
-            cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-            cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
+            cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
 
         else:
-            fig, axs = plt.subplots(nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
+            fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
             plt.subplot(1, 3, 1)
             id_fig, ax, IDimage = draw2D_xz(
                 intensity1, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$I_x$", cmap=cmap
@@ -1273,8 +1270,7 @@ class Vector_field_XZ:
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(0, intensity_max)
 
-            cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-            cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
+            cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
 
         return fig, axs
 
@@ -1326,7 +1322,7 @@ class Vector_field_XZ:
         phase_z[intensity3 < percentage_intensity * (intensity3.max())] = 0
 
         if draw_z is False:
-            fig, axs = plt.subplots(nrows=1, ncols=2, sharex=True, figsize=(1.5 * tx, 1 * ty))
+            fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=2, sharex=True, figsize=(1.5 * tx, 1 * ty))
             plt.subplot(1, 2, 1)
             id_fig, ax, IDimage = draw2D_xz(
                 phase_x, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$\phi_x$", cmap=cmap
@@ -1343,11 +1339,10 @@ class Vector_field_XZ:
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(-180, 180)
 
-            cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-            cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
+            cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
 
         else:
-            fig, axs = plt.subplots(nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
+            fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
             plt.subplot(1, 3, 1)
             id_fig, ax, IDimage = draw2D_xz(
                 phase_x, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$\phi_x$", cmap=cmap
@@ -1372,8 +1367,7 @@ class Vector_field_XZ:
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(-180, 180)
 
-            cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-            cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", fraction=0.046, shrink=0.5)
+            cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
 
         return fig, axs
 
@@ -1484,7 +1478,7 @@ class Vector_field_XZ:
         E_max = np.max((E_x.max(), E_y.max(), E_z.max()))
 
         if draw_z is True:
-            fig, axs = plt.subplots(nrows=1, ncols=3, sharex=True, sharey=True, figsize=(2 * tx, 1 * ty))
+            fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, sharey=True, figsize=(2 * tx, 1 * ty))
 
             id_fig, ax, IDimage = draw2D_xz(
                 E_x, self.z, self.x, ax=axs[0], scale=scale, xlabel="", ylabel=r"x $(\mu m)$", cmap=cmap, title=r"E$_x$"
@@ -1503,7 +1497,7 @@ class Vector_field_XZ:
             IDimage.set_clim(-E_max, E_max)
 
         else:
-            fig, axs = plt.subplots(nrows=1, ncols=2, sharex=True, sharey=True, figsize=(1.5 * tx, 1 * ty))
+            fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=2, sharex=True, sharey=True, figsize=(1.5 * tx, 1 * ty))
 
             id_fig, ax, IDimage = draw2D_xz(
                 E_x, self.z, self.x, ax=axs[0], scale=scale, xlabel="", ylabel=r"x $(\mu m)$", cmap=cmap, title=r"E$_x$"
@@ -1517,10 +1511,7 @@ class Vector_field_XZ:
             draw_edges(self, axs[1], draw_borders, **kwargs)
             IDimage.set_clim(-E_max, E_max)
 
-        cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
-
-        plt.tight_layout()
+        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
         return fig, axs
 
     @check_none("x", "z", "Ex", "Ey", "Ez", "Hx", "Hy", "Hz", raise_exception=bool_raise_exception)
@@ -1733,7 +1724,7 @@ class Vector_field_XZ:
         H_max = np.max((H_x.max(), H_y.max(), H_z.max()))
 
         if draw_z is True:
-            fig, axs = plt.subplots(nrows=2, ncols=3, sharex=True, sharey=True, figsize=(2 * tx, 2 * ty))
+            fig, axs = plt.subplots(layout="constrained", nrows=2, ncols=3, sharex=True, sharey=True, figsize=(2 * tx, 2 * ty))
 
             id_fig, ax, IDimage = draw2D_xz(
                 E_x,
@@ -1800,7 +1791,7 @@ class Vector_field_XZ:
             IDimage.set_clim(0, H_max)
 
         else:
-            fig, axs = plt.subplots(nrows=2, ncols=2, sharex=True, sharey=True, figsize=(1.5 * tx, 2 * ty))
+            fig, axs = plt.subplots(layout="constrained", nrows=2, ncols=2, sharex=True, sharey=True, figsize=(1.5 * tx, 2 * ty))
 
             id_fig, ax, IDimage = draw2D_xz(
                 E_x,
@@ -1850,10 +1841,7 @@ class Vector_field_XZ:
             draw_edges(self, axs[1, 1], draw_borders, **kwargs)
             IDimage.set_clim(0, H_max)
 
-        fig.subplots_adjust(right=1.25)
-        cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
-        plt.tight_layout()
+        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
 
         return fig, axs
 
@@ -1881,7 +1869,7 @@ class Vector_field_XZ:
         S_min = np.min((Sx, Sy, Sz))
         S_lim = np.max((abs(S_max), np.abs(S_min)))
 
-        fig, axs = plt.subplots(nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
+        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
         plt.subplot(1, 3, 1)
         plt.title(r"$S_x$")
         id_fig, ax, IDimage = draw2D_xz(
@@ -1908,10 +1896,7 @@ class Vector_field_XZ:
         IDimage.set_clim(-S_lim, S_lim)
         # axes[2].set_axis_off()
 
-        cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
-
-        plt.tight_layout()
+        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
         return fig, axs
 
     def __draw_poynting_vector__(
@@ -1949,7 +1934,7 @@ class Vector_field_XZ:
         S_min = np.min((Sx, Sy, Sz))
         S_lim = np.max((abs(S_max), np.abs(S_min)))
 
-        fig, axs = plt.subplots(nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
+        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
         plt.subplot(1, 3, 1)
         plt.title(r"$S_z$")
         id_fig, ax, IDimage = draw2D_xz(
@@ -1976,10 +1961,7 @@ class Vector_field_XZ:
         IDimage.set_clim(-S_lim, S_lim)
         # axes[2].set_axis_off()
 
-        cb_ax = fig.add_axes([0.1, 0, 0.8, 0.05])
-        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
-
-        plt.tight_layout()
+        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
         return fig, axs
 
     def __draw_poynting_total__(
@@ -2002,7 +1984,7 @@ class Vector_field_XZ:
         S = self.get("poynting_total", matrix=True)
         S = normalize_draw(S, logarithm, normalize, cut_value)
 
-        fig, axs = plt.subplots(nrows=1, ncols=1)
+        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=1)
 
         id_fig, ax, IDimage = draw2D_xz(
             S,
@@ -2018,9 +2000,7 @@ class Vector_field_XZ:
         draw_edges(self, plt, draw_borders, **kwargs)
 
         IDimage.set_clim(vmin=0)
-        cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
-        plt.tight_layout()
+        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
         return fig, axs
 
     def __draw_energy_density__(
@@ -2044,7 +2024,7 @@ class Vector_field_XZ:
         S = np.real(S)
         S = normalize_draw(S, logarithm, normalize, cut_value)
 
-        fig, axs = plt.subplots(nrows=1, ncols=1)
+        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=1)
 
         id_fig, ax, IDimage = draw2D_xz(
             S,
@@ -2060,9 +2040,7 @@ class Vector_field_XZ:
         draw_edges(self, plt, draw_borders, **kwargs)
 
         IDimage.set_clim(vmin=0)
-        cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
-        plt.tight_layout()
+        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
         return fig, axs
 
     def __draw_irradiance__(
@@ -2087,7 +2065,7 @@ class Vector_field_XZ:
         S = np.real(S)
         S = normalize_draw(S, logarithm, normalize, cut_value)
 
-        fig, axs = plt.subplots(nrows=1, ncols=1)
+        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=1)
 
         id_fig, ax, IDimage = draw2D_xz(
             S,
@@ -2103,9 +2081,7 @@ class Vector_field_XZ:
         draw_edges(self, plt, draw_borders, **kwargs)
 
         IDimage.set_clim(vmin=0)
-        cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
-        plt.tight_layout()
+        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
         return fig, axs
 
     def __draw_stokes__(
@@ -2218,7 +2194,7 @@ class Vector_field_XZ:
 
         tx, ty = rcParams["figure.figsize"]
 
-        fig, axs = plt.subplots(nrows=2, ncols=2, sharex=True, sharey=True, figsize=(1.5 * tx, 2 * ty))
+        fig, axs = plt.subplots(layout="constrained", nrows=2, ncols=2, sharex=True, sharey=True, figsize=(1.5 * tx, 2 * ty))
 
         max_intensity = max(A.max(), B.max())
 
@@ -2268,10 +2244,7 @@ class Vector_field_XZ:
         draw_edges(self, axs[1, 1], draw_borders, **kwargs)
         IDimage.set_clim(-1, 1)
 
-        fig.subplots_adjust(right=1.25)
-        cb_ax = fig.add_axes([0.2, 0, 0.6, 0.025])
-        cbar = fig.colorbar(IDimage, cax=cb_ax, orientation="horizontal", shrink=0.5)
-        plt.tight_layout()
+        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
         return fig, axs
 
     def __draw_ellipses__(

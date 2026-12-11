@@ -5,7 +5,12 @@ B85: the colorbars were built from None (fig.colorbar(id_fig) with id_fig = None
 B86: draw('directions') labelled the axes x, y instead of z, x.
 B87: draw('arrows') had the length of the arrows in absolute units (W/m^2), so they depended on the units
      and were tiny; now the arrows of <S> are drawn over the irradiance, relative to its maximum.
+B105: 11 drawings put the colorbar with fig.add_axes([...]) and then called plt.tight_layout(), which
+     warned "This figure includes Axes that are not compatible with tight_layout". Now the figures
+     have layout="constrained" and fig.colorbar(..., ax=axs) places the colorbar below the panels.
 """
+
+import warnings
 
 import matplotlib
 
@@ -181,3 +186,39 @@ def test_percentage_intensity_reaches_arrows(field):
 def test_arrows_default_threshold(field):
     """B89: without percentage_intensity the arrows keep their 5 % threshold (not the 1e-6 of the phases)."""
     assert count_arrows(field)[1] == count_arrows(field, percentage_intensity=0.05)[1]
+
+
+KINDS_COLORBAR_BELOW = [
+    "intensity",
+    "intensities",
+    "phases",
+    "E",
+    "E2H2",
+    "poynting_vector",
+    "poynting_vector_averaged",
+    "poynting_total",
+    "energy_density",
+    "irradiance",
+    "param_ellipses",
+]
+
+
+@pytest.mark.parametrize("kind", KINDS_COLORBAR_BELOW)
+def test_colorbar_below_without_tight_layout_warning(field, kind):
+    """B105: no warning of tight_layout, and the colorbar is inside the figure and below the panels."""
+    plt.close("all")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        field.draw(kind=kind)
+    fig = plt.gcf()
+    fig.canvas.draw()
+    colorbars = [ax for ax in fig.axes if hasattr(ax, "_colorbar")]
+    panels = [ax for ax in fig.axes if not hasattr(ax, "_colorbar") and ax.get_images()]
+    assert colorbars and panels
+    bottom_of_panels = min(ax.get_position().y0 for ax in panels)
+    for cb in colorbars:
+        box = cb.get_position()
+        assert box.y0 >= 0 and box.y1 <= 1  # inside the figure
+        if box.width > box.height:  # horizontal colorbar of the figure: below the panels
+            assert box.y1 <= bottom_of_panels + 1e-3
+    plt.close("all")

@@ -20,7 +20,7 @@ About functiong
    source/functioning/gpu_rs.ipynb
    source/functioning/gpu_propagation.ipynb
    source/functioning/power_z_propagation.ipynb
-   source/functioning/WPM_ws.ipynb
+   source/functioning/wpm_without_storing.ipynb
    source/functioning/has_edges.ipynb
    source/functioning/dxf_XY.ipynb
    source/functioning/dxf_XZ.ipynb

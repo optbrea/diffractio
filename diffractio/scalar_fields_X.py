@@ -1297,16 +1297,17 @@ class Scalar_field_X:
 
         u_iter = self.duplicate()
 
-        # STORING field at maximum intensity
+        # Each stored part is a list of output rows and the plane zs[j] of each row (nearest2 may repeat a
+        # plane: then it is stored in all its rows). Plane 0 is the incident field. B69
         if get_u_max is True:
             u_max = self.duplicate()
-            I_max = 0.0
-            z_max = 0
+            I_max = -1.0
+            z_max = zs[0]
         else:
             u_max = None
             z_max = None
 
-        # Storing intensities at axis (x=x_pos)
+        # field along z at x = x_pos
         if x_pos is not None:
             from diffractio.scalar_fields_Z import Scalar_field_Z
 
@@ -1315,85 +1316,77 @@ class Scalar_field_X:
         else:
             u_axis_x = None
 
-            # Storing fields at axis (x=x_pos)
+        # field at the plane z = z_pos
         if z_pos is not None:
             u_axis_z = self.duplicate()
             index_zpos, _, _ = nearest(zs, z_pos)
         else:
             u_axis_z = None
 
-        # STORING global view matrices
+        # global view and region of interest: (field, indexes along x, plane of each row)
+        stored = []
+        u_out_gv, u_out_roi = None, None
         if num_sampling is not None:
             len_x, len_z = num_sampling
             xout_gv = np.linspace(self.x[0], self.x[-1], len_x)
             zout_gv = np.linspace(zs[0], zs[-1], len_z)
             u_out_gv = Scalar_mask_XZ(xout_gv, zout_gv, self.wavelength, info="from WPM_no_storage_1D")
-            indexes_x_gv, _, _ = nearest2(self.x, xout_gv)
-            indexes_z_gv, _, _ = nearest2(zs, zout_gv)
-            u_out_gv.n = fn(xout_gv, zout_gv, self.wavelength)
-        else:
-            u_out_gv = None
-
-        # STORING ROI
+            stored.append((u_out_gv, nearest2(self.x, xout_gv)[0], nearest2(zs, zout_gv)[0]))
         if ROI is not None:
             xout_roi, zout_roi = ROI
             u_out_roi = Scalar_mask_XZ(xout_roi, zout_roi, self.wavelength, info="from WPM_no_storage_1D")
-            indexes_x_roi, _, _ = nearest2(self.x, xout_roi)
-            indexes_z_roi, _, _ = nearest2(zs, zout_roi)
-            u_out_roi.n = fn(xout_roi, zout_roi, self.wavelength)
-        else:
-            u_out_roi = None
+            stored.append((u_out_roi, nearest2(self.x, xout_roi)[0], nearest2(zs, zout_roi)[0]))
+        for u_out, _, _ in stored:
+            u_out.n = np.ones_like(u_out.u)
 
         t1 = time.time()
         num_steps = len(zs)
         power_0 = np.sum(np.abs(self.u) ** 2)
         power = power_0
-        iz_out_gv = 0
-        iz_out_roi = 0
 
         field = bk.asarray(self.u)
         filter_function = bk.asarray(filter_function)
-        for j in range(1, num_steps):
-            refractive_index = fn(self.x, np.array([zs[j - 1]]), self.wavelength)
-            if j == 1:
+        for j in range(num_steps):
+            # refractive index at the plane zs[j]: it is stored with the field and used for the step to zs[j + 1]
+            refractive_index = np.asarray(fn(self.x, np.array([zs[j]]), self.wavelength)).reshape(self.x.shape)
+            if j == 0:
                 # estimated with the first plane
                 warn_WPM_cost(np.full(num_steps - 1, np.unique(refractive_index).size), self.x.size)
-
-            n = bk.asarray(refractive_index).reshape(field.shape)  # fn may give (ny, nx, 1)
-            damping = WPM_damping(xp.sqrt(k_perp2), n, k0, dz, kappa, xp)
-            field = WPM_step(field, n, k_perp2, k0, dz, damping, bk)
-            if has_filter[j]:
-                field = field * filter_function
-            intensity = xp.abs(field) ** 2
-            power = max(power, float(xp.sum(intensity)))
+            else:
+                intensity = xp.abs(field) ** 2
+                power = max(power, float(xp.sum(intensity)))
 
             # only the stored parts of the field are moved to the computer
             if x_pos is not None:
                 u_axis_x.u[j] = complex(field[index_x_axis])
 
-            if z_pos is not None:
-                if j == index_zpos:
-                    u_axis_z.u = bk.to_numpy(field)
+            if z_pos is not None and j == index_zpos:
+                u_axis_z.u = bk.to_numpy(field)
 
-            if num_sampling is not None:
-                if j in indexes_z_gv:
-                    u_out_gv.u[iz_out_gv, :] = bk.to_numpy(field[bk.asarray(indexes_x_gv)])
-                    iz_out_gv = iz_out_gv + 1
-
-            if ROI is not None:
-                if j in indexes_z_roi:
-                    u_out_roi.u[iz_out_roi, :] = bk.to_numpy(field[bk.asarray(indexes_x_roi)])
-                    iz_out_roi = iz_out_roi + 1
+            for u_out, indexes_x, indexes_z in stored:
+                rows = np.flatnonzero(indexes_z == j)
+                if rows.size > 0:
+                    u_out.u[rows, :] = bk.to_numpy(field[bk.asarray(indexes_x)])
+                    u_out.n[rows, :] = refractive_index[indexes_x]
 
             if get_u_max is True:
-                current_intensity = float(xp.max(intensity))
+                current_intensity = float(xp.max(xp.abs(field) ** 2))
                 if current_intensity > I_max:
                     I_max = current_intensity
                     u_max.u = bk.to_numpy(field)
                     z_max = zs[j]
 
+            if j == num_steps - 1:
+                break
+
+            n = bk.asarray(refractive_index)
+            damping = WPM_damping(xp.sqrt(k_perp2), n, k0, dz, kappa, xp)
+            field = WPM_step(field, n, k_perp2, k0, dz, damping, bk)
+            if has_filter[j + 1]:
+                field = field * filter_function
+
             if verbose is True:
-                print("{}/{}".format(j, num_steps), sep="\r", end="\r")
+                print("{}/{}".format(j + 1, num_steps), sep="\r", end="\r")
 
         t2 = time.time()
         if verbose is True:

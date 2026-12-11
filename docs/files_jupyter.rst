@@ -54,7 +54,7 @@ examples_vector/vector FPZ.ipynb                                     8          
 examples_vector/vector_double_slit_experiment.ipynb                 15          65
 examples_vector/vector_grating_xy.ipynb                             29          76
 examples_vector/vector_grating_xz.ipynb                             15          43
-functioning/WPM_ws.ipynb                                            29         129
+functioning/wpm_without_storing.ipynb                               29         129
 functioning/add_fields.ipynb                                        22          91
 functioning/artifacts_bpm.ipynb                                     19          88
 functioning/artifacts_wpm_ez.ipynb                                  15          54

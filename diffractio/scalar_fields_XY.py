@@ -57,7 +57,6 @@ import sys
 import matplotlib.animation as animation
 import scipy.ndimage
 from matplotlib import rcParams
-from numpy import gradient
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft2, fftshift, ifft2, ifftshift
 from scipy.interpolate import RectBivariateSpline
@@ -85,7 +84,7 @@ from .utils_common import (
 from .utils_drawing import draw2D, normalize_draw, prepare_drawing, reduce_matrix_size
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, chirp_z_sum, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
-from .utils_optics import beam_width_2D, degree_of_paraxiality, field_parameters, normalize_field
+from .utils_optics import beam_width_2D, degree_of_paraxiality, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .scalar_fields_X import RS_quality, Scalar_field_X, WPM_step
 from .scalar_fields_XZ import Scalar_field_XZ
@@ -2525,34 +2524,28 @@ class Scalar_field_XY:
         return normalize_field(self, kind, new_field)
 
     @check_none("x", "y", "n")
-    def surface_detection(
-        self, mode: int = 1, min_incr: float = 0.1, has_draw: bool = False
-    ):  # -> tuple[ndarray[Any, dtype[float[Any]]] | Any, ndarray[A...:
-        """detect edges of variation in refractive index.
+    def surface_detection(self, mode: int = 1, min_incr: float = 0.01, has_draw: bool = False):
+        """Detects the points where the refractive index changes (surfaces of the optical elements).
+
+        It uses utils_optics.detect_surfaces. The points are stored in self.borders.
 
         Args:
-            mode (int): 1 or 2, algorithms for surface detection: 1-gradient, 2-diff
-            min_incr (float): minimum incremental variation to detect
-            has_draw (bool): If True draw.
+            mode (int): 1 - numpy.diff: a point at each step of |n|, along each axis, at the midpoint
+                between the two pixels. 0 - numpy.gradient: pixels where |gradient of |n|| > min_incr.
+            min_incr (float): minimum change of |n| between neighbour pixels.
+            has_draw (bool): If True, it draws the points.
+
+        Returns:
+            (np.array): (x, y) of the points.
         """
-        y_new = self.y
-        x_new = self.x
-        n_new = self.n
-
-        diff1 = gradient(np.abs(n_new), axis=0)
-        diff2 = gradient(np.abs(n_new), axis=1)
-
-        # if np.abs(diff1 > min_incr) or np.abs(diff2 > min_incr):
-        t = np.abs(diff1) + np.abs(diff2)
-
-        ix, iy = (t > min_incr).nonzero()
-
-        self.borders = x_new[ix], y_new[iy]
+        y_points, x_points = detect_surfaces(self.n, (self.y, self.x), mode, min_incr)  # n has axes (y, x)
+        self.borders = np.array((x_points, y_points))
 
         if has_draw:
             plt.figure()
-            extension = [self.x[0], self.x[-1], self.y[0], self.y[-1]]
-            plt.imshow(t.transpose(), extent=extension, aspect="auto", alpha=0.5, cmap="gray")
+            plt.plot(x_points, y_points, "k.", ms=1)
+            plt.xlabel(r"x ($\mu$m)")
+            plt.ylabel(r"y ($\mu$m)")
 
         return self.borders
 

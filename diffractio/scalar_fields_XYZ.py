@@ -54,7 +54,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import matplotlib.animation as anim
-from numpy import cos, diff, gradient, sin
+from numpy import cos, sin
 from scipy.interpolate import RegularGridInterpolator
 
 from .__init__ import degrees, mm, np, plt, num_max_processors
@@ -77,7 +77,7 @@ from .utils_common import (
 from .utils_drawing import normalize_draw
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
-from .utils_optics import FWHM2D, beam_width_2D, field_parameters, normalize_field
+from .utils_optics import FWHM2D, beam_width_2D, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .utils_typing import NDArrayFloat
 from .backend import get_backend
@@ -1392,36 +1392,29 @@ class Scalar_field_XYZ:
 
     @check_none("x", "y", "z", "n", raise_exception=bool_raise_exception)
     def surface_detection(self, mode: int = 1, min_incr: float = 0.01, has_draw: bool = False):
-        """detect edges of variation in refractive index
+        """Detects the points where the refractive index changes (surfaces of the optical elements).
+
+        It uses utils_optics.detect_surfaces. The points are stored in self.borders.
 
         Args:
-            mode (int): 0 - numpy.gradient, 1 - numpy.diff
-            min_incr (float): minimum incremental variation to detect.
-            has_draw (bool): if True, it draws the surface.
+            mode (int): 1 - numpy.diff: a point at each step of |n|, along each axis, at the midpoint
+                between the two pixels. 0 - numpy.gradient: pixels where |gradient of |n|| > min_incr.
+            min_incr (float): minimum change of |n| between neighbour pixels.
+            has_draw (bool): If True, it draws the points projected on the plane XZ.
+
+        Returns:
+            (np.array): (x, y, z) of the points.
         """
+        y_points, x_points, z_points = detect_surfaces(self.n, (self.y, self.x, self.z), mode, min_incr)  # n has axes (y, x, z)
+        self.borders = np.array((x_points, y_points, z_points))
 
-        if mode == 0:
-            diff1 = gradient(np.abs(self.n), axis=0)
-            diff2 = gradient(np.abs(self.n), axis=1)
-            diff3 = gradient(np.abs(self.n), axis=2)
-        elif mode == 1:
-            diff1 = diff(np.abs(self.n), axis=0)
-            diff2 = diff(np.abs(self.n), axis=1)
-            diff3 = diff(np.abs(self.n), axis=2)
-            diff1 = np.append(diff1, np.zeros((len(self.x), 1, 1)), axis=0)
-            diff2 = np.append(diff2, np.zeros((1, len(self.y), 1)), axis=1)
-            diff2 = np.append(diff2, np.zeros(1, 1, len(self.z)), axis=2)
-
-        t = np.abs(diff1) + np.abs(diff2) + np.abs(diff3)
-
-        ix, iy, iz = (t > min_incr).nonzero()
-
-        if has_draw is True:
+        if has_draw:
             plt.figure()
-            extension = [self.z[0], self.z[-1], self.x[0], self.x[-1]]
-            plt.imshow(t, extent=extension, alpha=0.5)
+            plt.plot(z_points, x_points, "k.", ms=1)
+            plt.xlabel(r"z ($\mu$m)")
+            plt.ylabel(r"x ($\mu$m)")
 
-        return self.x[ix], self.x[iy], self.z[iz]
+        return self.borders
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def draw_XY(

@@ -1501,3 +1501,51 @@ def radius_encircled_energy(
     radii = np.interp(fractions, fraction[increasing], distances[increasing])
     radii = np.where(np.asarray(fractions) > min(fraction[-1], reached), np.nan, radii)
     return float(radii) if np.ndim(radii) == 0 else radii
+
+
+def detect_surfaces(n: NDArray, axes: tuple, mode: int = 1, min_incr: float = 0.01):
+    """Points where the refractive index changes: surfaces of the optical elements (2D or 3D).
+
+    The methods surface_detection of Scalar_field_XZ, Scalar_field_XY, Scalar_field_XYZ,
+    Vector_field_XZ and Vector_field_XY use this function.
+
+    Args:
+        n (np.array): refractive index, 2D or 3D.
+        axes (tuple of np.array): coordinates of each axis of n, in the order of the array:
+            (z, x) in XZ, (y, x) in XY, (y, x, z) in XYZ.
+        mode (int): 1 - numpy.diff: along each axis, a point at each step of |n| larger than
+                min_incr, placed at the midpoint between the two pixels (one point per step, in
+                any direction, without a shift of half a pixel).
+            0 - numpy.gradient: the pixels where the sum of |gradient of |n|| along the axes is larger
+                than min_incr (central differences: two pixels at each step, with half the step).
+        min_incr (float): minimum change of |n| between neighbour pixels.
+
+    Returns:
+        (tuple of np.array): coordinates of the points, one array for each axis, in the order of axes.
+    """
+    n_abs = np.abs(n)
+    num_axes = n_abs.ndim
+
+    if mode == 0:
+        change = sum(np.abs(np.gradient(n_abs, axis=axis)) for axis in range(num_axes))
+        indexes = (change > min_incr).nonzero()
+        return tuple(axes[axis][indexes[axis]] for axis in range(num_axes))
+
+    if mode != 1:
+        raise ValueError(f"mode must be 0 or 1, not {mode}")
+
+    points = [[] for _ in range(num_axes)]
+    for axis in range(num_axes):
+        # step between pixel i and pixel i + 1 along this axis
+        step = np.abs(np.diff(n_abs, axis=axis))
+        indexes = (step > min_incr).nonzero()
+        for other in range(num_axes):
+            coordinates = axes[other]
+            if other == axis:
+                # midpoint between the two pixels, where the surface is
+                position = (coordinates[indexes[other]] + coordinates[indexes[other] + 1]) / 2
+            else:
+                position = coordinates[indexes[other]]
+            points[other].append(position)
+
+    return tuple(np.concatenate(p) for p in points)

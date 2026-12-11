@@ -154,16 +154,18 @@ class Backend:
             return self.fft_module.ifft(a, axis=axis)
         return self.fft_module.ifft(a, axis=axis, workers=num_threads)
 
-    def fft2(self, a, s=None, axes=(-2, -1)):
-        """2D FFT. With s = (rows, columns), a is padded with zeros to that size first."""
+    def fft2(self, a, s=None, axes=(-2, -1), overwrite_x=False):
+        """2D FFT. With s = (rows, columns), a is padded with zeros to that size first.
+        With overwrite_x=True the result may be written in a itself (less memory); a is then lost."""
         if self.is_gpu:
-            return self.fft_module.fft2(a, s=s, axes=axes)
-        return self.fft_module.fft2(a, s=s, axes=axes, workers=num_threads)
+            return self.fft_module.fft2(a, s=s, axes=axes, overwrite_x=overwrite_x)
+        return self.fft_module.fft2(a, s=s, axes=axes, overwrite_x=overwrite_x, workers=num_threads)
 
-    def ifft2(self, a, axes=(-2, -1)):
+    def ifft2(self, a, axes=(-2, -1), overwrite_x=False):
+        """Inverse 2D FFT. With overwrite_x=True the result may be written in a itself."""
         if self.is_gpu:
-            return self.fft_module.ifft2(a, axes=axes)
-        return self.fft_module.ifft2(a, axes=axes, workers=num_threads)
+            return self.fft_module.ifft2(a, axes=axes, overwrite_x=overwrite_x)
+        return self.fft_module.ifft2(a, axes=axes, overwrite_x=overwrite_x, workers=num_threads)
 
     def fftshift(self, a, axes=None):
         return self.fft_module.fftshift(a, axes=axes)

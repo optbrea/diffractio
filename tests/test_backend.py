@@ -212,3 +212,38 @@ def test_RS_XY_in_place():
     u_gpu.RS(z=500 * um, new_field=False, device="gpu")
     assert type(u_gpu.u) is np.ndarray
     assert relative_error(u_gpu.u, u_cpu.u) < 1e-12
+
+
+def field_XYZ(zs):
+    """Not square on purpose (64 x 48): it checks the order of the axes."""
+    xs = np.linspace(-30 * um, 30 * um, 64)
+    ys = np.linspace(-20 * um, 25 * um, 48)
+    u0 = Diffractio("scalar", "source", x=xs, y=ys, wavelength=wavelength)
+    u0.gauss_beam(r0=(2 * um, 0), w0=(6 * um, 8 * um), z0=0, theta=0.02, phi=0.4)
+    u = Diffractio("scalar", "field", x=xs, y=ys, z=zs, wavelength=wavelength, n_background=1.2)
+    u.incident_field(u0)
+    return u0, u
+
+
+@pytest.mark.parametrize("num_planes", [None, 1, 3])
+def test_RS_XYZ_same_as_XY(num_planes):
+    """XYZ.RS (FFT of u0 once, several planes together) gives the same field as XY.RS plane by plane.
+    Negative and positive z (inverse and direct kernels)."""
+    zs = np.array([-60, -20, 10, 40, 80, 150, 300]) * um
+    u0, u = field_XYZ(zs)
+    u.RS(num_planes=num_planes, device="cpu")
+    for iz, z in enumerate(zs):
+        plane = u0.RS(z=z, n=1.2, matrix=True, device="cpu")
+        assert relative_error(u.u[:, :, iz], plane) < 1e-12
+
+
+@needs_gpu
+@pytest.mark.parametrize("num_planes", [None, 2])
+def test_RS_XYZ(num_planes):
+    zs = np.array([-60, -20, 10, 40, 80, 150, 300]) * um
+    _, u_cpu = field_XYZ(zs)
+    _, u_gpu = field_XYZ(zs)
+    u_cpu.RS(device="cpu")
+    u_gpu.RS(num_planes=num_planes, device="gpu")
+    assert type(u_gpu.u) is np.ndarray
+    assert relative_error(u_gpu.u, u_cpu.u) < 1e-12

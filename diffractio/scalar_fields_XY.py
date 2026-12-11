@@ -1139,8 +1139,6 @@ class Scalar_field_XY:
         xout = self.x + xout - self.x[0]
         yout = self.y + yout - self.y[0]
 
-        nx = len(xout)
-        ny = len(yout)
         dx = self.x[1] - self.x[0]
         dy = self.y[1] - self.y[0]
 
@@ -1157,26 +1155,11 @@ class Scalar_field_XY:
             else:
                 print("- Needs denser sampling: factor {:2.2f}\n".format(self.quality))
 
-        # Linear convolution with FFT. The field and the kernel are padded with zeros to a fast FFT size
-        # (at least 2N-1, so that the convolution does not wrap around).
         bk = get_backend(device)
-        shape = self.RS_fft_shape()
         if U_fft is None:
-            U_fft = bk.fft2(bk.asarray(self.u), s=shape)
-
-        # a row of x and a column of y instead of meshgrid: the kernel is built by broadcasting (less memory)
-        Xext = bk.asarray(xext)[None, :]
-        Yext = bk.asarray(yext)[:, None]
-        if z > 0:
-            H = kernelRS(Xext, Yext, self.wavelength, z, n, kind=kind, xp=bk.xp)
-        else:
-            H = kernelRSinverse(Xext, Yext, self.wavelength, z, n, kind=kind, xp=bk.xp)
-
-        H = bk.fft2(H, s=shape)
-        H *= U_fft
-        S = bk.ifft2(H)
-        del H  # the arrays are large: free them as soon as possible
-        u_out = bk.to_numpy(S[ny - 1 : 2 * ny - 1, nx - 1 : 2 * nx - 1] * (dx * dy))
+            U_fft = bk.fft2(bk.asarray(self.u), s=self.RS_fft_shape())
+        u_out = RS_planes(U_fft, xext, yext, [z], self.wavelength, n, kind, bk)[0]
+        u_out = bk.to_numpy(u_out)
 
         if out_matrix is True:
             return u_out
@@ -1280,6 +1263,8 @@ class Scalar_field_XY:
                     U_fft=U_fft,
                 )
                 qualities[j, i] = self.quality
+        del U_fft
+        bk.free_memory()  # gives the memory back to the GPU (it is large)
 
         if matrix is True:
             return u_field
@@ -3182,6 +3167,50 @@ class Scalar_field_XY:
         ani.save(filename, fps=fps, dpi=dpi)
 
 
+def RS_planes(U_fft, xext: NDArrayFloat, yext: NDArrayFloat, zs, wavelength: float, n: float, kind: str, bk):
+    """Rayleigh-Sommerfeld propagation of one field to several planes z, computed together.
+
+    Linear convolution with FFT (Shen and Wang 2006): the field and the kernel are padded with zeros to the
+    size of U_fft, at least (2 ny - 1, 2 nx - 1), so that the convolution does not wrap around.
+    Used by Scalar_field_XY.RS (one plane) and Scalar_field_XYZ.RS (several planes).
+
+    Args:
+        U_fft (array): FFT of the field padded with zeros (Scalar_field_XY.RS_fft_shape), in the device.
+        xext (np.array): x - varsigma for all the pairs of points, 2 nx - 1 values (Shen 2006, Eq. 13).
+        yext (np.array): y - eta for all the pairs of points, 2 ny - 1 values (Shen 2006, Eq. 14).
+        zs (list or np.array): distances, all positive (kernelRS) or all negative or 0 (kernelRSinverse).
+        wavelength (float): wavelength in vacuum.
+        n (float): refractive index of the medium.
+        kind (str): 'z', 'x', 'y' or '0': kernel (see kernelRS).
+        bk (Backend): device of the computation (diffractio.backend.get_backend).
+
+    Returns:
+        array in the device, shape (len(zs), ny, nx): the field at each plane.
+    """
+    xp = bk.xp
+    ny, nx = (len(yext) + 1) // 2, (len(xext) + 1) // 2
+    dx, dy = xext[1] - xext[0], yext[1] - yext[0]
+    shape = U_fft.shape
+
+    # a row of x, a column of y and a stack of z: the kernel is built by broadcasting, without meshgrid
+    X = bk.asarray(xext)[None, None, :]
+    Y = bk.asarray(yext)[None, :, None]
+    Z = bk.asarray(np.asarray(zs, dtype=float))[:, None, None]
+    if zs[0] > 0:
+        kernel = kernelRS(X, Y, wavelength, Z, n, kind=kind, xp=xp)
+    else:
+        kernel = kernelRSinverse(X, Y, wavelength, Z, n, kind=kind, xp=xp)
+
+    # padded with zeros, and the FFTs computed on the same array: fewer large arrays at the same time
+    H = xp.zeros((len(zs), *shape), dtype=complex)
+    H[:, : 2 * ny - 1, : 2 * nx - 1] = kernel
+    del kernel
+    H = bk.fft2(H, overwrite_x=True)
+    H *= U_fft
+    H = bk.ifft2(H, overwrite_x=True)
+    return H[:, ny - 1 : 2 * ny - 1, nx - 1 : 2 * nx - 1] * (dx * dy)
+
+
 def kernelRS(X: NDArrayFloat, Y: NDArrayFloat, wavelength: float, z: float, n: float = 1.0, kind: str = "z", xp=np):
     """Kernel for RS propagation.
 
@@ -3189,7 +3218,7 @@ def kernelRS(X: NDArrayFloat, Y: NDArrayFloat, wavelength: float, z: float, n: f
         X(numpy.np.array): positions x (a matrix, or a row that broadcasts with Y)
         Y(numpy.np.array): positions y (a matrix, or a column that broadcasts with X)
         wavelength(float): wavelength of incident fields
-        z(float): distance for propagation
+        z(float): distance for propagation (a number, or an array that broadcasts with X and Y)
         n(float): refractive index of background
         kind(str): 'z', 'x', 'y', '0': for simplifying vector propagation
         xp (module): numpy, or cupy to compute it on the GPU (X and Y must be cupy arrays)
@@ -3197,17 +3226,7 @@ def kernelRS(X: NDArrayFloat, Y: NDArrayFloat, wavelength: float, z: float, n: f
     Returns:
         complex np.array: kernel
     """
-
-    k = 2 * np.pi * n / wavelength
-    R = xp.sqrt(X**2 + Y**2 + z**2)
-    if kind == "z":
-        return 1 / (2 * np.pi) * xp.exp(1.0j * k * R) * z / R**2 * (1 / R - 1.0j * k)
-    elif kind == "x":
-        return 1 / (2 * np.pi) * xp.exp(1.0j * k * R) * X / R**2 * (1 / R - 1.0j * k)
-    elif kind == "y":
-        return 1 / (2 * np.pi) * xp.exp(1.0j * k * R) * Y / R**2 * (1 / R - 1.0j * k)
-    elif kind == "0":
-        return 1 / (2 * np.pi) * xp.exp(1.0j * k * R) / R * (1 / R - 1.0j * k)
+    return _kernel_RS(X, Y, wavelength, z, n, kind, xp, sign=1)
 
 
 def kernelRSinverse(
@@ -3219,7 +3238,7 @@ def kernelRSinverse(
         X(numpy.np.array): positions x (a matrix, or a row that broadcasts with Y)
         Y(numpy.np.array): positions y (a matrix, or a column that broadcasts with X)
         wavelength(float): wavelength of incident fields
-        z(float): distance for propagation
+        z(float): distance for propagation (a number, or an array that broadcasts with X and Y)
         n(float): refractive index of background
         kind(str): 'z', 'x', 'y', '0': for simplifying vector propagation
         xp (module): numpy, or cupy to compute it on the GPU (X and Y must be cupy arrays)
@@ -3227,17 +3246,46 @@ def kernelRSinverse(
     Returns:
         complex np.array: kernel
     """
+    return _kernel_RS(X, Y, wavelength, z, n, kind, xp, sign=-1)
 
+
+def _kernel_RS(X, Y, wavelength: float, z, n: float, kind: str, xp, sign: int):
+    """Internal: kernel of RS, direct (sign=1) or inverse (sign=-1):
+
+        1 / (2 pi) * exp(sign i k R) * A / R**2 * (1 / R - sign i k),   R = sqrt(X**2 + Y**2 + z**2)
+
+    with A = z, X, Y or R for kind = 'z', 'x', 'y' or '0'.
+    In the CPU the formula is evaluated with numexpr, with all the threads and without intermediate arrays
+    (10 times faster than numpy for large fields).
+    """
+    if kind not in ("z", "x", "y", "0"):
+        raise ValueError(f"kind must be 'z', 'x', 'y' or '0', not {kind!r}")
     k = 2 * np.pi * n / wavelength
+    ik = sign * 1j * k
+    c = 1 / (2 * np.pi)
+    A = {"z": "z", "x": "X", "y": "Y", "0": "R"}[kind]
+    formula = f"c * exp(ik * R) * {A} / R**2 * (1 / R - ik)"
+
+    if xp is np:
+        import numexpr  # imported here: import diffractio stays fast
+
+        R = numexpr.evaluate("sqrt(X**2 + Y**2 + z**2)", local_dict={"X": X, "Y": Y, "z": z})
+        return numexpr.evaluate(formula, local_dict={"X": X, "Y": Y, "z": z, "R": R, "ik": ik, "c": c})
+
+    # GPU: the same formula, step by step on the same array, so that the large intermediate arrays
+    # do not all exist at the same time (memory of the card)
     R = xp.sqrt(X**2 + Y**2 + z**2)
-    if kind == "z":
-        return 1 / (2 * np.pi) * xp.exp(-1.0j * k * R) * z / R**2 * (1 / R + 1.0j * k)
-    elif kind == "x":
-        return 1 / (2 * np.pi) * xp.exp(-1.0j * k * R) * X / R**2 * (1 / R + 1.0j * k)
-    elif kind == "y":
-        return 1 / (2 * np.pi) * xp.exp(-1.0j * k * R) * Y / R**2 * (1 / R + 1.0j * k)
-    elif kind == "0":
-        return 1 / (2 * np.pi) * xp.exp(-1.0j * k * R) / R * (1 / R + 1.0j * k)
+    H = ik * R
+    xp.exp(H, out=H)  # exp(ik R)
+    H *= {"z": z, "x": X, "y": Y, "0": R}[kind]  # exp(ik R) A
+    T = H * R
+    T *= ik
+    H -= T  # exp(ik R) A (1 - ik R)
+    del T
+    R **= 3
+    H /= R  # exp(ik R) A (1 - ik R) / R**3 = exp(ik R) A / R**2 (1 / R - ik)
+    H *= c
+    return H
 
 
 def kernelFresnel(X: NDArrayFloat, Y: NDArrayFloat, wavelength: float, z: float, n: float = 1.0):

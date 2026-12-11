@@ -81,7 +81,9 @@ from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_WPM_power
 from .utils_optics import FWHM2D, beam_width_2D, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .utils_typing import NDArrayFloat
-from .scalar_fields_XY import PWD_kernel, Scalar_field_XY, WPM_schmidt_kernel
+from .backend import get_backend
+from .scalar_fields_X import RS_quality
+from .scalar_fields_XY import PWD_kernel, RS_planes, Scalar_field_XY, WPM_schmidt_kernel
 from .scalar_fields_XZ import Scalar_field_XZ
 from .vector_fields_XZ import Vector_field_XZ
 from .vector_fields_XY import Vector_field_XY
@@ -858,30 +860,29 @@ class Scalar_field_XYZ:
         )
         return self.u[:, :, i]
 
-    def RS(self, verbose: bool = False, num_processors=1):
+    def RS(self, verbose: bool = False, num_processors=1, num_planes: int | None = None, device: str | None = None):
         """Rayleigh Sommerfeld propagation algorithm
+
+        The FFT of the incident field self.u0 is computed once, and the planes z are computed in groups
+        of num_planes (the kernel of all the planes of a group and their FFTs together).
 
         Args:
             verbose (bool): shows the quality of algorithm (>1 good)
-            num_processors (int): number of threads used to compute the z positions in parallel.
-                If 1, the computation is sequential.
+            num_processors (int): number of threads used to compute the z positions in parallel, in the CPU.
+                If 1 (and always in the GPU), the planes are computed in groups of num_planes.
+            num_planes (int | None): number of planes z computed together. None: as many as fit in the
+                free memory of the GPU, or in 1 GB in the CPU. If the GPU runs out of memory, the
+                computation is repeated with groups of half the size.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
            time in the processing
         """
 
         time1 = time.time()
-        if num_processors == 1:
-            for iz in np.array(range(0, len(self.z))):
-                self.u[:, :, iz] = self.u0.RS(
-                    amplification=(1, 1),
-                    z=self.z[iz],
-                    n=self.n_background,
-                    new_field=False,
-                    matrix=True,
-                    kind="z",
-                    verbose=verbose,
-                )
+        bk = get_backend(device)
+        if num_processors == 1 or bk.is_gpu:
+            self._RS_groups_of_planes(bk, num_planes, verbose)
         else:
             # Threads, not processes: they share memory, so the 3D field is not
             # copied for each z. Each thread writes its own slice self.u[:, :, i].
@@ -891,6 +892,50 @@ class Scalar_field_XYZ:
         time2 = time.time()
         print(("time in RS= {}. num proc= {}".format(time2 - time1, num_processors)))
         return time2 - time1
+
+    def _RS_groups_of_planes(self, bk, num_planes: int | None, verbose: bool):
+        """Internal: RS from self.u0 to all the planes self.z, in groups of num_planes (see RS)."""
+        u0 = self.u0
+        shape = u0.RS_fft_shape()
+        U_fft = bk.fft2(bk.asarray(u0.u), s=shape)
+
+        # x - varsigma and y - eta for all pairs (Shen 2006, Eqs. 13-14): output window = input window
+        xext = np.concatenate((self.x[0] - u0.x[:0:-1], self.x - u0.x[0]))
+        yext = np.concatenate((self.y[0] - u0.y[:0:-1], self.y - u0.y[0]))
+
+        if verbose is True:
+            rho_max = np.sqrt(np.abs(xext).max() ** 2 + np.abs(yext).max() ** 2)
+            dx = max(self.x[1] - self.x[0], self.y[1] - self.y[0])
+            wavelength = self.wavelength / self.n_background
+            qualities = [RS_quality(rho_max, z, wavelength, dx) for z in self.z]
+            print("RS quality (>1 good): from {:2.2f} to {:2.2f}".format(min(qualities), max(qualities)))
+
+        if num_planes is None:
+            # each plane needs about 4 arrays of the padded size (kernel, distances and intermediate results)
+            bytes_plane = 4 * shape[0] * shape[1] * 16
+            free = bk.memory_info()[0] * 0.7 - U_fft.nbytes if bk.is_gpu else 1e9
+            num_planes = int(free // bytes_plane)
+        num_planes = max(1, min(num_planes, len(self.z)))
+
+        # the positive z use kernelRS and the negative ones kernelRSinverse: separate groups
+        for indexes in (np.flatnonzero(self.z > 0), np.flatnonzero(self.z <= 0)):
+            start = 0
+            while start < len(indexes):
+                group = indexes[start : start + num_planes]
+                try:
+                    planes = RS_planes(U_fft, xext, yext, self.z[group], self.wavelength, self.n_background, "z", bk)
+                except MemoryError:  # also cupy.cuda.memory.OutOfMemoryError
+                    bk.free_memory()
+                    if num_planes == 1:
+                        raise MemoryError(
+                            f"RS: not enough memory for one plane z ({shape[0]} x {shape[1]} padded points)"
+                        ) from None
+                    num_planes = num_planes // 2
+                    continue
+                self.u[:, :, group] = np.moveaxis(bk.to_numpy(planes), 0, -1)
+                del planes
+                start += len(group)
+        bk.free_memory()
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def RS_amplification(self, amplification: tuple[int, int] = (1, 1)):

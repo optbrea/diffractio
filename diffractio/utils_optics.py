@@ -954,6 +954,7 @@ def fresnel_equations_kx(
     outputs: tuple[bool, bool, bool, bool] = [True, True, True, True],
     has_draw: bool = True,
     kind: str = "amplitude_phase",
+    xp=np,
 ):
     """Fresnel_equations where input are kx part of wavevector.
 
@@ -965,6 +966,7 @@ def fresnel_equations_kx(
         outputs (bool,bool,bool,bool): Selects the outputs to compute
         has_draw (bool, optional): if True, it draw. Defaults to False.
         kind (str): It draw 'amplitude_phase' or 'real_imag'
+        xp (module): numpy or cupy, the module of kx.
 
     Returns:
         _type_: t_TM, t_TE, r_TM, r_TE  (TM is parallel and TE is perpendicular)
@@ -976,16 +978,13 @@ def fresnel_equations_kx(
 
     kx = kx.astype(complex)
 
-    kz_1 = np.sqrt((n1 * k0) ** 2 - kx**2)
+    kz_1 = xp.sqrt((n1 * k0) ** 2 - kx**2)
 
     alpha = (n2 * k0) ** 2 - kx**2
     alpha = alpha.astype(complex)
-    normal = alpha >= 0
-    reflexion_total = alpha < 0
-
-    kz_2 = np.zeros_like(kx, dtype=complex)
-    kz_2[normal] = np.sqrt(alpha[normal])
-    kz_2[reflexion_total] = 1.0j * np.sqrt(-alpha[reflexion_total])
+    # alpha >= 0 as NumPy compares complex numbers: first the real part, then the imaginary one
+    normal = (alpha.real > 0) | ((alpha.real == 0) & (alpha.imag >= 0))
+    kz_2 = xp.where(normal, xp.sqrt(alpha), 1.0j * xp.sqrt(-alpha))
 
     t_TM, t_TE, r_TM, r_TE = None, None, None, None
 

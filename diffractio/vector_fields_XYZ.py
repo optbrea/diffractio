@@ -70,6 +70,7 @@ from .utils_common import (
 from .utils_common import get_instance_size_MB
 
 from .utils_drawing import normalize_draw, reduce_matrix_size
+from .backend import get_backend
 from .utils_math import get_k, nearest
 from .utils_math import WPM_damping
 from .utils_optics import normalize_field, fresnel_equations_kx
@@ -82,22 +83,20 @@ from .scalar_fields_XYZ import Scalar_field_XYZ
 from .scalar_masks_XY import Scalar_mask_XY
 from .scalar_masks_XYZ import Scalar_mask_XYZ
 from .vector_fields_XY import Vector_field_XY
-from .vector_fields_XZ import _gmres_of_reflections, _poynting_flux, _series_of_reflections, _warn_WPM_flux
+from .vector_fields_XZ import (
+    _gmres_of_reflections,
+    _poynting_flux,
+    _series_of_reflections,
+    _warn_WPM_flux,
+    schmidt_kernel,
+    wpm_planes,
+)
 from .vector_masks_XY import Vector_mask_XY
 
 from py_pol.jones_vector import Jones_vector
 
-from py_pol.jones_vector import Jones_vector
-
-from numpy.lib.scimath import sqrt as csqrt
 from scipy.constants import epsilon_0, mu_0
 from scipy.constants import c as speed_of_light
-from scipy.fftpack import fft, fftshift, ifft, ifftshift, fft2, ifft2
-
-from py_pol.jones_vector import Jones_vector
-
-from numpy.lib.scimath import sqrt as csqrt
-from scipy.fftpack import fft, fftshift, ifft, ifftshift, fft2, ifft2
 
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
@@ -459,6 +458,8 @@ class Vector_field_XYZ:
         matrix: bool = False,
         verbose: bool = False,
         kappa: float = 0.0,
+        device: str | None = None,
+        num_planes: int | None = None,
     ):
         """
         WPM Method. 'schmidt methodTrue is very fast, only needs discrete number of refractive indexes'
@@ -472,6 +473,8 @@ class Vector_field_XYZ:
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
                 refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
                 than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
+            device (str): "cpu", "gpu" or "gpu:N" (None: the default device, see diffractio.backend).
+            num_planes (int): planes moved together to the device (None: as many as fit in its memory).
 
         A warning is given if the flux of the Poynting vector grows along z, which happens in these structures.
 
@@ -482,92 +485,26 @@ class Vector_field_XYZ:
             2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
 
         """
-
-        k0 = 2 * np.pi / self.wavelength
-
-        x = self.x
-        y = self.y
-        z = self.z
-
-        dx = x[1] - x[0]
-        dy = y[1] - y[0]
-        dz = z[1] - z[0]
-
+        t1 = time.time_ns()
         self._restart_from_sources()
         self.Ex[:, :, 0] = self.Ex0
         self.Ey[:, :, 0] = self.Ey0
         has_sources = np.any(self.Ex[:, :, 1:] != 0) or np.any(self.Ey[:, :, 1:] != 0)
 
-        self.Hx = np.zeros_like(self.Ex)
-        self.Hy = np.zeros_like(self.Ex)
-        self.Hz = np.zeros_like(self.Ex)
-
-        kx = get_k(x, flavour="+")
-        ky = get_k(y, flavour="+")
-
-        KX, KY = np.meshgrid(kx, ky)
-        K_perp2 = KX**2 + KY**2
-        K_perp = np.sqrt(K_perp2)
-
-        if has_edges is False:
-            has_filter = np.zeros_like(self.z)
-        elif has_edges is True:
-            has_filter = np.ones_like(self.z)
-        elif isinstance(has_edges, (int, float)):
-            has_filter = np.zeros_like(self.z)
-            iz, _, _ = nearest(self.z, has_edges)
-            has_filter[iz:] = 1
-        else:
-            has_filter = has_edges
-
-        width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
-        width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2  # B70
-        x_center = (self.x[-1] + self.x[0]) / 2
-        y_center = (self.y[-1] + self.y[0]) / 2
-
-        filter_x = np.exp(-((np.abs(self.X[:, :, 0] - x_center) / width_edge_x) ** pow_edge))
-        filter_y = np.exp(-((np.abs(self.Y[:, :, 0] - y_center) / width_edge_y) ** pow_edge))
-        filter_function = filter_x * filter_y
-
-        t1 = time.time_ns()
-
-        num_steps = len(self.z)
-        for j in range(1, num_steps):
-            if has_filter[j] == 0:
-                filter_edge = 1
-            else:
-                filter_edge = filter_function
-
-            E_step, H_step = (
-                FP_WPM_schmidt_kernel(
-                    self.Ex[:, :, j - 1],
-                    self.Ey[:, :, j - 1],
-                    self.n[:, :, j - 1],
-                    self.n[:, :, j],
-                    k0,
-                    kx,
-                    ky,
-                    self.wavelength,
-                    dz,
-                    WPM_damping(K_perp, self.n[:, :, j], k0, dz, kappa),
-                )
-                * filter_edge
-            )
-
-            self.Ex[:, :, j] = self.Ex[:, :, j] + E_step[0] * filter_edge
-            self.Ey[:, :, j] = self.Ey[:, :, j] + E_step[1] * filter_edge
-            self.Ez[:, :, j] = E_step[2] * filter_edge
-
-            self.Hx[:, :, j] = H_step[0] * filter_edge
-            self.Hy[:, :, j] = H_step[1] * filter_edge
-            self.Hz[:, :, j] = H_step[2] * filter_edge
-
-        # at the initial point the Ez field is not computed.
-        self.Ez[:, :, 0] = self.Ez[:, :, 1]
-
-        self.Hx[:, :, 0] = self.Hx[:, :, 1]
-        self.Hy[:, :, 0] = self.Hy[:, :, 1]
-        self.Hz[:, :, 0] = self.Hz[:, :, 1]
+        has_filter, filter_function = self._edge_filters(has_edges, pow_edge)
+        E, H, _ = self._wpm_pass(
+            self.Ex,
+            self.Ey,
+            self.n,
+            has_filter,
+            filter_function,
+            reflect=False,
+            kappa=kappa,
+            device=device,
+            num_planes=num_planes,
+        )
+        self.Ex, self.Ey, self.Ez = E
+        self.Hx, self.Hy, self.Hz = H
 
         t2 = time.time_ns()
         if verbose is True:
@@ -614,63 +551,51 @@ class Vector_field_XYZ:
         propagate_first: bool = False,
         store_fields: bool = True,
         kappa: float = 0.0,
+        device: str | None = None,
+        num_planes: int | None = None,
     ):
         """Internal: one pass of FPWPM through the index n, from the sources Ex, Ey (arrays (y, x, z)), which are
-        modified. As in Vector_field_XZ._wpm_pass: each plane z[j] has the field at the left of its interface.
-
-        - Forward pass (propagate_first=False): cross the interface and then propagate dz. The field reflected
-          backwards is stored at z[j - 1] (Wende 2023, Table 1: P = 1).
-        - Backward pass, with n and the sources flipped (propagate_first=True): propagate dz and then cross the
-          interface. The field reflected forwards is stored at z[j - 1] (P = exp(2 i kz dz)).
+        modified, in the device. As Vector_field_XZ._wpm_pass (see wpm_planes): each plane z[j] has the field at
+        the left of its interface.
 
         If store_fields is False, Ez and H are not kept (to save memory in the round trips).
 
         Returns:
             (Ex, Ey, Ez), (Hx, Hy, Hz), (Ex_reflected, Ey_reflected) or None. Ez and H are None if not stored.
         """
+        bk = get_backend(device)
         k0 = 2 * np.pi / self.wavelength
         dz = self.z[1] - self.z[0]
-        kx = get_k(self.x, flavour="+")
-        ky = get_k(self.y, flavour="+")
-        KX, KY = np.meshgrid(kx, ky)
-        K_perp = np.sqrt(KX**2 + KY**2)
+        kx = bk.asarray(get_k(self.x, flavour="+"))
+        ky = bk.asarray(get_k(self.y, flavour="+"))
+        KX, KY = bk.xp.meshgrid(kx, ky)
+        K_perp = bk.xp.sqrt(KX**2 + KY**2)
+        wavelength = self.wavelength
+
+        def transmit(Ex, Ey, n1, n2, dz, damping):
+            return FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping, bk)
+
+        def reflect_back(Ex, Ey, n1, n2, propagate):
+            return BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate, bk)
+
+        def propagate(Ex, Ey, n, damping):
+            return _propagate_in_layer(Ex, Ey, n, k0, kx, ky, dz, damping, bk)
+
+        def damping(n):
+            return WPM_damping(K_perp, n, k0, dz, kappa, bk.xp)
 
         if store_fields:
-            Ez = np.zeros_like(Ex)
-            Hx, Hy, Hz = np.zeros_like(Ex), np.zeros_like(Ex), np.zeros_like(Ex)
+            Ez, Hx, Hy, Hz = (np.zeros_like(Ex) for _ in range(4))
+            fields = [np.moveaxis(field, -1, 0) for field in (Ez, Hx, Hy, Hz)]
         else:
-            Ez = Hx = Hy = Hz = None
+            Ez = Hx = Hy = Hz = fields = None
         reflected = (np.zeros_like(Ex), np.zeros_like(Ex)) if reflect else None
-
-        for j in range(1, len(self.z)):
-            filter_edge = 1 if has_filter[j] == 0 else filter_function
-            filter2 = 1 if has_filter[j] == 0 else filter_function**2  # applied twice, as in FP_WPM
-            n1, n2 = n[:, :, j - 1], n[:, :, j]
-            interface = np.any(n1 != n2)
-
-            if propagate_first and interface:  # backward pass: propagate dz and then cross the interface
-                damping = WPM_damping(K_perp, n1, k0, dz, kappa)
-                E_arriving = _propagate_in_layer(Ex[:, :, j - 1], Ey[:, :, j - 1], n1, k0, kx, ky, dz, damping)
-                E_step, H_step = FP_WPM_schmidt_kernel(*E_arriving, n1, n2, k0, kx, ky, self.wavelength, 0)
-            else:  # forward pass: cross the interface and then propagate dz
-                E_arriving = (Ex[:, :, j - 1], Ey[:, :, j - 1])
-                damping = WPM_damping(K_perp, n2, k0, dz, kappa)
-                E_step, H_step = FP_WPM_schmidt_kernel(*E_arriving, n1, n2, k0, kx, ky, self.wavelength, dz, damping)
-
-            Ex[:, :, j] = Ex[:, :, j] + E_step[0] * filter2
-            Ey[:, :, j] = Ey[:, :, j] + E_step[1] * filter2
-            if store_fields:
-                Ez[:, :, j] = E_step[2] * filter2
-                Hx[:, :, j] = H_step[0] * filter2
-                Hy[:, :, j] = H_step[1] * filter2
-                Hz[:, :, j] = H_step[2] * filter2
-
-            if reflect and interface:
-                E_back = BWPM_schmidt_kernel(
-                    *E_arriving, n1, n2, k0, kx, ky, self.wavelength, dz, propagate=propagate_first
-                )
-                reflected[0][:, :, j - 1] = E_back[0] * filter_edge
-                reflected[1][:, :, j - 1] = E_back[1] * filter_edge
+        planes = [np.moveaxis(field, -1, 0) for field in (Ex, Ey, n)]
+        kernels = (transmit, reflect_back, propagate, damping, dz)
+        reflected_planes = [np.moveaxis(field, -1, 0) for field in reflected] if reflect else None
+        wpm_planes(
+            *planes, has_filter, filter_function, kernels, bk, fields, reflected_planes, propagate_first, num_planes
+        )
 
         if store_fields:  # at the initial point Ez and H are not computed.
             for field in (Ez, Hx, Hy, Hz):
@@ -689,6 +614,8 @@ class Vector_field_XYZ:
         solver: str = "series",
         verbose: bool = False,
         kappa: float = 0.0,
+        device: str | None = None,
+        num_planes: int | None = None,
     ):
         """Bidirectional Wave Propagation Method (BWPM), with multiple reflections. As Vector_field_XZ.BWPM, with
         the 2x2 reflection matrix of Wende 2023 (eqs. 8-9), which couples Ex and Ey when ky is not 0.
@@ -708,6 +635,8 @@ class Vector_field_XYZ:
             kappa (float, optional): damping, in units of k0, of the plane waves close to the cut-off of the
                 lowest refractive index, which removes a spurious mode of WPM in structures of high contrast
                 narrower than a few wavelengths (see WPM_damping). Defaults to 0 (no damping).
+            device (str): "cpu", "gpu" or "gpu:N" (None: the default device, see diffractio.backend).
+            num_planes (int): planes moved together to the device (None: as many as fit in its memory).
 
         A warning is given if the net flux of the Poynting vector is larger than the incident one, which
         happens in these structures.
@@ -733,14 +662,26 @@ class Vector_field_XYZ:
         def forward(sources, reflect=True, store_fields=False):
             """Forward pass: field and the waves reflected backwards at each interface."""
             Ex, Ey = sources[0].copy(), sources[1].copy()
-            return self._wpm_pass(Ex, Ey, self.n, has_filter, filter_function, reflect, False, store_fields, kappa)
+            return self._wpm_pass(
+                Ex, Ey, self.n, has_filter, filter_function, reflect, False, store_fields, kappa, device, num_planes
+            )
 
         def backward(sources, reflect=True, store_fields=False):
             """Backward pass, as a forward pass in the mirror z -> -z (the sources Ex, Ey do not change).
             Returns the fields in the mirrored coordinates and the waves reflected forwards in the global ones."""
             Ex, Ey = flip(sources[0]).copy(), flip(sources[1]).copy()
             E, H, reflected = self._wpm_pass(
-                Ex, Ey, flip(self.n), np.flip(has_filter), filter_function, reflect, True, store_fields, kappa
+                Ex,
+                Ey,
+                flip(self.n),
+                np.flip(has_filter),
+                filter_function,
+                reflect,
+                True,
+                store_fields,
+                kappa,
+                device,
+                num_planes,
             )
             if reflected is not None:
                 reflected = (flip(reflected[0]), flip(reflected[1]))
@@ -1077,23 +1018,25 @@ class Vector_field_XYZ:
         return h1
 
 
-def _propagate_in_layer(Ex, Ey, n, k0, kx, ky, dz, damping=1.0):
+def _propagate_in_layer(Ex, Ey, n, k0, kx, ky, dz, damping=1.0, bk=None):
     """Propagates the transverse field a distance dz in the index n(x, y) of the plane (WPM, without interfaces)."""
-    Exk = fftshift(fft2(Ex)) * damping
-    Eyk = fftshift(fft2(Ey)) * damping
-    KX, KY = np.meshgrid(kx, ky)
+    bk = bk or get_backend("cpu")
+    xp = bk.xp
+    Exk = xp.fft.fftshift(bk.fft2(Ex)) * damping
+    Eyk = xp.fft.fftshift(bk.fft2(Ey)) * damping
+    KX, KY = xp.meshgrid(kx, ky)
     K_perp2 = KX**2 + KY**2
-    Ex_final = np.zeros_like(Ex, dtype=complex)
-    Ey_final = np.zeros_like(Ex, dtype=complex)
-    for n_r in np.unique(n):
-        propagator = np.exp(1j * np.sqrt(complex(n_r * k0) ** 2 - K_perp2) * dz)
+    Ex_final = xp.zeros(Ex.shape, dtype=complex)
+    Ey_final = xp.zeros(Ex.shape, dtype=complex)
+    for n_r in bk.to_numpy(xp.unique(n)):
+        propagator = xp.exp(1j * xp.sqrt(complex(n_r * k0) ** 2 - K_perp2) * dz)
         mask = n == n_r
-        Ex_final = Ex_final + mask * ifft2(ifftshift(Exk * propagator))
-        Ey_final = Ey_final + mask * ifft2(ifftshift(Eyk * propagator))
+        Ex_final = xp.where(mask, bk.ifft2(xp.fft.ifftshift(Exk * propagator)), Ex_final)
+        Ey_final = xp.where(mask, bk.ifft2(xp.fft.ifftshift(Eyk * propagator)), Ey_final)
     return Ex_final, Ey_final
 
 
-def BWPM_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate: bool = False):
+def BWPM_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate: bool = False, bk=None):
     """Field reflected backwards at the interface between two homogeneous media n1 -> n2 (Wende 2023, eqs. 8-9).
 
     The 2x2 reflection matrix is -r_TM u u^T + r_TE v v^T, with u the unit vector along k_perp (TM) and v
@@ -1110,46 +1053,54 @@ def BWPM_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate: bo
         wavelength (float): wavelength
         dz (float): increment in distances: z[1]-z[0]
         propagate (bool): if True, the reflected field is propagated by dz backwards in the first medium
+        bk (Backend): device of the arrays (None: CPU).
 
     Returns:
         (Ex, Ey): transverse reflected field (Ez and H are computed in the next pass).
     """
-    Exk = fftshift(fft2(Ex))
-    Eyk = fftshift(fft2(Ey))
+    bk = bk or get_backend("cpu")
+    xp = bk.xp
+    Exk = xp.fft.fftshift(bk.fft2(Ex))
+    Eyk = xp.fft.fftshift(bk.fft2(Ey))
+    KX, KY = xp.meshgrid(kx, ky)
+    ex0, ey0 = _BWPM_spectra(Exk, Eyk, n1, n2, k0, KX, KY, wavelength, dz, propagate, xp)
+    return bk.ifft2(xp.fft.ifftshift(ex0)), bk.ifft2(xp.fft.ifftshift(ey0))
 
-    KX, KY = np.meshgrid(kx, ky)
+
+def _BWPM_spectra(Exk, Eyk, n1, n2, k0, KX, KY, wavelength, dz, propagate, xp=np):
+    """Plane waves (ex, ey) of BWPM_kernel_simple, from the plane waves Exk, Eyk of the incident field
+    (fftshift order, as KX and KY)."""
     K_perp2 = KX**2 + KY**2
-    K_perp = np.sqrt(K_perp2)
+    K_perp = xp.sqrt(K_perp2)
 
-    kz_r = np.sqrt(complex(n1 * k0) ** 2 - K_perp2)
-    kz_s = np.sqrt(complex(n2 * k0) ** 2 - K_perp2)
+    kz_r = xp.sqrt(complex(n1 * k0) ** 2 - K_perp2)
+    kz_s = xp.sqrt(complex(n2 * k0) ** 2 - K_perp2)
     grazing = (kz_r == 0) | (kz_s == 0)  # no flux along z: removed (B91)
 
     with np.errstate(invalid="ignore", divide="ignore"):
-        _, _, r_TM, r_TE = fresnel_equations_kx(K_perp, wavelength, n1, n2, [0, 0, 1, 1], has_draw=False)
-    r_TM = np.asarray(r_TM, dtype=np.complex128)
-    r_TE = np.asarray(r_TE, dtype=np.complex128)
+        _, _, r_TM, r_TE = fresnel_equations_kx(K_perp, wavelength, n1, n2, [0, 0, 1, 1], has_draw=False, xp=xp)
+    r_TM = xp.asarray(r_TM, dtype=np.complex128)
+    r_TE = xp.asarray(r_TE, dtype=np.complex128)
 
     # unit vector along k_perp; at k_perp = 0, r_TM = -r_TE and any direction gives the same matrix
     is_zero = K_perp2 == 0
-    K_perp_safe = np.where(is_zero, 1, K_perp)
-    ux = np.where(is_zero, 1, KX / K_perp_safe)
-    uy = np.where(is_zero, 0, KY / K_perp_safe)
+    K_perp_safe = xp.where(is_zero, 1, K_perp)
+    ux = xp.where(is_zero, 1, KX / K_perp_safe)
+    uy = xp.where(is_zero, 0, KY / K_perp_safe)
 
     R00 = -r_TM * ux**2 + r_TE * uy**2
     R01 = -(r_TM + r_TE) * ux * uy
     R11 = -r_TM * uy**2 + r_TE * ux**2
 
-    ex0 = np.where(grazing, 0, R00 * Exk + R01 * Eyk)
-    ey0 = np.where(grazing, 0, R01 * Exk + R11 * Eyk)
+    ex0 = xp.where(grazing, 0, R00 * Exk + R01 * Eyk)
+    ey0 = xp.where(grazing, 0, R01 * Exk + R11 * Eyk)
     if propagate:  # the reflected wave one step dz away from the interface, in the first medium
-        ex0 = ex0 * np.exp(1j * kz_r * dz)
-        ey0 = ey0 * np.exp(1j * kz_r * dz)
+        ex0 = ex0 * xp.exp(1j * kz_r * dz)
+        ey0 = ey0 * xp.exp(1j * kz_r * dz)
+    return ex0, ey0
 
-    return ifft2(ifftshift(ex0)), ifft2(ifftshift(ey0))
 
-
-def BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate: bool = False):
+def BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate: bool = False, bk=None):
     """Field reflected backwards at the plane, for indexes n1(x, y) -> n2(x, y) (Schmidt 2016: one kernel for
     each pair of indexes, applied where it is).
 
@@ -1158,22 +1109,17 @@ def BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate: b
     Returns:
         (Ex, Ey): transverse reflected field.
     """
-    Ex_final = np.zeros_like(Ex, dtype=complex)
-    Ey_final = np.zeros_like(Ex, dtype=complex)
-    for n_r in np.unique(n1):
-        for n_s in np.unique(n2):
-            if n_r == n_s:
-                continue  # no reflection
-            mask = np.logical_and(n1 == n_r, n2 == n_s)
-            if not mask.any():
-                continue
-            ex, ey = BWPM_kernel_simple(Ex, Ey, n_r, n_s, k0, kx, ky, wavelength, dz, propagate)
-            Ex_final = Ex_final + mask * ex
-            Ey_final = Ey_final + mask * ey
+    bk = bk or get_backend("cpu")
+    KX, KY = bk.xp.meshgrid(kx, ky)
+
+    def spectra(Exk, Eyk, n_r, n_s):
+        return _BWPM_spectra(Exk, Eyk, n_r, n_s, k0, KX, KY, wavelength, dz, propagate, bk.xp)
+
+    Ex_final, Ey_final = schmidt_kernel(Ex, Ey, n1, n2, spectra, bk.fft2, bk.ifft2, bk, reflection=True)
     return Ex_final, Ey_final
 
 
-def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0):
+def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0, bk=None):
     """
     Kernel for fast propagation of WPM method
 
@@ -1187,6 +1133,7 @@ def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.
         wavelength (float): wavelength
         dz (float): increment in distances: z[1]-z[0]
         damping (np.array or float): factor of the propagator, from WPM_damping (kappa). Defaults to 1.
+        bk (Backend): device of the arrays (None: CPU).
 
     Returns:
         E  list(Ex, Ey, Ez): Field E(z+dz) at at distance dz from the incident field.
@@ -1198,32 +1145,17 @@ def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.
 
         2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
     """
-    Nr = np.unique(n1)
-    Ns = np.unique(n2)
+    bk = bk or get_backend("cpu")
+    KX, KY = bk.xp.meshgrid(kx, ky)
 
-    Ex_final = np.zeros_like(Ex, dtype=complex)
-    Ey_final = np.zeros_like(Ex, dtype=complex)
-    Ez_final = np.zeros_like(Ex, dtype=complex)
+    def spectra(Exk, Eyk, n_r, n_s):
+        return _FP_PWD_spectra(Exk, Eyk, n_r, n_s, k0, KX, KY, wavelength, dz, damping, bk.xp)
 
-    Hx_final = np.zeros_like(Ex, dtype=complex)
-    Hy_final = np.zeros_like(Ex, dtype=complex)
-    Hz_final = np.zeros_like(Ex, dtype=complex)
-
-    for r, n_r in enumerate(Nr):
-        for s, n_s in enumerate(Ns):
-            Imz = np.array(np.logical_and(n1 == n_r, n2 == n_s))
-            E, H = FP_PWD_kernel_simple(Ex, Ey, n_r, n_s, k0, kx, ky, wavelength, dz, damping)
-
-            Ex_final = Ex_final + Imz * E[0]
-            Ey_final = Ey_final + Imz * E[1]
-            Ez_final = Ez_final + Imz * E[2]
-            Hx_final = Hx_final + Imz * H[0]
-            Hy_final = Hy_final + Imz * H[1]
-            Hz_final = Hz_final + Imz * H[2]
-    return (Ex_final, Ey_final, Ez_final), (Hx_final, Hy_final, Hz_final)
+    Ex, Ey, Ez, Hx, Hy, Hz = schmidt_kernel(Ex, Ey, n1, n2, spectra, bk.fft2, bk.ifft2, bk)
+    return (Ex, Ey, Ez), (Hx, Hy, Hz)
 
 
-def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0):
+def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0, bk=None):
     """Step for Plane wave decomposition (PWD) algorithm.
 
     Args:
@@ -1236,47 +1168,55 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0
         wavelength (float): wavelength
         dz (float): increment in distances: z[1]-z[0]
         damping (np.array or float): factor of the propagator, from WPM_damping (kappa). Defaults to 1.
+        bk (Backend): device of the arrays (None: CPU).
 
     Returns:
         E  list(Ex, Ey, Ez): Field E(z+dz) at at distance dz from the incident field.
         H  list(Ex, Ey, Ez): Field H(z+dz) at at distance dz from the incident field.
 
     """
+    bk = bk or get_backend("cpu")
+    xp = bk.xp
+    Exk = xp.fft.fftshift(bk.fft2(Ex))
+    Eyk = xp.fft.fftshift(bk.fft2(Ey))
+    KX, KY = xp.meshgrid(kx, ky)
+    spectra = _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, KX, KY, wavelength, dz, damping, xp)
+    Ex, Ey, Ez, Hx, Hy, Hz = (bk.ifft2(xp.fft.ifftshift(a)) for a in spectra)
+    return (Ex, Ey, Ez), (Hx, Hy, Hz)
 
-    # amplitude of waveplanes
-    Exk = fftshift(fft2(Ex))
-    Eyk = fftshift(fft2(Ey))
 
+def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, KX, KY, wavelength, dz, damping, xp=np):
+    """Plane waves (ex, ey, ez, hx, hy, hz) of FP_PWD_kernel_simple, from the plane waves Exk, Eyk of the
+    incident field (fftshift order, as KX and KY)."""
     kr = n1 * k0  # first layer
     ks = n2 * k0  # second layer
 
-    KX, KY = np.meshgrid(kx, ky)
     Kperp2 = KX**2 + KY**2
-    Kperp = np.sqrt(Kperp2)
+    Kperp = xp.sqrt(Kperp2)
 
-    kz_r = np.sqrt(kr**2 - Kperp2)  # first layer
-    kz_s = np.sqrt(ks**2 - Kperp2)  # second layer
+    kz_r = xp.sqrt(kr**2 - Kperp2)  # first layer
+    kz_s = xp.sqrt(ks**2 - Kperp2)  # second layer
 
     # a grazing plane wave (kz = 0, k_perp = n k0, e.g. a window of a whole number of wavelengths) carries
     # no flux along z: it is removed, instead of 0/0 and x/0, which the FFT spreads to the whole plane. B91
     grazing = (kz_r == 0) | (kz_s == 0)
-    kz_r = np.where(grazing, 1, kz_r)
-    kz_s = np.where(grazing, 1, kz_s)
+    kz_r = xp.where(grazing, 1, kz_r)
+    kz_s = xp.where(grazing, 1, kz_s)
 
-    P = np.exp(1j * kz_s * dz) * damping
+    P = xp.exp(1j * kz_s * dz) * damping
     # Gamma / (kr ks) of Wende 2022 (eqs. 5-7), with Gamma = kz_s kr**2 / kz_r
     a = kr * kz_s / (ks * kz_r)
 
     # Fresnel coefficients for the angle of each plane wave, given by k_perp (not kx). B66
     with np.errstate(invalid="ignore", divide="ignore"):  # 0/0 only for the grazing wave, removed (B91)
-        t_TM, t_TE, _, _ = fresnel_equations_kx(Kperp, wavelength, n1, n2, [1, 1, 0, 0], has_draw=False)
+        t_TM, t_TE, _, _ = fresnel_equations_kx(Kperp, wavelength, n1, n2, [1, 1, 0, 0], has_draw=False, xp=xp)
 
     # Unit vector along k_perp. At k_perp = 0 any direction gives the same matrix, since there
     # t_TM a = t_TE (normal incidence): the mean component is propagated, not deleted. B65
     is_zero = Kperp2 == 0
-    Kperp_safe = np.where(is_zero, 1, Kperp)
-    ux = np.where(is_zero, 1, KX / Kperp_safe)
-    uy = np.where(is_zero, 0, KY / Kperp_safe)
+    Kperp_safe = xp.where(is_zero, 1, Kperp)
+    ux = xp.where(is_zero, 1, KX / Kperp_safe)
+    uy = xp.where(is_zero, 0, KY / Kperp_safe)
 
     # Transmission matrix of Wende 2022 (eqs. 5-7) in terms of the unit vector
     T00 = P * (t_TM * a * ux**2 + t_TE * uy**2)
@@ -1284,8 +1224,8 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0
     T10 = T01
     T11 = P * (t_TM * a * uy**2 + t_TE * ux**2)
 
-    ex0 = np.where(grazing, 0, T00 * Exk + T01 * Eyk)
-    ey0 = np.where(grazing, 0, T10 * Exk + T11 * Eyk)
+    ex0 = xp.where(grazing, 0, T00 * Exk + T01 * Eyk)
+    ey0 = xp.where(grazing, 0, T10 * Exk + T11 * Eyk)
     ez0 = -(KX * ex0 + KY * ey0) / (kz_s)
 
     # thesis Fertig 2011 (3.40) pág 66 I do not feel confident yet
@@ -1304,15 +1244,7 @@ def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0
     hy0 = (TM10 * ex0 + TM11 * ey0) * H_factor
     hz0 = (TM20 * ex0 + TM21 * ey0) * H_factor
 
-    Ex_final = ifft2(ifftshift(ex0))
-    Ey_final = ifft2(ifftshift(ey0))
-    Ez_final = ifft2(ifftshift(ez0))
-
-    Hx_final = ifft2(ifftshift(hx0))
-    Hy_final = ifft2(ifftshift(hy0))
-    Hz_final = ifft2(ifftshift(hz0))
-
-    return (Ex_final, Ey_final, Ez_final), (Hx_final, Hy_final, Hz_final)
+    return ex0, ey0, ez0, hx0, hy0, hz0
 
 
 def _compute1Elipse__(x0: float, y0: float, A: float, B: float, theta: float, amplification: float = 1):

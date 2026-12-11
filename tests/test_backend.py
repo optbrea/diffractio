@@ -571,3 +571,90 @@ def test_WPM_XY():
     zs = np.linspace(0, 60 * um, 40)
     options = dict(fn=index_XY, zs=zs, z_pos=30 * um, get_u_max=True, verbose=False)
     assert_same_outputs(u0.WPM(device="cpu", **options), u0.WPM(device="gpu", **options))
+
+
+def vector_lens_XZ(source_inside=True):
+    """Vector field through the lens of lens_XZ, with Ex and Ey (and a source inside the volume)."""
+    u = lens_XZ()
+    E0 = Diffractio("vector", "field", x=u.x, wavelength=wavelength)
+    E0.Ex, E0.Ey = 0.6 * u.u0.u, 0.8j * u.u0.u
+    E = Diffractio("vector", "field", x=u.x, z=u.z, wavelength=wavelength)
+    E.incident_field(E0)
+    if source_inside:
+        E.incident_field(E0, z0=80 * um)
+    E.refractive_index_from_scalarXZ(u)
+    return E
+
+
+def vector_lens_XYZ():
+    """Vector field (radial) through the lens of lens_XYZ (64 x 48)."""
+    u = lens_XYZ()
+    E0 = Diffractio("vector", "source", x=u.x, y=u.y, wavelength=wavelength)
+    E0.radial_wave(u=u.u0)
+    E = Diffractio("vector", "field", x=u.x, y=u.y, z=u.z, wavelength=wavelength)
+    E.incident_field(E0)
+    E.refractive_index_from_scalarXYZ(u)
+    return E
+
+
+def assert_same_vector_fields(gpu, cpu, rtol=1e-10):
+    for component in ("Ex", "Ey", "Ez", "Hx", "Hy", "Hz"):
+        g, c = getattr(gpu, component), getattr(cpu, component)
+        assert type(g) is np.ndarray, component
+        assert relative_error(g, c) < rtol, component
+
+
+@needs_gpu
+@pytest.mark.parametrize("has_edges", [True, False, 60 * um])
+@pytest.mark.parametrize("kappa", [0.0, 0.3])
+def test_FP_WPM_XZ(has_edges, kappa):
+    cpu, gpu = vector_lens_XZ(), vector_lens_XZ()
+    cpu.FP_WPM(has_edges=has_edges, kappa=kappa, device="cpu")
+    gpu.FP_WPM(has_edges=has_edges, kappa=kappa, device="gpu")
+    assert_same_vector_fields(gpu, cpu)
+
+
+@needs_gpu
+@pytest.mark.parametrize("kappa", [0.0, 0.3])
+def test_FP_WPM_XYZ(kappa):
+    cpu, gpu = vector_lens_XYZ(), vector_lens_XYZ()
+    cpu.FP_WPM(kappa=kappa, device="cpu")
+    gpu.FP_WPM(kappa=kappa, device="gpu")
+    assert_same_vector_fields(gpu, cpu)
+
+
+@needs_gpu
+@pytest.mark.parametrize("solver, num_iterations", [("series", 1), ("series", 3), ("gmres", 3)])
+def test_BWPM_XZ(solver, num_iterations):
+    cpu, gpu = vector_lens_XZ(source_inside=False), vector_lens_XZ(source_inside=False)
+    back_cpu = cpu.BWPM(solver=solver, num_iterations=num_iterations, kappa=0.3, device="cpu")
+    back_gpu = gpu.BWPM(solver=solver, num_iterations=num_iterations, kappa=0.3, device="gpu")
+    assert gpu.BWPM_iterations == cpu.BWPM_iterations
+    assert_same_vector_fields(gpu, cpu)
+    assert_same_vector_fields(back_gpu, back_cpu)
+
+
+@needs_gpu
+@pytest.mark.parametrize("solver, num_iterations", [("series", 1), ("gmres", 3)])
+def test_BWPM_XYZ(solver, num_iterations):
+    cpu, gpu = vector_lens_XYZ(), vector_lens_XYZ()
+    back_cpu = cpu.BWPM(solver=solver, num_iterations=num_iterations, device="cpu")
+    back_gpu = gpu.BWPM(solver=solver, num_iterations=num_iterations, device="gpu")
+    assert gpu.BWPM_iterations == cpu.BWPM_iterations
+    assert_same_vector_fields(gpu, cpu)
+    assert_same_vector_fields(back_gpu, back_cpu)
+
+
+@pytest.mark.parametrize("num_planes", [1, 7, None])
+def test_FP_WPM_BWPM_blocks_same_result(num_planes):
+    for make in (vector_lens_XZ, vector_lens_XYZ):
+        reference, E = make(), make()
+        reference.FP_WPM(num_planes=1, device="cpu")
+        E.FP_WPM(num_planes=num_planes, device="cpu")
+        assert_same_vector_fields(E, reference, rtol=1e-12)
+
+        reference, E = make(), make()
+        back_reference = reference.BWPM(num_planes=1, device="cpu")
+        back = E.BWPM(num_planes=num_planes, device="cpu")
+        assert_same_vector_fields(E, reference, rtol=1e-12)
+        assert_same_vector_fields(back, back_reference, rtol=1e-12)

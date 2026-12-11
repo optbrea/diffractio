@@ -170,7 +170,10 @@ def test_draw_XYZ_isovalue(monkeypatch):
         return np.sqrt(((surface.points - center) ** 2).sum(axis=1)).mean()
 
     surface = pl.meshes[-1]
-    actor = next(a for a in pl.renderer.actors.values() if hasattr(a, "mapper") and a.mapper.dataset is surface)
+    # pyvista 0.49: some actors (slider, texts) have mapper None
+    actor = next(
+        a for a in pl.renderer.actors.values() if getattr(a, "mapper", None) is not None and a.mapper.dataset is surface
+    )
     assert np.isclose(actor.prop.opacity, 0.5)
     # intensity 0.2 at r = w sqrt(ln(5) / 2) = 10.1 um
     assert abs(radius(surface) - 8 * um * np.sqrt(np.log(5) / 2)) < 1 * um

@@ -110,6 +110,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - Symmetric color limits of signed fields used max instead of max|.| (B117): a component mostly negative was drawn saturated (Vector_field_XY.draw('EH'), Vector_field_XZ.draw('E')).
   - Vector_field_XZ.draw('ellipses') and Vector_field_XY.draw('ellipses') failed (IndexError) with fewer points than ellipses (B118): at most one ellipse per point.
   - Vector_field_XY.draw('intensities_rz'): I_z had its own scale, so a weak Ez was drawn strong and Ez = 0 with the color of the middle of the colormap (B119); now I_r and I_z share the scale, and an image without light is drawn dark.
+  - Scalar_field_XZ.draw(draw_borders=True) and draw_refractive_index(draw_borders=True) after smooth_refractive_index drew bands as wide as the smoothed transition (B120): every pixel of the transition was detected as a border. smooth_refractive_index keeps the surfaces of the objects before smoothing, and the drawings use them while n does not change (a hash of n); tests in tests/test_smooth_refractive_index.py.
 
   - RS of Scalar_field_X, XY, XZ and XYZ warn with warnings.warn when the sampling is too coarse (quality < 1, B62), also with verbose=False and once per call (the lowest quality of all the windows). Before, XZ printed it always with print, X and XY only with verbose=True, and XYZ never: a propagation with quality 0.41 gave wrong results without any warning. New utils_math.warn_RS_quality and tests/test_RS_sampling_warning.py.
 

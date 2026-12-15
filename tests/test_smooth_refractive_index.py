@@ -105,3 +105,39 @@ def test_unknown_type_filter():
     u = field_with_block()
     with pytest.raises(ValueError):
         u.smooth_refractive_index(type_filter=4)
+
+
+# B120: draw(draw_borders=True) after smooth_refractive_index detected the borders of the smoothed index: every
+# pixel of the smooth transition was a border (bands tens of pixels wide). The borders are the surfaces of the
+# objects, before smoothing: smooth_refractive_index keeps them, and the drawings use them while n does not change.
+
+
+def border_points_drawn(u, method="draw"):
+    import matplotlib.pyplot as plt
+
+    plt.close("all")
+    if method == "draw":
+        u.u = np.ones_like(u.n)
+        u.draw(draw_borders=True)
+    else:
+        u.draw_refractive_index(draw_borders=True)
+    ax = plt.gcf().axes[0]
+    points = sum(len(line.get_xdata()) for line in ax.lines)
+    plt.close("all")
+    return points
+
+
+@pytest.mark.parametrize("method", ["draw", "draw_refractive_index"])
+def test_borders_of_smoothed_index_are_the_surfaces(method):
+    u = field_with_block()
+    sharp = border_points_drawn(u, method)
+    u.smooth_refractive_index(type_filter=2, pixels_filtering=4, max_diff_filter=0.1)
+    assert border_points_drawn(u, method) == sharp
+
+
+def test_borders_detected_again_when_n_changes():
+    u = field_with_block()
+    u.smooth_refractive_index(type_filter=2, pixels_filtering=4, max_diff_filter=0.1)
+    before = border_points_drawn(u)
+    u.n[:, :5] = 2.0  # a new object at the edge: the stored borders are no longer valid
+    assert border_points_drawn(u) != before

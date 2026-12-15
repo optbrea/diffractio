@@ -47,6 +47,7 @@ Main methods:
 """
 
 import copy
+import hashlib
 import time
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -96,6 +97,11 @@ from .scalar_sources_X import Scalar_source_X
 
 percentage_intensity_config = CONF_DRAWING["percentage_intensity"]
 
+
+
+def _fingerprint(n) -> str:
+    """Hash of the refractive index, to know if it has changed since the borders were detected."""
+    return hashlib.blake2b(np.ascontiguousarray(n).view(np.uint8), digest_size=16).hexdigest()
 
 class Scalar_field_XZ:
     """Class for working with XZ scalar fields.
@@ -434,6 +440,9 @@ class Scalar_field_XZ:
         Technique to remove artifacts in BPM propagation.
 
         The filters are centred on a pixel (they do not move n) and the edges of the window are extended.
+        The surfaces of the objects before smoothing are kept in self.borders, and draw(draw_borders=True) and
+        draw_refractive_index(draw_borders=True) use them while n does not change: the borders of the smoothed
+        index would be bands as wide as the transition.
 
         Useful for BPM. Not for WPM: the smoothed index has many different values and WPM computes one
         propagation for each of them in each plane z, so it becomes very slow. With WPM, discretize the index
@@ -461,6 +470,10 @@ class Scalar_field_XZ:
 
         if draw_check is True:
             n_initial = deepcopy(self.n)
+
+        # the surfaces are those of the objects before smoothing: the drawings use them while n does not change
+        # (B120: the borders of the smoothed index are bands as wide as the transition)
+        surfaces = self.surface_detection(1, 0.0005)
 
         num_filtered = 0
 
@@ -501,6 +514,9 @@ class Scalar_field_XZ:
             self.n[:, columns] = smooth(self.n[:, columns], axis=0, kind="box")
             num_filtered = int(columns.sum())
             percentage_filtered = 100 * num_filtered / len(self.x)
+
+        self.borders = surfaces
+        self._borders_of_n = _fingerprint(self.n)
 
         if draw_check is True:
             # type 3 detects positions x, types 1 and 2 planes z
@@ -1542,6 +1558,14 @@ class Scalar_field_XZ:
 
         return self.borders
 
+    def _borders_for_drawing(self, min_incr: float):
+        """Borders drawn with draw_borders: those kept by smooth_refractive_index (the surfaces before
+        smoothing) while n has not changed since, otherwise detected now (B120)."""
+        if getattr(self, "_borders_of_n", None) is not None and self._borders_of_n == _fingerprint(self.n):
+            return self.borders
+        self._borders_of_n = None
+        return self.surface_detection(1, min_incr, has_draw=False)
+
     @check_none("x", "z", "u")
     def draw(
         self,
@@ -1689,9 +1713,7 @@ class Scalar_field_XZ:
 
         if draw_borders is True:
             if edge_matrix is None:
-                self.surface_detection(1, min_incr, has_draw=False)
-                border0 = self.borders[0]
-                border1 = self.borders[1]
+                border0, border1 = self._borders_for_drawing(min_incr)
             else:
                 border0, border1 = edge_matrix
 
@@ -1806,11 +1828,9 @@ class Scalar_field_XZ:
             plt.axis(scale)
 
         if draw_borders is True:
-            if self.borders is None or edge_matrix is None:
-                self.surface_detection(1, min_incr, has_draw=False)
-                border0 = self.borders[0]
-                border1 = self.borders[1]
-            if edge_matrix is not None:
+            if edge_matrix is None:
+                border0, border1 = self._borders_for_drawing(min_incr)
+            else:
                 border0, border1 = edge_matrix
             plt.plot(border1, border0, "c.", ms=0.25)
 

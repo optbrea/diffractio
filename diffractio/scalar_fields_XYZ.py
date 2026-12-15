@@ -1510,7 +1510,8 @@ class Scalar_field_XYZ:
 
         Args:
             kind (str, optional): "intensity", "amplitude", "phase" or "refractive_index". The
-                phase only in the drawings of planes ('slices', 'projections', 'slider'). Defaults to 'intensity'.
+                phase only in the drawings of planes ('slices', 'projections', 'slider'), and only
+                where the intensity is above percentage_intensity (kwargs) of its maximum. Defaults to 'intensity'.
             drawing (str, optional): 'volume', 'clip', 'slices', 'projections', 'slider', 'isovalue'. Defaults to 'volume'.
             has_grid (bool, optional): add grid. Defaults to False.
             filename (str, optional): saves images: html, png or svg. Defaults to ''.

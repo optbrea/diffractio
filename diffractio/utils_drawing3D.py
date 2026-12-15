@@ -266,7 +266,7 @@ def draw(
     Args:
         kind (str, optional): "intensity", "amplitude", "phase" or "refractive_index". The phase
             is drawn in degrees, with a cyclic colormap, and 0 where the intensity is below
-            CONF_DRAWING["percentage_intensity"] of its maximum; only in 'slices', 'projections'
+            percentage_intensity of its maximum; only in 'slices', 'projections'
             and 'slider' (-180 and 180 are the same phase, so volumes and isosurfaces have no
             sense). Defaults to 'intensity'.
         drawing (str, optional): 'volume', 'clip', 'slices', 'projections' (planes XY, ZY and ZX
@@ -282,7 +282,8 @@ def draw(
             is saved; 'trame': interactive, needs the kernel running; 'window': separate vtk
             window, as in a .py, and the cell waits until it is closed; 'none': not shown.
             Defaults to None.
-        **kwargs: opacity ('sigmoid'), cmap, background_color, camera_position ('iso'),
+        **kwargs: percentage_intensity (phase: fraction of the maximum intensity below which the
+            phase is not shown; None: CONF_DRAWING['percentage_intensity']), opacity ('sigmoid'), cmap, background_color, camera_position ('iso'),
             scale (None or 'auto': same length of the three axes; 'equal': real proportions;
             or (sx, sy, sz)), slice_center (position (x, y, z) of the planes of 'slices' and
             'projections', and initial position of 'slider'; None: centre of the field; 'max':
@@ -339,9 +340,13 @@ def draw(
                 f"the phase is drawn only in planes ('slices', 'projections' or 'slider'), not in {drawing!r}: "
                 "it is cyclic (-180 and 180 are the same), so volumes and isosurfaces have no sense"
             )
+        # as in the XY and XZ drawings: no phase where the intensity is below this fraction of the maximum
+        percentage_intensity = kwargs.get("percentage_intensity", None)
+        if percentage_intensity is None:
+            percentage_intensity = CONF_DRAWING["percentage_intensity"]
         intensity = self.intensity()
         data = np.angle(self.u) * 180 / np.pi
-        data[intensity < CONF_DRAWING["percentage_intensity"] * intensity.max()] = 0  # no light, no phase
+        data[intensity < percentage_intensity * intensity.max()] = 0  # no light, no phase
         cmap = kwargs.get("cmap", CONF_DRAWING["color_phase"])
         clim = (-180.0, 180.0)
         data_center = intensity

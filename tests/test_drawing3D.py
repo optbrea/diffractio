@@ -577,3 +577,19 @@ def test_draw_phase_volume_raises(drawing):
 def test_save_html_phase(tmp_path):
     path = phase_field().save_html(str(tmp_path / "phase.html"), kind="phase", drawing="projections")
     assert os.path.exists(path)
+
+
+def test_draw_phase_percentage_intensity(monkeypatch):
+    """percentage_intensity, as in the XY and XZ drawings: the phase is 0 where the intensity is below
+    this fraction of the maximum."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    u = phase_field(90)
+    u.u[u.X > 0] *= 0.1  # intensity 0.01 of the maximum in x > 0
+    for percentage, value_weak in ((1e-3, 90), (0.1, 0)):
+        pl = u.draw(kind="phase", drawing="slider", normal="y", slice_center=(0, -7 * um, 30 * um),
+                    percentage_intensity=percentage)
+        plane = pl.mesh
+        weak = plane.points[:, 0] > 1 * um
+        assert np.allclose(plane["scalars"][weak], value_weak)
+        assert np.allclose(plane["scalars"][plane.points[:, 0] < -1 * um], 90)
+        pl.close()

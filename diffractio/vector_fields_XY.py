@@ -117,6 +117,11 @@ class Vector_field_XY:
         self.Ey = np.zeros_like(self.X, dtype=complex)
         self.Ez = np.zeros_like(self.X, dtype=complex)
 
+        # None while H has not been computed (the propagators VCZT, VRS and VFFT compute only E)
+        self.Hx = None
+        self.Hy = None
+        self.Hz = None
+
         self.n = None
         self.borders = None
 
@@ -546,6 +551,7 @@ class Vector_field_XY:
 
         Returns:
             (np.array or vector_fields_XY or None): FFT of the input field.
+            Only E is computed: H of the fields returned is None.
 
         Reference:
             Jahn, Kornél, and Nándor Bokor. 2010. “Intensity Control of the Focal Spot by Vectorial Beam Shaping.” Optics Communications 283 (24): 4859–65. https://doi.org/10.1016/j.optcom.2010.07.030.
@@ -774,6 +780,7 @@ class Vector_field_XY:
 
         Returns:
             if new_field is True: Vector_field_XY, else None
+            Only E is computed: H of the fields returned is None.
 
         References:
 
@@ -832,6 +839,7 @@ class Vector_field_XY:
                 Vector_field_XY for a plane.
             Several z: Vector_field_Z at one point, Vector_field_XZ for a line in x or in y,
                 Vector_field_XYZ for a plane.
+            Only E is computed: H of the fields returned is None.
 
         References:
             - Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and vector diffraction using the

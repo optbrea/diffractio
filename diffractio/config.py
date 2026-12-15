@@ -47,7 +47,9 @@ Draw_Z_Options = Literal["amplitude", "intensity", "field", "phase"]
 Draw_XZ_Options = Literal["amplitude", "intensity", "phase", "real", "refractive_index"]
 Draw_XY_Options = Literal["amplitude", "intensity", "phase", "field", "real_field", "contour"]
 Draw_XYZ_Options = Literal["intensity", "amplitude", "phase", "refractive_index"]
-Draw_Vector_X_Options = Literal["intensity", "intensities", "intensities_rz", "phases", "fields", "stokes"]
+Draw_Vector_X_Options = Literal[
+    "intensity", "intensities", "intensities_rz", "phases", "fields", "stokes", "param_ellipses"
+]
 Draw_Vector_XY_Options = Literal[
     "intensity", "intensities", "intensities_rz", "phases", "EH", "E2H2", "fields", "stokes", "param_ellipses", "ellipses"
 ]

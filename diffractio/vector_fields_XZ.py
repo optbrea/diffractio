@@ -472,9 +472,10 @@ class Vector_field_XZ:
         EH_final.Ex = self.Ex[-1, :]
         EH_final.Ey = self.Ey[-1, :]
         EH_final.Ez = self.Ez[-1, :]
-        EH_final.Hx = self.Hx[-1, :]
-        EH_final.Hy = self.Hy[-1, :]
-        EH_final.Hz = self.Hz[-1, :]
+        if self.Hx is not None:
+            EH_final.Hx = self.Hx[-1, :]
+            EH_final.Hy = self.Hy[-1, :]
+            EH_final.Hz = self.Hz[-1, :]
         return EH_final
 
     def refractive_index_from_scalarXZ(self, u_xz: Scalar_mask_XZ):

@@ -26,7 +26,7 @@ Main attributes:
     * wavelength (float): wavelength. The field is monochromatic.
     * n_background (float): refractive index of the background.
     * Ex, Ey, Ez (numpy.array): components of the electric field.
-    * Hx, Hy, Hz (numpy.array): components of the magnetic field.
+    * Hx, Hy, Hz (numpy.array or None): components of the magnetic field, None while H has not been computed.
     * info, type, date (str): description, class and date of the object.
 
 Main methods:
@@ -40,6 +40,7 @@ Main methods:
 
 import copy
 import time
+from typing import get_args
 
 from matplotlib import rcParams
 
@@ -85,9 +86,10 @@ class Vector_field_X:
         self.Ey = np.zeros_like(self.x, dtype=complex)
         self.Ez = np.zeros_like(self.x, dtype=complex)
 
-        self.Hx = np.zeros_like(self.x, dtype=complex)
-        self.Hy = np.zeros_like(self.x, dtype=complex)
-        self.Hz = np.zeros_like(self.x, dtype=complex)
+        # None while H has not been computed (the propagators VCZT, VRS and VFFT compute only E)
+        self.Hx = None
+        self.Hy = None
+        self.Hz = None
 
         self.reduce_matrix = "standard"  # 'None, 'standard', (5,5)
         self.type = "Vector_field_X"
@@ -340,6 +342,7 @@ class Vector_field_X:
             One z, several x: Vector_field_X.
             Several z, one x: Vector_field_Z.
             Several z, several x: Vector_field_XZ.
+            Only E is computed: H of the fields returned is None.
 
         References:
             - Hu, Yanlei, et al. "Efficient full-path optical calculation of scalar and vector diffraction using the
@@ -430,8 +433,7 @@ class Vector_field_X:
                 id_fig = self.__draw_param_ellipse__(logarithm, normalize, cut_value, **kwargs)
 
             else:
-                print("not good kind parameter in vector_fields_X.draw()")
-                id_fig = None
+                raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_X_Options)}")
 
             if filename != "":
                 plt.savefig(filename, dpi=100, bbox_inches="tight", pad_inches=0.1)

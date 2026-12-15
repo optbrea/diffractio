@@ -2707,7 +2707,10 @@ def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, kx, wavelength, dz, damping, xp=np):
 
     # a plane wave evanescent in the first medium carries no flux: it is not transmitted as a propagating wave
     # in the second one, where |t_TM a| ~ 2 near the cut-off created power at each step. B103
-    removed = grazing | ((k_perp2 > xp.real(n1) ** 2 * k0**2) & (k_perp2 < xp.real(n2) ** 2 * k0**2))
+    # Only in a dielectric, Re(n1) > Im(n1): in a metal Re(n1) ~ 0 and every propagating wave was removed
+    # but k_perp ~ 0, so the pixels behind a metallic screen got the mean field of the whole plane. B112
+    dielectric = xp.real(n1) > xp.imag(n1)
+    removed = grazing | (dielectric & (k_perp2 > xp.real(n1) ** 2 * k0**2) & (k_perp2 < xp.real(n2) ** 2 * k0**2))
 
     kr = kr.astype(np.complex128)
     ks = ks.astype(np.complex128)

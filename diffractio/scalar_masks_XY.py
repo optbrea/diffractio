@@ -336,7 +336,9 @@ class Scalar_mask_XY(Scalar_field_XY):
             self.u = self.u / maximum
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
-    def mask_from_function(self, r0: float | list, index: float, f1, f2, radius: float = 0, v_globals: dict = {}):
+    def mask_from_function(
+        self, r0: float | list, index: float, f1, f2, radius: float = 0, v_globals: dict | None = None
+    ):
         """phase mask defined between 2 surfaces $f_1$ and $f_2$:  $h(x,y)=f_2(x,y)-f_1(x,y)$
 
         Args:
@@ -348,6 +350,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             v_globals (dict): dictionary with globals
             mask (bool): If True applies mask
         """
+        v_globals = {} if v_globals is None else dict(v_globals)
 
         if isinstance(radius, (float, int, complex)):
             radius = (radius, radius)

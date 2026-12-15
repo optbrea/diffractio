@@ -103,7 +103,7 @@ class Scalar_mask_X(Scalar_field_X):
         index: float = 1.5,
         f1: float = 0,
         f2: float = 0,
-        v_globals: dict = {},
+        v_globals: dict | None = None,
         x0: float = 0 * um,
         radius: float = 0 * um,
     ):
@@ -118,6 +118,7 @@ class Scalar_mask_X(Scalar_field_X):
             x0 (float): center of mask
             radius (float): radius of the mask
         """
+        v_globals = {} if v_globals is None else dict(v_globals)
 
         k = 2 * np.pi / self.wavelength
 

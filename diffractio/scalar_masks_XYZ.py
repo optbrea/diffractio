@@ -60,7 +60,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         refractive_index: complex | float | str,
         fs: tuple[str],
         rotation: dict | None,
-        v_globals: dict = {},
+        v_globals: dict | None = None,
     ):
         """
         Phase mask defined between two surfaces f1 and f1: h(x,z)=f2(x,z)-f1(x,z)
@@ -72,6 +72,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             rotation (dict): dictionary with the rotation parameters
             v_globals (dict): dict with global variables
         """
+        v_globals = {} if v_globals is None else dict(v_globals)
 
         if rotation is not None:
             if rotation.get("point") is None:  # centre of the object; the dict is not modified
@@ -97,7 +98,12 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
     @check_none("X", "Y", "Z", raise_exception=bool_raise_exception)
     def object_by_surfaces(
-        self, r0: tuple[float, float, float], refractive_index: float, Fs, rotation: dict | None = None, v_globals={}
+        self,
+        r0: tuple[float, float, float],
+        refractive_index: float,
+        Fs,
+        rotation: dict | None = None,
+        v_globals: dict | None = None,
     ):
         """Mask defined by n surfaces given in array Fs={f1, f2,    h(x,y,z)=f1(x,y,z)*f2(x,y,z)*....*fn(x,y,z)
 
@@ -108,6 +114,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             array1 (numpy.array): array (x,y,z) that delimits the second surface
             v_globals (dict): dict with global variables
         """
+        v_globals = {} if v_globals is None else dict(v_globals)
 
         x0, y0, z0 = r0
 
@@ -199,7 +206,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         z0: float | None = None,
         z1: float | None = None,
         keep_rest=True,
-        v_globals: dict = {},
+        v_globals: dict | None = None,
     ):
         """
         Converts a Scalar_mask_X in volumetric between z0 and z1 by growing between these two planes.
@@ -210,6 +217,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             z0 (float): initial position of mask
             z1 (float): final position of mask
         """
+        v_globals = {} if v_globals is None else dict(v_globals)
 
         if z0 == None:
             iz0 = 0
@@ -252,7 +260,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         y1: float | None,
         refractive_index: float | None,
         n_new: float | None = None,
-        v_globals: dict = {},
+        v_globals: dict | None = None,
     ):
         """
         Converts a Scalar_mask_X in volumetric between z0 and z1 by growing between these two planes
@@ -262,6 +270,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             z1 (float): final position of mask
             refractive_index (float, None): If None takes the value of txz.n directly.
         """
+        v_globals = {} if v_globals is None else dict(v_globals)
 
         if y0 == None:
             iy0 = 0

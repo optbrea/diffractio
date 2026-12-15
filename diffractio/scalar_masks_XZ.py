@@ -152,7 +152,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         refractive_index: complex | float | str,
         Fs: list,
         angle: float,
-        v_globals: dict = {},
+        v_globals: dict | None = None,
         verbose: bool = False,
     ):
         """Mask defined by n surfaces given in array Fs={f1, f2, ....}.
@@ -167,6 +167,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             v_globals (dict): global variables for the conditions of Fs (evaluated with numexpr or eval)
             verbose (bool): shows data if true
         """
+        v_globals = {} if v_globals is None else dict(v_globals)
         import numexpr as ne
 
         # rotation of the coordinates
@@ -216,7 +217,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         z1: float,
         refractive_index: complex | float | str,
         angle: float = 0 * degrees,
-        v_globals: dict = {},
+        v_globals: dict | None = None,
     ):
         """
         Converts a Scalar_mask_X in volumetric between z0 and z1 by growing between these two planes
@@ -226,6 +227,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             z1 (float): final position of mask
             refractive_index (float, str): can be a number or a function n(x,z)
         """
+        v_globals = {} if v_globals is None else dict(v_globals)
 
         iz0, value, distance = nearest(vector=self.z, number=z0)
         iz1, value, distance = nearest(vector=self.z, number=z1)
@@ -258,7 +260,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         z_sides: tuple[float],
         angle: float,
         r_rot: tuple[float, float] | None = None,
-        v_globals: dict = {},
+        v_globals: dict | None = None,
     ):
         """
         Phase mask defined between two surfaces f1 and f1: h(x,z)=f2(x,z)-f1(x,z)
@@ -273,6 +275,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             r_rot (float, float): rotation point. If None then r_rot = r0.
             v_globals (dict): dict with global variables
         """
+        v_globals = {} if v_globals is None else dict(v_globals)
 
         v_locals = {"self": self, "np": np, "degrees": degrees, "um": um}
 
@@ -297,7 +300,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         array2: NDArrayFloat | None = None,
         x_sides: tuple[float, float] | None = None,
         angle: float = 0 * degrees,
-        v_globals: dict = {},
+        v_globals: dict | None = None,
         interp_kind: str = "quadratic",
         has_draw: bool = False,
     ):
@@ -314,6 +317,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             v_globals (dict): dict with global variables -> TODO perhaps it is not necessary
             interp_kind: 'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic'
         """
+        v_globals = {} if v_globals is None else dict(v_globals)
 
         x_c, z_c = r0
 

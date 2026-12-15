@@ -29,18 +29,20 @@ class auxiliary_multiprocessing:
         pass
 
     # Method that executes the multiprocessing
-    def execute_multiprocessing(self, function, var_iterable, dict_constants=dict(), Ncores=8):
+    def execute_multiprocessing(self, function, var_iterable, dict_constants=None, Ncores=8):
         """_summary_
 
         Args:
             function (_type_): _description_
             var_iterable (_type_): _description_
-            dict_constants (_type_, optional): _description_. Defaults to dict().
+            dict_constants (optional): second argument of function, as it is. None: {}.
             Ncores (int, optional): num of cores. Defaults to 8.
 
         Returns:
             _type_: _description_
         """
+        if dict_constants is None:
+            dict_constants = {}
         # Store data in object
         self.external_function = function
         self.dict_constants = dict_constants

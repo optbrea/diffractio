@@ -6,3 +6,4 @@ Vector_XYZ
    :glob:
 
    tutorial_vector_XYZ.ipynb
+   tutorial_vector_XYZ_draw.ipynb

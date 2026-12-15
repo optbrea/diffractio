@@ -312,6 +312,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - New notebook sliders_xyz: masks and fields explored with sliders ('slider', 'isovalue') and a pyvista plane widget.
 
   - Notebook sliders_xyz rewritten: table with all the parameters of draw_XYZ, rotations of masks, scale, sliders in planes and projections, isosurfaces, borders of the mask, camera and background, save_html. tutorial_xyz, masks_xyz, masks_xyz_procedures and drawing_xyz_interactive executed again with the corrected rotations (the tilted cylinders are now tilted).
+  - New notebook tutorial_vector/vector_XYZ/tutorial_vector_XYZ_draw: drawings of Vector_field_XYZ (profiles draw_XY, draw_XZ, draw_YZ; 3D draw of intensity, components, energy density, irradiance; intensities in panels with linear and radial polarization; save_html and video_slices), with a ball lens propagated with FP_WPM.
 
   - tests/test_incident_field_XYZ.py: incident field at the beginning and source at z0 with WPM and BPM (zero before z0, same propagation as a field that starts at z0), as in XZ.
 

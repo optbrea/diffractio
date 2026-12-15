@@ -1172,6 +1172,53 @@ class Vector_field_XYZ:
             **kwargs,
         )
 
+    @check_none("x", "y", "z", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
+    def draw_poynting(
+        self,
+        drawing: str = "arrows",
+        has_grid: bool = False,
+        filename: str = "",
+        logarithm: float = 0.0,
+        jupyter_backend: Jupyter_backend_Options | None = None,
+        **kwargs,
+    ):
+        """3D drawing with pyvista of the time averaged Poynting vector <S> = 1/2 Re(E x H*) (needs H), with arrows
+        or streamlines colored by |<S>| / max, as the arrows of Vector_field_XZ.draw.
+
+        Args:
+            drawing (str, optional): 'arrows': one arrow every some pixels, where |<S>| is above percentage_intensity
+                of its maximum in the plane z, of the same length (proportional=False) or proportional to |<S>|;
+                'streamlines': lines of the energy flow, tangent to <S>, from the plane z = seed_z (the first one).
+                Defaults to 'arrows'.
+            has_grid (bool, optional): add grid. Defaults to False.
+            filename (str, optional): saves images: html, png or svg. Defaults to ''.
+            logarithm (float): decades of the logarithmic scale of the color |<S>|. Defaults to 0.
+            jupyter_backend (str, optional): as in draw. Defaults to None.
+            **kwargs: num_arrows (approximate number along x, y, z, (8, 8, 16)), size_arrow (0.8, in units of the
+                separation), proportional (False); num_streamlines (100), seed_z (None), tube_radius (0.003 of the
+                diagonal); percentage_intensity (0.05), cmap ('plasma'), scale, camera_position, draw_borders,
+                background_color, off_screen, show, window_size, title. See utils_drawing3D.draw_vectors.
+
+        Returns:
+            pyvista.Plotter
+
+        Example:
+
+        .. code-block:: python
+
+            EM.FP_WPM()
+            EM.draw_poynting(drawing="streamlines", num_streamlines=200, draw_borders=True)
+        """
+        if drawing not in ("arrows", "streamlines"):
+            raise ValueError(f"draw_poynting: drawing must be 'arrows' or 'streamlines', not {drawing!r}")
+        import_optional("pyvista", "3d")
+        from . import utils_drawing3D
+
+        vectors = self.get("poynting_vector_averaged")
+        return utils_drawing3D.draw_vectors(
+            self, vectors, drawing, has_grid, filename, logarithm=logarithm, jupyter_backend=jupyter_backend, **kwargs
+        )
+
     def _magnitude_as_scalar_field(self, kind: Draw_Vector_XYZ_Options):
         """Scalar field XYZ to draw a magnitude of the vector field with the 3D drawings of Scalar_field_XYZ.
 

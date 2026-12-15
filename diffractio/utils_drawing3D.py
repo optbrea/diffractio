@@ -720,6 +720,224 @@ def draw_panels(
     return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend)
 
 
+def _vector_grid(self, vectors) -> pv.ImageData:
+    """Grid of pyvista with the vector field (vx, vy, vz) in 'vectors' and |v| / max|v| in 'magnitude'."""
+    vx, vy, vz = (np.asarray(v, dtype=float) for v in vectors)
+    magnitude = np.sqrt(vx**2 + vy**2 + vz**2)
+    maximum = magnitude.max()
+    grid = pyvista_grid(self, magnitude / maximum if maximum > 0 else magnitude)
+    grid.rename_array("scalars", "magnitude")
+    # the same order as pyvista_grid: x first, then y, then z
+    grid["vectors"] = np.stack([np.transpose(v, axes=(2, 0, 1)).ravel() for v in (vx, vy, vz)], axis=1)
+    return grid
+
+
+def vector_arrows(
+    self,
+    vectors,
+    num_arrows: int | tuple[int, int, int] = (8, 8, 16),
+    percentage_intensity: float = 0.05,
+    size_arrow: float = 0.8,
+    proportional: bool = False,
+    scale=(1.0, 1.0, 1.0),
+) -> pv.PolyData:
+    """Arrows of a vector field of a XYZ field (as the Poynting vector), as in the arrows of Vector_field_XZ.
+
+    One arrow every step pixels along x, y, z (through the central pixel), only where |v| >= percentage_intensity
+    of its maximum in the plane z (a focused beam has arrows also far from the focus). By default all
+    the arrows have the same length, size_arrow times their separation (the color gives |v|); with proportional=True
+    the longest one has this length.
+
+    The points and the arrows are in the coordinates of the drawing, scaled by scale: the direction of an arrow is
+    (sx vx, sy vy, sz vz), tangent to the flow in the scaled drawing, and the arrows are not deformed (as they would
+    be with Plotter.set_scale).
+
+    Args:
+        self: field XYZ with the coordinates x, y, z.
+        vectors (tuple): (vx, vy, vz), arrays with the shape (len(y), len(x), len(z)).
+        num_arrows (int or (int, int, int)): approximate number of arrows along x, y and z.
+        percentage_intensity (float): no arrows where |v| is below this fraction of its maximum in the plane z.
+        size_arrow (float): length of the arrows, in units of their separation.
+        proportional (bool): if True, the length is proportional to |v|.
+        scale ((float, float, float)): scale of x, y, z in the drawing.
+
+    Returns:
+        pv.PolyData: points (centres of the arrows), 'vectors' (arrows in the drawing, with their length),
+            'length' and 'magnitude' (|v| / max|v|).
+    """
+    if np.isscalar(num_arrows):
+        num_arrows = (num_arrows,) * 3
+    coordinates = (self.x, self.y, self.z)
+    steps = [max(1, int(np.ceil(len(c) / n))) for c, n in zip(coordinates, num_arrows)]
+    # arrays (len(y), len(x), len(z)); the sampling passes through the central pixel (axis of the beams)
+    starts = [(len(c) // 2) % step for c, step in zip(coordinates, steps)]
+    sl = tuple(slice(starts[axis], None, steps[axis]) for axis in (1, 0, 2))
+
+    vx, vy, vz = (np.asarray(v, dtype=float)[sl] for v in vectors)
+    magnitude = np.sqrt(vx**2 + vy**2 + vz**2)
+    total = np.sqrt(sum(np.asarray(v, dtype=float) ** 2 for v in vectors))
+    maximum = total.max()
+    # threshold relative to the maximum of each plane z: a focused beam has arrows also far from the focus
+    plane_maximum = total.max(axis=(0, 1))[sl[2]]
+    shown = (magnitude >= percentage_intensity * plane_maximum) & (magnitude > 0)
+    if not shown.any():
+        raise ValueError("vector_arrows: no arrows, the vector field is zero in the sampled points")
+
+    X, Y, Z = np.meshgrid(self.x, self.y, self.z)
+    sx, sy, sz = (float(s) for s in scale)
+    points = np.stack((X[sl][shown] * sx, Y[sl][shown] * sy, Z[sl][shown] * sz), axis=1)
+    directions = np.stack((vx[shown] * sx, vy[shown] * sy, vz[shown] * sz), axis=1)
+    directions = directions / np.linalg.norm(directions, axis=1)[:, None]
+
+    separation = min(steps[i] * (coordinates[i][1] - coordinates[i][0]) * (sx, sy, sz)[i] for i in range(3))
+    lengths = size_arrow * separation * np.ones(len(points))
+    if proportional:
+        lengths = lengths * magnitude[shown] / magnitude[shown].max()
+
+    arrows = pv.PolyData(points)
+    arrows["vectors"] = directions * lengths[:, None]
+    arrows["length"] = lengths
+    arrows["magnitude"] = magnitude[shown] / maximum
+    return arrows
+
+
+def vector_streamlines(
+    self, vectors, num_streamlines: int = 100, seed_z: float | None = None, percentage_intensity: float = 0.05
+) -> pv.PolyData:
+    """Streamlines of a vector field of a XYZ field (as the Poynting vector): lines tangent to the vector, which
+    start at the plane z = seed_z, where |v| >= percentage_intensity of its maximum in this plane, and follow the
+    vector forward.
+
+    Args:
+        self: field XYZ with the coordinates x, y, z.
+        vectors (tuple): (vx, vy, vz), arrays with the shape (len(y), len(x), len(z)).
+        num_streamlines (int): approximate number of lines.
+        seed_z (float | None): position z of the starting points. None: the first plane.
+        percentage_intensity (float): the lines start where |v| is above this fraction of its maximum in the plane.
+
+    Returns:
+        pv.PolyData: lines in the coordinates of the field, with 'magnitude' (|v| / max|v|).
+    """
+    grid = _vector_grid(self, vectors)
+    iz = 0 if seed_z is None else int(np.argmin(np.abs(self.z - seed_z)))
+    vx, vy, vz = (np.asarray(v, dtype=float)[:, :, iz] for v in vectors)
+    magnitude = np.sqrt(vx**2 + vy**2 + vz**2)
+    candidates = magnitude >= percentage_intensity * magnitude.max()
+    if magnitude.max() == 0 or not candidates.any():
+        raise ValueError(f"vector_streamlines: the vector field is zero at z = {self.z[iz]}")
+
+    # starting points: a regular sub-grid of the region with light, with about num_streamlines points
+    step = max(1, int(round(np.sqrt(candidates.sum() / num_streamlines))))
+    iy, ix = np.nonzero(candidates)
+    iy0, ix0 = int(np.median(iy)) % step, int(np.median(ix)) % step  # the sub-grid passes through the centre
+    chosen = ((iy - iy0) % step == 0) & ((ix - ix0) % step == 0)
+    seeds = pv.PolyData(np.stack((self.x[ix[chosen]], self.y[iy[chosen]], np.full(chosen.sum(), self.z[iz])), axis=1))
+
+    lengths = np.array([self.x[-1] - self.x[0], self.y[-1] - self.y[0], self.z[-1] - self.z[0]])
+    lines = grid.streamlines_from_source(
+        seeds,
+        vectors="vectors",
+        integration_direction="forward",
+        max_length=4 * np.linalg.norm(lengths),
+        max_steps=100000,
+        initial_step_length=0.2,
+        integrator_type=45,
+    )
+    return lines
+
+
+def draw_vectors(
+    self,
+    vectors,
+    drawing: str = "arrows",
+    has_grid: bool = False,
+    filename: str = "",
+    logarithm: float = 0.0,
+    jupyter_backend: Jupyter_backend_Options | None = None,
+    **kwargs,
+):
+    """Draws a vector field of a XYZ field (as the Poynting vector) with arrows or streamlines, colored by |v|.
+
+    The drawing is made in the scaled coordinates (scale), so the arrows and the tubes are not deformed; the grid
+    gives the real coordinates.
+
+    Args:
+        self: field XYZ with the coordinates x, y, z (and n and n_background for draw_borders).
+        vectors (tuple): (vx, vy, vz), arrays with the shape (len(y), len(x), len(z)).
+        drawing (str): 'arrows' (see vector_arrows) or 'streamlines' (see vector_streamlines).
+        has_grid (bool): add grid.
+        filename (str): saves the drawing: html, png or svg.
+        logarithm (float): decades of the logarithmic scale of the color |v| (see utils_drawing.log_scale).
+        jupyter_backend (str): as in draw.
+        **kwargs: num_arrows, size_arrow, proportional (arrows); num_streamlines, seed_z, tube_radius (fraction of the
+            diagonal of the drawing, 0.003) (streamlines); percentage_intensity (0.05); cmap ('plasma'),
+            background_color, camera_position ('iso'), scale (None: the three axes with the same length; 'equal';
+            or (sx, sy, sz)), draw_borders, border_color, off_screen, show, window_size, title.
+
+    Returns:
+        pyvista.Plotter
+    """
+    if drawing not in ("arrows", "streamlines"):
+        raise ValueError(f"draw_vectors: drawing must be 'arrows' or 'streamlines', not {drawing!r}")
+
+    cmap = kwargs.get("cmap", "plasma")
+    background_color = kwargs.get("background_color", (1.0, 1.0, 1.0))
+    camera_position = kwargs.get("camera_position", "iso")
+    scale = np.array(_display_scale(self, kwargs.get("scale", None)), dtype=float)
+    percentage_intensity = kwargs.get("percentage_intensity", 0.05)
+    notebook = False if jupyter_backend == "window" else None  # as in draw
+    text_color = "black" if np.mean(pv.Color(background_color).float_rgb) > 0.5 else "white"
+    bounds = np.array([self.x[0], self.x[-1], self.y[0], self.y[-1], self.z[0], self.z[-1]], dtype=float)
+    scaled_bounds = bounds * np.repeat(scale, 2)
+    diagonal = np.linalg.norm(scaled_bounds[1::2] - scaled_bounds[::2])
+
+    if drawing == "arrows":
+        arrows = vector_arrows(
+            self,
+            vectors,
+            num_arrows=kwargs.get("num_arrows", (8, 8, 16)),
+            percentage_intensity=percentage_intensity,
+            size_arrow=kwargs.get("size_arrow", 0.8),
+            proportional=kwargs.get("proportional", False),
+            scale=scale,
+        )
+        mesh = arrows.glyph(orient="vectors", scale="length", factor=1.0, geom=pv.Arrow(start=(-0.5, 0, 0)))
+    else:
+        lines = vector_streamlines(
+            self,
+            vectors,
+            num_streamlines=kwargs.get("num_streamlines", 100),
+            seed_z=kwargs.get("seed_z", None),
+            percentage_intensity=percentage_intensity,
+        )
+        lines.points = lines.points * scale
+        mesh = lines.tube(radius=kwargs.get("tube_radius", 0.003) * diagonal)
+
+    magnitude = np.asarray(mesh["magnitude"])
+    colors = log_scale(magnitude, logarithm, 1.0) if logarithm > 0 else magnitude
+
+    pl = pv.Plotter(off_screen=kwargs.get("off_screen", None), notebook=notebook, window_size=kwargs.get("window_size"))
+    pl.add_mesh(mesh, scalars=colors, cmap=cmap, clim=(0.0, 1.0), scalar_bar_args=SCALAR_BAR)
+    pl.add_mesh(pv.Box(bounds=scaled_bounds).outline(), color=text_color)
+    if kwargs.get("draw_borders", False):
+        mask_surface = _mask_surface(self)
+        if mask_surface is not None:
+            mask_surface.points = mask_surface.points * scale
+            pl.add_mesh(mask_surface, color=kwargs.get("border_color", "deepskyblue"), opacity=0.3)
+    if has_grid is True:
+        pl.show_grid(axes_ranges=list(bounds), xtitle="x (um)", ytitle="y (um)", ztitle="z (um)", color=text_color)
+    if camera_position == "iso":
+        _view_isometric(pl)
+    else:
+        pl.camera_position = camera_position
+    pl.reset_camera()
+    if kwargs.get("title"):
+        _add_title_3d(pl, kwargs["title"], (1.0, 1.0, 1.0), color=text_color)
+
+    pl.set_background(background_color)
+    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend)
+
+
 def save_html(
     self, filename: str, kind: Draw_XYZ_Options = "intensity", drawing: str = "slices", logarithm: float = 0.0, **kwargs
 ) -> str:

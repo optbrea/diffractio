@@ -151,12 +151,23 @@ def get_vector(cls, kind: get_vector_options, mode="modulus", **kwargs):
 
     has_H = all(getattr(cls, name, None) is not None for name in ("Hx", "Hy", "Hz"))
 
+    # magnitudes that need the magnetic field H (B125)
+    kinds_with_H = (
+        "H",
+        "poynting_vector",
+        "poynting_vector_averaged",
+        "poynting_total",
+        "energy_density",
+        "irradiance",
+        "directions",
+    )
+    if not has_H and kind in kinds_with_H:
+        raise ValueError(f"get({kind!r}): the magnetic field H has not been computed for this field.")
+
     if kind == "E":
         return cls.Ex, cls.Ey, cls.Ez
 
     if kind == "H":
-        if not has_H:
-            raise ValueError("The magnetic field H has not been computed for this field.")
         return cls.Hx, cls.Hy, cls.Hz
 
     if kind == "EH" or kind == "fields":

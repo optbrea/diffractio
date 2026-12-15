@@ -999,37 +999,28 @@ class Vector_field_XYZ:
         z0: float,
         kind: Draw_Vector_XY_Options = "intensity",
         logarithm: float = 0,
-        normalize: str = "maximum",
-        title: str = "",
-        filename: str = "",
+        normalize: bool = False,
         cut_value: float | None = None,
-        has_colorbar: bool = "False",
-        reduce_matrix="",
+        filename: str = "",
+        **kwargs,
     ):
-        """longitudinal profile XY at a given z value
+        """Transversal profile XY at a given z value.
 
         Args:
             z0 (float): value of z for interpolation
-            kind (str): type of drawing: 'amplitude', 'intensity', 'phase', ' 'field', 'real_field', 'contour'
+            kind (str): type of drawing, as in Vector_field_XY.draw: 'intensity', 'intensities', 'phases',
+                'fields', 'EH', 'stokes', 'ellipses'...
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
-            normalize (str):  False, 'maximum', 'area', 'intensity'
-            title (str): title for the drawing
-            filename (str): if not '' stores drawing in file,
+            normalize (bool): If True, max(intensity)=1
             cut_value (float): if provided, maximum value to show
-            has_colorbar (bool): if True draws the colorbar
-            reduce_matrix ()
+            filename (str): if not '' stores drawing in file
+            **kwargs: options of Vector_field_XY.draw
         """
 
         ufield = self.to_Vector_field_XY(z0=z0)
-        ufield.draw(
-            kind=kind,
-            logarithm=logarithm,
-            normalize=normalize,
-            title=title,
-            filename=filename,
-            cut_value=cut_value,
-            has_colorbar=has_colorbar,
-            reduce_matrix=reduce_matrix,
+        # by name: the order of the arguments of Vector_field_XY.draw is different (B124)
+        return ufield.draw(
+            kind=kind, logarithm=logarithm, normalize=normalize, cut_value=cut_value, filename=filename, **kwargs
         )
 
     @check_none("x", "y", "z", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
@@ -1043,18 +1034,23 @@ class Vector_field_XYZ:
         filename: str = "",
         **kwargs,
     ):
-        """Longitudinal profile XZ at a given x0 value.
+        """Longitudinal profile XZ at a given y0 value.
 
         Args:
+            kind (str): type of drawing, as in Vector_field_XZ.draw
             y0 (float): value of y for interpolation
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
-            normalize (str):  False, 'maximum', 'intensity', 'area'
-            draw_borders (bool): check
-            filename (str): filename to save
+            normalize (bool): If True, max(intensity)=1
+            draw_borders (bool): If True, draws the borders of the structure
+            filename (str): if not '' stores drawing in file
+            **kwargs: options of Vector_field_XZ.draw
         """
 
         ufield = self.to_Vector_field_XZ(y0=y0)
-        h1 = ufield.draw(kind, logarithm, normalize, draw_borders, filename, **kwargs)
+        # by name: the order of the arguments of Vector_field_XZ.draw is different (B123)
+        h1 = ufield.draw(
+            kind=kind, logarithm=logarithm, normalize=normalize, draw_borders=draw_borders, filename=filename, **kwargs
+        )
 
         return h1
 
@@ -1069,18 +1065,23 @@ class Vector_field_XYZ:
         filename: str = "",
         **kwargs,
     ):
-        """Longitudinal profile XZ at a given x0 value.
+        """Longitudinal profile YZ at a given x0 value.
 
         Args:
-            x0 (float): value of x0 for interpolation
+            kind (str): type of drawing, as in Vector_field_XZ.draw
+            x0 (float): value of x for interpolation
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
-            normalize (str):  False, 'maximum', 'intensity', 'area'
-            draw_borders (bool): check
-            filename (str): filename to save
+            normalize (bool): If True, max(intensity)=1
+            draw_borders (bool): If True, draws the borders of the structure
+            filename (str): if not '' stores drawing in file
+            **kwargs: options of Vector_field_XZ.draw
         """
 
         ufield = self.to_Vector_field_YZ(x0=x0)
-        h1 = ufield.draw(kind, logarithm, normalize, draw_borders, filename, **kwargs)
+        # by name: the order of the arguments of Vector_field_XZ.draw is different (B123)
+        h1 = ufield.draw(
+            kind=kind, logarithm=logarithm, normalize=normalize, draw_borders=draw_borders, filename=filename, **kwargs
+        )
 
         return h1
 

@@ -77,3 +77,13 @@ def test_XZ_final_field():
     xz.Hx, xz.Hy, xz.Hz = 2 * xz.Ex, 3 * xz.Ex, 4 * xz.Ex
     final = xz.final_field()
     np.testing.assert_allclose(final.Hy, 3 * xz.Ex[-1])
+
+
+@pytest.mark.parametrize(
+    "kind", ["poynting_vector", "poynting_vector_averaged", "poynting_total", "energy_density", "irradiance"]
+)
+@pytest.mark.parametrize("field", [field_X, field_XY])
+def test_magnitudes_with_H_not_computed(field, kind):
+    """B125: the magnitudes that need H failed with TypeError (abs of None) instead of the ValueError of get('H')."""
+    with pytest.raises(ValueError, match="H has not been computed"):
+        field().get(kind)

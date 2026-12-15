@@ -42,7 +42,7 @@ Main methods:
     * Parameters: ``intensity``, ``average_intensity``, ``check_intensity``, ``encircled_energy``,
       ``radius_encircled_energy``, ``beam_widths``, ``search_focus``, ``surface_detection``
     * Drawing: ``draw_XY``, ``draw_XZ``, ``draw_YZ``, ``video``
-    * 3D drawing with pyvista: ``draw_XYZ``, ``save_html``, ``video_slices``, ``video_isovalue``
+    * 3D drawing with pyvista: ``draw``, ``save_html``, ``video_slices``, ``video_isovalue``
 """
 
 # flake8: noqa
@@ -51,6 +51,7 @@ import copy
 import os
 import sys
 import time
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 
 import matplotlib.animation as anim
@@ -1494,7 +1495,7 @@ class Scalar_field_XYZ:
         plt.colorbar()
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
-    def draw_XYZ(
+    def draw(
         self,
         kind: Draw_XYZ_Options = "intensity",
         drawing: Draw_pyvista_Options = "volume",
@@ -1503,11 +1504,14 @@ class Scalar_field_XYZ:
         jupyter_backend: Jupyter_backend_Options | None = None,
         **kwargs,
     ):
-        """Draws the intensity distribution or the refractive index with pyvista.
+        """3D drawing of the field with pyvista: intensity, amplitude, phase or refractive index.
+
+        The 2D profiles are draw_XY, draw_XZ and draw_YZ.
 
         Args:
-            kind (str, optional): "intensity" or "refractive_index". Defaults to 'intensity'.
-            drawing (str, optional): volume, clip, slices, projections. Defaults to 'volume'.
+            kind (str, optional): "intensity", "amplitude", "phase" or "refractive_index". The
+                phase only in the drawings of planes ('slices', 'projections', 'slider'). Defaults to 'intensity'.
+            drawing (str, optional): 'volume', 'clip', 'slices', 'projections', 'slider', 'isovalue'. Defaults to 'volume'.
             has_grid (bool, optional): add grid. Defaults to False.
             filename (str, optional): saves images: html, png or svg. Defaults to ''.
             jupyter_backend (str, optional): in a notebook, None: pyvista default (see
@@ -1527,6 +1531,15 @@ class Scalar_field_XYZ:
         pl = draw(self, kind, drawing, has_grid, filename, jupyter_backend=jupyter_backend, **kwargs)
         return pl
 
+    def draw_XYZ(self, *args, **kwargs):
+        """Deprecated: use draw. It will be removed in version 2.1."""
+        warnings.warn(
+            "Scalar_field_XYZ.draw_XYZ is deprecated and will be removed in diffractio 2.1: use draw",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.draw(*args, **kwargs)
+
     def save_html(
         self,
         filename: str,
@@ -1540,11 +1553,11 @@ class Scalar_field_XYZ:
 
         Args:
             filename (str): name of the file, with its directory (created if it does not exist).
-            kind (str): "intensity" or "refractive_index". Defaults to 'intensity'.
+            kind (str): "intensity", "amplitude", "phase" or "refractive_index". Defaults to 'intensity'.
             drawing (str): 'slices' or 'projections'. Volumes are not exported to html and the
                 sliders need python. Defaults to 'slices'.
             logarithm (float): decades of the logarithmic scale of the intensity (see log_scale). Defaults to 0.
-            **kwargs: options of draw_XYZ (cmap, scale, slice_center, camera_position...).
+            **kwargs: options of draw (cmap, scale, slice_center, camera_position...).
 
         Returns:
             str: absolute path of the html file.
@@ -1587,7 +1600,7 @@ class Scalar_field_XYZ:
 
         Args:
             filename (str): name of the file, .gif or .mp4 (needs the program ffmpeg).
-            kind (str): "intensity" or "refractive_index".
+            kind (str): "intensity", "amplitude", "phase" or "refractive_index".
             drawing (str): 'slices' or 'projections'.
             normal (str): 'x', 'y' or 'z': axis along which the plane moves.
             num_frames (int): positions of the plane (2 * num_frames - 2 frames with back_and_forth).
@@ -1595,7 +1608,7 @@ class Scalar_field_XYZ:
             fps (int): frames per second.
             window_size (tuple[int, int]): size of the frames in pixels (width, height).
             logarithm (float): decades of the logarithmic scale of the intensity (see utils_drawing.log_scale).
-            **kwargs: options of draw_XYZ (slice_center, draw_borders, scale, cmap, camera_position, ...).
+            **kwargs: options of draw (slice_center, draw_borders, scale, cmap, camera_position, ...).
 
         Returns:
             str: absolute path of the file.

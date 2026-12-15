@@ -16,7 +16,7 @@ with open("requirements.txt", encoding="utf8") as req:
 # Optional groups: pip install "diffractio[3d]", "diffractio[all]", ...
 # Their modules are imported only by the functions that use them.
 extras_require = {
-    "3d": ["pyvista[jupyter]"],  # draw_XYZ, save_html, video_isovalue, Scalar_mask_XYZ.stl
+    "3d": ["pyvista[jupyter]"],  # draw, save_html, video_isovalue, Scalar_mask_XYZ.stl
     "dxf": ["ezdxf"],  # Scalar_mask_XY.dxf, Scalar_mask_XZ.dxf
     "excel": ["pandas", "openpyxl"],  # utils_optics.refractive_index
     "slm": ["opencv-python", "screeninfo"],  # Scalar_field_XY.send_image_screen

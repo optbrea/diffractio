@@ -29,6 +29,9 @@ from .config import CONF_DRAWING, Draw_pyvista_Options, Draw_XYZ_Options, Jupyte
 from .utils_drawing import normalize_draw
 from .utils_typing import NDArray
 
+# drawings made of planes: the only ones where the phase, which is cyclic, can be drawn
+PLANE_DRAWINGS = ("slices", "projections", "slider")
+
 
 def load_stl(
     filename: str, has_draw: bool = False, verbose: bool = False
@@ -261,7 +264,11 @@ def draw(
     x, y and z of the drawing are x, y and z of the field.
 
     Args:
-        kind (str, optional): "intensity" or "refractive_index". Defaults to 'intensity'.
+        kind (str, optional): "intensity", "amplitude", "phase" or "refractive_index". The phase
+            is drawn in degrees, with a cyclic colormap, and 0 where the intensity is below
+            CONF_DRAWING["percentage_intensity"] of its maximum; only in 'slices', 'projections'
+            and 'slider' (-180 and 180 are the same phase, so volumes and isosurfaces have no
+            sense). Defaults to 'intensity'.
         drawing (str, optional): 'volume', 'clip', 'slices', 'projections' (planes XY, ZY and ZX
             through the centre, and the three of them in 3D), 'slider' (plane moved with a
             slider, normal to the axis given by normal), 'isovalue' (isosurface with a slider for
@@ -312,18 +319,39 @@ def draw(
             if lines.n_points > 0:
                 pl.add_mesh(lines, color=border_color, line_width=2)
 
+    clim = None  # None: range of the data
+    data_center = None  # data for slice_center='max'; None: data
     if kind == "intensity":
         intensity = self.intensity()
         intensity = intensity / intensity.max()
         data = normalize_draw(intensity, logarithm)
         cmap = kwargs.get("cmap", "gist_heat")
 
+    elif kind == "amplitude":
+        amplitude = np.abs(self.u)
+        amplitude = amplitude / amplitude.max()
+        data = normalize_draw(amplitude, logarithm)
+        cmap = kwargs.get("cmap", CONF_DRAWING["color_amplitude"])
+
+    elif kind == "phase":
+        if drawing not in PLANE_DRAWINGS:
+            raise ValueError(
+                f"the phase is drawn only in planes ('slices', 'projections' or 'slider'), not in {drawing!r}: "
+                "it is cyclic (-180 and 180 are the same), so volumes and isosurfaces have no sense"
+            )
+        intensity = self.intensity()
+        data = np.angle(self.u) * 180 / np.pi
+        data[intensity < CONF_DRAWING["percentage_intensity"] * intensity.max()] = 0  # no light, no phase
+        cmap = kwargs.get("cmap", CONF_DRAWING["color_phase"])
+        clim = (-180.0, 180.0)
+        data_center = intensity
+
     elif kind == "refractive_index":
         data = np.abs(self.n)
         cmap = kwargs.get("cmap", CONF_DRAWING["color_n"])
 
     else:
-        raise ValueError(f"kind must be 'intensity' or 'refractive_index', not {kind!r}")
+        raise ValueError(f"kind must be 'intensity', 'amplitude', 'phase' or 'refractive_index', not {kind!r}")
 
     # text and grid in black over light backgrounds, in white over dark ones
     text_color = "black" if np.mean(pv.Color(background_color).float_rgb) > 0.5 else "white"
@@ -331,7 +359,7 @@ def draw(
     grid = pyvista_grid(self, data)
     bounds = (self.x[0], self.x[-1], self.y[0], self.y[-1], self.z[0], self.z[-1])
 
-    center = _slice_center(self, kwargs.get("slice_center", None), data)
+    center = _slice_center(self, kwargs.get("slice_center", None), data if data_center is None else data_center)
 
     def set_view(pl, camera, ranges=bounds, parallel=False):
         pl.set_scale(*scale, reset_camera=False)
@@ -360,13 +388,16 @@ def draw(
 
     elif drawing == "slices":
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
-        pl.add_mesh(grid.slice_orthogonal(x=center[0], y=center[1], z=center[2]), cmap=cmap, scalar_bar_args=SCALAR_BAR)
+        pl.add_mesh(
+            grid.slice_orthogonal(x=center[0], y=center[1], z=center[2]), cmap=cmap, clim=clim, scalar_bar_args=SCALAR_BAR
+        )
         add_borders(pl)
         set_view(pl, camera_position)
 
     elif drawing == "projections":
         pl = pv.Plotter(shape=(2, 2), off_screen=off_screen, notebook=notebook)
-        clim = (float(np.min(data)), float(np.max(data)))
+        if clim is None:
+            clim = (float(np.min(data)), float(np.max(data)))
         position = list(center)
         # planes of the flat panels and of the 3D panel, and borders of the flat panels
         planes = {normal: grid.slice(normal=normal, origin=position) for normal in "xyz"}
@@ -441,7 +472,8 @@ def draw(
         normal = kwargs.get("normal", "z")
         axis = "xyz".index(normal)
         coordinates = (self.x, self.y, self.z)[axis]
-        clim = (float(np.min(data)), float(np.max(data)))
+        if clim is None:
+            clim = (float(np.min(data)), float(np.max(data)))
 
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         pl.add_mesh(grid.outline(), color=text_color)
@@ -540,7 +572,7 @@ def save_html(
     Args:
         filename (str): name of the file, with its directory. The directories are created if they
             do not exist.
-        kind (str): "intensity" or "refractive_index".
+        kind (str): "intensity", "amplitude", "phase" or "refractive_index".
         drawing (str): 'slices' or 'projections'. pyvista does not export volumes ('volume',
             'clip') to html, and the sliders ('slider', 'isovalue') need python.
         logarithm (float): decades of the logarithmic scale of the intensity (see utils_drawing.log_scale).
@@ -603,7 +635,7 @@ def video_slices(
     Args:
         filename (str): name of the file, .gif or .mp4 (needs the program ffmpeg). The directories
             are created if they do not exist.
-        kind (str): "intensity" or "refractive_index".
+        kind (str): "intensity", "amplitude", "phase" or "refractive_index".
         drawing (str): 'slices' or 'projections'.
         normal (str): 'x', 'y' or 'z': axis along which the plane moves.
         num_frames (int): positions of the plane. With back_and_forth, the video has
@@ -636,7 +668,7 @@ def video_slices(
         raise RuntimeError("video_slices: an mp4 needs the program ffmpeg; save a .gif instead")
     os.makedirs(os.path.dirname(path), exist_ok=True)
 
-    data = self.intensity() if kind == "intensity" else np.abs(self.n)
+    data = np.abs(self.n) if kind == "refractive_index" else self.intensity()  # for slice_center="max"
     positions = _video_positions(self, normal, kwargs.pop("slice_center", None), data, num_frames)
 
     kwargs.update(off_screen=True, show=False)

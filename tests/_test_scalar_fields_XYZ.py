@@ -102,7 +102,7 @@ class Test_Scalar_fields_XYZ():
         uxyz = Scalar_field_XYZ(x=x0, y=y0, z=z0, wavelength=wavelength)
         uxyz.incident_field(t3)
         uxyz.RS()
-        uxyz.draw_XYZ(logarithm=0., normalize='maximum')
+        uxyz.draw(logarithm=0., normalize='maximum')
 
         uxyz.info = """info:
             test_other(self):
@@ -113,7 +113,7 @@ class Test_Scalar_fields_XYZ():
         # u2 = scalar_fields_XYZ(None, None, None)
         # u2.load_data(
         #     filename=filename+'.npz', verbose=True)
-        # u2.draw_XYZ(logarithm=0., normalize='maximum')
+        # u2.draw(logarithm=0., normalize='maximum')
         # u2.save_data(filename=filename+'.npz')
         # save_figure_test(newpath, func_name)
         assert True
@@ -179,7 +179,7 @@ class Test_Scalar_fields_XYZ():
         uxyz.incident_field(u0=t1)
 
         uxyz.RS(verbose=True, num_processors=1)
-        uxyz.draw_XYZ(kind: str = 'intensity', logarithm=0., normalize='maximum')
+        uxyz.draw(kind: str = 'intensity', logarithm=0., normalize='maximum')
         uxyz.save_data(filename=filename + '.npz')
         save_figure_test(newpath, func_name)
         assert True
@@ -222,7 +222,7 @@ class Test_Scalar_fields_XYZ():
         uxyz.draw_XZ(y0=0*mm,
                      logarithm=True,
                      filename='{}_c{}'.format(newpath, func_name))
-        # uxyz.draw_XYZ(logarithm=0., normalize='maximum')
+        # uxyz.draw(logarithm=0., normalize='maximum')
         # uxyz.draw_volume(logarithm=1, normalize='maximum', maxintensity=None)
 
         return uxyz
@@ -261,7 +261,7 @@ class Test_Scalar_fields_XYZ():
         uxyz.draw_XZ(y0=0*mm,
                      logarithm=True,
                      filename='{}_c{}'.format(newpath, func_name))
-        # uxyz.draw_XYZ(logarithm=0., normalize='maximum')
+        # uxyz.draw(logarithm=0., normalize='maximum')
         # uxyz.draw_volume(logarithm=1, normalize='maximum', maxintensity=None)
         uxyz.save_data(filename=filename + '.npz', add_name='')
 
@@ -314,7 +314,7 @@ class Test_Scalar_fields_XYZ():
 
         uxyz.BPM()
 
-        uxyz.draw_XYZ(logarithm=True, normalize='maximum')
+        uxyz.draw(logarithm=True, normalize='maximum')
         uxyz.draw_refractive_index()
         uxyz.draw_XZ(y0=0.01,
                      logarithm=True,
@@ -440,7 +440,7 @@ class Test_Scalar_fields_XYZ():
                     angles=(0, 0, 0))
 
         # uxyz.draw_refractive_index()
-        uxyz.draw_XYZ()
+        uxyz.draw()
         uxyz2 = uxyz.cut_resample(x_limits=(-25*um, 25*um),
                                   y_limits=(-25*um, 25*um),
                                   z_limits=(0*um, 250*um),
@@ -448,7 +448,7 @@ class Test_Scalar_fields_XYZ():
                                   new_field=True,
                                   interp_kind=(3, 1))
 
-        uxyz2.draw_XYZ()
+        uxyz2.draw()
         # uxyz2.draw_refractive_index()
         uxyz2.save_data(filename=filename + '.npz')
         save_figure_test(newpath, func_name)

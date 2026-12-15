@@ -172,7 +172,7 @@ XYZ fields
 
   uxyz.RS(verbose=True, num_processors=1)
 
-  uxyz.draw_XYZ(y0=0*mm, logarithm=True, normalize='maximum',filename='xyz_RS.png')
+  uxyz.draw(kind='intensity', drawing='projections', logarithm=3, filename='xyz_RS.png')
 
 
 .. figure:: images/usage10.png

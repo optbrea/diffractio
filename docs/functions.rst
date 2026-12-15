@@ -158,8 +158,8 @@ Class **Scalar_field_XYZ**: 39 methods, 9 internal
   - clear_refractive_index
   - conjugate
   - cut_resample
+  - draw
   - draw_XY
-  - draw_XYZ
   - draw_XZ
   - draw_YZ
   - draw_proposal

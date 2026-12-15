@@ -35,7 +35,7 @@ optional extras (from version 2.0). They are imported only when those functions 
 
 .. code-block:: console
 
-   $ pip install "diffractio[3d]"         # pyvista: draw_XYZ, save_html, video_isovalue, Scalar_mask_XYZ.stl
+   $ pip install "diffractio[3d]"         # pyvista: draw, save_html, video_isovalue, Scalar_mask_XYZ.stl
    $ pip install "diffractio[dxf]"        # ezdxf: Scalar_mask_XY.dxf, Scalar_mask_XZ.dxf
    $ pip install "diffractio[excel]"      # pandas, openpyxl: utils_optics.refractive_index
    $ pip install "diffractio[slm]"        # opencv-python, screeninfo: Scalar_field_XY.send_image_screen

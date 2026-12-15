@@ -68,18 +68,18 @@ def test_voxelize_axes():
 
 @pytest.mark.parametrize("drawing", ["volume", "clip", "slices", "projections"])
 @pytest.mark.parametrize("kind", ["refractive_index", "intensity"])
-def test_draw_XYZ(drawing, kind, tmp_path, monkeypatch):
+def test_draw(drawing, kind, tmp_path, monkeypatch):
     """Every drawing works off screen and saves the image."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
     u.u = np.exp(-((u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2) / (5 * um) ** 2).astype(complex)
     filename = tmp_path / f"{drawing}_{kind}.png"
-    pl = u.draw_XYZ(kind=kind, drawing=drawing, filename=str(filename))
+    pl = u.draw(kind=kind, drawing=drawing, filename=str(filename))
     assert filename.exists()
     pl.close()
 
 
-def test_draw_XYZ_isometric_long_z(monkeypatch):
+def test_draw_isometric_long_z(monkeypatch):
     """With z much longer than x, y the 3D view is oblique, not along z (tutorial_xyz), with the
     criterion of optics: z (the light) goes to the right, and x up, as in the XZ drawings."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
@@ -87,7 +87,7 @@ def test_draw_XYZ_isometric_long_z(monkeypatch):
     zs = np.linspace(200 * um, 2000 * um, 32)
     u = Diffractio("scalar", "mask", x=xs, y=xs, z=zs, wavelength=wavelength)
     u.u = np.ones_like(u.n, dtype=complex)
-    pl = u.draw_XYZ(kind="intensity", drawing="slices")
+    pl = u.draw(kind="intensity", drawing="slices")
     forward = np.array(pl.camera.focal_point) - np.array(pl.camera.position)
     forward = forward / np.linalg.norm(forward)
     up = np.array(pl.camera.up)
@@ -130,11 +130,11 @@ def test_video_mp4_plays_in_browsers(tmp_path):
 
 
 @pytest.mark.parametrize("normal", ["x", "y", "z"])
-def test_draw_XYZ_slider_moves_plane(normal, monkeypatch):
+def test_draw_slider_moves_plane(normal, monkeypatch):
     """drawing='slider': the slider moves the plane along its normal, in real coordinates."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
-    pl = u.draw_XYZ(kind="refractive_index", drawing="slider", normal=normal)
+    pl = u.draw(kind="refractive_index", drawing="slider", normal=normal)
     axis = "xyz".index(normal)
     coordinates = (x, y, z)[axis]
     assert len(pl.slider_widgets) == 1
@@ -152,14 +152,14 @@ def test_draw_XYZ_slider_moves_plane(normal, monkeypatch):
     pl.close()
 
 
-def test_draw_XYZ_isovalue(monkeypatch):
+def test_draw_isovalue(monkeypatch):
     """drawing='isovalue': isosurface with a slider in the range of the data, that follows the
     slider while it is dragged; options isovalue (initial value) and opacity."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
     r2 = (u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2 + (u.Z - center[2]) ** 2
     u.u = np.exp(-r2 / (8 * um) ** 2).astype(complex)  # intensity exp(-2 r2 / w2)
-    pl = u.draw_XYZ(kind="intensity", drawing="isovalue", isovalue=0.2, opacity=0.5)
+    pl = u.draw(kind="intensity", drawing="isovalue", isovalue=0.2, opacity=0.5)
     widget = pl.slider_widgets[0]
     representation = widget.GetRepresentation()
     assert np.isclose(representation.GetMinimumValue(), 0, atol=1e-6)
@@ -236,7 +236,7 @@ def field_with_sphere():
 def test_draw_borders_3D(drawing, monkeypatch):
     """draw_borders: surface of the mask (where n differs from n_background) over the intensity."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(kind="intensity", drawing=drawing, draw_borders=True)
+    pl = field_with_sphere().draw(kind="intensity", drawing=drawing, draw_borders=True)
     radii = [
         np.sqrt(((m.points - center) ** 2).sum(axis=1))
         for m in pl.meshes
@@ -249,7 +249,7 @@ def test_draw_borders_3D(drawing, monkeypatch):
 def test_draw_borders_projections(monkeypatch):
     """In the planes of 'projections' the border is the cut of the surface: a circle of radius 4 um."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(
+    pl = field_with_sphere().draw(
         kind="intensity", drawing="projections", draw_borders=True, slice_center=tuple(center)
     )
     for row, column in ((0, 0), (0, 1), (1, 0)):
@@ -268,14 +268,14 @@ def test_draw_borders_without_mask(monkeypatch):
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
     u.u = np.ones_like(u.n, dtype=complex)
-    pl = u.draw_XYZ(kind="intensity", drawing="slices", draw_borders=True)
+    pl = u.draw(kind="intensity", drawing="slices", draw_borders=True)
     pl.close()
 
 
 def test_projections_titles_are_meshes(monkeypatch):
     """The titles of 'projections' are 3D text meshes (exported to html), above the plane."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(kind="intensity", drawing="projections")
+    pl = field_with_sphere().draw(kind="intensity", drawing="projections")
     pl.subplot(0, 0)  # XY: y is up
     meshes = renderer_meshes(pl)
     plane, title = meshes[0], meshes[-1]
@@ -288,7 +288,7 @@ def test_projections_sliders(monkeypatch):
     """projections with sliders=True: a slider in each plane (z in XY, x in ZY, y in ZX) moves the
     plane, its border and the same plane in the 3D panel, while dragged."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(kind="intensity", drawing="projections", sliders=True, draw_borders=True)
+    pl = field_with_sphere().draw(kind="intensity", drawing="projections", sliders=True, draw_borders=True)
     assert len(pl.slider_widgets) == 3
 
     for (row, column), axis in (((0, 0), 2), ((0, 1), 0), ((1, 0), 1)):
@@ -318,7 +318,7 @@ def test_projections_sliders(monkeypatch):
 def test_projections_without_sliders(monkeypatch):
     """By default there are no sliders (the static images of the documentation stay clean)."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(kind="intensity", drawing="projections")
+    pl = field_with_sphere().draw(kind="intensity", drawing="projections")
     assert len(pl.slider_widgets) == 0
     pl.close()
 
@@ -328,7 +328,7 @@ def test_projections_sliders_plane_stays_visible(scale, monkeypatch):
     """Moving a plane far from its initial position does not leave it out of the clipping range
     of the camera of its panel (the plane disappeared)."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
-    pl = field_with_sphere().draw_XYZ(
+    pl = field_with_sphere().draw(
         kind="intensity", drawing="projections", sliders=True, scale=scale, logarithm=4, window_size=(600, 600)
     )
     pl.render()
@@ -350,11 +350,11 @@ def test_projections_sliders_plane_stays_visible(scale, monkeypatch):
 
 
 @pytest.mark.parametrize("normal", ["x", "y", "z"])
-def test_draw_XYZ_slider_at_the_borders(normal, monkeypatch):
+def test_draw_slider_at_the_borders(normal, monkeypatch):
     """At the ends of the slider the plane is drawn (a cut just at the border of the box was empty)."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = field_with_sphere()
-    pl = u.draw_XYZ(kind="intensity", drawing="slider", normal=normal)
+    pl = u.draw(kind="intensity", drawing="slider", normal=normal)
     widget = pl.slider_widgets[0]
     coordinates = {"x": x, "y": y, "z": z}[normal]
     for value in (coordinates[0], coordinates[-1]):
@@ -365,43 +365,43 @@ def test_draw_XYZ_slider_at_the_borders(normal, monkeypatch):
 
 
 @pytest.mark.parametrize("drawing", ["volume", "projections", "slider", "isovalue"])
-def test_draw_XYZ_window(drawing, monkeypatch):
+def test_draw_window(drawing, monkeypatch):
     """jupyter_backend='window': separate vtk window also inside a notebook. In a notebook pyvista creates
     the plotter off screen and no window can be opened later, whatever jupyter_backend is."""
     monkeypatch.setattr(pv.global_theme, "notebook", True)  # as inside jupyter
     u = sphere_mask()
     u.u = np.ones_like(u.n, dtype=complex)
 
-    pl = u.draw_XYZ(kind="refractive_index", drawing=drawing, show=False)
+    pl = u.draw(kind="refractive_index", drawing=drawing, show=False)
     assert pl.notebook and pl.off_screen
     pl.close()
 
-    pl = u.draw_XYZ(kind="refractive_index", drawing=drawing, show=False, jupyter_backend="window")
+    pl = u.draw(kind="refractive_index", drawing=drawing, show=False, jupyter_backend="window")
     assert not pl.notebook and not pl.off_screen
     pl.close()
 
 
 @pytest.mark.parametrize("drawing", ["volume", "slices", "projections", "slider"])
-def test_draw_XYZ_scalar_bar(drawing, monkeypatch):
+def test_draw_scalar_bar(drawing, monkeypatch):
     """The colorbar has no 'scalars' title and labels with 2 decimals, which do not overlap in the
     small 3D panel of 'projections' (the minimum, about 1e-10, was written as 1.59e-10)."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
     u.u = np.exp(-((u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2) / (5 * um) ** 2).astype(complex)
-    pl = u.draw_XYZ(kind="intensity", drawing=drawing, show=False)
+    pl = u.draw(kind="intensity", drawing=drawing, show=False)
     assert "scalars" not in pl.scalar_bars
     for bar in pl.scalar_bars.values():
         assert bar.GetLabelFormat() == "%.2f"
     pl.close()
 
 
-def test_draw_XYZ_projections_inside_panels(monkeypatch):
+def test_draw_projections_inside_panels(monkeypatch):
     """'projections' with sliders: the titles of the sliders (below them) and the last label of the
     colorbar (at its right end) are inside their panels; before they were cut by the borders."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
     u.u = np.ones_like(u.n, dtype=complex)
-    pl = u.draw_XYZ(kind="refractive_index", drawing="projections", sliders=True, show=False)
+    pl = u.draw(kind="refractive_index", drawing="projections", sliders=True, show=False)
     for widget in pl.slider_widgets:
         point = widget.GetRepresentation().GetPoint1Coordinate().GetValue()
         x0, y0, x1, y1 = widget.GetCurrentRenderer().GetViewport()
@@ -413,7 +413,7 @@ def test_draw_XYZ_projections_inside_panels(monkeypatch):
     pl.subplot(0, 0)
     scale_sliders = pl.camera.parallel_scale
     pl.close()
-    pl = u.draw_XYZ(kind="refractive_index", drawing="projections", show=False)
+    pl = u.draw(kind="refractive_index", drawing="projections", show=False)
     pl.subplot(0, 0)
     assert scale_sliders > 1.2 * pl.camera.parallel_scale
     pl.close()
@@ -521,3 +521,59 @@ def test_video_slices_errors(options, tmp_path):
         arguments["filename"] = str(tmp_path / arguments["filename"])
     with pytest.raises(ValueError):
         focus_field().video_slices(**arguments)
+
+
+def phase_field(phase_degrees=90):
+    """Field with a constant phase in the half y < 0 and zero in y >= 0."""
+    u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
+    u.u = np.exp(1j * phase_degrees * np.pi / 180) * (u.Y < 0)
+    return u
+
+
+def test_draw_is_the_3D_drawing(monkeypatch):
+    """Scalar_field_XYZ.draw is the 3D drawing, as draw of X, XY and XZ draws their own dimensions."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    pl = sphere_mask().draw(kind="refractive_index", drawing="slices")
+    assert isinstance(pl, pv.Plotter)
+    pl.close()
+
+
+def test_draw_XYZ_deprecated(monkeypatch):
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    with pytest.warns(DeprecationWarning, match="draw_XYZ"):
+        pl = sphere_mask().draw_XYZ(kind="refractive_index", drawing="slices")
+    pl.close()
+
+
+@pytest.mark.parametrize("drawing", ["slices", "projections", "slider"])
+@pytest.mark.parametrize("kind", ["phase", "amplitude"])
+def test_draw_phase_amplitude_planes(kind, drawing, monkeypatch):
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    pl = phase_field().draw(kind=kind, drawing=drawing)
+    pl.close()
+
+
+def test_draw_phase_values(monkeypatch):
+    """Phase in degrees, fixed colour range (-180, 180), and 0 where there is no light."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    pl = phase_field(90).draw(kind="phase", drawing="slider", normal="y", slice_center=(0, -7 * um, 30 * um))
+    # the plane is the last mesh added
+    assert np.allclose(pl.mesh["scalars"], 90)
+    assert np.allclose(pl.mapper.scalar_range, (-180, 180))
+    pl.close()
+
+    pl = phase_field(90).draw(kind="phase", drawing="slider", normal="y", slice_center=(0, 7 * um, 30 * um))
+    assert np.allclose(pl.mesh["scalars"], 0)  # no light: phase not shown
+    pl.close()
+
+
+@pytest.mark.parametrize("drawing", ["volume", "clip", "isovalue"])
+def test_draw_phase_volume_raises(drawing):
+    """The phase is cyclic: -180 and 180 are the same, and a volume with opacity has no sense."""
+    with pytest.raises(ValueError, match="phase"):
+        phase_field().draw(kind="phase", drawing=drawing)
+
+
+def test_save_html_phase(tmp_path):
+    path = phase_field().save_html(str(tmp_path / "phase.html"), kind="phase", drawing="projections")
+    assert os.path.exists(path)

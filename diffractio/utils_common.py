@@ -15,6 +15,7 @@
 # flake8: noqa
 
 import copy
+import functools
 import importlib
 import datetime
 import os
@@ -82,6 +83,7 @@ def is_empty(value, zero: bool = False) -> bool:
 
 def check_none(*variables, raise_exception=bool_raise_exception):
     def decorator(func):
+        @functools.wraps(func)
         def wrapper(self, *args, **kwargs):
             for variable in variables:
                 if getattr(self, variable) is None:

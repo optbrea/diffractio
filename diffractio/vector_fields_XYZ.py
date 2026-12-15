@@ -683,8 +683,12 @@ class Vector_field_XYZ:
             has_edges: deprecated name of absorbing_edges (removed in 2.1).
             pow_edge (int, optional): Power of the supergaussian. Defaults to 80.
             matrix (bool, optional): If True returns ((Ex, Ey, Ez), (Hx, Hy, Hz)) of the whole field.
-            num_iterations (int, optional): maximum number of round trips (forward and backward passes). 1: one
-                reflection at each interface.
+            num_iterations (int, optional): maximum number of round trips (forward and backward passes).
+                1 (default): one reflection at each interface, without the reflections of the reflected waves: the transmitted light
+                is that of FP_WPM and R + T is not 1 (0.88 at a resonance of a slab n = 1.65). With more
+                iterations flat interfaces (slabs, multilayers) are exact, while for curved ones (lenses, cylinders,
+                spheres) the reflections of the reflections have approximate directions and may move the field away
+                from the exact solution (see the example Diffraction and scattering shadows).
             tolerance (float, optional): the iterations stop before when a round trip changes nothing (relative).
             solver (str, optional): 'series' (Wende 2023) or 'gmres' (when many reflections add in phase).
             verbose (bool, optional): If True prints information. Defaults to False.

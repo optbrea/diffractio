@@ -2,7 +2,7 @@
 
 Each iteration is a forward pass, which stores the waves reflected backwards at every interface, and a backward
 pass, which propagates them and stores the waves reflected forwards, the sources of the next forward pass.
-num_iterations=1 is the previous BWPM (one reflection). A slab is a Fabry-Perot etalon: with enough iterations
+num_iterations=1 (the default) is one reflection at each interface. A slab is a Fabry-Perot etalon: with enough iterations
 the reflected and transmitted amplitudes tend to the Airy formulas and R + T to 1.
 """
 
@@ -93,16 +93,13 @@ def test_error_decreases_with_iterations():
 def test_one_iteration_is_single_reflection():
     """num_iterations=1 (default): the reflected wave is r12 + t12 r23 t21 e^{2i delta}, without the echoes."""
     E1, back1 = slab_BWPM(num_iterations=1)
-    E_default = Diffractio("vector", "field", x=xs, z=zs, wavelength=wavelength)
-    u0 = Diffractio("scalar", "source", x=xs, wavelength=wavelength)
-    u0.plane_wave()
-    E0 = Diffractio("vector", "field", x=xs, wavelength=wavelength)
-    E0.Ex, E0.Ey = u0.u, np.zeros_like(u0.u)
-    E_default.incident_field(E0)
-    E_default.n[slab, :] = n_slab
-    back_default = E_default.BWPM(absorbing_edges=False, verbose=False)
-    np.testing.assert_allclose(back1.Ex, back_default.Ex, atol=1e-12)
-    np.testing.assert_allclose(E1.Ex, E_default.Ex, atol=1e-12)
+    r12 = (1 - n_slab) / (1 + n_slab)
+    t12, t21 = 2 / (1 + n_slab), 2 * n_slab / (1 + n_slab)
+    phase = np.exp(2j * k0 * n_slab * thickness)
+    r_single = abs(r12 - t12 * r12 * t21 * phase)
+    reflected, _ = amplitudes(E1, back1, "x")
+    assert reflected == pytest.approx(r_single, abs=5e-3)
+    assert reflected != pytest.approx(airy(0, "x")[0], abs=5e-3)  # not the converged one
 
 
 def test_tolerance_stops_early():

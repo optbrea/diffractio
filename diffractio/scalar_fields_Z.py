@@ -37,8 +37,7 @@ Main methods:
 import copy
 import multiprocessing
 
-from numpy import angle, exp, linspace, pi, shape, zeros
-from scipy.interpolate import interp1d
+from numpy import angle, exp, pi, shape, zeros
 
 
 from .__init__ import degrees, mm, np, plt
@@ -53,11 +52,10 @@ from .utils_common import (
     oversampling,
     get_scalar,
     rmul,
-    is_empty,
 )
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw
-from .utils_math import nearest
+from .utils_math import cut_resample_arrays
 
 from .utils_optics import field_parameters, normalize_field, FWHM1D
 
@@ -311,61 +309,36 @@ class Scalar_field_Z:
     @check_none("z", "u", raise_exception=bool_raise_exception)
     def cut_resample(
         self,
-        z_limits: NDArrayFloat | None = None,
+        z_limits: tuple[float, float] | None = None,
         num_points: int | None = None,
         new_field: bool = False,
         interp_kind: str = "linear",
     ):
-        """Cuts the field to the range (z0,z1). If one of this z0,z1 positions is out of the self.z range it does nothing.
-        It is also valid for resampling the field, just write z0,z1 as the limits of self.z
+        """Cuts the field to the range z_limits and, with num_points, resamples it.
+
+        The limits are included. Limits outside the field are clipped to its borders. Without num_points, the points
+        of the field inside the limits are kept, without interpolation. With num_points, the field is interpolated at
+        num_points equidistant points from the first limit to the second: its real and imaginary parts (the jumps of
+        the phase from -pi to pi do not matter).
 
         Args:
-            z_limits (numpy.array): (z0,z1) - starting and final points to cut, if '' - takes the current limit z[0] and z[-1]
-            num_points (int): it resamples z, and u [], '',0,None -> it leave the points as it is
-            new_field (bool): if True it returns a new Scalar_field_z
-            interp_kind (str): 'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic'
+            z_limits (float, float): (z0, z1) limits. None or '': the whole field.
+            num_points (int): new number of points. None, 0 or '': no resampling, only cut.
+            new_field (bool): if True returns a new Scalar_field_Z; if False the field is changed.
+            interp_kind (str): 'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic' (see scipy interp1d).
 
         Returns:
-            (Scalar_field_Z): if new_field is True
+            Scalar_field_Z if new_field is True, else None.
         """
+        (z_new,), arrays = cut_resample_arrays([self.z], {"u": self.u}, [z_limits], num_points, interp_kind)
 
-        if z_limits is None:
-            # used only for resampling
-            z0 = self.z[0]
-            z1 = self.z[-1]
-        else:
-            z0, z1 = z_limits
-
-        if z0 < self.z[0]:
-            z0 = self.z[0]
-        if z1 > self.z[-1]:
-            z1 = self.z[-1]
-
-        i_z0, _, _ = nearest(self.z, z0)
-        i_z1, _, _ = nearest(self.z, z1)
-
-        if not is_empty(num_points, zero=True):
-            z_new = linspace(z0, z1, num_points)
-            f_interp_abs = interp1d(self.z, np.abs(self.u), kind=interp_kind, bounds_error=False, fill_value=0)
-
-            f_interp_phase = interp1d(self.z, np.imag(self.u), kind=interp_kind, bounds_error=False, fill_value=0)
-
-            u_new_abs = f_interp_abs(z_new)
-            u_new_phase = f_interp_phase(z_new)
-            u_new = u_new_abs * np.ezp(1j * u_new_phase)
-
-        else:
-            i_s = slice(i_z0, i_z1)
-            z_new = self.z[i_s]
-            u_new = self.u[i_s]
-
-        if new_field is False:
-            self.z = z_new
-            self.u = u_new
-        elif new_field is True:
-            field = Scalar_field_Z(z=z_new, wavelength=self.wavelength)
-            field.u = u_new
+        if new_field is True:
+            field = Scalar_field_Z(z=z_new, wavelength=self.wavelength, n_background=self.n_background)
+            field.u = arrays["u"]
             return field
+
+        self.z = z_new
+        self.u = arrays["u"]
 
     @check_none("u", raise_exception=bool_raise_exception)
     def normalize(self, kind="amplitude", new_field: bool = False):

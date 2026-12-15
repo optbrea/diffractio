@@ -57,7 +57,6 @@ import matplotlib.cm as cm
 from numpy import concatenate, pi
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fftshift
-from scipy.interpolate import RectBivariateSpline
 from scipy.ndimage import gaussian_filter1d, uniform_filter1d
 
 from .__init__ import np, plt
@@ -87,6 +86,7 @@ from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, phase_colormap, prepare_drawing
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rotate_image, warn_WPM_cost
+from .utils_math import cut_resample_arrays, spline_degree
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import FWHM1D, beam_width_1D, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
@@ -604,90 +604,49 @@ class Scalar_field_XZ:
     @check_none("x", "z", "u", raise_exception=bool_raise_exception)
     def cut_resample(
         self,
-        x_limits: tuple[float, float] | str = "",
-        z_limits: tuple[float, float] | str = "",
-        num_points: int | None = None,
+        x_limits: tuple[float, float] | None = None,
+        z_limits: tuple[float, float] | None = None,
+        num_points: int | tuple[int, int] | None = None,
         new_field: bool = False,
         interp_kind: tuple[int, int] = (3, 1),
     ):
-        """it cut the field to the range (x0,x1). if one of this x0,x1 positions is out of the self.x range it do nothing. It is also valid for resampling the field, just write x0,x1 as the limits of self.x
+        """Cuts the field to the region x_limits, z_limits and, with num_points, resamples it.
+
+        The limits are included. Limits outside the field are clipped to its borders. Without num_points, the points
+        of the field inside the limits are kept, without interpolation. With num_points, the field is interpolated at
+        num_points equidistant points from the first limit to the second: its real and imaginary parts (the jumps of
+        the phase from -pi to pi do not matter), and the refractive index takes the value of the nearest point (a
+        mask keeps its refractive indexes).
 
         Args:
-            x_limits (float,float): (x0,x1) starting and final points to cut. if '' - takes the current limit x[0] and x[-1]
-            z_limits (float,float): (z0,z1) - starting and final points to cut. if '' - takes the current limit z[0] and z[-1]
-            num_points (int): it resamples x, z and u. ([], '',0,None) -> it leave the points as it is
-            new_field (bool): it returns a new Scalar_field_XZ
-            interp_kind: numbers between 1 and 5
+            x_limits (float, float): (x0, x1) limits in x. None or '': the whole field.
+            z_limits (float, float): (z0, z1) limits in z. None or '': the whole field.
+            num_points (int or (int, int)): numbers of points in x and z, or one number for both. None, 0 or '':
+                no resampling, only cut.
+            new_field (bool): if True returns a new Scalar_field_XZ; if False the field is changed.
+            interp_kind (int, int): degree of the spline of the field: 1 (linear), 3 (cubic) or 5 (quintic). The
+                second number is not used.
+
+        Returns:
+            Scalar_field_XZ if new_field is True, else None.
         """
-        if x_limits == "":
-            x0 = self.x[0]
-            x1 = self.x[-1]
-        else:
-            x0, x1 = x_limits
+        if np.ndim(num_points) == 1 and len(num_points) == 2:
+            num_points = (num_points[1], num_points[0])  # in the order of the arrays (z, x)
+        (z_new, x_new), arrays = cut_resample_arrays(
+            [self.z, self.x], {"u": self.u, "n": self.n}, [z_limits, x_limits], num_points, spline_degree(interp_kind)
+        )
 
-        if z_limits == "":
-            z0 = self.z[0]
-            z1 = self.z[-1]
-        else:
-            z0, z1 = z_limits
-
-        if x0 < self.x[0]:
-            x0 = self.x[0]
-        x1 = min(x1, self.x[-1])
-
-        if z0 < self.z[0]:
-            z0 = self.z[0]
-        if z1 > self.z[-1]:
-            z1 = self.z[-1]
-
-        i_x0, _, _ = nearest(self.x, x0)
-        i_x1, _, _ = nearest(self.x, x1)
-
-        i_z0, _, _ = nearest(self.z, z0)
-        i_z1, _, _ = nearest(self.z, z1)
-
-        kxu, kxn = interp_kind
-
-        if not is_empty(num_points, zero=True):
-            num_points_x, num_points_z = num_points
-            x_new = np.linspace(x0, x1, num_points_x)
-            z_new = np.linspace(z0, z1, num_points_z)
-            X_new, Z_new = np.meshgrid(x_new, z_new)
-
-            f_interp_abs = RectBivariateSpline(self.z, self.x, np.abs(self.u), kx=kxu, ky=kxu, s=0)
-            f_interp_phase = RectBivariateSpline(self.z, self.x, np.angle(self.u), kx=kxu, ky=kxu, s=0)
-            u_new_abs = f_interp_abs(z_new, x_new)
-            u_new_phase = f_interp_phase(z_new, x_new)
-            u_new = u_new_abs * np.exp(1j * u_new_phase)
-
-            n_interp_real = RectBivariateSpline(self.z, self.x, np.real(self.n), kx=kxn, ky=kxn, s=0)
-            n_interp_imag = RectBivariateSpline(self.z, self.x, np.imag(self.n), kx=kxn, ky=kxn, s=0)
-            n_new_real = n_interp_real(z_new, x_new)
-            n_new_imag = n_interp_imag(z_new, x_new)
-            n_new = n_new_real + 1j * n_new_imag
-
-        else:
-            iz_s = slice(i_z0, i_z1)
-            jx_s = slice(i_x0, i_x1)
-            x_new = self.x[jx_s]
-            z_new = self.z[iz_s]
-            X_new, Z_new = np.meshgrid(x_new, z_new)
-            u_new = self.u[iz_s, jx_s]
-            n_new = self.n[iz_s, jx_s]
-
-        if new_field is False:
-            self.x = x_new
-            self.z = z_new
-            self.u = u_new
-            self.n = n_new
-            self.X = X_new
-            self.Z = Z_new
-        else:
-            field = Scalar_field_XZ(x=x_new, z=z_new, wavelength=self.wavelength)
-            field.u = u_new
-            field.n = n_new
-
+        if new_field is True:
+            field = Scalar_field_XZ(x=x_new, z=z_new, wavelength=self.wavelength, n_background=self.n_background)
+            field.u = arrays["u"]
+            field.n = arrays["n"]
             return field
+
+        self.x, self.z = x_new, z_new
+        self.X, self.Z = np.meshgrid(x_new, z_new)
+        self.u = arrays["u"]
+        self.n = arrays["n"]
+        self.borders = None  # the borders of the old region
 
     @check_none("x", "z", "u", raise_exception=bool_raise_exception)
     def incident_field(self, u0, z0: float | None = None):

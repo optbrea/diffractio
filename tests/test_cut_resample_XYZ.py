@@ -1,4 +1,4 @@
-"""Scalar_field_XYZ.cut_resample (B128).
+"""Scalar_field_XYZ.cut_resample (B128; since B129 with the common function utils_math.cut_resample_arrays).
 
 The arrays u and n have shape (len(y), len(x), len(z)). The grids have different numbers of points in x, y and z
 and the field is off-centre, so that any swap of axes is detected.

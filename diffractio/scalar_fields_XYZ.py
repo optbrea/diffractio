@@ -56,7 +56,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import matplotlib.animation as anim
 from numpy import cos, sin
-from scipy.interpolate import RegularGridInterpolator
 
 from .__init__ import degrees, mm, np, plt, num_max_processors
 from .config import bool_raise_exception, CONF_DRAWING, Draw_pyvista_Options, video_isovalue_Options, get_scalar_options
@@ -78,6 +77,7 @@ from .utils_common import (
 from .utils_drawing import normalize_draw, phase_colormap
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
+from .utils_math import cut_resample_arrays
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import FWHM2D, beam_width_2D, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
@@ -714,45 +714,12 @@ class Scalar_field_XYZ:
             Scalar_field_XYZ if new_field is True, else None.
         """
 
-        def limits(values, chosen):
-            """Limits clipped to the coordinates; None or '': the first and last coordinates."""
-            if chosen is None or (isinstance(chosen, str) and chosen == ""):
-                return values[0], values[-1]
-            return max(chosen[0], values[0]), min(chosen[1], values[-1])
-
-        x0, x1 = limits(self.x, x_limits)
-        y0, y1 = limits(self.y, y_limits)
-        z0, z1 = limits(self.z, z_limits)
-
-        if is_empty(num_points, zero=True):
-            # only cut: the points of the field inside the limits (the last one included)
-            i_x0, _, _ = nearest(self.x, x0)
-            i_x1, _, _ = nearest(self.x, x1)
-            i_y0, _, _ = nearest(self.y, y0)
-            i_y1, _, _ = nearest(self.y, y1)
-            i_z0, _, _ = nearest(self.z, z0)
-            i_z1, _, _ = nearest(self.z, z1)
-            xs, ys, zs = slice(i_x0, i_x1 + 1), slice(i_y0, i_y1 + 1), slice(i_z0, i_z1 + 1)
-
-            x_new, y_new, z_new = self.x[xs], self.y[ys], self.z[zs]
-            u_new = self.u[ys, xs, zs]  # the arrays are (y, x, z)
-            n_new = self.n[ys, xs, zs]
-
-        else:
-            if np.isscalar(num_points):
-                num_points = (num_points, num_points, num_points)
-            num_points_x, num_points_y, num_points_z = num_points
-            x_new = np.linspace(x0, x1, num_points_x)
-            y_new = np.linspace(y0, y1, num_points_y)
-            z_new = np.linspace(z0, z1, num_points_z)
-
-            # new points in the order of the arrays (y, x, z)
-            points = np.stack(np.meshgrid(y_new, x_new, z_new, indexing="ij"), axis=-1)
-            grid = (self.y, self.x, self.z)
-            u_real = RegularGridInterpolator(grid, np.real(self.u))(points)
-            u_imag = RegularGridInterpolator(grid, np.imag(self.u))(points)
-            u_new = u_real + 1j * u_imag
-            n_new = RegularGridInterpolator(grid, self.n, method="nearest")(points)
+        if np.ndim(num_points) == 1 and len(num_points) == 3:
+            num_points = (num_points[1], num_points[0], num_points[2])  # in the order of the arrays (y, x, z)
+        (y_new, x_new, z_new), arrays = cut_resample_arrays(
+            [self.y, self.x, self.z], {"u": self.u, "n": self.n}, [y_limits, x_limits, z_limits], num_points, "linear"
+        )
+        u_new, n_new = arrays["u"], arrays["n"]
 
         X_new, Y_new, Z_new = np.meshgrid(x_new, y_new, z_new)
 

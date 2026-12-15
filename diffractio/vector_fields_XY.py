@@ -50,7 +50,6 @@ import copy
 import time
 
 from scipy.fftpack import fft2, fftshift, ifft2
-from scipy.interpolate import RectBivariateSpline
 from py_pol.jones_matrix import Jones_matrix
 from py_pol.jones_vector import Jones_vector
 
@@ -72,7 +71,7 @@ from .utils_common import (
 from .utils_common import get_instance_size_MB
 
 from .utils_drawing import UNITS, add_colorbar, colorbar_label, draw_edges, normalize_draw, normalize_draw_group, reduce_matrix_size
-from .utils_math import nearest
+from .utils_math import cut_resample_arrays, spline_degree
 from .scalar_fields_XY import Scalar_field_XY, CZT_planes
 from .scalar_masks_XY import Scalar_mask_XY
 from .scalar_fields_X import fft_axis
@@ -933,100 +932,51 @@ class Vector_field_XY:
         self,
         x_limits: tuple[float, float] | None = None,
         y_limits: tuple[float, float] | None = None,
-        num_points: tuple[int, int] | None = None,
+        num_points: int | tuple[int, int] | None = None,
         new_field: bool = False,
         interp_kind: tuple[int, int] = (3, 1),
     ):
-        """Cuts the field to the range (x0,x1). (y0,y1). If one of this x0,x1 positions is out of the self.x range it do nothing. It is also valid for resampling the field, just write x0,x1 as the limits of self.x
+        """Cuts the field (E, H and n) to the region x_limits, y_limits and, with num_points, resamples it.
+
+        The limits are included. Limits outside the field are clipped to its borders. Without num_points, the points
+        of the field inside the limits are kept, without interpolation. With num_points, the field is interpolated at
+        num_points equidistant points from the first limit to the second: its real and imaginary parts (the jumps of
+        the phase from -pi to pi do not matter), and the refractive index takes the value of the nearest point (a
+        mask keeps its refractive indexes).
 
         Args:
-            x_limits (float,float): (x0,x1) starting and final points to cut. if '' - takes the current limit x[0] and x[-1]
-            y_limits (float,float): (y0,y1) - starting and final points to cut. if '' - takes the current limit y[0] and y[-1]
-            num_points (int, int): new numbers of points along x and y. None crops without resampling.
-            new_field (bool): it returns a new Vector_field_XY
-            interp_kind (int): numbers between 1 and 5
+            x_limits (float, float): (x0, x1) limits in x. None or '': the whole field.
+            y_limits (float, float): (y0, y1) limits in y. None or '': the whole field.
+            num_points (int or (int, int)): numbers of points in x and y, or one number for both. None, 0 or '':
+                no resampling, only cut.
+            new_field (bool): if True returns a new Vector_field_XY; if False the field is changed.
+            interp_kind (int, int): degree of the spline of the field: 1 (linear), 3 (cubic) or 5 (quintic). The
+                second number is not used.
+
+        Returns:
+            Vector_field_XY if new_field is True, else None.
         """
-        if x_limits is None:
-            x0 = self.x[0]
-            x1 = self.x[-1]
-        else:
-            x0, x1 = x_limits
+        if np.ndim(num_points) == 1 and len(num_points) == 2:
+            num_points = (num_points[1], num_points[0])  # in the order of the arrays (y, x)
+        (y_new, x_new), arrays = cut_resample_arrays(
+            [self.y, self.x],
+            {"Ex": self.Ex, "Ey": self.Ey, "Ez": self.Ez, "Hx": self.Hx, "Hy": self.Hy, "Hz": self.Hz, "n": self.n},
+            [y_limits, x_limits],
+            num_points,
+            spline_degree(interp_kind),
+        )
 
-        if y_limits is None:
-            y0 = self.y[0]
-            y1 = self.y[-1]
-        else:
-            y0, y1 = y_limits
-
-        if x0 < self.x[0]:
-            x0 = self.x[0]
-        if x1 > self.x[-1]:
-            x1 = self.x[-1]
-
-        if y0 < self.y[0]:
-            y0 = self.y[0]
-        if y1 > self.y[-1]:
-            y1 = self.y[-1]
-
-        i_x0, _, _ = nearest(self.x, x0)
-        i_x1, _, _ = nearest(self.x, x1)
-        i_y0, _, _ = nearest(self.y, y0)
-        i_y1, _, _ = nearest(self.y, y1)
-
-        kxu, kxn = interp_kind
-
-        if not is_empty(num_points, zero=True):
-            num_points_x, num_points_y = num_points
-            x_new = np.linspace(x0, x1, num_points_x)
-            y_new = np.linspace(y0, y1, num_points_y)
-            X_new, Y_new = np.meshgrid(x_new, y_new)
-
-            # the arrays have (y, x) order, as meshgrid
-            f_interp_abs_x = RectBivariateSpline(self.y, self.x, np.abs(self.Ex), kx=kxu, ky=kxu, s=0)
-            f_interp_phase_x = RectBivariateSpline(self.y, self.x, np.angle(self.Ex), kx=kxu, ky=kxu, s=0)
-
-            f_interp_abs_y = RectBivariateSpline(self.y, self.x, np.abs(self.Ey), kx=kxu, ky=kxu, s=0)
-            f_interp_phase_y = RectBivariateSpline(self.y, self.x, np.angle(self.Ey), kx=kxu, ky=kxu, s=0)
-
-            f_interp_abs_z = RectBivariateSpline(self.y, self.x, np.abs(self.Ez), kx=kxu, ky=kxu, s=0)
-            f_interp_phase_z = RectBivariateSpline(self.y, self.x, np.angle(self.Ez), kx=kxu, ky=kxu, s=0)
-
-            Ex_new_abs = f_interp_abs_x(y_new, x_new)
-            Ex_new_phase = f_interp_phase_x(y_new, x_new)
-            Ex_new = Ex_new_abs * np.exp(1j * Ex_new_phase)
-
-            Ey_new_abs = f_interp_abs_y(y_new, x_new)
-            Ey_new_phase = f_interp_phase_y(y_new, x_new)
-            Ey_new = Ey_new_abs * np.exp(1j * Ey_new_phase)
-
-            Ez_new_abs = f_interp_abs_z(y_new, x_new)
-            Ez_new_phase = f_interp_phase_z(y_new, x_new)
-            Ez_new = Ez_new_abs * np.exp(1j * Ez_new_phase)
-
-        else:
-            i_s = slice(i_x0, i_x1)
-            j_s = slice(i_y0, i_y1)
-            x_new = self.x[i_s]
-            y_new = self.y[j_s]
-            X_new, Y_new = np.meshgrid(x_new, y_new)
-            Ex_new = self.Ex[j_s, i_s]
-            Ey_new = self.Ey[j_s, i_s]
-            Ez_new = self.Ez[j_s, i_s]
-
-        if new_field is False:
-            self.x = x_new
-            self.y = y_new
-            self.Ex = Ex_new
-            self.Ey = Ey_new
-            self.Ez = Ez_new
-            self.X = X_new
-            self.Y = Y_new
-        else:
-            field = Vector_field_XY(x=x_new, y=y_new, wavelength=self.wavelength)
-            field.Ex = Ex_new
-            field.Ey = Ey_new
-            field.Ez = Ez_new
+        if new_field is True:
+            field = Vector_field_XY(x=x_new, y=y_new, wavelength=self.wavelength, n_background=self.n_background)
+            for name, values in arrays.items():  # H and n stay None if they have not been computed
+                setattr(field, name, values)
             return field
+
+        self.x, self.y = x_new, y_new
+        self.X, self.Y = np.meshgrid(x_new, y_new)
+        for name, values in arrays.items():  # H and n stay None if they have not been computed
+            setattr(self, name, values)
+        self.borders = None  # the borders of the old region
 
     @check_none("x", "y", "n")
     def surface_detection(self, mode: int = 1, min_incr: float = 0.01, has_draw: bool = False):

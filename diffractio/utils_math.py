@@ -236,6 +236,105 @@ def nearest(vector: NDArray, number: float | int, verbose: bool = False):
     return index, value, dist_min
 
 
+def spline_degree(interp_kind) -> int:
+    """Degree of the spline of the field for interp_kind = (degree of the field, degree for n) of cut_resample in the
+    2D frames. Only the first number is used: n takes the value of the nearest point."""
+    degree = interp_kind[0] if isinstance(interp_kind, (tuple, list)) else interp_kind
+    if degree not in (1, 2, 3, 4, 5):
+        raise ValueError(f"cut_resample: the degree of the spline must be between 1 and 5, not {degree!r}")
+    return degree
+
+
+def cut_resample_arrays(
+    axes: list,
+    arrays: dict,
+    limits: list,
+    num_points=None,
+    interpolation: str = "linear",
+    nearest_names: tuple = ("n",),
+):
+    """Cuts arrays defined on a grid to a region and, with num_points, resamples them. It is the common part of
+    cut_resample of the fields X, Z, XY, XZ, XYZ and of the vector fields.
+
+    Without num_points, the points of the grid inside the limits are kept (the limits included), without
+    interpolation. With num_points, the arrays are interpolated at num_points equidistant points from the first limit
+    to the second: the real and imaginary parts separately (the jumps of the phase from -pi to pi do not matter), and
+    the arrays in nearest_names (the refractive index) take the value of the nearest point, so a mask keeps its
+    refractive indexes, without false values at the borders of the objects.
+
+    Args:
+        axes (list): coordinates of each axis, in the order of the axes of the arrays: [x] for X, [z] for Z,
+            [y, x] for XY, [z, x] for XZ, [y, x, z] for XYZ.
+        arrays (dict): name -> array with the shape of the grid. An array None is returned as None.
+        limits (list): (start, end) for each axis, in the same order. None or '': the whole axis. Limits outside
+            the coordinates are clipped to them.
+        num_points (int | list | None): new number of points of each axis, in the same order, or one number for all.
+            None, 0, '' or []: no resampling, only cut.
+        interpolation (str | int): 1D grids: kind of scipy interp1d ('linear', 'quadratic', 'cubic', ...). 2D grids:
+            degree of the spline of scipy RectBivariateSpline (1 to 5), which passes through the points of the grid.
+            3D grids: method of scipy RegularGridInterpolator ('linear').
+        nearest_names (tuple): names of the arrays that take the value of the nearest point.
+
+    Returns:
+        (list, dict): new coordinates of each axis, and new arrays.
+    """
+    # limits of each axis, clipped to the coordinates
+    starts, ends = [], []
+    for values, chosen in zip(axes, limits):
+        if chosen is None or (isinstance(chosen, str) and chosen == ""):
+            starts.append(values[0])
+            ends.append(values[-1])
+        else:
+            starts.append(max(chosen[0], values[0]))
+            ends.append(min(chosen[1], values[-1]))
+
+    only_cut = num_points is None or (isinstance(num_points, (str, list, tuple)) and len(num_points) == 0)
+    only_cut = only_cut or (np.isscalar(num_points) and num_points == 0)
+
+    if only_cut:
+        # the points of the grid inside the limits, the last one included
+        slices = []
+        for values, start, end in zip(axes, starts, ends):
+            i_start, _, _ = nearest(values, start)
+            i_end, _, _ = nearest(values, end)
+            slices.append(slice(i_start, i_end + 1))
+        new_axes = [values[cut] for values, cut in zip(axes, slices)]
+        new_arrays = {name: None if a is None else np.asarray(a)[tuple(slices)] for name, a in arrays.items()}
+        return new_axes, new_arrays
+
+    if np.isscalar(num_points):
+        num_points = [num_points] * len(axes)
+    new_axes = [np.linspace(start, end, int(n)) for start, end, n in zip(starts, ends, num_points)]
+
+    if len(axes) == 1:
+        from scipy.interpolate import interp1d
+
+        def interpolate(values, method):
+            return interp1d(axes[0], values, kind=method)(new_axes[0])
+
+    else:
+        from scipy.interpolate import RectBivariateSpline, RegularGridInterpolator
+
+        points = np.stack(np.meshgrid(*new_axes, indexing="ij"), axis=-1)
+
+        def interpolate(values, method):
+            if len(axes) == 2 and method != "nearest":
+                spline = RectBivariateSpline(axes[0], axes[1], values, kx=method, ky=method, s=0)
+                return spline(new_axes[0], new_axes[1])
+            return RegularGridInterpolator(tuple(axes), values, method=method)(points)
+
+    new_arrays = {}
+    for name, a in arrays.items():
+        if a is None:
+            new_arrays[name] = None
+        elif name in nearest_names:
+            new_arrays[name] = interpolate(np.asarray(a), "nearest")
+        else:
+            a = np.asarray(a)
+            new_arrays[name] = interpolate(np.real(a), interpolation) + 1j * interpolate(np.imag(a), interpolation)
+    return new_axes, new_arrays
+
+
 def nearest2(vector: NDArray, numbers: NDArray, verbose: bool = False):
     """Finds, for each element of numbers, the nearest element of vector.
 

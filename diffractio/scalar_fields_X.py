@@ -50,7 +50,7 @@ import multiprocessing
 import time
 
 
-from numpy import angle, concatenate, linspace, pi, shape, sqrt
+from numpy import angle, concatenate, pi, shape, sqrt
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fftshift, ifft, ifftshift
 from scipy.interpolate import interp1d
@@ -59,7 +59,7 @@ from .__init__ import degrees, mm, np, plt
 
 from .backend import fast_len, get_backend
 from .backend import hankel1 as hankel1_xp
-from .config import bool_raise_exception, Draw_X_Options, get_scalar_options, empty_types
+from .config import bool_raise_exception, Draw_X_Options, get_scalar_options
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from .utils_common import (
     get_date,
@@ -76,6 +76,7 @@ from .utils_common import (
 from .utils_drawing import normalize_draw
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, chirp_z_sum, get_k, nearest2, warn_WPM_cost, index_on_plane
+from .utils_math import cut_resample_arrays
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_multiprocessing import execute_multiprocessing
 from .utils_optics import degree_of_paraxiality, field_parameters, normalize_field
@@ -396,61 +397,36 @@ class Scalar_field_X:
     @check_none("x", "u", raise_exception=bool_raise_exception)
     def cut_resample(
         self,
-        x_limits: NDArrayFloat | None = None,
+        x_limits: tuple[float, float] | None = None,
         num_points: int | None = None,
         new_field: bool = False,
         interp_kind: str = "linear",
     ):
-        """Cuts the field to the range (x0,x1). If one of this x0,x1 positions is out of the self.x range it does nothing.
-        It is also valid for resampling the field, just write x0,x1 as the limits of self.x
+        """Cuts the field to the range x_limits and, with num_points, resamples it.
+
+        The limits are included. Limits outside the field are clipped to its borders. Without num_points, the points
+        of the field inside the limits are kept, without interpolation. With num_points, the field is interpolated at
+        num_points equidistant points from the first limit to the second: its real and imaginary parts (the jumps of
+        the phase from -pi to pi do not matter).
 
         Args:
-            x_limits (numpy.array): (x0,x1) - starting and final points to cut, if '' - takes the current limit x[0] and x[-1]
-            num_points (int): it resamples x, and u [], '',0,None -> it leave the points as it is
-            new_field (bool): if True it returns a new Scalar_field_X
-            interp_kind (str): 'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic'
+            x_limits (float, float): (x0, x1) limits. None or '': the whole field.
+            num_points (int): new number of points. None, 0 or '': no resampling, only cut.
+            new_field (bool): if True returns a new Scalar_field_X; if False the field is changed.
+            interp_kind (str): 'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic' (see scipy interp1d).
 
         Returns:
-            (Scalar_field_X): if new_field is True
+            Scalar_field_X if new_field is True, else None.
         """
+        (x_new,), arrays = cut_resample_arrays([self.x], {"u": self.u}, [x_limits], num_points, interp_kind)
 
-        if x_limits is None:
-            # used only for resampling
-            x0 = self.x[0]
-            x1 = self.x[-1]
-        else:
-            x0, x1 = x_limits
-
-        if x0 < self.x[0]:
-            x0 = self.x[0]
-        if x1 > self.x[-1]:
-            x1 = self.x[-1]
-
-        i_x0, _, _ = nearest(self.x, x0)
-        i_x1, _, _ = nearest(self.x, x1)
-
-        if num_points not in empty_types:
-            x_new = linspace(x0, x1, num_points)
-            f_interp_abs = interp1d(self.x, np.abs(self.u), kind=interp_kind, bounds_error=False, fill_value=0)
-
-            f_interp_phase = interp1d(self.x, np.imag(self.u), kind=interp_kind, bounds_error=False, fill_value=0)
-
-            u_new_abs = f_interp_abs(x_new)
-            u_new_phase = f_interp_phase(x_new)
-            u_new = u_new_abs * np.exp(1j * u_new_phase)
-
-        else:
-            i_s = slice(i_x0, i_x1)
-            x_new = self.x[i_s]
-            u_new = self.u[i_s]
-
-        if new_field is False:
-            self.x = x_new
-            self.u = u_new
-        elif new_field is True:
-            field = Scalar_field_X(x=x_new, wavelength=self.wavelength)
-            field.u = u_new
+        if new_field is True:
+            field = Scalar_field_X(x=x_new, wavelength=self.wavelength, n_background=self.n_background)
+            field.u = arrays["u"]
             return field
+
+        self.x = x_new
+        self.u = arrays["u"]
 
     def incident_field(self, u0):
         """Incident field for the experiment. It takes a Scalar_source_X field.

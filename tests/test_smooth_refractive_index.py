@@ -80,3 +80,28 @@ def test_edges_not_mixed():
     u = field_with_block(x_block=(-25 * um, -15 * um))
     u.smooth_refractive_index(type_filter=2, pixels_filtering=4, max_diff_filter=0.1)
     assert np.abs(np.real(u.n[:, -10:]) - 1).max() < 1e-12
+
+
+# B114: draw_check drew the differences of n transposed (array (z, x) with z in the horizontal axis), failed with
+# type 3 (filtered positions x drawn against z), and an unknown type_filter gave UnboundLocalError
+
+
+@pytest.mark.parametrize("type_filter", [1, 2, 3])
+def test_draw_check(type_filter):
+    import matplotlib.pyplot as plt
+
+    u = field_with_block()
+    u.smooth_refractive_index(type_filter=type_filter, pixels_filtering=3, draw_check=True)
+    figures = [plt.figure(number) for number in plt.get_fignums()[-2:]]
+    lines = figures[0].axes[0].lines[0]
+    axis = u.x if type_filter == 3 else u.z
+    np.testing.assert_array_equal(lines.get_xdata(), axis)
+    image = figures[1].axes[0].images[0]
+    assert image.get_array().shape == (len(u.x), len(u.z))  # rows: x (vertical axis), columns: z
+    plt.close("all")
+
+
+def test_unknown_type_filter():
+    u = field_with_block()
+    with pytest.raises(ValueError):
+        u.smooth_refractive_index(type_filter=4)

@@ -456,6 +456,9 @@ class Scalar_field_XZ:
             Robert McLeod "Numerical Methods in Photonics Lecture Notes"  University of Colorado at Boulder, pag 204 (15/54)
         """
 
+        if type_filter not in (1, 2, 3):
+            raise ValueError(f"type_filter must be 1, 2 or 3, not {type_filter}")
+
         if draw_check is True:
             n_initial = deepcopy(self.n)
 
@@ -500,13 +503,15 @@ class Scalar_field_XZ:
             percentage_filtered = 100 * num_filtered / len(self.x)
 
         if draw_check is True:
+            # type 3 detects positions x, types 1 and 2 planes z
+            positions, label = (self.x, r"x ($\mu m$)") if type_filter == 3 else (self.z, r"z ($\mu m$)")
             plt.figure()
-            plt.plot(self.z, filtered_lines)
-            plt.xlabel(r"z ($\mu m$)")
-            plt.ylabel("filtered zone)")
+            plt.plot(positions, filtered_lines)
+            plt.xlabel(label)
+            plt.ylabel("filtered zone")
             plt.title("detection of edges", fontsize=24)
 
-            index_differences = np.abs(self.n - n_initial)
+            index_differences = np.abs(self.n - n_initial).T  # (x, z): z in the horizontal axis
 
             extension = [self.z[0], self.z[-1], self.x[0], self.x[-1]]
 

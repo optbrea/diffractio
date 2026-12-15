@@ -44,6 +44,7 @@ Main methods:
 Functions of the module: ``draw2D_XY``.
 """
 
+from typing import get_args
 from matplotlib import rcParams
 import copy
 import time
@@ -1098,15 +1099,14 @@ class Vector_field_XY:
             elif kind == "stokes":
                 id_fig = self.__draw_stokes__(logarithm, normalize, cut_value, **kwargs)
 
-            elif kind == "param_ellipse":
+            elif kind in ("param_ellipses", "param_ellipse"):
                 id_fig = self.__draw_param_ellipse__(**kwargs)
 
             elif kind == "ellipses":
                 id_fig = self.__draw_ellipses__(logarithm, normalize, cut_value, num_ellipses, amplification, **kwargs)
 
             else:
-                print("not good kind parameter in vector_fields_XY.draw()")
-                id_fig = None
+                raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XY_Options)}")
 
             if filename != "":
                 plt.savefig(filename, dpi=100, bbox_inches="tight", pad_inches=0.1)
@@ -1821,8 +1821,9 @@ class Vector_field_XY:
         color_phase: str = CONF_DRAWING["color_phase"],
         draw_borders: bool = False,
     ):
-        """__internal__: computes and draws polariations ellipses"""
-        A, B, theta, h = self.polarization_ellipse(pol_state=None, matrix=True)
+        """__internal__: draws the parameters of the polarization ellipses: semi-axes A and B, azimuth theta
+        (-90..90 degrees) and handedness h."""
+        A, B, theta, h = self.get("params_ellipse")
 
         A = reduce_matrix_size(self.reduce_matrix, self.x, self.y, A)
         B = reduce_matrix_size(self.reduce_matrix, self.x, self.y, B)
@@ -1843,8 +1844,8 @@ class Vector_field_XY:
         plt.clim(0, max_intensity)
 
         h3 = plt.subplot(2, 2, 3)
-        self.__draw1__(theta / degrees, color_phase, r"$\phi$")
-        plt.clim(-180, 180)
+        self.__draw1__(theta / degrees, color_phase, r"$\theta$")
+        plt.clim(-90, 90)
         h4 = plt.subplot(2, 2, 4)
         self.__draw1__(h, "gist_heat", "$h$")
         plt.tight_layout()

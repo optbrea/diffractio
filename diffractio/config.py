@@ -49,7 +49,7 @@ Draw_XY_Options = Literal["amplitude", "intensity", "phase", "field", "real_fiel
 Draw_XYZ_Options = Literal["intensity", "amplitude", "phase", "refractive_index"]
 Draw_Vector_X_Options = Literal["intensity", "intensities", "intensities_rz", "phases", "fields", "stokes"]
 Draw_Vector_XY_Options = Literal[
-    "intensity", "intensities", "intensities_rz", "phases", "fields", "stokes", " param_ellipse", "ellipses"
+    "intensity", "intensities", "intensities_rz", "phases", "EH", "E2H2", "fields", "stokes", "param_ellipses", "ellipses"
 ]
 Draw_Vector_XZ_Options = Literal[
     "intensity",
@@ -66,9 +66,12 @@ Draw_Vector_XZ_Options = Literal[
     "energy_density",
     "irradiance",
     "stokes",
+    "ellipses",
     "param_ellipses",
+    "refractive_index",
     "directions",
     "arrows",
+    "all",
 ]
 Draw_pyvista_Options = Literal["volume", "clip", "slices", "projections", "slider", "isovalue", "video_isovalue"]
 # 'static': png; 'html': interactive, kept when saved; 'trame': interactive, needs the kernel;

@@ -46,6 +46,7 @@ Functions of the module: ``FP_PWD_kernel_simple``, ``FP_WPM_schmidt_kernel``, ``
 ``BWPM_schmidt_kernel``, ``schmidt_kernel``, ``wpm_planes`` (also used by Vector_field_XYZ), ``draw2D_xz``.
 """
 
+from typing import get_args
 import copy
 import warnings
 from matplotlib import cm, rcParams
@@ -1136,8 +1137,7 @@ class Vector_field_XZ:
                 pass
 
             else:
-                print("not good kind parameter in vector_fields_XZ.draw()")
-                id_fig = None
+                raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XZ_Options)}")
 
             if plt.gcf().get_layout_engine() is None:  # figures with constrained layout keep it
                 plt.tight_layout()
@@ -2297,7 +2297,7 @@ class Vector_field_XZ:
             title=r"$\theta$",
         )
         draw_edges(self, axs[1, 0], draw_borders, **kwargs)
-        IDimage.set_clim(-180, 180)
+        IDimage.set_clim(-90, 90)  # azimuth of the ellipse
 
         id_fig, ax, IDimage = draw2D_xz(
             h, self.z, self.x, ax=axs[1, 1], scale=scale, xlabel=r"z $(\mu m)$", ylabel="", cmap=cmap_phase, title=r"h"

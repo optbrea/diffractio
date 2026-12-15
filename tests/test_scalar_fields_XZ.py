@@ -659,19 +659,29 @@ class Test_Scalar_fields_XZ:
         u1.square(r0=(0 * um, 45 * um), size=(25 * um, 25 * um), angle=0 * degrees, refractive_index=4)
 
         u1.draw_refractive_index(draw_borders=True, min_incr=0.001)
-        u1.BPM(verbose=False)
+        u1.BPM(absorbing_edges=False, verbose=False)
         u1.draw(logarithm=True, normalize="maximum", draw_borders=True, min_incr=0.001)
         save_figure_test(newpath, func_name, add_name="_for")
 
-        # inverse transform and drawing of the results
-        u1.u[:, -1] = 1
-        u2 = u1.BPM_back_propagation()
-        # u2.draw_refractive_index(draw_borders=True, min_incr=0.001)
-        u2.draw(logarithm=True, normalize="maximum", draw_borders=True, min_incr=0.001)
+        # 1. the last field, propagated backwards, gives the incident field
+        u_inverse = u1.BPM_inverse()
+        np.testing.assert_allclose(u_inverse.u[0], u0.u, atol=1e-9)
 
+        # 2. u0 = 1 at the last plane z (B50: it was u1.u[:, -1] = 1, the last column x of the old layout (nx, nz))
+        u3 = Scalar_mask_XZ(x=x0, z=z0, wavelength=wavelength)
+        u3.square(r0=(0 * um, 45 * um), size=(25 * um, 25 * um), angle=0 * degrees, refractive_index=4)
+        ones = Scalar_source_X(x=x0, wavelength=wavelength)
+        ones.plane_wave(A=1, theta=0 * degrees)
+        u3.incident_field(ones, z0=z0[-1])
+        u2 = u3.BPM_back_propagation()
+        np.testing.assert_allclose(u2.u[-1], 1, atol=1e-12)
+        # BPM without absorbing edges keeps the power
+        power = (np.abs(u2.u) ** 2).sum(axis=1)
+        np.testing.assert_allclose(power, power[-1], rtol=1e-9)
+
+        u2.draw(logarithm=True, normalize="maximum", draw_borders=True, min_incr=0.001)
         u2.save_data(filename=filename + ".npz", add_name="")
         save_figure_test(newpath, func_name, add_name="_back")
-        assert True
 
     def test_BPM_backpropagation_2(self):
         func_name = sys._getframe().f_code.co_name

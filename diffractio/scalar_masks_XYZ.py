@@ -160,7 +160,9 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             has_draw (bool): if True, it draws the refractive index and the phase
         """
 
-        amplitude = np.abs(t.u)
+        # a passive mask: |t| > 1 (e.g. 1 + 2e-16 by rounding in a lens) would be a gain, kappa < 0, and the
+        # waves evanescent in the layer would grow in WPM (B137)
+        amplitude = np.minimum(np.abs(t.u), 1.0)
 
         phase = np.angle(t.u)
         phase = phase - phase.min()

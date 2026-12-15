@@ -77,3 +77,31 @@ def test_zero_amplitude_without_warning(frame):
     inside, _ = layers(u, 8 * um)
     assert np.all(inside.imag[..., : len(x) // 2] > 10)
     assert np.all(inside.imag[..., len(x) // 2 :] == 0)
+
+
+def test_lens_without_gain():
+    """B137: |t| of a lens is 1 + 2e-16 at some pixels (rounding), which gave kappa ~ -1e-17, a gain. The waves
+    that are evanescent in the layer (diffracted by a grating before the lens, n < 1 in part of the layer) took
+    then the growing branch of sqrt and WPM grew x100. A passive mask has kappa >= 0."""
+    x0 = np.linspace(-400 * um, 400 * um, 4096)
+    z0 = np.linspace(-5 * um, 1000 * um, 400)
+    wavelength = 0.85 * um
+    t_lens = Diffractio("scalar", "mask", x=x0, wavelength=wavelength)
+    t_lens.lens(x0=0 * um, focal=600 * um)
+    assert np.abs(t_lens.u).max() > 1  # the rounding of the test case
+    t_grating = Diffractio("scalar", "mask", x=x0, wavelength=wavelength)
+    t_grating.ronchi_grating(x0=0 * um, period=20 * um)
+
+    u = Diffractio("scalar", "mask", x=x0, z=z0, wavelength=wavelength)
+    u.add_thin_mask(t_grating, z0=100 * um)
+    u.add_thin_mask(t_lens, z0=200 * um)
+    assert u.n.imag.min() >= 0
+
+    u0 = Diffractio("scalar", "source", x=x0, wavelength=wavelength)
+    u0.plane_wave()
+    u.incident_field(u0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        u.WPM(absorbing_edges=600 * um, verbose=False)
+    power = (np.abs(u.u) ** 2).sum(axis=1)
+    assert power.max() <= power[0] * (1 + 1e-6)

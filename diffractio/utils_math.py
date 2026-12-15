@@ -1142,6 +1142,73 @@ def absorbing_edges_option(absorbing_edges, has_edges=None):
     return has_edges
 
 
+# absorbing_edges='outside': the window is extended by this factor ((factor - 1) / 2 at each side), and the
+# absorbing mask falls in the added part, out of the window of the user. It may be changed before a propagation,
+# diffractio.utils_math.OUTSIDE_FACTOR = 2: the cost grows as the factor (x the factor squared in XYZ). With 1.5
+# the errors are < 1e-8 in usual windows (512 points, 50 um, up to ~30 degrees), but the mask (only ~1 um at the
+# end of the added part) leaks in small windows (~1e-4 with 64 points and 20 um); there 2 gives < 1e-8.
+OUTSIDE_FACTOR = 1.5
+
+
+def outside_padding(num_points: int, factor: float | None = None) -> int:
+    """Points added at each side of the window with absorbing_edges='outside'.
+
+    Args:
+        num_points (int): points of the window along one direction.
+        factor (float | None): size of the extended window / size of the window. None: OUTSIDE_FACTOR, read
+            at each call, so that it can be changed at run time.
+    """
+    if factor is None:
+        factor = OUTSIDE_FACTOR
+    if factor < 1:
+        raise ValueError(f"OUTSIDE_FACTOR must be >= 1, not {factor}")
+    return int(round((factor - 1) * num_points / 2))
+
+
+def padded_coordinates(x: NDArray, pad: int) -> NDArray:
+    """Coordinates x extended with pad points at each side, with the same step."""
+    dx = x[1] - x[0]
+    return np.concatenate((x[0] - dx * np.arange(pad, 0, -1), x, x[-1] + dx * np.arange(1, pad + 1)))
+
+
+def _extend_last_axis(u: NDArray, pad: int) -> NDArray:
+    """extend_field along the last axis."""
+    if pad == 0:
+        return u
+    steps = np.arange(1, pad + 1)
+
+    def side(edge, inner):
+        # phase step between the two last points (1 where the field is zero)
+        ratio = edge * np.conj(inner)
+        modulus = np.abs(ratio)
+        step = np.where(modulus > 0, ratio / np.where(modulus > 0, modulus, 1), 1)
+        return edge[..., None] * step[..., None] ** steps
+
+    left = side(u[..., 0], u[..., 1])[..., ::-1]
+    right = side(u[..., -1], u[..., -2])
+    return np.concatenate((left, u, right), axis=-1)
+
+
+def extend_field(u: NDArray, pad) -> NDArray:
+    """Continuation of a field out of its window, for absorbing_edges='outside': each added point has the amplitude
+    of the edge and the phase continues with the slope of the two last points (a tilted plane wave is continued
+    exactly; a field that is zero at the edge stays zero).
+
+    Args:
+        u (NDArray): field, (x) or (y, x).
+        pad (int or tuple): points added at each side, int for (x) and (pad_y, pad_x) for (y, x).
+
+    Returns:
+        NDArray: extended field.
+    """
+    u = np.asarray(u, dtype=complex)
+    if np.ndim(pad) == 0:
+        return _extend_last_axis(u, int(pad))
+    pad_y, pad_x = pad
+    u = _extend_last_axis(u, int(pad_x))
+    return _extend_last_axis(u.swapaxes(-1, -2), int(pad_y)).swapaxes(-1, -2)
+
+
 def planes_with_edges(absorbing_edges, z: NDArray) -> NDArray:
     """For each plane z, 1 if the absorbing edges are applied there and 0 if not. The same in all the methods. B72
 
@@ -1153,6 +1220,8 @@ def planes_with_edges(absorbing_edges, z: NDArray) -> NDArray:
     Returns:
         np.array: 0 or 1 for each plane.
     """
+    if isinstance(absorbing_edges, str):
+        raise ValueError(f"absorbing_edges must be True, False, 'outside', a position z or an array, not {absorbing_edges!r}")
     if absorbing_edges is False or absorbing_edges is None:
         return np.zeros(len(z))
     if absorbing_edges is True:

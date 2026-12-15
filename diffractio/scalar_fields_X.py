@@ -74,7 +74,7 @@ from .utils_common import (
     warn_user,
 )
 from .utils_drawing import normalize_draw
-from .utils_math import absorbing_edges_option, planes_with_edges, uniform_step
+from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, chirp_z_sum, get_k, nearest2, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_multiprocessing import execute_multiprocessing
@@ -1250,8 +1250,12 @@ class Scalar_field_X:
             x_pos (float or None): If not None, a high density longitudinal array with the field at x_pos position is stored.
             z_pos (float or None): If not None, a high density transversal array with the field at z_pos is stored.
             get_u_max (bool): If True, returns field at z position with maximum intensity.
-            absorbing_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
-                the position z from which they are used, or 0 or 1 for each plane z.
+            absorbing_edges (bool, float, np.array or str): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z. With True the absorbing
+                mask lies inside the window and the field near the edges is lost. 'outside': the window is
+                extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index continues
+                at the edges, the absorbing mask is in the added part, and the result is cut back to the
+                window: the whole window is valid, at a higher cost.
             has_edges: deprecated name of absorbing_edges (removed in 2.1).
             pow_edge (float): If absorbing_edges, power of the supergaussian.
             verbose (bool): If True prints information.
@@ -1278,6 +1282,14 @@ class Scalar_field_X:
 
         """
         absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
+        # absorbing_edges='outside': the field is computed in a window extended in x (fn gives the refractive
+        # index there), with the absorbing mask in the added part, and only the window is stored
+        outside = isinstance(absorbing_edges, str) and absorbing_edges == "outside"
+        pad = outside_padding(len(self.x)) if outside else 0
+        x_work = padded_coordinates(self.x, pad)
+        window = slice(pad, pad + len(self.x))
+        if outside:
+            absorbing_edges = True
         from diffractio.scalar_masks_XZ import Scalar_mask_XZ
 
         k0 = 2 * np.pi / self.wavelength
@@ -1286,14 +1298,14 @@ class Scalar_field_X:
 
         bk = get_backend(device)
         xp = bk.xp
-        k_perp2 = bk.asarray(get_k(self.x, flavour="-") ** 2)  # order of the FFT
+        k_perp2 = bk.asarray(get_k(x_work, flavour="-") ** 2)  # order of the FFT
 
         has_filter = planes_with_edges(absorbing_edges, zs)
 
-        width_edge = 0.95 * (self.x[-1] - self.x[0]) / 2
-        x_center = (self.x[-1] + self.x[0]) / 2
+        width_edge = 0.95 * (x_work[-1] - x_work[0]) / 2
+        x_center = (x_work[-1] + x_work[0]) / 2
 
-        filter_function = np.exp(-((np.abs(self.x - x_center) / width_edge) ** pow_edge))
+        filter_function = np.exp(-((np.abs(x_work - x_center) / width_edge) ** pow_edge))
 
         u_iter = self.duplicate()
 
@@ -1312,7 +1324,7 @@ class Scalar_field_X:
             from diffractio.scalar_fields_Z import Scalar_field_Z
 
             u_axis_x = Scalar_field_Z(zs, self.wavelength)
-            index_x_axis, _, _ = nearest(self.x, x_pos)
+            index_x_axis, _, _ = nearest(x_work, x_pos)
         else:
             u_axis_x = None
 
@@ -1331,11 +1343,11 @@ class Scalar_field_X:
             xout_gv = np.linspace(self.x[0], self.x[-1], len_x)
             zout_gv = np.linspace(zs[0], zs[-1], len_z)
             u_out_gv = Scalar_mask_XZ(xout_gv, zout_gv, self.wavelength, info="from WPM_no_storage_1D")
-            stored.append((u_out_gv, nearest2(self.x, xout_gv)[0], nearest2(zs, zout_gv)[0]))
+            stored.append((u_out_gv, nearest2(x_work, xout_gv)[0], nearest2(zs, zout_gv)[0]))
         if ROI is not None:
             xout_roi, zout_roi = ROI
             u_out_roi = Scalar_mask_XZ(xout_roi, zout_roi, self.wavelength, info="from WPM_no_storage_1D")
-            stored.append((u_out_roi, nearest2(self.x, xout_roi)[0], nearest2(zs, zout_roi)[0]))
+            stored.append((u_out_roi, nearest2(x_work, xout_roi)[0], nearest2(zs, zout_roi)[0]))
         for u_out, _, _ in stored:
             u_out.n = np.ones_like(u_out.u)
 
@@ -1344,11 +1356,11 @@ class Scalar_field_X:
         power_0 = np.sum(np.abs(self.u) ** 2)
         power = power_0
 
-        field = bk.asarray(self.u)
+        field = bk.asarray(extend_field(self.u, pad))
         filter_function = bk.asarray(filter_function)
         for j in range(num_steps):
             # refractive index at the plane zs[j]: it is stored with the field and used for the step to zs[j + 1]
-            refractive_index = np.asarray(fn(self.x, np.array([zs[j]]), self.wavelength)).reshape(self.x.shape)
+            refractive_index = np.asarray(fn(x_work, np.array([zs[j]]), self.wavelength)).reshape(x_work.shape)
             if j == 0:
                 # estimated with the first plane
                 warn_WPM_cost(np.full(num_steps - 1, np.unique(refractive_index).size), self.x.size)
@@ -1361,7 +1373,7 @@ class Scalar_field_X:
                 u_axis_x.u[j] = complex(field[index_x_axis])
 
             if z_pos is not None and j == index_zpos:
-                u_axis_z.u = bk.to_numpy(field)
+                u_axis_z.u = bk.to_numpy(field[window])
 
             for u_out, indexes_x, indexes_z in stored:
                 rows = np.flatnonzero(indexes_z == j)
@@ -1370,10 +1382,10 @@ class Scalar_field_X:
                     u_out.n[rows, :] = refractive_index[indexes_x]
 
             if get_u_max is True:
-                current_intensity = float(xp.max(xp.abs(field) ** 2))
+                current_intensity = float(xp.max(xp.abs(field[window]) ** 2))
                 if current_intensity > I_max:
                     I_max = current_intensity
-                    u_max.u = bk.to_numpy(field)
+                    u_max.u = bk.to_numpy(field[window])
                     z_max = zs[j]
 
             if j == num_steps - 1:
@@ -1394,7 +1406,7 @@ class Scalar_field_X:
 
         warn_WPM_power(np.array([power]), power_0, WPM_POWER_TOLERANCE_SCALAR, "WPM")
 
-        u_iter.u = bk.to_numpy(field)
+        u_iter.u = bk.to_numpy(field[window])
         bk.free_memory()
         return u_iter, u_out_gv, u_out_roi, u_axis_x, u_axis_z, u_max, z_max
 

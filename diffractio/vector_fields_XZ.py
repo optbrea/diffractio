@@ -77,7 +77,7 @@ from .utils_common import (
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, normalize_draw_group, reduce_matrix_size, draw_edges, draw2D
 from .backend import get_backend
-from .utils_math import absorbing_edges_option, planes_with_edges, uniform_step
+from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest
 from .utils_math import WPM_POWER_TOLERANCE_VECTOR, WPM_damping, warn_WPM_power
 from .utils_optics import detect_surfaces, fresnel_equations_kx, normalize_field
@@ -602,6 +602,39 @@ class Vector_field_XZ:
             E_new.Ez = self.Ez * u.u
             return E_new
 
+    def _propagate_outside(self, method: str, matrix: bool, **kwargs):
+        """Internal: absorbing_edges='outside'. The window is extended in x (OUTSIDE_FACTOR), with the
+        refractive index of its edges (an object that reaches the edge continues), the incident field continues
+        (extend_field: a plane wave that fills the window is not cut by its edges), the sources are zero in the
+        added part, the light is propagated with the absorbing mask, which falls in the added part, and the
+        fields are cut to the window."""
+        pad = outside_padding(len(self.x))
+        window = slice(pad, pad + len(self.x))
+        big = Vector_field_XZ(
+            x=padded_coordinates(self.x, pad), z=self.z, wavelength=self.wavelength, n_background=self.n_background
+        )
+        big.n = np.pad(self.n, ((0, 0), (pad, pad)), mode="edge")
+        big.Ex0 = extend_field(self.Ex0, pad)
+        big.Ey0 = extend_field(self.Ey0, pad)
+        sources = getattr(self, "E_sources", None)
+        if sources is not None:
+            big.E_sources = tuple(np.pad(source, ((0, 0), (pad, pad))) for source in sources)
+
+        output = getattr(big, method)(absorbing_edges=True, matrix=False, **kwargs)
+        for name in ("Ex", "Ey", "Ez", "Hx", "Hy", "Hz"):
+            setattr(self, name, getattr(big, name)[:, window])
+        if hasattr(big, "BWPM_iterations"):
+            self.BWPM_iterations = big.BWPM_iterations
+
+        if matrix is True:
+            return (self.Ex, self.Ey, self.Ez), (self.Hx, self.Hy, self.Hz)
+        if isinstance(output, Vector_field_XZ):  # BWPM: the field propagated backwards
+            back = self.duplicate(clear=True)
+            for name in ("Ex", "Ey", "Ez", "Hx", "Hy", "Hz"):
+                setattr(back, name, getattr(output, name)[:, window])
+            return back
+        return None
+
     def _restart_from_sources(self):
         """Internal: before FP_WPM and BWPM, Ex and Ey only have the sources placed with
         incident_field(E0, z0=z0). Otherwise a second propagation is added to the first one (B71).
@@ -632,8 +665,12 @@ class Vector_field_XZ:
         WPM Method. 'schmidt methodTrue is very fast, only needs discrete number of refractive indexes'
 
         Args:
-            absorbing_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
-                the position z from which they are used, or 0 or 1 for each plane z.
+            absorbing_edges (bool, float, np.array or str): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z. With True the absorbing
+                mask lies inside the window and the field near the edges is lost. 'outside': the window is
+                extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index continues
+                at the edges, the absorbing mask is in the added part, and the result is cut back to the
+                window: the whole window is valid, at a higher cost.
             has_edges: deprecated name of absorbing_edges (removed in 2.1).
             pow_edge (float): If absorbing_edges, power of the supergaussian
             matrix (bool): if True returns a matrix else
@@ -654,6 +691,10 @@ class Vector_field_XZ:
             - 2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
         """
         absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
+        if isinstance(absorbing_edges, str) and absorbing_edges == "outside":
+            return self._propagate_outside(
+                "FP_WPM", matrix, pow_edge=pow_edge, verbose=verbose, kappa=kappa, device=device, num_planes=num_planes
+            )
         t1 = time.time_ns()
         self._restart_from_sources()
         self.Ex[0, :] = self.Ex0
@@ -767,8 +808,12 @@ class Vector_field_XZ:
         field is a forward pass from s plus the backward pass of its reflections.
 
         Args:
-            absorbing_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
-                the position z from which they are used, or 0 or 1 for each plane z. Defaults to True.
+            absorbing_edges (bool, float, np.array or str): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z. Defaults to True. With
+                True the absorbing mask lies inside the window and the field near the edges is lost. 'outside':
+                the window is extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index
+                continues at the edges, the absorbing mask is in the added part, and the result is cut back to
+                the window: the whole window is valid, at a higher cost.
             has_edges: deprecated name of absorbing_edges (removed in 2.1).
             pow_edge (int, optional): Power of the supergaussian. Defaults to 80.
             matrix (bool, optional): If True returns ((Ex, Ey, Ez), (Hx, Hy, Hz)) of the whole field.
@@ -800,6 +845,19 @@ class Vector_field_XZ:
               Opt. Express 31, 28874 (2023), eqs. 6-11.
         """
         absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
+        if isinstance(absorbing_edges, str) and absorbing_edges == "outside":
+            return self._propagate_outside(
+                "BWPM",
+                matrix,
+                pow_edge=pow_edge,
+                num_iterations=num_iterations,
+                tolerance=tolerance,
+                solver=solver,
+                verbose=verbose,
+                kappa=kappa,
+                device=device,
+                num_planes=num_planes,
+            )
         if solver not in ("series", "gmres"):
             raise ValueError("solver must be 'series' or 'gmres'")
 

@@ -76,7 +76,7 @@ from .utils_common import (
     rmul,
 )
 from .utils_drawing import normalize_draw, phase_colormap
-from .utils_math import absorbing_edges_option, planes_with_edges, uniform_step
+from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import FWHM2D, beam_width_2D, detect_surfaces, field_parameters, normalize_field
@@ -814,6 +814,29 @@ class Scalar_field_XYZ:
                 self.u_sources = np.zeros_like(self.u)
             self.u_sources[:, :, iz] = self.u_sources[:, :, iz] + u0.u
 
+    def _propagate_outside(self, method: str, **kwargs):
+        """Internal: absorbing_edges='outside'. The window is extended in x and y (OUTSIDE_FACTOR), with the
+        refractive index of its edges (an object that reaches the edge continues), the incident field continues
+        (extend_field: a plane wave that fills the window is not cut by its edges), the sources are zero in the
+        added part, the light is propagated with the absorbing mask, which falls in the added part, and the
+        field is cut to the window."""
+        pad_x, pad_y = outside_padding(len(self.x)), outside_padding(len(self.y))
+        window = (slice(pad_y, pad_y + len(self.y)), slice(pad_x, pad_x + len(self.x)))
+        x_big, y_big = padded_coordinates(self.x, pad_x), padded_coordinates(self.y, pad_y)
+        widths = ((pad_y, pad_y), (pad_x, pad_x), (0, 0))  # arrays (y, x, z)
+
+        big = Scalar_field_XYZ(x=x_big, y=y_big, z=self.z, wavelength=self.wavelength, n_background=self.n_background)
+        big.n = np.pad(self.n, widths, mode="edge")
+        big.u0 = Scalar_field_XY(x_big, y_big, self.wavelength)
+        big.u0.u = extend_field(self.u0.u, (widths[0][0], widths[1][0]))
+        sources = getattr(self, "u_sources", None)
+        if sources is not None:
+            big.u_sources = np.pad(sources, widths)
+
+        output = getattr(big, method)(absorbing_edges=True, **kwargs)
+        self.u = big.u[window]
+        return output
+
     def _restart_from_sources(self):
         """Internal: before WPM and BPM, u only has the sources placed with incident_field(u0, z0).
 
@@ -943,8 +966,12 @@ class Scalar_field_XYZ:
         their planes and propagated, as in WPM. See scalar_fields_XZ.step_by_step.
 
         Args:
-            absorbing_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
-                the position z from which they are used, or 0 or 1 for each plane z.
+            absorbing_edges (bool, float, np.array or str): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z. With True the absorbing
+                mask lies inside the window and the field near the edges is lost. 'outside': the window is
+                extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index continues
+                at the edges, the absorbing mask is in the added part, and the result is cut back to the
+                window: the whole window is valid, at a higher cost.
             has_edges: deprecated name of absorbing_edges (removed in 2.1).
             pow_edge (float): If absorbing_edges, power of the supergaussian
             verbose (bool): shows data process by screen
@@ -956,6 +983,8 @@ class Scalar_field_XYZ:
             Algorithm in "Engineering optics with matlab" pag 119
         """
         absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
+        if isinstance(absorbing_edges, str) and absorbing_edges == "outside":
+            return self._propagate_outside("BPM", pow_edge=pow_edge, verbose=verbose, device=device, num_planes=num_planes)
 
         k0 = 2 * np.pi / self.wavelength
         dz = uniform_step(self.z, "BPM")
@@ -1052,8 +1081,12 @@ class Scalar_field_XYZ:
 
 
         Args:
-            absorbing_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
-                the position z from which they are used, or 0 or 1 for each plane z.
+            absorbing_edges (bool, float, np.array or str): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z. With True the absorbing
+                mask lies inside the window and the field near the edges is lost. 'outside': the window is
+                extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index continues
+                at the edges, the absorbing mask is in the added part, and the result is cut back to the
+                window: the whole window is valid, at a higher cost.
             has_edges: deprecated name of absorbing_edges (removed in 2.1).
             pow_edge (float): If absorbing_edges, power of the supergaussian
             verbose (bool): If True prints information
@@ -1074,6 +1107,10 @@ class Scalar_field_XYZ:
 
         """
         absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
+        if isinstance(absorbing_edges, str) and absorbing_edges == "outside":
+            return self._propagate_outside(
+                "WPM", pow_edge=pow_edge, verbose=verbose, kappa=kappa, device=device, num_planes=num_planes
+            )
 
         k0 = 2 * np.pi / self.wavelength
         dz = uniform_step(self.z, "WPM")

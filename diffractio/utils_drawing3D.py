@@ -26,7 +26,7 @@ from PIL import Image
 from pyvista.core.utilities.helpers import wrap
 
 from .config import CONF_DRAWING, Draw_pyvista_Options, Draw_XYZ_Options, Jupyter_backend_Options, video_isovalue_Options
-from .utils_drawing import normalize_draw
+from .utils_drawing import log_scale, normalize_draw
 from .utils_typing import NDArray
 
 # drawings made of planes: the only ones where the phase, which is cyclic, can be drawn
@@ -139,7 +139,9 @@ def _add_title_3d(pl, title: str, scale, color="black", size: float = 0.07):
 
     text = pv.Text3D(title, depth=0)
     text_bounds = np.array(text.bounds).reshape(3, 2)
-    local = (text.points - [text_bounds[0, 0], text_bounds[1, 0], 0]) * height / np.ptp(text_bounds[1])
+    # height of a capital letter: the same size for all the titles, also with letters below the line (y, p)
+    letter_bounds = np.array(pv.Text3D("X", depth=0).bounds).reshape(3, 2)
+    local = (text.points - [text_bounds[0, 0], letter_bounds[1, 0], 0]) * height / np.ptp(letter_bounds[1])
     origin = (
         horizontal.min() * right + (vertical.max() + 0.3 * height) * up + (corners.mean(axis=0) @ direction) * direction
     )
@@ -553,11 +555,15 @@ def draw(
         )
 
     pl.set_background(background_color, all_renderers=True)
+    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend)
 
+
+def _save_and_show(pl, filename: str, show: bool, jupyter_backend):
+    """Saves the drawing (html, png or svg, by the extension of filename) and shows it (unless show is False)."""
     if filename[-4:] == "html":
         pl.export_html(filename)
 
-    if kwargs.get("show", True) is False:
+    if show is False:
         return pl
 
     # the png is taken while showing: a screenshot after show loses texts and background
@@ -571,6 +577,118 @@ def draw(
         pl.save_graphic(filename)
 
     return pl
+
+
+def panels_data(components: list, logarithm: float = 0.0) -> list:
+    """Components drawn together in panels (|Ex|^2, |Ey|^2, |Ez|^2), divided by their common maximum, or in
+    logarithmic scale with the common maximum as reference: a weak component is drawn weak.
+
+    Args:
+        components (list): real arrays, >= 0.
+        logarithm (float): decades of the logarithmic scale (see utils_drawing.log_scale). 0: linear.
+
+    Returns:
+        list: the components, between 0 and 1.
+    """
+    reference = max(float(np.max(component)) for component in components)
+    if reference == 0:
+        return [np.zeros_like(component, dtype=float) for component in components]
+    if logarithm > 0:
+        return [log_scale(component, logarithm, reference) for component in components]
+    return [component / reference for component in components]
+
+
+def draw_panels(
+    self,
+    components: list,
+    titles: list,
+    drawing: str = "slices",
+    has_grid: bool = False,
+    filename: str = "",
+    logarithm: float = 0.0,
+    jupyter_backend: Jupyter_backend_Options | None = None,
+    **kwargs,
+):
+    """Draws several components of a XYZ field side by side (one panel each), with the same color scale and the
+    cameras linked: rotating or zooming a panel moves all of them.
+
+    Args:
+        self: field XYZ with the coordinates x, y, z (and n and n_background for draw_borders).
+        components (list): real arrays >= 0 with the shape of the field (len(y), len(x), len(z)), as |Ex|^2, |Ey|^2,
+            |Ez|^2. They are divided by their common maximum (see panels_data).
+        titles (list): title of each panel.
+        drawing (str): 'slices' (three orthogonal planes through slice_center) or 'volume'.
+        has_grid (bool): add grid.
+        filename (str): saves the drawing: html, png or svg.
+        logarithm (float): decades of the logarithmic scale (see utils_drawing.log_scale).
+        jupyter_backend (str): as in draw.
+        **kwargs: opacity ('sigmoid'), cmap, background_color, camera_position ('iso'), scale, slice_center (None:
+            centre; 'max': maximum of the sum of the components; or (x, y, z)), draw_borders, border_color,
+            off_screen, show, as in draw; window_size ((500 * number of panels, 500) pixels).
+
+    Returns:
+        pyvista.Plotter
+    """
+    if drawing not in ("slices", "volume"):
+        raise ValueError(f"draw_panels: drawing must be 'slices' or 'volume', not {drawing!r}")
+
+    opacity = kwargs.get("opacity", "sigmoid")
+    cmap = kwargs.get("cmap", "gist_heat")
+    background_color = kwargs.get("background_color", (1.0, 1.0, 1.0))
+    camera_position = kwargs.get("camera_position", "iso")
+    scale = _display_scale(self, kwargs.get("scale", None))
+    notebook = False if jupyter_backend == "window" else None  # as in draw
+    border_color = kwargs.get("border_color", "deepskyblue")
+    mask_surface = _mask_surface(self) if kwargs.get("draw_borders", False) else None
+    text_color = "black" if np.mean(pv.Color(background_color).float_rgb) > 0.5 else "white"
+
+    data = panels_data(components, logarithm)
+    center = _slice_center(self, kwargs.get("slice_center", None), sum(components))
+    clim = (0.0, 1.0)  # the same in all the panels
+
+    window_size = kwargs.get("window_size", (500 * len(data), 500))  # square panels
+    pl = pv.Plotter(
+        shape=(1, len(data)), off_screen=kwargs.get("off_screen", None), notebook=notebook, window_size=window_size
+    )
+    for i, (values, title) in enumerate(zip(data, titles)):
+        pl.subplot(0, i)
+        grid = pyvista_grid(self, values)
+        is_last = i == len(data) - 1  # a single colorbar, in the last panel
+        if drawing == "slices":
+            pl.add_mesh(
+                grid.slice_orthogonal(x=center[0], y=center[1], z=center[2]),
+                cmap=cmap,
+                clim=clim,
+                show_scalar_bar=is_last,
+                scalar_bar_args=SCALAR_BAR,
+            )
+        else:
+            pl.add_volume(
+                grid,
+                cmap=cmap,
+                clim=clim,
+                opacity=opacity,
+                shade=False,
+                show_scalar_bar=is_last,
+                scalar_bar_args=SCALAR_BAR,
+            )
+        if mask_surface is not None:
+            pl.add_mesh(mask_surface, color=border_color, opacity=0.3)
+
+        pl.set_scale(*scale, reset_camera=False)
+        if has_grid is True:
+            bounds = (self.x[0], self.x[-1], self.y[0], self.y[-1], self.z[0], self.z[-1])
+            pl.show_grid(axes_ranges=list(bounds), xtitle="x (um)", ytitle="y (um)", ztitle="z (um)", color=text_color)
+        if camera_position == "iso":
+            _view_isometric(pl)
+        else:
+            pl.camera_position = camera_position
+        pl.reset_camera()
+        _add_title_3d(pl, title, scale, color=text_color)
+
+    pl.link_views()  # the same camera in all the panels
+    pl.set_background(background_color, all_renderers=True)
+    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend)
 
 
 def save_html(

@@ -145,3 +145,77 @@ def test_save_without_H_and_unknown_kind(method, tmp_path):
         getattr(vector_field(with_H=False), method)(str(tmp_path / f"a{extension}"), kind="irradiance")
     with pytest.raises(ValueError, match="kind"):
         getattr(vector_field(), method)(str(tmp_path / f"a{extension}"), kind="phase")
+
+
+def panel_scalars(renderer):
+    """Values drawn in a panel (the meshes with data; the titles are meshes without data)."""
+    values = []
+    for actor in renderer.actors.values():
+        mapper = getattr(actor, "mapper", None)
+        dataset = getattr(mapper, "dataset", None)
+        if dataset is None:
+            continue
+        blocks = list(dataset) if isinstance(dataset, pv.MultiBlock) else [dataset]  # 'slices': three planes
+        if all("scalars" in block.array_names for block in blocks):
+            scalars = np.concatenate([np.asarray(block["scalars"]) for block in blocks])
+            values.append((scalars, tuple(mapper.scalar_range)))
+    return values
+
+
+@pytest.mark.parametrize("drawing", ["slices", "volume"])
+def test_draw_intensities_panels(drawing, monkeypatch):
+    """'intensities': |Ex|^2, |Ey|^2, |Ez|^2 in three panels, with a common maximum and color scale, and the
+    cameras linked."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    E = vector_field()
+    pl = E.draw(kind="intensities", drawing=drawing, slice_center="max", show=False)
+    assert pl.shape == (1, 3)
+    assert pl.renderers[0].camera is pl.renderers[1].camera is pl.renderers[2].camera
+
+    maxima = []
+    for renderer in pl.renderers:
+        panel = panel_scalars(renderer)
+        assert len(panel) == 1
+        values, scalar_range = panel[0]
+        assert scalar_range == (0.0, 1.0)
+        maxima.append(values.max())
+    # common maximum: Ex is the strongest component; Ey and Ez are drawn weaker
+    assert maxima[0] == pytest.approx(1.0, abs=0.05)
+    assert maxima[1] < 0.6 and maxima[2] < 0.3
+    pl.close()
+
+
+def test_draw_intensities_values():
+    """With the cut planes through the field, the values drawn are |Ei|^2 / max(|Ex|^2, |Ey|^2, |Ez|^2)
+    (logarithm=0) or log_scale with this common reference."""
+    from diffractio.utils_drawing import log_scale
+
+    E = vector_field()
+    components = [np.abs(E.Ex) ** 2, np.abs(E.Ey) ** 2, np.abs(E.Ez) ** 2]
+    reference = max(c.max() for c in components)
+    for logarithm in (0, 2):
+        data = utils_drawing3D.panels_data(components, logarithm)
+        for drawn, component in zip(data, components):
+            expected = component / reference if logarithm == 0 else log_scale(component, logarithm, reference)
+            np.testing.assert_allclose(drawn, expected, rtol=1e-12, atol=1e-15)
+
+
+def test_draw_intensities_saves_png(tmp_path, monkeypatch):
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    filename = tmp_path / "intensities.png"
+    pl = vector_field().draw(kind="intensities", drawing="slices", logarithm=2, draw_borders=True, filename=str(filename))
+    assert filename.exists()
+    pl.close()
+
+
+@pytest.mark.parametrize("drawing", ["clip", "projections", "slider", "isovalue"])
+def test_draw_intensities_other_drawings(drawing):
+    with pytest.raises(ValueError, match="'slices' or 'volume'"):
+        vector_field().draw(kind="intensities", drawing=drawing, show=False)
+
+
+@pytest.mark.parametrize("method", ["save_html", "video_slices"])
+def test_save_intensities_only_in_draw(method, tmp_path):
+    extension = ".html" if method == "save_html" else ".gif"
+    with pytest.raises(ValueError, match="only drawn with draw"):
+        getattr(vector_field(), method)(str(tmp_path / f"a{extension}"), kind="intensities")

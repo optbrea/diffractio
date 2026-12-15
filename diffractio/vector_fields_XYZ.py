@@ -1110,6 +1110,8 @@ class Vector_field_XYZ:
             kind (str, optional): magnitude to draw:
                 'intensity': |Ex|^2 + |Ey|^2 + |Ez|^2,
                 'intensity_x', 'intensity_y', 'intensity_z': |Ex|^2, |Ey|^2, |Ez|^2,
+                'intensities': |Ex|^2, |Ey|^2 and |Ez|^2 in three panels, with their common maximum (a weak
+                component is drawn weak) and the cameras linked; only drawing 'slices' or 'volume',
                 'energy_density': time average of the energy density, 1/4 (eps0 Re(n^2) |E|^2 + mu0 |H|^2) (needs H),
                 'irradiance': modulus of the time average of the Poynting vector, |1/2 Re(E x H*)| (needs H),
                 'refractive_index': n.
@@ -1138,6 +1140,21 @@ class Vector_field_XYZ:
         import_optional("pyvista", "3d")
         from . import utils_drawing3D
 
+        if kind == "intensities":
+            field = vector_to_scalar_fields(self, np.zeros(self.Ex.shape))  # coordinates and n of the panels
+            components = [np.abs(self.Ex) ** 2, np.abs(self.Ey) ** 2, np.abs(self.Ez) ** 2]
+            return utils_drawing3D.draw_panels(
+                field,
+                components,
+                ["Ix", "Iy", "Iz"],
+                drawing,
+                has_grid,
+                filename,
+                logarithm=logarithm,
+                jupyter_backend=jupyter_backend,
+                **kwargs,
+            )
+
         field, scalar_kind = self._magnitude_as_scalar_field(kind)
         return utils_drawing3D.draw(
             field,
@@ -1165,6 +1182,10 @@ class Vector_field_XYZ:
         """
         if kind not in get_args(Draw_Vector_XYZ_Options):
             raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XYZ_Options)}")
+        if kind == "intensities":
+            raise ValueError(
+                "kind 'intensities' (three panels) is only drawn with draw; use 'intensity_x', 'intensity_y' or 'intensity_z'"
+            )
 
         if kind == "refractive_index":
             magnitude = np.zeros(self.Ex.shape)

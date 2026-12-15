@@ -1274,14 +1274,16 @@ class Scalar_field_XZ:
         verbose: bool = False,
         num_processors: int = 4,
     ):
-        """Rayleigh Sommerfeld propagation algorithm for polychromatic light
+        """BPM propagation algorithm for polychromatic light
 
         Args:
-            initial_field (Scalar_field_X): function with only input variable wavelength
+            initial_field (function): initial_field(wavelength) returns the Scalar_field_XZ (incident field and
+                refractive index) for that wavelength
             wavelengths (numpy.array): array with wavelengths
             spectrum (numpy.array): array with spectrum. if '' then uniform_spectrum
             verbose (bool): shows the quality of algorithm (>1 good)
-            num_processors (int): number of processors for multiprocessing
+            num_processors (int): number of threads that compute the wavelengths in parallel, in the CPU (1 in the GPU).
+                initial_field is called from these threads.
 
         Returns:
             Scalar_field_XZ: self.u=sqrt(Intensities) - no phase is stored, only intensity
@@ -1292,11 +1294,7 @@ class Scalar_field_XZ:
         elif spectrum in ("", None, [], 0):
             spectrum = np.ones_like(wavelengths)
 
-        I_final = np.zeros_like(self.u, dtype=float)
-        for i, wavelength in enumerate(wavelengths):
-            u_temp = initial_field(wavelength)
-            u_temp.BPM(verbose=False)
-            I_final = I_final + spectrum[i] * np.abs(u_temp.u) ** 2
+        I_final, u_temp = _polychromatic_intensity(initial_field, wavelengths, spectrum, "BPM", num_processors)
         u_temp.u = np.sqrt(I_final)
         return u_temp
 
@@ -1312,11 +1310,13 @@ class Scalar_field_XZ:
         """WPM propagation algorithm for polychromatic light
 
         Args:
-            initial_field (Scalar_field_X): function with only input variable wavelength
+            initial_field (function): initial_field(wavelength) returns the Scalar_field_XZ (incident field and
+                refractive index) for that wavelength
             wavelengths (numpy.array): array with wavelengths
             spectrum (numpy.array): array with spectrum. if '' then uniform_spectrum
             verbose (bool): shows the quality of algorithm (>1 good)
-            num_processors (int): number of processors for multiprocessing
+            num_processors (int): number of threads that compute the wavelengths in parallel, in the CPU (1 in the GPU).
+                initial_field is called from these threads.
 
         Returns:
             Scalar_field_XZ: self.u=sqrt(Intensities) - no phase is stored, only intensity
@@ -1328,11 +1328,7 @@ class Scalar_field_XZ:
             spectrum = np.ones_like(wavelengths)
 
         u_final = Scalar_field_XZ(self.x, self.z, self.wavelength)
-        I_final = np.zeros_like(self.u, dtype=float)
-        for i, wavelength in enumerate(wavelengths):
-            u_temp = initial_field(wavelength)
-            u_temp.WPM(verbose=False)
-            I_final = I_final + spectrum[i] * u_temp.intensity()
+        I_final, _ = _polychromatic_intensity(initial_field, wavelengths, spectrum, "WPM", num_processors)
         u_final.u = np.sqrt(I_final)
         self.u = u_final.u
         return u_final
@@ -2217,3 +2213,28 @@ def __update__(val: float):
     I_drawing_profile = normalize_draw(I_drawing_profile, log1, norm1)
     l2a.set_ydata(I_drawing_profile)
     plt.draw()
+
+
+def _polychromatic_intensity(initial_field, wavelengths, spectrum, method: str, num_processors: int):
+    """Sum of spectrum[i] * |u|**2 of the fields initial_field(wavelengths[i]) propagated with method ('BPM' or 'WPM').
+
+    The wavelengths are computed in num_processors threads (1 in the GPU) and summed in their order, so the result
+    does not depend on num_processors. Returns the intensity and the field of the last wavelength.
+    """
+
+    def propagate(wavelength):
+        u_temp = initial_field(wavelength)
+        getattr(u_temp, method)(verbose=False)
+        return u_temp
+
+    def add(fields):
+        I_final, u_temp = 0, None
+        for weight, u_temp in zip(spectrum, fields):
+            I_final = I_final + weight * np.abs(u_temp.u) ** 2
+        return I_final, u_temp
+
+    num_threads = 1 if get_backend(None).is_gpu else max(1, min(int(num_processors), len(wavelengths)))
+    if num_threads == 1:
+        return add(map(propagate, wavelengths))
+    with ThreadPoolExecutor(max_workers=num_threads) as executor:
+        return add(executor.map(propagate, wavelengths))

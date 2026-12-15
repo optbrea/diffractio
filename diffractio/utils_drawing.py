@@ -281,9 +281,7 @@ def draw_several_fields(
         if normalize == "maximum" and kind in ("intensity", "amplitude", "real"):
             image = image / image.max()
 
-        plt.imshow(image, interpolation="bilinear", aspect="auto", origin="lower", extent=extension)
-
-        plt.set_cmap(colormap)
+        plt.imshow(image, interpolation="bilinear", aspect="auto", origin="lower", extent=extension, cmap=colormap)
         if titles != "":
             plt.title(titles[i], fontsize=24)
 

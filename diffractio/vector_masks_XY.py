@@ -574,24 +574,24 @@ class Vector_mask_XY(Vector_field_XY):
             a_max = np.abs((a00, a01, a10, a11)).max()
 
         if kind in ("amplitudes", "jones_ap"):
-            plt.set_cmap(CONF_DRAWING["color_intensity"])
+            cmap = CONF_DRAWING["color_intensity"]  # not plt.set_cmap, which changes the default colormap (B139)
             fig, axs = plt.subplots(2, 2, sharex="col", sharey="row", gridspec_kw={"hspace": 0.25, "wspace": 0.025})
             fig.set_figwidth(xsize)
             fig.set_figheight(1.25 * ysize)
 
-            im1 = axs[0, 0].imshow(a00, extent=extension, origin="lower")
+            im1 = axs[0, 0].imshow(a00, extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(0, a_max)
             axs[0, 0].set_title("J00")
 
-            im1 = axs[0, 1].imshow(a01, extent=extension, origin="lower")
+            im1 = axs[0, 1].imshow(a01, extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(0, a_max)
             axs[0, 1].set_title("J01")
 
-            im1 = axs[1, 0].imshow(a10, extent=extension, origin="lower")
+            im1 = axs[1, 0].imshow(a10, extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(0, a_max)
             axs[1, 0].set_title("J10")
 
-            im1 = axs[1, 1].imshow(a11, extent=extension, origin="lower")
+            im1 = axs[1, 1].imshow(a11, extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(0, a_max)
             axs[1, 1].set_title("J11")
 
@@ -609,23 +609,23 @@ class Vector_mask_XY(Vector_field_XY):
                 axs[1, 0].set_ylabel(r"y (mm)")
 
         if kind in ("phases", "jones_ap"):
-            plt.set_cmap(CONF_DRAWING["color_phase"])
+            cmap = CONF_DRAWING["color_phase"]  # not plt.set_cmap, which changes the default colormap (B139)
             fig, axs = plt.subplots(2, 2, sharex="col", sharey="row", gridspec_kw={"hspace": 0.25, "wspace": 0.025})
             fig.set_figwidth(xsize)
             fig.set_figheight(1.25 * ysize)
-            im1 = axs[0, 0].imshow(np.angle(self.M00) / degrees, extent=extension, origin="lower")
+            im1 = axs[0, 0].imshow(np.angle(self.M00) / degrees, extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-180, 180)
             axs[0, 0].set_title("J00")
 
-            im1 = axs[0, 1].imshow(np.angle(self.M01) / degrees, extent=extension, origin="lower")
+            im1 = axs[0, 1].imshow(np.angle(self.M01) / degrees, extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-180, 180)
             axs[0, 1].set_title("J01")
 
-            im1 = axs[1, 0].imshow(np.angle(self.M10) / degrees, extent=extension, origin="lower")
+            im1 = axs[1, 0].imshow(np.angle(self.M10) / degrees, extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-180, 180)
             axs[1, 0].set_title("J10")
 
-            im1 = axs[1, 1].imshow(np.angle(self.M11) / degrees, extent=extension, origin="lower")
+            im1 = axs[1, 1].imshow(np.angle(self.M11) / degrees, extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-180, 180)
             axs[1, 1].set_title("J11")
 
@@ -643,25 +643,25 @@ class Vector_mask_XY(Vector_field_XY):
                 axs[1, 0].set_ylabel(r"y (mm)")
 
         if kind in ("jones"):
-            plt.set_cmap(CONF_DRAWING["color_stokes"])
+            cmap = CONF_DRAWING["color_stokes"]  # not plt.set_cmap, which changes the default colormap (B139)
 
             fig, axs = plt.subplots(2, 2, sharex="col", sharey="row", gridspec_kw={"hspace": 0.25, "wspace": 0.025})
             fig.set_figwidth(xsize)
             fig.set_figheight(1.25 * ysize)
 
-            im1 = axs[0, 0].imshow(np.real(self.M00), extent=extension, origin="lower")
+            im1 = axs[0, 0].imshow(np.real(self.M00), extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-1, 1)
             axs[0, 0].set_title("J00")
 
-            im1 = axs[0, 1].imshow(np.real(self.M01), extent=extension, origin="lower")
+            im1 = axs[0, 1].imshow(np.real(self.M01), extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-1, 1)
             axs[0, 1].set_title("J01")
 
-            im1 = axs[1, 0].imshow(np.real(self.M10), extent=extension, origin="lower")
+            im1 = axs[1, 0].imshow(np.real(self.M10), extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-1, 1)
             axs[1, 0].set_title("J10")
 
-            im1 = axs[1, 1].imshow(np.real(self.M11), extent=extension, origin="lower")
+            im1 = axs[1, 1].imshow(np.real(self.M11), extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-1, 1)
             axs[1, 1].set_title("J11")
 
@@ -674,19 +674,19 @@ class Vector_mask_XY(Vector_field_XY):
             fig.set_figwidth(xsize)
             fig.set_figheight(1.25 * ysize)
 
-            im1 = axs[0, 0].imshow(np.imag(self.M00), extent=extension, origin="lower")
+            im1 = axs[0, 0].imshow(np.imag(self.M00), extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-1, 1)
             axs[0, 0].set_title("J00")
 
-            im1 = axs[0, 1].imshow(np.imag(self.M01), extent=extension, origin="lower")
+            im1 = axs[0, 1].imshow(np.imag(self.M01), extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-1, 1)
             axs[0, 1].set_title("J01")
 
-            im1 = axs[1, 0].imshow(np.imag(self.M10), extent=extension, origin="lower")
+            im1 = axs[1, 0].imshow(np.imag(self.M10), extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-1, 1)
             axs[1, 0].set_title("J10")
 
-            im1 = axs[1, 1].imshow(np.imag(self.M11), extent=extension, origin="lower")
+            im1 = axs[1, 1].imshow(np.imag(self.M11), extent=extension, origin="lower", cmap=cmap)
             im1.set_clim(-1, 1)
             axs[1, 1].set_title("J11")
 

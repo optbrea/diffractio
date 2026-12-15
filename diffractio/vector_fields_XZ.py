@@ -1149,7 +1149,7 @@ class Vector_field_XZ:
             ax=axs,
             xlabel=r"z ($\mu$m)",
             ylabel=r"x ($\mu$m)",
-            cmap=CONF_DRAWING["color_intensity"],
+            cmap=cmap,
             title=r"$I$",
         )
         plt.axis(scale)
@@ -1967,7 +1967,7 @@ class Vector_field_XZ:
             ax=axs,
             xlabel=r"z ($\mu$m)",
             ylabel=r"x ($\mu$m)",
-            cmap=CONF_DRAWING["color_intensity"],
+            cmap=cmap,
             title=r"$S_{total}$",
         )
         plt.axis(scale)
@@ -2007,7 +2007,7 @@ class Vector_field_XZ:
             ax=axs,
             xlabel=r"z ($\mu$m)",
             ylabel=r"x ($\mu$m)",
-            cmap=CONF_DRAWING["color_intensity"],
+            cmap=cmap,
             title=r"energy density",
         )
         plt.axis(scale)
@@ -2048,7 +2048,7 @@ class Vector_field_XZ:
             ax=axs,
             xlabel=r"z ($\mu$m)",
             ylabel=r"x ($\mu$m)",
-            cmap=CONF_DRAWING["color_intensity"],
+            cmap=cmap,
             title=r"irradiance",
         )
         plt.axis(scale)
@@ -2172,8 +2172,8 @@ class Vector_field_XZ:
 
         max_intensity = max(A.max(), B.max())
 
-        cmap_intensity = CONF_DRAWING["color_intensity"]
-        cmap_phase = CONF_DRAWING["color_phase"]
+        cmap_intensity = color_intensity
+        cmap_phase = color_phase
 
         kwargs2 = dict(kwargs)
         kwargs2["color"] = "w."
@@ -2302,7 +2302,12 @@ class Vector_field_XZ:
 
         if ax is False:
             id_fig, ax, IDimage = self.__draw_intensity__(
-                logarithm=logarithm, normalize=normalize, cut_value=cut_value, draw_borders=draw_borders, scale=scale
+                logarithm=logarithm,
+                normalize=normalize,
+                cut_value=cut_value,
+                draw_borders=draw_borders,
+                scale=scale,
+                cmap=color_intensity,
             )
 
         for i, xi in enumerate(ix_centers):
@@ -2372,9 +2377,7 @@ class Vector_field_XZ:
         S = np.real(S)
         S = normalize_draw(S, logarithm, normalize, cut_value)
 
-        id_fig, IDax, IDimage = draw2D(
-            drawing.transpose(), x=self.z, y=self.x, color=CONF_DRAWING["color_directions"], scale=scale
-        )
+        id_fig, IDax, IDimage = draw2D(drawing.transpose(), x=self.z, y=self.x, color=cmap, scale=scale)
         plt.title("Direction of Poynting vector")
         plt.xlabel(r"z ($\mu$m)")  # B86
         plt.ylabel(r"x ($\mu$m)")

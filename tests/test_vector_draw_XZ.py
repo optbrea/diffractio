@@ -8,6 +8,8 @@ B87: draw('arrows') had the length of the arrows in absolute units (W/m^2), so t
 B105: 11 drawings put the colorbar with fig.add_axes([...]) and then called plt.tight_layout(), which
      warned "This figure includes Axes that are not compatible with tight_layout". Now the figures
      have layout="constrained" and fig.colorbar(..., ax=axs) places the colorbar below the panels.
+B138: draw('intensity', 'poynting_total', 'energy_density', 'irradiance', 'directions') accepted cmap and
+     draw('ellipses', 'param_ellipses') color_intensity and color_phase, but always used CONF_DRAWING.
 """
 
 import warnings
@@ -231,3 +233,30 @@ def test_borders_visible(field):
     ax = next(ax for ax in plt.gcf().axes if ax.images)
     assert ax.lines and ax.lines[0].get_markersize() == 0.5
     plt.close("all")
+
+
+def cmaps(fig):
+    """Names of the colormaps of the images of the figure."""
+    return {image.get_cmap().name for ax in fig.axes for image in ax.images}
+
+
+@pytest.mark.parametrize("kind", ["intensity", "poynting_total", "energy_density", "irradiance", "directions"])
+def test_cmap(field, kind):
+    """B138: the colormap given to draw is used."""
+    plt.close("all")
+    field.draw(kind, cmap="viridis")
+    assert cmaps(plt.gcf()) == {"viridis"}
+
+
+def test_colors_ellipses(field):
+    """B138: color_intensity is used in the background of the ellipses."""
+    plt.close("all")
+    field.draw("ellipses", color_intensity="viridis")
+    assert cmaps(plt.gcf()) == {"viridis"}
+
+
+def test_colors_param_ellipses(field):
+    """B138: color_intensity (A, B) and color_phase (theta, h) are used."""
+    plt.close("all")
+    field.draw("param_ellipses", color_intensity="viridis", color_phase="twilight")
+    assert cmaps(plt.gcf()) == {"viridis", "twilight"}

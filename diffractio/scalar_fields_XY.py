@@ -2692,7 +2692,7 @@ class Scalar_field_XY:
         plt.axis("scaled")
         plt.axis(extension)
         plt.title("intensity")
-        h1.set_cmap(self.CONF_DRAWING["color_intensity"])
+        h1.set_cmap(self.CONF_DRAWING["color_intensity"] if colormap_kind in ("", None) else colormap_kind)
         # if self.type == 'Scalar_mask_XY':
         #     plt.clim(0, 1)
 

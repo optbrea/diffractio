@@ -827,7 +827,7 @@ def vector_streamlines(
         raise ValueError(f"vector_streamlines: the vector field is zero at z = {self.z[iz]}")
 
     # starting points: a regular sub-grid of the region with light, with about num_streamlines points
-    step = max(1, int(round(np.sqrt(candidates.sum() / num_streamlines))))
+    step = max(1, round(np.sqrt(candidates.sum() / num_streamlines)))
     iy, ix = np.nonzero(candidates)
     iy0, ix0 = int(np.median(iy)) % step, int(np.median(ix)) % step  # the sub-grid passes through the centre
     chosen = ((iy - iy0) % step == 0) & ((ix - ix0) % step == 0)
@@ -924,6 +924,242 @@ def draw_vectors(
         if mask_surface is not None:
             mask_surface.points = mask_surface.points * scale
             pl.add_mesh(mask_surface, color=kwargs.get("border_color", "deepskyblue"), opacity=0.3)
+    if has_grid is True:
+        pl.show_grid(axes_ranges=list(bounds), xtitle="x (um)", ytitle="y (um)", ztitle="z (um)", color=text_color)
+    if camera_position == "iso":
+        _view_isometric(pl)
+    else:
+        pl.camera_position = camera_position
+    pl.reset_camera()
+    if kwargs.get("title"):
+        _add_title_3d(pl, kwargs["title"], (1.0, 1.0, 1.0), color=text_color)
+
+    pl.set_background(background_color)
+    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend)
+
+
+def _default_planes(z, num_planes: int = 5) -> np.ndarray:
+    """num_planes positions z, equally spaced inside the field (centres of num_planes equal intervals)."""
+    return z[0] + (np.arange(num_planes) + 0.5) * (z[-1] - z[0]) / num_planes
+
+
+def polarization_ellipses(
+    self,
+    fields,
+    z0s=None,
+    num_ellipses: int | tuple[int, int] = (9, 9),
+    size_ellipse: float = 0.8,
+    percentage_intensity: float = 0.05,
+    num_points: int = 48,
+    transverse: bool = False,
+    scale=(1.0, 1.0, 1.0),
+    x_limits: tuple[float, float] | None = None,
+    y_limits: tuple[float, float] | None = None,
+) -> tuple[pv.PolyData, pv.PolyData]:
+    """Polarization ellipses of the electric field of a XYZ field in some planes z.
+
+    At each point the field E(t) = Re(E exp(-i w t)) draws an ellipse: in the plane XY with (Ex, Ey) and in 3D when
+    Ez is not 0. The ellipses are drawn one every some pixels along x and y (through the central pixel), only where
+    |E|^2 >= percentage_intensity of its maximum in the plane z. All of them have the same size (the color gives the
+    intensity), as the ellipses of Vector_field_XY.draw('ellipses'). The centres are in the coordinates of the
+    drawing (scaled by scale), and the ellipses keep their shape: they are not deformed by the scale.
+
+    Args:
+        self: field XYZ with the coordinates x, y, z.
+        fields (tuple): (Ex, Ey, Ez), complex arrays with the shape (len(y), len(x), len(z)).
+        z0s (list | None): positions z of the planes (the nearest planes of the field). None: 5 planes equally
+            spaced.
+        num_ellipses (int or (int, int)): approximate number of ellipses along x and y.
+        size_ellipse (float): largest semi-axis of the ellipses, in units of half their separation.
+        percentage_intensity (float): no ellipses where |E|^2 is below this fraction of its maximum in the plane.
+        num_points (int): points of each ellipse.
+        transverse (bool): if True, only (Ex, Ey): the ellipses are in the planes z.
+        scale ((float, float, float)): scale of x, y, z in the drawing.
+        x_limits, y_limits ((float, float) | None): region of the ellipses (to see a small focus); num_ellipses are in
+            this region. None: the whole field.
+
+    Returns:
+        (pv.PolyData, pv.PolyData): the ellipses, closed lines (num_points points each, in order), with the point
+            arrays 'intensity' (|E|^2 / max|E|^2) and 'handedness' (S3 / |E|^2, between -1 and 1, with the sign of S3
+            of 'stokes': < 0, (Ex, Ey) rotates counterclockwise seen from +z, against the propagation; 0: linear
+            transverse polarization); and the cones of the sense of rotation: points E(0) with 'vectors'
+            along dE/dt(0) = Im(E), the same arrays and 'ellipticity' (2 |Re(E) x Im(E)| / |E|^2, 0 for linear
+            polarization, 1 for circular). field_data of the ellipses: 'z_planes' (positions of the
+            planes in the drawing) and 'semi_axis'.
+    """
+    Ex, Ey, Ez = (np.asarray(field, dtype=complex) for field in fields)
+    if transverse:
+        Ez = np.zeros_like(Ex)
+    if np.isscalar(num_ellipses):
+        num_ellipses = (num_ellipses, num_ellipses)
+    z0s = _default_planes(self.z) if z0s is None else np.atleast_1d(z0s)
+    planes = np.unique([int(np.argmin(np.abs(self.z - z0))) for z0 in z0s])
+
+    # indexes of the ellipses along x and y: one every step pixels of the region, through its central pixel
+    indexes, steps = [], []
+    for coordinates, limits, number in zip((self.x, self.y), (x_limits, y_limits), num_ellipses):
+        inside = np.arange(len(coordinates))
+        if limits is not None:
+            inside = inside[(coordinates >= min(limits)) & (coordinates <= max(limits))]
+        step = max(1, int(np.ceil(len(inside) / number)))
+        indexes.append(inside[(len(inside) // 2) % step :: step])
+        steps.append(step)
+    sl = np.ix_(indexes[1], indexes[0])  # arrays (len(y), len(x))
+    sx, sy, sz = (float(s) for s in scale)
+    separation = min(steps[0] * (self.x[1] - self.x[0]) * sx, steps[1] * (self.y[1] - self.y[0]) * sy)
+    semi_axis = size_ellipse * separation / 2
+
+    intensity = np.abs(Ex) ** 2 + np.abs(Ey) ** 2 + np.abs(Ez) ** 2
+    maximum = intensity.max()
+    X, Y = np.meshgrid(self.x, self.y)
+    times = 2 * np.pi * np.arange(num_points) / num_points  # w t
+
+    centers, jones, values = [], [], []
+    for iz in planes:
+        plane_intensity = intensity[:, :, iz][sl]
+        shown = (plane_intensity >= percentage_intensity * plane_intensity.max()) & (plane_intensity > 0)
+        count = shown.sum()
+        centers.append(np.stack((X[sl][shown] * sx, Y[sl][shown] * sy, np.full(count, self.z[iz] * sz)), axis=1))
+        jones.append(np.stack([E[:, :, iz][sl][shown] for E in (Ex, Ey, Ez)], axis=1))
+        values.append(plane_intensity[shown])
+    centers, jones, values = np.concatenate(centers), np.concatenate(jones), np.concatenate(values)
+    if len(centers) == 0:
+        raise ValueError("polarization_ellipses: no ellipses, the field is zero in the sampled points")
+
+    # E(t) = Re(E exp(-i w t)) = Re(E) cos(w t) + Im(E) sin(w t), with the largest semi-axis = semi_axis
+    curves = np.real(jones[:, None, :] * np.exp(-1j * times)[None, :, None])
+    size = np.linalg.norm(curves, axis=2).max(axis=1)
+    curves = curves / size[:, None, None] * semi_axis
+    points = (centers[:, None, :] + curves).reshape(-1, 3)
+
+    num = len(centers)
+    lines = np.hstack([np.full((num, 1), num_points + 1), np.arange(num * num_points).reshape(num, num_points)])
+    lines = np.hstack([lines, lines[:, 1:2]])  # closed
+    ellipses = pv.PolyData(points, lines=lines.ravel())
+
+    handedness = 2 * np.imag(jones[:, 0] * np.conj(jones[:, 1])) / values  # S3 / |E|^2
+    ellipses["intensity"] = np.repeat(values / maximum, num_points)
+    ellipses["handedness"] = np.repeat(handedness, num_points)
+    ellipses.field_data["z_planes"] = self.z[planes] * sz  # in the drawing
+    ellipses.field_data["semi_axis"] = [semi_axis]
+
+    cones = pv.PolyData(centers + curves[:, 0, :])
+    cones["vectors"] = np.imag(jones) / size[:, None] * semi_axis  # dE/dt at t = 0, as the curves
+    cones["intensity"] = values / maximum
+    cones["handedness"] = handedness
+    # 2 |Re(E) x Im(E)| / |E|^2: 0 for linear polarization (no sense of rotation), 1 for circular
+    cones["ellipticity"] = 2 * np.linalg.norm(np.cross(np.real(jones), np.imag(jones)), axis=1) / values
+    return ellipses, cones
+
+
+def draw_ellipses(
+    self,
+    fields,
+    z0s=None,
+    color: str = "intensity",
+    has_grid: bool = False,
+    filename: str = "",
+    logarithm: float = 0.0,
+    jupyter_backend: Jupyter_backend_Options | None = None,
+    **kwargs,
+):
+    """Draws the polarization ellipses of the electric field of a XYZ field in some planes z (see
+    polarization_ellipses), with a cone at each ellipse for the sense of rotation.
+
+    Args:
+        self: field XYZ with the coordinates x, y, z (and n and n_background for draw_borders).
+        fields (tuple): (Ex, Ey, Ez).
+        z0s (list | None): positions z of the planes. None: 5 planes equally spaced.
+        color (str): 'intensity': |E|^2 / max (cmap 'plasma', logarithm); 'handedness': S3 / |E|^2, -1 to 1 (cmap
+            'coolwarm', 0 for linear polarization).
+        has_grid (bool): add grid.
+        filename (str): saves the drawing: html, png or svg.
+        logarithm (float): decades of the logarithmic scale of the intensity (color='intensity').
+        jupyter_backend (str): as in draw.
+        **kwargs: num_ellipses ((9, 9)), size_ellipse (0.8), percentage_intensity (0.05), num_points (48),
+            transverse (False), x_limits, y_limits (region of the ellipses and of the drawing; None: the whole field),
+            line_width (3), size_cone (0.5 of the semi-axis; 0: no cones), cmap, scale,
+            camera_position ('iso'), draw_borders, border_color, background_color, off_screen, show, window_size,
+            title.
+
+    Returns:
+        pyvista.Plotter
+    """
+    if color not in ("intensity", "handedness"):
+        raise ValueError(f"draw_ellipses: color must be 'intensity' or 'handedness', not {color!r}")
+
+    background_color = kwargs.get("background_color", (1.0, 1.0, 1.0))
+    camera_position = kwargs.get("camera_position", "iso")
+    notebook = False if jupyter_backend == "window" else None  # as in draw
+    text_color = "black" if np.mean(pv.Color(background_color).float_rgb) > 0.5 else "white"
+    # region drawn: the limits of the ellipses, if given
+    bounds = np.array([self.x[0], self.x[-1], self.y[0], self.y[-1], self.z[0], self.z[-1]], dtype=float)
+    for i, limits in ((0, kwargs.get("x_limits", None)), (2, kwargs.get("y_limits", None))):
+        if limits is not None:
+            bounds[i] = max(bounds[i], min(limits))
+            bounds[i + 1] = min(bounds[i + 1], max(limits))
+    scale = kwargs.get("scale", None)
+    if scale is None or (isinstance(scale, str) and scale == "auto"):  # the three sides of the region, equal
+        lengths = bounds[1::2] - bounds[::2]
+        scale = lengths.max() / lengths
+    scale = np.array(_display_scale(self, scale), dtype=float)
+    scaled_bounds = bounds * np.repeat(scale, 2)
+
+    ellipses, cones = polarization_ellipses(
+        self,
+        fields,
+        z0s,
+        num_ellipses=kwargs.get("num_ellipses", (9, 9)),
+        size_ellipse=kwargs.get("size_ellipse", 0.8),
+        percentage_intensity=kwargs.get("percentage_intensity", 0.05),
+        num_points=kwargs.get("num_points", 48),
+        transverse=kwargs.get("transverse", False),
+        scale=scale,
+        x_limits=kwargs.get("x_limits", None),
+        y_limits=kwargs.get("y_limits", None),
+    )
+
+    def colors(mesh):
+        if color == "handedness":
+            return np.asarray(mesh["handedness"])
+        values = np.asarray(mesh["intensity"])
+        return log_scale(values, logarithm, 1.0) if logarithm > 0 else values
+
+    if color == "handedness":
+        cmap, clim = kwargs.get("cmap", "coolwarm"), (-1.0, 1.0)
+    else:
+        cmap, clim = kwargs.get("cmap", "plasma"), (0.0, 1.0)
+
+    pl = pv.Plotter(off_screen=kwargs.get("off_screen", None), notebook=notebook, window_size=kwargs.get("window_size"))
+    pl.add_mesh(
+        ellipses,
+        scalars=colors(ellipses),
+        cmap=cmap,
+        clim=clim,
+        line_width=kwargs.get("line_width", 3),
+        render_lines_as_tubes=True,
+        scalar_bar_args=SCALAR_BAR,
+    )
+    size_cone = kwargs.get("size_cone", 0.5) * float(ellipses.field_data["semi_axis"][0])
+    rotating = np.asarray(cones["ellipticity"]) > 0.01
+    if size_cone > 0 and rotating.any():  # no cone for linear polarization: no sense of rotation
+        cones = cones.extract_points(rotating, adjacent_cells=False, include_cells=False).cast_to_poly_points()
+        geometry = pv.Cone(direction=(1, 0, 0), height=size_cone, radius=0.35 * size_cone, resolution=16)
+        glyphs = cones.glyph(orient="vectors", scale=False, geom=geometry)
+        pl.add_mesh(glyphs, scalars=colors(glyphs), cmap=cmap, clim=clim, show_scalar_bar=False)
+
+    # outlines of the planes of the ellipses and of the field
+    for z_plane in ellipses.field_data["z_planes"]:
+        plane_bounds = (*scaled_bounds[:4], z_plane, z_plane)
+        pl.add_mesh(pv.Box(bounds=plane_bounds).outline(), color=text_color, opacity=0.3)
+    pl.add_mesh(pv.Box(bounds=scaled_bounds).outline(), color=text_color)
+    if kwargs.get("draw_borders", False):
+        mask_surface = _mask_surface(self)
+        if mask_surface is not None:
+            mask_surface.points = mask_surface.points * scale
+            mask_surface = mask_surface.clip_box(list(scaled_bounds), invert=False)  # in the region drawn
+            if mask_surface.n_points > 0:
+                pl.add_mesh(mask_surface, color=kwargs.get("border_color", "deepskyblue"), opacity=0.3)
     if has_grid is True:
         pl.show_grid(axes_ranges=list(bounds), xtitle="x (um)", ytitle="y (um)", ztitle="z (um)", color=text_color)
     if camera_position == "iso":

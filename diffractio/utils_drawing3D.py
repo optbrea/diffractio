@@ -265,8 +265,8 @@ def draw(
 
     Args:
         kind (str, optional): "intensity", "amplitude", "phase" or "refractive_index". The phase
-            is drawn in degrees, with a cyclic colormap, and 0 where the intensity is below
-            percentage_intensity of its maximum; only in 'slices', 'projections'
+            is drawn in degrees, with a cyclic colormap, and gray (CONF_DRAWING['color_no_light']) where the intensity
+            is below percentage_intensity of its maximum; only in 'slices', 'projections'
             and 'slider' (-180 and 180 are the same phase, so volumes and isosurfaces have no
             sense). Defaults to 'intensity'.
         drawing (str, optional): 'volume', 'clip', 'slices', 'projections' (planes XY, ZY and ZX
@@ -321,6 +321,7 @@ def draw(
                 pl.add_mesh(lines, color=border_color, line_width=2)
 
     clim = None  # None: range of the data
+    nan_color = CONF_DRAWING["color_no_light"]  # phase: pixels without light
     data_center = None  # data for slice_center='max'; None: data
     if kind == "intensity":
         intensity = self.intensity()
@@ -346,7 +347,7 @@ def draw(
             percentage_intensity = CONF_DRAWING["percentage_intensity"]
         intensity = self.intensity()
         data = np.angle(self.u) * 180 / np.pi
-        data[intensity < percentage_intensity * intensity.max()] = 0  # no light, no phase
+        data[intensity < percentage_intensity * intensity.max()] = np.nan  # no light: CONF_DRAWING["color_no_light"]
         cmap = kwargs.get("cmap", CONF_DRAWING["color_phase"])
         clim = (-180.0, 180.0)
         data_center = intensity
@@ -394,7 +395,11 @@ def draw(
     elif drawing == "slices":
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         pl.add_mesh(
-            grid.slice_orthogonal(x=center[0], y=center[1], z=center[2]), cmap=cmap, clim=clim, scalar_bar_args=SCALAR_BAR
+            grid.slice_orthogonal(x=center[0], y=center[1], z=center[2]),
+            cmap=cmap,
+            clim=clim,
+            nan_color=nan_color,
+            scalar_bar_args=SCALAR_BAR,
         )
         add_borders(pl)
         set_view(pl, camera_position)
@@ -422,11 +427,11 @@ def draw(
             pl.subplot(row, column)
             if normal is None:
                 for plane in planes_3D.values():
-                    pl.add_mesh(plane, cmap=cmap, clim=clim, scalar_bar_args=SCALAR_BAR)
+                    pl.add_mesh(plane, cmap=cmap, clim=clim, nan_color=nan_color, scalar_bar_args=SCALAR_BAR)
                 add_borders(pl)
                 set_view(pl, camera, bounds)
             else:
-                pl.add_mesh(planes[normal], cmap=cmap, clim=clim, show_scalar_bar=False)
+                pl.add_mesh(planes[normal], cmap=cmap, clim=clim, nan_color=nan_color, show_scalar_bar=False)
                 if borders[normal] is not None:
                     allow_empty = pl.theme.allow_empty_mesh
                     pl.theme.allow_empty_mesh = True  # the plane may not cut the mask
@@ -483,7 +488,7 @@ def draw(
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         pl.add_mesh(grid.outline(), color=text_color)
         plane = grid.slice(normal=normal, origin=center)
-        pl.add_mesh(plane, cmap=cmap, clim=clim, scalar_bar_args=SLIDER_SCALAR_BAR)
+        pl.add_mesh(plane, cmap=cmap, clim=clim, nan_color=nan_color, scalar_bar_args=SLIDER_SCALAR_BAR)
         add_borders(pl)
 
         def move_plane(value):

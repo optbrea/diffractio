@@ -83,7 +83,7 @@ from .utils_common import (
     is_empty,
 )
 from .utils_common import get_instance_size_MB
-from .utils_drawing import normalize_draw, prepare_drawing
+from .utils_drawing import normalize_draw, phase_colormap, prepare_drawing
 from .utils_math import planes_with_edges, uniform_step
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rotate_image, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
@@ -1576,7 +1576,7 @@ class Scalar_field_XZ:
             I_drawing = normalize_draw(I_drawing, logarithm, normalize)
         elif kind == "phase":
             phase = phase / degrees
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
+            phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light: gray
 
             I_drawing = phase
         elif kind == "real":
@@ -1625,6 +1625,8 @@ class Scalar_field_XZ:
         if colorbar_kind not in (False, "", [], None):
             plt.colorbar(orientation=colorbar_kind, shrink=0.66)
 
+        if kind == "phase":
+            colormap_kind = phase_colormap(colormap_kind)  # pixels without light in gray
         h1.set_cmap(colormap_kind)  # OrRd # Reds_r gist_heat
         plt.clim(climits)
 

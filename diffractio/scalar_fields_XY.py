@@ -81,7 +81,7 @@ from .utils_common import (
     rmul,
     is_empty,
 )
-from .utils_drawing import draw2D, normalize_draw, prepare_drawing, reduce_matrix_size
+from .utils_drawing import draw2D, normalize_draw, phase_colormap, prepare_drawing, reduce_matrix_size
 from .utils_math import planes_with_edges, uniform_step
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, chirp_z_sum, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
@@ -2640,10 +2640,9 @@ class Scalar_field_XY:
         if percentage_intensity is None:
             percentage_intensity = percentage_intensity_config
 
-        phase[intensity < percentage_intensity * (intensity.max())] = 0
+        phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light: gray
 
-        if colormap_kind in ["", None, []]:
-            colormap_kind = self.CONF_DRAWING["color_phase"]
+        colormap_kind = phase_colormap(colormap_kind)
 
         id_fig, IDax, IDimage = draw2D(
             phase,
@@ -2686,7 +2685,7 @@ class Scalar_field_XY:
         if percentage_intensity is None:
             percentage_intensity = percentage_intensity_config
 
-        phase[intensity < percentage_intensity * (intensity.max())] = 0
+        phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light: gray
 
         xsize, ysize = rcParams["figure.figsize"]
 
@@ -2724,7 +2723,7 @@ class Scalar_field_XY:
         plt.axis(extension)
         plt.title("phase")
         plt.clim(-180, 180)
-        h2.set_cmap(self.CONF_DRAWING["color_phase"])  #
+        h2.set_cmap(phase_colormap(self.CONF_DRAWING["color_phase"]))
         plt.subplots_adjust(0.01, 0.01, 0.99, 0.95, 0.35, 0.35)
         return (h1, h2)
 

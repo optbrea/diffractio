@@ -554,7 +554,7 @@ def test_draw_phase_amplitude_planes(kind, drawing, monkeypatch):
 
 
 def test_draw_phase_values(monkeypatch):
-    """Phase in degrees, fixed colour range (-180, 180), and 0 where there is no light."""
+    """Phase in degrees, fixed colour range (-180, 180), and NaN (gray) where there is no light."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     pl = phase_field(90).draw(kind="phase", drawing="slider", normal="y", slice_center=(0, -7 * um, 30 * um))
     # the plane is the last mesh added
@@ -563,7 +563,7 @@ def test_draw_phase_values(monkeypatch):
     pl.close()
 
     pl = phase_field(90).draw(kind="phase", drawing="slider", normal="y", slice_center=(0, 7 * um, 30 * um))
-    assert np.allclose(pl.mesh["scalars"], 0)  # no light: phase not shown
+    assert np.isnan(pl.mesh["scalars"]).all()  # no light: phase not shown (gray)
     pl.close()
 
 
@@ -585,11 +585,11 @@ def test_draw_phase_percentage_intensity(monkeypatch):
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = phase_field(90)
     u.u[u.X > 0] *= 0.1  # intensity 0.01 of the maximum in x > 0
-    for percentage, value_weak in ((1e-3, 90), (0.1, 0)):
+    for percentage, value_weak in ((1e-3, 90), (0.1, np.nan)):
         pl = u.draw(kind="phase", drawing="slider", normal="y", slice_center=(0, -7 * um, 30 * um),
                     percentage_intensity=percentage)
         plane = pl.mesh
         weak = plane.points[:, 0] > 1 * um
-        assert np.allclose(plane["scalars"][weak], value_weak)
+        assert np.allclose(plane["scalars"][weak], value_weak, equal_nan=True)
         assert np.allclose(plane["scalars"][plane.points[:, 0] < -1 * um], 90)
         pl.close()

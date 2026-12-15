@@ -75,7 +75,7 @@ from .utils_common import (
     sub,
     rmul,
 )
-from .utils_drawing import normalize_draw
+from .utils_drawing import normalize_draw, phase_colormap
 from .utils_math import planes_with_edges, uniform_step
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
@@ -1450,9 +1450,9 @@ class Scalar_field_XYZ:
         plt.figure()
         ufield = self.to_Scalar_field_YZ(x0=x0)
 
-        amplitude, I_drawing, phase = field_parameters(ufield.u, True)
-
-        I_drawing = (np.abs(ufield.u) ** 2).transpose()
+        # transposed: y in the vertical axis and z in the horizontal one. Before only the intensity was
+        # transposed, and the phase and the amplitude failed when len(y) != len(z). B113
+        amplitude, I_drawing, phase = field_parameters(ufield.u.transpose(), True)
 
         if kind == "intensity":
             I_drawing = I_drawing
@@ -1464,16 +1464,19 @@ class Scalar_field_XYZ:
             cmap = CONF_DRAWING["color_amplitude"]
         elif kind == "phase":
             phase = phase / degrees
-            phase[I_drawing < percentage_intensity * (I_drawing.max())] = 0
-            cmap = CONF_DRAWING["color_phase"]
+            phase[I_drawing < percentage_intensity * (I_drawing.max())] = np.nan  # no light: gray
+            cmap = phase_colormap(CONF_DRAWING["color_phase"])
 
             I_drawing = phase
         elif kind == "real":
-            I_drawing = np.real(self.u)
+            I_drawing = np.real(ufield.u).transpose()  # it was the 3D field. B113
+            cmap = CONF_DRAWING["color_real"]
         else:
             print("bad kind parameter")
             return
 
+        if kind == "phase":
+            normalize = ""  # the phase is in degrees
         if normalize == "maximum":
             I_drawing = I_drawing / I_drawing.max()
         if normalize == "area":
@@ -1492,6 +1495,8 @@ class Scalar_field_XYZ:
         plt.xlabel(r"z ($\mu$m)")
         plt.ylabel(r"y ($\mu$m)")
         h1.set_cmap(cmap)  # OrRd # Reds_r gist_heat
+        if kind == "phase":
+            plt.clim(-180, 180)
         plt.colorbar()
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)

@@ -31,6 +31,23 @@ percentage_intensity = CONF_DRAWING["percentage_intensity"]
 MAX_DECADES = 20  # largest logarithm (decades) in log_scale
 
 
+def phase_colormap(cmap=None):
+    """Colormap for the phase, with the pixels without light (NaN) in CONF_DRAWING['color_no_light'].
+
+    In a cyclic colormap phase 0 has a colour, so the pixels without light are NaN and not 0.
+
+    Args:
+        cmap (str or Colormap): colormap; None or "": CONF_DRAWING['color_phase'].
+
+    Returns:
+        Colormap
+    """
+    if cmap in (None, "", []):
+        cmap = CONF_DRAWING["color_phase"]
+    cmap = plt.get_cmap(cmap) if isinstance(cmap, str) else cmap
+    return cmap.with_extremes(bad=CONF_DRAWING["color_no_light"])
+
+
 def draw2D(
     image: NDArrayFloat,
     x: NDArrayFloat,

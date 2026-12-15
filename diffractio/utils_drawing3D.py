@@ -401,6 +401,7 @@ def draw(
             cmap=cmap,
             clim=clim,
             nan_color=nan_color,
+            lighting=False,  # the color is the value, not shaded by the light
             scalar_bar_args=SCALAR_BAR,
         )
         add_borders(pl)
@@ -429,11 +430,15 @@ def draw(
             pl.subplot(row, column)
             if normal is None:
                 for plane in planes_3D.values():
-                    pl.add_mesh(plane, cmap=cmap, clim=clim, nan_color=nan_color, scalar_bar_args=SCALAR_BAR)
+                    pl.add_mesh(
+                        plane, cmap=cmap, clim=clim, nan_color=nan_color, lighting=False, scalar_bar_args=SCALAR_BAR
+                    )
                 add_borders(pl)
                 set_view(pl, camera, bounds)
             else:
-                pl.add_mesh(planes[normal], cmap=cmap, clim=clim, nan_color=nan_color, show_scalar_bar=False)
+                pl.add_mesh(
+                    planes[normal], cmap=cmap, clim=clim, nan_color=nan_color, lighting=False, show_scalar_bar=False
+                )
                 if borders[normal] is not None:
                     allow_empty = pl.theme.allow_empty_mesh
                     pl.theme.allow_empty_mesh = True  # the plane may not cut the mask
@@ -490,7 +495,7 @@ def draw(
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         pl.add_mesh(grid.outline(), color=text_color)
         plane = grid.slice(normal=normal, origin=center)
-        pl.add_mesh(plane, cmap=cmap, clim=clim, nan_color=nan_color, scalar_bar_args=SLIDER_SCALAR_BAR)
+        pl.add_mesh(plane, cmap=cmap, clim=clim, nan_color=nan_color, lighting=False, scalar_bar_args=SLIDER_SCALAR_BAR)
         add_borders(pl)
 
         def move_plane(value):
@@ -585,17 +590,18 @@ def _save_and_show(pl, filename: str, show: bool, jupyter_backend):
 
 
 def panels_data(components: list, logarithm: float = 0.0) -> list:
-    """Components drawn together in panels (|Ex|^2, |Ey|^2, |Ez|^2), divided by their common maximum, or in
-    logarithmic scale with the common maximum as reference: a weak component is drawn weak.
+    """Components drawn together in panels (|Ex|^2, |Ey|^2, |Ez|^2; S0, S1, S2, S3), divided by their common
+    maximum modulus, or in logarithmic scale with it as reference and the sign kept: a weak component is drawn
+    weak.
 
     Args:
-        components (list): real arrays, >= 0.
+        components (list): real arrays (S1, S2, S3 have sign).
         logarithm (float): decades of the logarithmic scale (see utils_drawing.log_scale). 0: linear.
 
     Returns:
-        list: the components, between 0 and 1.
+        list: the components, between 0 and 1 (or -1 and 1 with sign).
     """
-    reference = max(float(np.max(component)) for component in components)
+    reference = max(float(np.max(np.abs(component))) for component in components)
     if reference == 0:
         return [np.zeros_like(component, dtype=float) for component in components]
     if logarithm > 0:
@@ -612,6 +618,7 @@ def draw_panels(
     filename: str = "",
     logarithm: float = 0.0,
     jupyter_backend: Jupyter_backend_Options | None = None,
+    signed: list | None = None,
     **kwargs,
 ):
     """Draws several components of a XYZ field side by side (one panel each), with the same color scale and the
@@ -619,17 +626,21 @@ def draw_panels(
 
     Args:
         self: field XYZ with the coordinates x, y, z (and n and n_background for draw_borders).
-        components (list): real arrays >= 0 with the shape of the field (len(y), len(x), len(z)), as |Ex|^2, |Ey|^2,
-            |Ez|^2. They are divided by their common maximum (see panels_data).
+        components (list): real arrays with the shape of the field (len(y), len(x), len(z)), as |Ex|^2, |Ey|^2,
+            |Ez|^2 or S0, S1, S2, S3. They are divided by their common maximum modulus (see panels_data).
         titles (list): title of each panel.
         drawing (str): 'slices' (three orthogonal planes through slice_center) or 'volume'.
         has_grid (bool): add grid.
         filename (str): saves the drawing: html, png or svg.
         logarithm (float): decades of the logarithmic scale (see utils_drawing.log_scale).
         jupyter_backend (str): as in draw.
-        **kwargs: opacity ('sigmoid'), cmap, background_color, camera_position ('iso'), scale, slice_center (None:
-            centre; 'max': maximum of the sum of the components; or (x, y, z)), draw_borders, border_color,
-            off_screen, show, as in draw; window_size ((500 * number of panels, 500) pixels).
+        signed (list | None): for each panel, True if its component has sign (S1, S2, S3): drawn between -1 and 1
+            with the colormap cmap_signed ('seismic'), transparent at 0 in 'volume', and with its own colorbar.
+            None: no component has sign.
+        **kwargs: opacity ('sigmoid'), cmap, cmap_signed, background_color, camera_position ('iso'), scale,
+            slice_center (None: centre; 'max': maximum of the sum of the components without sign; or (x, y, z)),
+            draw_borders, border_color, off_screen, show, as in draw; window_size ((500 * number of panels, 500)
+            pixels).
 
     Returns:
         pyvista.Plotter
@@ -647,9 +658,17 @@ def draw_panels(
     mask_surface = _mask_surface(self) if kwargs.get("draw_borders", False) else None
     text_color = "black" if np.mean(pv.Color(background_color).float_rgb) > 0.5 else "white"
 
+    if signed is None:
+        signed = [False] * len(components)
+    cmap_signed = kwargs.get("cmap_signed", "seismic")
+    opacity_signed = np.abs(np.linspace(-1, 1, 21))  # transparent at 0, opaque at -1 and 1
+
     data = panels_data(components, logarithm)
-    center = _slice_center(self, kwargs.get("slice_center", None), sum(components))
-    clim = (0.0, 1.0)  # the same in all the panels
+    unsigned = [component for component, has_sign in zip(components, signed) if not has_sign]
+    center = _slice_center(self, kwargs.get("slice_center", None), sum(unsigned) if unsigned else components[0])
+    # a colorbar in the last panel of each group (without and with sign); different titles, as pyvista joins the
+    # ranges of the colorbars with the same title
+    last = {has_sign: i for i, has_sign in enumerate(signed)}
 
     window_size = kwargs.get("window_size", (500 * len(data), 500))  # square panels
     pl = pv.Plotter(
@@ -658,25 +677,17 @@ def draw_panels(
     for i, (values, title) in enumerate(zip(data, titles)):
         pl.subplot(0, i)
         grid = pyvista_grid(self, values)
-        is_last = i == len(data) - 1  # a single colorbar, in the last panel
+        has_sign = signed[i]
+        options = {
+            "cmap": cmap_signed if has_sign else cmap,
+            "clim": (-1.0, 1.0) if has_sign else (0.0, 1.0),  # the same in all the panels of a group
+            "show_scalar_bar": i == last[has_sign],
+            "scalar_bar_args": {**SCALAR_BAR, "title": " " if has_sign else ""},
+        }
         if drawing == "slices":
-            pl.add_mesh(
-                grid.slice_orthogonal(x=center[0], y=center[1], z=center[2]),
-                cmap=cmap,
-                clim=clim,
-                show_scalar_bar=is_last,
-                scalar_bar_args=SCALAR_BAR,
-            )
+            pl.add_mesh(grid.slice_orthogonal(x=center[0], y=center[1], z=center[2]), lighting=False, **options)
         else:
-            pl.add_volume(
-                grid,
-                cmap=cmap,
-                clim=clim,
-                opacity=opacity,
-                shade=False,
-                show_scalar_bar=is_last,
-                scalar_bar_args=SCALAR_BAR,
-            )
+            pl.add_volume(grid, opacity=opacity_signed if has_sign else opacity, shade=False, **options)
         if mask_surface is not None:
             pl.add_mesh(mask_surface, color=border_color, opacity=0.3)
 

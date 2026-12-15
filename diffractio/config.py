@@ -53,6 +53,7 @@ Draw_Vector_XYZ_Options = Literal[
     "intensity_y",
     "intensity_z",
     "intensities",
+    "stokes",
     "energy_density",
     "irradiance",
     "refractive_index",

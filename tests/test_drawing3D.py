@@ -604,3 +604,45 @@ def test_save_html_without_deprecation_warning(tmp_path):
         warnings.simplefilter("error", pv.PyVistaDeprecationWarning)
         path = u.save_html(str(tmp_path / "sphere.html"), kind="refractive_index", drawing="slices")
     assert "vtk" in open(path).read()
+
+
+def data_plane_actors(pl):
+    """Actors of all the subplots that draw data (planes with 'scalars'), not titles, outlines or borders."""
+    actors = []
+    for renderer in pl.renderers:
+        for actor in renderer.actors.values():
+            dataset = getattr(getattr(actor, "mapper", None), "dataset", None)
+            if dataset is None or not hasattr(actor, "prop"):
+                continue
+            blocks = list(dataset) if isinstance(dataset, pv.MultiBlock) else [dataset]
+            if all("scalars" in block.array_names for block in blocks) and isinstance(blocks[0], pv.PolyData):
+                actors.append(actor)
+    return actors
+
+
+@pytest.mark.parametrize("drawing", ["slices", "projections", "slider"])
+def test_data_planes_without_lighting(drawing, monkeypatch):
+    """The planes with data are drawn without lighting: their color is the value, not shaded by the light
+    (a white value was drawn gray in the planes facing away from the light)."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    pl = field_with_sphere().draw(kind="intensity", drawing=drawing)
+    actors = data_plane_actors(pl)
+    assert actors
+    assert all(actor.prop.lighting is False for actor in actors)
+    pl.close()
+
+
+@pytest.mark.parametrize("kind", ["intensities", "stokes"])
+def test_panel_planes_without_lighting(kind, monkeypatch):
+    from diffractio.utils_drawing3D import draw_panels
+
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    u = field_with_sphere()
+    intensity = np.abs(u.u) ** 2
+    signed = [False, True] if kind == "stokes" else None
+    pl = draw_panels(u, [intensity, intensity * u.X / x[-1]], ["a", "b"], "slices", signed=signed, show=False)
+    actors = data_plane_actors(pl)
+    assert len(actors) == 2
+    assert all(actor.prop.lighting is False for actor in actors)
+    pl.close()
+

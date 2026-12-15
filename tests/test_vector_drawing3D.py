@@ -214,8 +214,70 @@ def test_draw_intensities_other_drawings(drawing):
         vector_field().draw(kind="intensities", drawing=drawing, show=False)
 
 
+@pytest.mark.parametrize("kind", ["intensities", "stokes"])
 @pytest.mark.parametrize("method", ["save_html", "video_slices"])
-def test_save_intensities_only_in_draw(method, tmp_path):
+def test_save_panels_only_in_draw(method, kind, tmp_path):
     extension = ".html" if method == "save_html" else ".gif"
     with pytest.raises(ValueError, match="only drawn with draw"):
-        getattr(vector_field(), method)(str(tmp_path / f"a{extension}"), kind="intensities")
+        getattr(vector_field(), method)(str(tmp_path / f"a{extension}"), kind=kind)
+
+
+def stokes_field():
+    """Beam whose polarization changes along x: S1, S2 and S3 take positive and negative values."""
+    E = vector_field()
+    beam = np.exp(-((E.X - 3 * um) ** 2 + (E.Y + 2 * um) ** 2) / (4 * um) ** 2)
+    E.Ex = beam * np.cos(E.X / (6 * um))
+    E.Ey = beam * np.sin(E.X / (6 * um)) * np.exp(1j * E.Y / (3 * um))
+    return E
+
+
+@pytest.mark.parametrize("drawing", ["slices", "volume"])
+def test_draw_stokes_panels(drawing, monkeypatch):
+    """'stokes': S0, S1, S2, S3 in four panels with linked cameras. S0 between 0 and 1; S1, S2, S3, with sign,
+    between -1 and 1 (diverging colormap), all divided by the maximum of S0. Two colorbars: S0 and S1-S3."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    pl = stokes_field().draw(kind="stokes", drawing=drawing, show=False)
+    assert pl.shape == (1, 4)
+    assert all(renderer.camera is pl.renderers[0].camera for renderer in pl.renderers)
+
+    for i, renderer in enumerate(pl.renderers):
+        panel = panel_scalars(renderer)
+        assert len(panel) == 1
+        values, scalar_range = panel[0]
+        if i == 0:
+            assert scalar_range == (0.0, 1.0)
+            assert values.min() >= 0
+        else:
+            assert scalar_range == (-1.0, 1.0)
+            assert values.min() < -0.05 and values.max() > 0.05  # signed values are drawn
+    assert len(pl.scalar_bars) == 2
+    pl.close()
+
+
+def test_draw_stokes_values():
+    """The values drawn are S_i / max(S0) (logarithm=0) or log_scale with sign and this reference."""
+    from diffractio.utils_drawing import log_scale
+
+    E = stokes_field()
+    stokes = E.get("stokes")
+    reference = stokes[0].max()
+    for logarithm in (0, 2):
+        data = utils_drawing3D.panels_data(list(stokes), logarithm)
+        for drawn, S in zip(data, stokes):
+            expected = S / reference if logarithm == 0 else log_scale(S, logarithm, reference)
+            np.testing.assert_allclose(drawn, expected, rtol=1e-12, atol=1e-15)
+        assert min(d.min() for d in data[1:]) < 0
+
+
+def test_draw_stokes_saves_png(tmp_path, monkeypatch):
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    filename = tmp_path / "stokes.png"
+    pl = stokes_field().draw(kind="stokes", drawing="slices", logarithm=1, draw_borders=True, filename=str(filename))
+    assert filename.exists()
+    pl.close()
+
+
+@pytest.mark.parametrize("drawing", ["clip", "projections", "slider", "isovalue"])
+def test_draw_stokes_other_drawings(drawing):
+    with pytest.raises(ValueError, match="'slices' or 'volume'"):
+        stokes_field().draw(kind="stokes", drawing=drawing, show=False)

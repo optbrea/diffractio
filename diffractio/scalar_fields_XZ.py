@@ -819,8 +819,13 @@ class Scalar_field_XZ:
         verbose: bool = False,
         device: str | None = None,
         num_planes: int | None = None,
+        phase_first: bool = False,
     ):
-        """Beam propagation method (BPM): one call of step_by_step for all the planes (see BPM)."""
+        """Beam propagation method (BPM): one call of step_by_step for all the planes (see BPM).
+
+        phase_first: the step is the diffraction after exp(i k0 dz n), instead of exp(i k0 dz n) after the
+        diffraction. It is the inverse, with phase conjugation, of the forward step (see _reversed).
+        """
         dn = np.abs(np.diff(self.n).max())
         dz = uniform_step(self.z, "BPM")
 
@@ -837,6 +842,8 @@ class Scalar_field_XZ:
         transfer = bk.asarray(np.exp(-1j * dz * kx**2 / (2 * k0)))
 
         def step(field, n):
+            if phase_first:
+                return bk.ifft(bk.fft(field * bk.xp.exp(1j * k0 * dz * n)) * transfer)
             return bk.ifft(bk.fft(field) * transfer) * bk.xp.exp(1j * k0 * dz * n)
 
         self._restart_from_sources()
@@ -933,7 +940,9 @@ class Scalar_field_XZ:
     def _reversed(self, u: NDArrayComplex):
         """Internal: field with phase conjugation and z reversed, and refractive index of each step.
 
-        Forward step j - 1 -> j uses n[j - 1]: the reversed step k - 1 -> k uses n[N - k].
+        Forward step j - 1 -> j: u[j] = exp(i k0 dz n[j - 1]) D u[j - 1], with D the diffraction. Its inverse,
+        conjugated, is conj(u[j - 1]) = D exp(i k0 dz n[j - 1]) conj(u[j]): the reversed field is propagated with
+        phase_first=True (__BPM__) and the reversed step k - 1 -> k uses n[N - 1 - k] (N planes).
         """
         c_reversed = Scalar_field_XZ(x=self.x, z=self.z, wavelength=self.wavelength, n_background=self.n_background)
         c_reversed.n = np.roll(np.flipud(self.n), -1, axis=0)
@@ -956,8 +965,8 @@ class Scalar_field_XZ:
         """
         Beam propagation method (BPM) in inverse mode: from the field at the last plane, the field
         that produces it is obtained (phase conjugation and propagation from the last plane to the
-        first one). For a refractive index without absorption that changes only with z it gives
-        the forward field.
+        first one). For a refractive index without absorption (and BPM without absorbing edges) it gives
+        the forward field, up to round-off.
 
         Args:
             verbose (bool): shows data process by screen
@@ -972,7 +981,7 @@ class Scalar_field_XZ:
         u_last = np.zeros_like(self.u)
         u_last[-1, :] = self.u[-1, :]
         c_inverse = self._reversed(u_last)
-        c_inverse.BPM(absorbing_edges=False, verbose=verbose)
+        c_inverse.__BPM__(absorbing_edges=False, verbose=verbose, phase_first=True)
         return self._from_reversed(c_inverse)
 
     def BPM_back_propagation(self, verbose: bool = False):
@@ -991,7 +1000,7 @@ class Scalar_field_XZ:
         """
 
         c_backpropagation = self._reversed(self.u)
-        c_backpropagation.BPM(absorbing_edges=False, verbose=verbose)
+        c_backpropagation.__BPM__(absorbing_edges=False, verbose=verbose, phase_first=True)
         return self._from_reversed(c_backpropagation)
 
     def RS(

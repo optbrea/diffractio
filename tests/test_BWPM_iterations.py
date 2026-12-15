@@ -35,7 +35,7 @@ def slab_BWPM(num_iterations, theta=0.0, polarization="x", n=n_slab, tolerance=N
     E = Diffractio("vector", "field", x=xs, z=zs, wavelength=wavelength)
     E.incident_field(E0)
     E.n[slab, :] = n
-    back = E.BWPM(has_edges=False, num_iterations=num_iterations, tolerance=tolerance, verbose=False)
+    back = E.BWPM(absorbing_edges=False, num_iterations=num_iterations, tolerance=tolerance, verbose=False)
     return E, back
 
 
@@ -100,7 +100,7 @@ def test_one_iteration_is_single_reflection():
     E0.Ex, E0.Ey = u0.u, np.zeros_like(u0.u)
     E_default.incident_field(E0)
     E_default.n[slab, :] = n_slab
-    back_default = E_default.BWPM(has_edges=False, verbose=False)
+    back_default = E_default.BWPM(absorbing_edges=False, verbose=False)
     np.testing.assert_allclose(back1.Ex, back_default.Ex, atol=1e-12)
     np.testing.assert_allclose(E1.Ex, E_default.Ex, atol=1e-12)
 
@@ -145,7 +145,7 @@ def bragg_mirror(wavelength_incident, solver, num_iterations):
     E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength_incident)
     E.incident_field(E0)
     E.n = np.repeat(n[:, None], len(x), axis=1).astype(complex)
-    back = E.BWPM(has_edges=False, num_iterations=num_iterations, solver=solver)
+    back = E.BWPM(absorbing_edges=False, num_iterations=num_iterations, solver=solver)
     R = np.abs(back.Ex[(z > 0.2 * um) & (z < 0.8 * um)]).mean() ** 2
     T = np.abs(E.Ex[z > position + 0.5 * um]).mean() ** 2
     R_tmm = abs(tmm_r(*zip(*layers), wavelength_incident)) ** 2
@@ -175,7 +175,7 @@ def test_slab_gmres_same_as_series():
     E = Diffractio("vector", "field", x=xs, z=zs, wavelength=wavelength)
     E.incident_field(E0)
     E.n[slab, :] = 3.5
-    back = E.BWPM(has_edges=False, num_iterations=20, solver="gmres", tolerance=1e-8)
+    back = E.BWPM(absorbing_edges=False, num_iterations=20, solver="gmres", tolerance=1e-8)
     assert E.BWPM_iterations < 10
     np.testing.assert_allclose(back.Ex, back_series.Ex, atol=2e-3)
     np.testing.assert_allclose(E.Ex, E_series.Ex, atol=2e-3)

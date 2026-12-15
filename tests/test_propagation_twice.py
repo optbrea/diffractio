@@ -65,18 +65,18 @@ CASES = [
 @pytest.mark.parametrize("make, method, kwargs", CASES)
 def test_scalar_twice(make, method, kwargs):
     u = make()
-    getattr(u, method)(has_edges=False, verbose=False, **kwargs)
+    getattr(u, method)(absorbing_edges=False, verbose=False, **kwargs)
     first = u.u.copy()
-    getattr(u, method)(has_edges=False, verbose=False, **kwargs)
+    getattr(u, method)(absorbing_edges=False, verbose=False, **kwargs)
     np.testing.assert_allclose(u.u, first, rtol=1e-12, atol=1e-12)
 
 
 @pytest.mark.parametrize("make, method", [(vector_XZ, "FP_WPM"), (vector_XZ, "BWPM"), (vector_XYZ, "FP_WPM")])
 def test_vector_twice(make, method):
     E = make()
-    getattr(E, method)(has_edges=False, verbose=False)
+    getattr(E, method)(absorbing_edges=False, verbose=False)
     first = [E.Ex.copy(), E.Ey.copy(), E.Ez.copy()]
-    getattr(E, method)(has_edges=False, verbose=False)
+    getattr(E, method)(absorbing_edges=False, verbose=False)
     for now, before in zip([E.Ex, E.Ey, E.Ez], first):
         np.testing.assert_allclose(now, before, rtol=1e-12, atol=1e-12)
 
@@ -87,7 +87,7 @@ def test_internal_source(make, method, kwargs):
     iz = 3
     u = make(z0=z[iz])
     for _ in range(2):
-        getattr(u, method)(has_edges=False, verbose=False, **kwargs)
+        getattr(u, method)(absorbing_edges=False, verbose=False, **kwargs)
         u_xz = u.u if u.u.ndim == 2 else np.moveaxis(u.u, -1, 0)  # (z, ...)
         assert np.abs(u_xz[:iz]).max() == 0
         assert np.abs(u_xz[iz:]).max() > 0.5
@@ -96,13 +96,13 @@ def test_internal_source(make, method, kwargs):
 def test_internal_source_same_as_incident():
     """A source at z0 gives the same field as the incident field propagated from z0."""
     u_inner = scalar_XZ(z0=z[2])
-    u_inner.WPM(has_edges=False, verbose=False)
+    u_inner.WPM(absorbing_edges=False, verbose=False)
 
     u_first = scalar_XZ()
     u_first.z = z[2:] - z[2]
     u_first.n = u_first.n[2:]
     u_first.u = u_first.u[2:]
-    u_first.WPM(has_edges=False, verbose=False)
+    u_first.WPM(absorbing_edges=False, verbose=False)
     np.testing.assert_allclose(u_inner.u[2:], u_first.u, atol=1e-12)
 
 
@@ -119,7 +119,7 @@ def half_space_BWPM(theta):
     E = Diffractio("vector", "field", x=xs, z=zs, wavelength=wavelength)
     E.incident_field(E0)
     E.n[zs > 5 * um, :] = 1.5
-    back = E.BWPM(has_edges=False, verbose=False)
+    back = E.BWPM(absorbing_edges=False, verbose=False)
     before = (zs > 1 * um) & (zs < 4 * um)
     return E, back, before
 

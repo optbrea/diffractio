@@ -40,7 +40,7 @@ def field():
     E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
     E.incident_field(E0)
     E.refractive_index_from_scalarXZ(mask)
-    E.FP_WPM(has_edges=False, verbose=False)
+    E.FP_WPM(absorbing_edges=False, verbose=False)
     yield E
     plt.close("all")
 

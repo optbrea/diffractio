@@ -32,7 +32,7 @@ def half_space(theta=0.0, polarization="x"):
     E = Diffractio("vector", "field", x=xs, z=zs, wavelength=wavelength)
     E.incident_field(E0)
     E.n[zs > z_interface, :] = n2
-    back = E.BWPM(has_edges=False, verbose=False)
+    back = E.BWPM(absorbing_edges=False, verbose=False)
     return E, back
 
 

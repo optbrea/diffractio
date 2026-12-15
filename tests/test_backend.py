@@ -454,22 +454,22 @@ def lens_XYZ():
 
 
 @needs_gpu
-@pytest.mark.parametrize("has_edges", [True, False, 60 * um])
+@pytest.mark.parametrize("absorbing_edges", [True, False, 60 * um])
 @pytest.mark.parametrize("division", [False, 70])
-def test_BPM_XZ(has_edges, division):
+def test_BPM_XZ(absorbing_edges, division):
     cpu, gpu = lens_XZ(), lens_XZ()
-    cpu.BPM(has_edges=has_edges, division=division, device="cpu")
-    gpu.BPM(has_edges=has_edges, division=division, device="gpu")
+    cpu.BPM(absorbing_edges=absorbing_edges, division=division, device="cpu")
+    gpu.BPM(absorbing_edges=absorbing_edges, division=division, device="gpu")
     assert type(gpu.u) is np.ndarray
     assert relative_error(gpu.u, cpu.u) < 1e-10
 
 
 @needs_gpu
-@pytest.mark.parametrize("has_edges", [True, False])
-def test_BPM_XYZ(has_edges):
+@pytest.mark.parametrize("absorbing_edges", [True, False])
+def test_BPM_XYZ(absorbing_edges):
     cpu, gpu = lens_XYZ(), lens_XYZ()
-    cpu.BPM(has_edges=has_edges, device="cpu")
-    gpu.BPM(has_edges=has_edges, device="gpu")
+    cpu.BPM(absorbing_edges=absorbing_edges, device="cpu")
+    gpu.BPM(absorbing_edges=absorbing_edges, device="gpu")
     assert type(gpu.u) is np.ndarray
     assert relative_error(gpu.u, cpu.u) < 1e-10
 
@@ -491,12 +491,12 @@ def test_BPM_blocks_same_result(num_planes):
 
 
 @needs_gpu
-@pytest.mark.parametrize("has_edges", [True, False, 60 * um])
+@pytest.mark.parametrize("absorbing_edges", [True, False, 60 * um])
 @pytest.mark.parametrize("kappa", [0.0, 0.3])
-def test_WPM_XZ(has_edges, kappa):
+def test_WPM_XZ(absorbing_edges, kappa):
     cpu, gpu = lens_XZ(), lens_XZ()
-    cpu.WPM(has_edges=has_edges, kappa=kappa, device="cpu")
-    gpu.WPM(has_edges=has_edges, kappa=kappa, device="gpu")
+    cpu.WPM(absorbing_edges=absorbing_edges, kappa=kappa, device="cpu")
+    gpu.WPM(absorbing_edges=absorbing_edges, kappa=kappa, device="gpu")
     assert type(gpu.u) is np.ndarray
     assert relative_error(gpu.u, cpu.u) < 1e-10
 
@@ -605,12 +605,12 @@ def assert_same_vector_fields(gpu, cpu, rtol=1e-10):
 
 
 @needs_gpu
-@pytest.mark.parametrize("has_edges", [True, False, 60 * um])
+@pytest.mark.parametrize("absorbing_edges", [True, False, 60 * um])
 @pytest.mark.parametrize("kappa", [0.0, 0.3])
-def test_FP_WPM_XZ(has_edges, kappa):
+def test_FP_WPM_XZ(absorbing_edges, kappa):
     cpu, gpu = vector_lens_XZ(), vector_lens_XZ()
-    cpu.FP_WPM(has_edges=has_edges, kappa=kappa, device="cpu")
-    gpu.FP_WPM(has_edges=has_edges, kappa=kappa, device="gpu")
+    cpu.FP_WPM(absorbing_edges=absorbing_edges, kappa=kappa, device="cpu")
+    gpu.FP_WPM(absorbing_edges=absorbing_edges, kappa=kappa, device="gpu")
     assert_same_vector_fields(gpu, cpu)
 
 

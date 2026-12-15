@@ -91,7 +91,7 @@ def test_WPM_XZ_same_as_reference_loop():
     u.n[30:80, np.abs(x) < 20 * um] = 1.5
     u.n[50:60, np.abs(x) < 8 * um] = 2.0
     n = u.n.copy()
-    u.WPM(has_edges=False, verbose=False)
+    u.WPM(absorbing_edges=False, verbose=False)
 
     k_perp2 = get_k(x, flavour="+") ** 2
     dz = z[1] - z[0]
@@ -159,7 +159,7 @@ def test_WPM_XZ_plane_wave_odd(num_x):
 
     u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength, n_background=n_medium)
     u.incident_field(u0)
-    u.WPM(has_edges=False, verbose=False)
+    u.WPM(absorbing_edges=False, verbose=False)
 
     kz = np.sqrt((n_medium * k0) ** 2 - kx**2)
     X, Z = np.meshgrid(x, z)
@@ -231,7 +231,7 @@ def test_WPM_XZ_warns_with_many_indexes(continuous, monkeypatch):
     u = xz_mask(continuous)
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
-        u.WPM(has_edges=False, verbose=False)
+        u.WPM(absorbing_edges=False, verbose=False)
     discretize = [w for w in record if "discretize" in str(w.message)]
     assert bool(discretize) == continuous
     if continuous:  # the warning points to the user's code, not to diffractio
@@ -253,7 +253,7 @@ def test_WPM_XYZ_warns_with_many_indexes(continuous, monkeypatch):
         u.n[:, :, 2:4] = 1.5
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
-        u.WPM(has_edges=False, verbose=False)
+        u.WPM(absorbing_edges=False, verbose=False)
     discretize = [w for w in record if "discretize" in str(w.message)]
     assert bool(discretize) == continuous
     if continuous:  # the warning points to the user's code, not to diffractio
@@ -276,7 +276,7 @@ def test_WPM_X_without_storing_warns_with_many_indexes(continuous, monkeypatch):
     u0.plane_wave()
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
-        u0.WPM(fn, zs, has_edges=False, verbose=False)
+        u0.WPM(fn, zs, absorbing_edges=False, verbose=False)
     discretize = [w for w in record if "discretize" in str(w.message)]
     assert bool(discretize) == continuous
     if continuous:  # the warning points to the user's code, not to diffractio
@@ -303,7 +303,7 @@ def test_WPM_XY_without_storing_warns_with_many_indexes(continuous, monkeypatch)
     u0.plane_wave()
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
-        u0.WPM(fn, zs, num_sampling=(16, 16, 6), ROI=None, has_edges=False, verbose=False)
+        u0.WPM(fn, zs, num_sampling=(16, 16, 6), ROI=None, absorbing_edges=False, verbose=False)
     discretize = [w for w in record if "discretize" in str(w.message)]
     assert bool(discretize) == continuous
     if continuous:  # the warning points to the user's code, not to diffractio
@@ -325,27 +325,27 @@ def xy_source():
     return u0
 
 
-@pytest.mark.parametrize("has_edges", [True, False])
-def test_WPM_XY_without_storing_defaults(has_edges):
-    """Only fn and zs: no global view, no ROI (B45). has_edges=True failed (np.ones_line)."""
+@pytest.mark.parametrize("absorbing_edges", [True, False])
+def test_WPM_XY_without_storing_defaults(absorbing_edges):
+    """Only fn and zs: no global view, no ROI (B45). absorbing_edges=True failed (np.ones_line)."""
     u0 = xy_source()
     zs = np.linspace(0, 16 * um, 17)
-    u_iter, u_out_gv, u_out_roi, u_axis_x, u_axis_z, u_max, z_max = u0.WPM(lens_fn, zs, has_edges=has_edges)
+    u_iter, u_out_gv, u_out_roi, u_axis_x, u_axis_z, u_max, z_max = u0.WPM(lens_fn, zs, absorbing_edges=absorbing_edges)
     assert u_out_gv is None and u_out_roi is None
     assert np.isfinite(u_iter.u).all() and np.abs(u_iter.u).max() > 0
 
 
-@pytest.mark.parametrize("has_edges", [True, False])
-def test_WPM_XY_without_storing_same_as_XYZ(has_edges):
+@pytest.mark.parametrize("absorbing_edges", [True, False])
+def test_WPM_XY_without_storing_same_as_XYZ(absorbing_edges):
     """The last plane is the same as Scalar_field_XYZ.WPM with the same refractive index."""
     u0 = xy_source()
     zs = np.linspace(0, 16 * um, 17)
-    u_iter, u_out_gv, *_ = u0.WPM(lens_fn, zs, num_sampling=(24, 20, 9), has_edges=has_edges)
+    u_iter, u_out_gv, *_ = u0.WPM(lens_fn, zs, num_sampling=(24, 20, 9), absorbing_edges=absorbing_edges)
 
     u3 = Diffractio("scalar", "mask", x=u0.x, y=u0.y, z=zs, wavelength=wavelength)
     u3.incident_field(u0)
     u3.n = lens_fn(u0.x, u0.y, zs, wavelength)
-    u3.WPM(has_edges=has_edges, verbose=False)
+    u3.WPM(absorbing_edges=absorbing_edges, verbose=False)
 
     assert max_rel_error(u_iter.u, u3.u[:, :, -1]) < 1e-12
     assert u_out_gv.u.shape == (20, 24, 9)

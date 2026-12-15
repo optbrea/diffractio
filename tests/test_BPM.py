@@ -38,7 +38,7 @@ def test_BPM_XZ_plane_wave(num_x):
 
     u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0)
-    u.BPM(has_edges=False)
+    u.BPM(absorbing_edges=False)
 
     X, Z = np.meshgrid(x, z)
     exact = np.exp(1j * (kx * X + (k0 - kx**2 / (2 * k0)) * Z))
@@ -58,7 +58,7 @@ def test_BPM_XYZ_plane_wave(num_x):
 
     u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
     u.incident_field(u0)
-    u.BPM(has_edges=False)
+    u.BPM(absorbing_edges=False)
 
     X, Y, Z = np.meshgrid(x, y, z)
     k_perp2 = kx**2 + ky**2
@@ -77,7 +77,7 @@ def test_BPM_XZ_layers():
     u.incident_field(u0)
     u.n[10:20, :] = 1.5 + 0.01j
     n = u.n[:, 0].copy()
-    u.BPM(has_edges=False)
+    u.BPM(absorbing_edges=False)
 
     dz = z[1] - z[0]
     phase = np.concatenate(([0], np.cumsum(n[:-1]) * k0 * dz))
@@ -111,24 +111,24 @@ def test_BPM_focus():
 
     u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(converging_beam(x, f=f))
-    u.BPM(has_edges=False)
+    u.BPM(absorbing_edges=False)
     assert abs(z[np.abs(u.u[:, 64]).argmax()] - focus_paraxial) <= 1 * um
 
     u = Diffractio("scalar", "mask", x=x, y=x, z=z, wavelength=wavelength)
     u.incident_field(converging_beam(x, x, f=f))
-    u.BPM(has_edges=False)
+    u.BPM(absorbing_edges=False)
     assert abs(z[np.abs(u.u[64, 64, :]).argmax()] - focus_paraxial) <= 1 * um
 
 
 def test_BPM_XZ_edges_absorb():
-    """With has_edges the filter acts at every step, so the field at the edges decays with z."""
+    """With absorbing_edges the filter acts at every step, so the field at the edges decays with z."""
     x = np.linspace(-40 * um, 40 * um, 256)
     z = np.linspace(0, 50 * um, 51)
     u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
     u0.plane_wave()
     u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0)
-    u.BPM(has_edges=True, pow_edge=20)
+    u.BPM(absorbing_edges=True, pow_edge=20)
 
     edge = np.abs(u.u[:, 0])
     assert edge[-1] < 0.5 * edge[1]
@@ -143,7 +143,7 @@ def test_BPM_XZ_division():
         u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
         u.incident_field(converging_beam(x))
         u.n[30:60, np.abs(x) < 15 * um] = 1.5
-        u.BPM(has_edges=True, division=division)
+        u.BPM(absorbing_edges=True, division=division)
         fields.append(u.u)
     assert max_rel_error(fields[1], fields[0]) < 1e-12
 
@@ -161,7 +161,7 @@ def test_BPM_XZ_inverse():
     u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0)
     u.n[20:40, :] = 1.5
-    u.BPM(has_edges=False)
+    u.BPM(absorbing_edges=False)
 
     u_inverse = u.BPM_inverse()
     assert max_rel_error(u_inverse.u, u.u) < 1e-10
@@ -176,7 +176,7 @@ def test_BPM_XZ_back_propagation():
     u0.gauss_beam(x0=-10 * um, w0=6 * um, z0=0, theta=2 * np.pi / 180)
     u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0)
-    u.BPM(has_edges=False)
+    u.BPM(absorbing_edges=False)
 
     v = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     v.incident_field(u.final_field(), z0=z[-1])

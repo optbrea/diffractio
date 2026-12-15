@@ -63,7 +63,7 @@ functioning/developing_new_functions.ipynb                           6          
 functioning/dxf_XY.ipynb                                             8          44
 functioning/dxf_XZ.ipynb                                             9          31
 functioning/gpu_fft.ipynb                                            8          90
-functioning/has_edges.ipynb                                          9          24
+functioning/absorbing_edges.ipynb                                          9          24
 functioning/mask_rotations.ipynb                                     6          91
 functioning/multiprocessing.ipynb                                   17         191
 functioning/oversampling_xy.ipynb                                   10          35

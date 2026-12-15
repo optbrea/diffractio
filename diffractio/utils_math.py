@@ -1122,29 +1122,49 @@ def gray_levels(num_points: int, num_levels: int, level_min: float, level_max: f
     return profile
 
 
-def planes_with_edges(has_edges, z: NDArray) -> NDArray:
+def absorbing_edges_option(absorbing_edges, has_edges=None):
+    """absorbing_edges of BPM, WPM, FP_WPM and BWPM; has_edges is its old name, deprecated (removed in 2.1).
+
+    Args:
+        absorbing_edges (bool, float or array): value given with the new name.
+        has_edges (bool, float, array or None): value given with the old name; None if it was not used.
+
+    Returns:
+        the value to use.
+    """
+    if has_edges is None:
+        return absorbing_edges
+    warnings.warn(
+        "has_edges is deprecated and will be removed in diffractio 2.1: use absorbing_edges",
+        DeprecationWarning,
+        stacklevel=3,
+    )
+    return has_edges
+
+
+def planes_with_edges(absorbing_edges, z: NDArray) -> NDArray:
     """For each plane z, 1 if the absorbing edges are applied there and 0 if not. The same in all the methods. B72
 
     Args:
-        has_edges (bool, float or array): True (all the planes), False (none), a number (the planes from this
+        absorbing_edges (bool, float or array): True (all the planes), False (none), a number (the planes from this
             position z on) or an array with one value per plane.
         z (np.array): positions of the planes.
 
     Returns:
         np.array: 0 or 1 for each plane.
     """
-    if has_edges is False or has_edges is None:
+    if absorbing_edges is False or absorbing_edges is None:
         return np.zeros(len(z))
-    if has_edges is True:
+    if absorbing_edges is True:
         return np.ones(len(z))
-    if np.ndim(has_edges) == 0:
+    if np.ndim(absorbing_edges) == 0:
         planes = np.zeros(len(z))
-        iz, _, _ = nearest(np.asarray(z), has_edges)
+        iz, _, _ = nearest(np.asarray(z), absorbing_edges)
         planes[iz:] = 1
         return planes
-    planes = np.asarray(has_edges)
+    planes = np.asarray(absorbing_edges)
     if planes.size != len(z):
-        raise ValueError(f"has_edges has {planes.size} values, and there are {len(z)} planes z.")
+        raise ValueError(f"absorbing_edges has {planes.size} values, and there are {len(z)} planes z.")
     return planes
 
 

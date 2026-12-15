@@ -265,7 +265,7 @@ XZ Vector fields
   EH_xz = Diffractio("vector", "field", x=x0, z=z0, wavelength=wavelength)
   EH_xz.incident_field(u0=u0, j0=j0)
 
-  EH_xz.FP_WPM(has_edges=False)
+  EH_xz.FP_WPM(absorbing_edges=False)
 
   EH_xz.draw('EH', draw_z = True, draw_borders=True, scale='scaled')
 

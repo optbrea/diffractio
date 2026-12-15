@@ -74,7 +74,7 @@ from .utils_common import (
     warn_user,
 )
 from .utils_drawing import normalize_draw
-from .utils_math import planes_with_edges, uniform_step
+from .utils_math import absorbing_edges_option, planes_with_edges, uniform_step
 from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, chirp_z_sum, get_k, nearest2, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_multiprocessing import execute_multiprocessing
@@ -1229,11 +1229,12 @@ class Scalar_field_X:
         x_pos: float | None = None,
         z_pos: float | None = None,
         get_u_max: bool = False,
-        has_edges: bool = True,
+        absorbing_edges: bool = True,
         pow_edge: int = 80,
         verbose: bool = False,
         kappa: float = 0.0,
         device: str | None = None,
+        has_edges=None,
     ):
         """WPM method used for very dense sampling. It does not storages the intensity distribution at propagation, but only selected areas. The areas to be stored are:
             - global view with a desired sampling given by num_sampling.
@@ -1249,9 +1250,10 @@ class Scalar_field_X:
             x_pos (float or None): If not None, a high density longitudinal array with the field at x_pos position is stored.
             z_pos (float or None): If not None, a high density transversal array with the field at z_pos is stored.
             get_u_max (bool): If True, returns field at z position with maximum intensity.
-            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+            absorbing_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
                 the position z from which they are used, or 0 or 1 for each plane z.
-            pow_edge (float): If has_edges, power of the supergaussian.
+            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            pow_edge (float): If absorbing_edges, power of the supergaussian.
             verbose (bool): If True prints information.
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
                 refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
@@ -1275,6 +1277,7 @@ class Scalar_field_X:
             2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
 
         """
+        absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
         from diffractio.scalar_masks_XZ import Scalar_mask_XZ
 
         k0 = 2 * np.pi / self.wavelength
@@ -1285,7 +1288,7 @@ class Scalar_field_X:
         xp = bk.xp
         k_perp2 = bk.asarray(get_k(self.x, flavour="-") ** 2)  # order of the FFT
 
-        has_filter = planes_with_edges(has_edges, zs)
+        has_filter = planes_with_edges(absorbing_edges, zs)
 
         width_edge = 0.95 * (self.x[-1] - self.x[0]) / 2
         x_center = (self.x[-1] + self.x[0]) / 2

@@ -34,7 +34,7 @@ def scalar_xz(n_rod=1.5, width=2 * um, **kwargs):
     u = Diffractio("scalar", "field", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0)
     u.n = n.astype(complex)
-    u.WPM(has_edges=True, **kwargs)
+    u.WPM(absorbing_edges=True, **kwargs)
     return u, u0
 
 
@@ -47,7 +47,7 @@ def vector_xz(n_rod=1.5, width=2 * um, method="FP_WPM", **kwargs):
     E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
     E.incident_field(E0)
     E.n = n.astype(complex)
-    back = getattr(E, method)(has_edges=True, **kwargs)
+    back = getattr(E, method)(absorbing_edges=True, **kwargs)
     return E, back
 
 
@@ -114,8 +114,8 @@ def test_scalar_X_narrow_rod_warns():
     u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
     u0.gauss_beam(x0=0, z0=0, w0=1 * um)
     with pytest.warns(UserWarning, match=GROWS):
-        u0.WPM(index, z, has_edges=True)
-    no_power_warning(u0.WPM, index, z, has_edges=True, kappa=0.2)
+        u0.WPM(index, z, absorbing_edges=True)
+    no_power_warning(u0.WPM, index, z, absorbing_edges=True, kappa=0.2)
 
 
 # vector
@@ -158,7 +158,7 @@ def test_vector_XZ_oblique_plate_no_warning():
             E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
             E.incident_field(E0)
             E.n = np.where((Z > 10 * um) & (Z < 20 * um), 1.5, 1.0).astype(complex)
-            no_power_warning(getattr(E, method), has_edges=True)
+            no_power_warning(getattr(E, method), absorbing_edges=True)
 
 
 # 3D
@@ -182,9 +182,9 @@ def test_scalar_XYZ_narrow_rod_warns():
         u.n = n.copy()
         if warns:
             with pytest.warns(UserWarning, match=GROWS):
-                u.WPM(has_edges=True, kappa=kappa)
+                u.WPM(absorbing_edges=True, kappa=kappa)
         else:
-            no_power_warning(u.WPM, has_edges=True, kappa=kappa)
+            no_power_warning(u.WPM, absorbing_edges=True, kappa=kappa)
 
 
 @pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
@@ -200,6 +200,6 @@ def test_vector_XYZ_narrow_rod_warns(method):
         E.n = n.copy()
         if warns:
             with pytest.warns(UserWarning, match=GROWS):
-                getattr(E, method)(has_edges=True, kappa=kappa)
+                getattr(E, method)(absorbing_edges=True, kappa=kappa)
         else:
-            no_power_warning(getattr(E, method), has_edges=True, kappa=kappa)
+            no_power_warning(getattr(E, method), absorbing_edges=True, kappa=kappa)

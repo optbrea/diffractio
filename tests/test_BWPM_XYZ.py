@@ -31,7 +31,7 @@ def plane_wave_XYZ(mx, my, polarization, n=None, num_iterations=1, solver="serie
     E = Diffractio("vector", "field", x=xs, y=xs, z=zs, wavelength=wavelength)
     E.incident_field(E0)
     E.n[:, :, :] = (np.ones_like(zs) if n is None else n)[None, None, :]
-    back = E.BWPM(has_edges=False, num_iterations=num_iterations, solver=solver, tolerance=1e-8)
+    back = E.BWPM(absorbing_edges=False, num_iterations=num_iterations, solver=solver, tolerance=1e-8)
     return E, back
 
 
@@ -46,7 +46,7 @@ def test_XYZ_same_as_XZ():
         E2 = Diffractio("vector", "field", x=xs, z=zs, wavelength=wavelength)
         E2.incident_field(E0)
         E2.n[:, :] = n[:, None]
-        back2 = E2.BWPM(has_edges=False)
+        back2 = E2.BWPM(absorbing_edges=False)
         for name in ("Ex", "Ey", "Ez"):
             np.testing.assert_allclose(getattr(back3, name)[0, :, :].T, getattr(back2, name), atol=1e-10)
             np.testing.assert_allclose(getattr(E3, name)[0, :, 1:].T, getattr(E2, name)[1:], atol=1e-10)
@@ -109,7 +109,7 @@ def test_without_interfaces_same_as_FP_WPM():
     for method in ("FP_WPM", "BWPM"):
         E = Diffractio("vector", "field", x=xs, y=xs, z=zs[:60], wavelength=wavelength, n_background=1.3)
         E.incident_field(E0)
-        getattr(E, method)(has_edges=True)
+        getattr(E, method)(absorbing_edges=True)
         fields.append(E)
     for name in ("Ex", "Ey", "Ez", "Hx", "Hy", "Hz"):
         np.testing.assert_allclose(getattr(fields[1], name)[:, :, 1:], getattr(fields[0], name)[:, :, 1:], atol=1e-12)

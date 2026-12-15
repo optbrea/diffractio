@@ -35,7 +35,7 @@ def _shadow_XZ(method, pol):
     E.refractive_index_from_scalarXZ(m)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        getattr(E, method)(has_edges=True, verbose=False)
+        getattr(E, method)(absorbing_edges=True, verbose=False)
 
     iz = np.argmin(np.abs(z - 35 * um))
     lit = (x > -35 * um) & (x < -25 * um)
@@ -71,7 +71,7 @@ def test_metal_screen_shadow_XYZ():
     E.refractive_index_from_scalarXYZ(m)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        E.FP_WPM(has_edges=True, verbose=False)
+        E.FP_WPM(absorbing_edges=True, verbose=False)
 
     I = np.abs(E.Ex) ** 2 + np.abs(E.Ey) ** 2
     iz = np.argmin(np.abs(z - 18 * um))

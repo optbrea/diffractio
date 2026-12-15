@@ -1,6 +1,6 @@
 """Inputs of the methods that advance plane by plane (BPM, WPM, FP_WPM). B72, B75
 
-B72: has_edges as a number (the position z where the absorbing edges start) only worked in XZ; in
+B72: absorbing_edges as a number (the position z where the absorbing edges start) only worked in XZ; in
 Scalar_field_X.WPM, Scalar_field_XY.WPM and Scalar_field_XYZ.BPM/WPM it gave an error (or 1 was taken as True).
 Now all of them use utils_math.planes_with_edges.
 
@@ -67,23 +67,23 @@ def mask_XZ(z):
     return u
 
 
-def test_has_edges_number_X_WPM():
-    u_number, *_ = source_X().WPM(fn_X, z_uniform, has_edges=8 * um)
-    u_array, *_ = source_X().WPM(fn_X, z_uniform, has_edges=planes_with_edges(8 * um, z_uniform))
+def test_absorbing_edges_number_X_WPM():
+    u_number, *_ = source_X().WPM(fn_X, z_uniform, absorbing_edges=8 * um)
+    u_array, *_ = source_X().WPM(fn_X, z_uniform, absorbing_edges=planes_with_edges(8 * um, z_uniform))
     np.testing.assert_allclose(u_number.u, u_array.u)
 
 
-def test_has_edges_number_XY_WPM():
-    u_number, *_ = source_XY().WPM(fn_XY, z_uniform, has_edges=8 * um, get_u_max=False)
-    u_array, *_ = source_XY().WPM(fn_XY, z_uniform, has_edges=planes_with_edges(8 * um, z_uniform), get_u_max=False)
+def test_absorbing_edges_number_XY_WPM():
+    u_number, *_ = source_XY().WPM(fn_XY, z_uniform, absorbing_edges=8 * um, get_u_max=False)
+    u_array, *_ = source_XY().WPM(fn_XY, z_uniform, absorbing_edges=planes_with_edges(8 * um, z_uniform), get_u_max=False)
     np.testing.assert_allclose(u_number.u, u_array.u)
 
 
 @pytest.mark.parametrize("method", ["BPM", "WPM"])
-def test_has_edges_number_XYZ(method):
+def test_absorbing_edges_number_XYZ(method):
     u_number, u_array = mask_XYZ(z_uniform), mask_XYZ(z_uniform)
-    getattr(u_number, method)(has_edges=8 * um, verbose=False)
-    getattr(u_array, method)(has_edges=planes_with_edges(8 * um, z_uniform), verbose=False)
+    getattr(u_number, method)(absorbing_edges=8 * um, verbose=False)
+    getattr(u_array, method)(absorbing_edges=planes_with_edges(8 * um, z_uniform), verbose=False)
     np.testing.assert_allclose(u_number.u, u_array.u)
 
 

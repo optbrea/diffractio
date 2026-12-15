@@ -82,7 +82,7 @@ from .utils_common import (
     is_empty,
 )
 from .utils_drawing import draw2D, normalize_draw, phase_colormap, prepare_drawing, reduce_matrix_size
-from .utils_math import planes_with_edges, uniform_step
+from .utils_math import absorbing_edges_option, planes_with_edges, uniform_step
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, chirp_z_sum, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import beam_width_2D, degree_of_paraxiality, detect_surfaces, field_parameters, normalize_field
@@ -1199,12 +1199,13 @@ class Scalar_field_XY:
         r_pos: float | None = None,
         z_pos: float | None = None,
         get_u_max: bool = True,
-        has_edges: bool = True,
+        absorbing_edges: bool = True,
         pow_edge: int = 80,
         matrix: bool = False,
         verbose: bool = False,
         kappa: float = 0.0,
         device: str | None = None,
+        has_edges=None,
     ):
         """WPM method used for very dense sampling. It does not storages the intensity distribution at propagation, but only selected areas. The areas to be stored are:
             - global view with a desired sampling given by num_sampling.
@@ -1223,9 +1224,10 @@ class Scalar_field_XY:
             r_pos (float, float) or None: If not None, the field along z at (x, y) = r_pos is stored.
             z_pos (float or None): If not None, the field at the plane z_pos is stored.
             get_u_max (bool): If True, returns field at z position with maximum intensity.
-            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+            absorbing_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
                 the position z from which they are used, or 0 or 1 for each plane z.
-            pow_edge (float): If has_edges, power of the supergaussian.
+            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            pow_edge (float): If absorbing_edges, power of the supergaussian.
             matrix (bool): not used.
             verbose (bool): If True prints information.
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
@@ -1250,6 +1252,7 @@ class Scalar_field_XY:
             2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
 
         """
+        absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
 
         from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
 
@@ -1267,7 +1270,7 @@ class Scalar_field_XY:
         # kx**2 + ky**2 in the order of the FFT
         k_perp2 = bk.asarray(get_k(x, flavour="-")[None, :] ** 2 + get_k(y, flavour="-")[:, None] ** 2)
 
-        has_filter = planes_with_edges(has_edges, zs)
+        has_filter = planes_with_edges(absorbing_edges, zs)
 
         width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
         width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2  # B70

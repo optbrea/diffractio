@@ -30,7 +30,7 @@ def test_WPM_XY():
     def fn(x, y, z, wavelength):
         return np.ones((len(y), len(x), len(z)))
 
-    u_iter, *_ = u0.WPM(fn, z, has_edges=True, verbose=False)
+    u_iter, *_ = u0.WPM(fn, z, absorbing_edges=True, verbose=False)
     assert_edges_absorbed(u_iter.u)
 
 
@@ -40,7 +40,7 @@ def test_scalar_XYZ(method):
     u0.plane_wave()
     u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
     u.incident_field(u0)
-    getattr(u, method)(has_edges=True, verbose=False)
+    getattr(u, method)(absorbing_edges=True, verbose=False)
     assert_edges_absorbed(u.u[:, :, -1])
 
 
@@ -49,5 +49,5 @@ def test_FP_WPM_XYZ():
     u0.constant_polarization(u=1, v=(1, 0))
     E = Diffractio("vector", "field", x=x, y=y, z=z, wavelength=wavelength)
     E.incident_field(u0)
-    E.FP_WPM(has_edges=True, verbose=False)
+    E.FP_WPM(absorbing_edges=True, verbose=False)
     assert_edges_absorbed(E.Ex[:, :, -1])

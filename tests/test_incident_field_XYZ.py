@@ -42,14 +42,14 @@ def test_incident_field_at_z0(method):
     u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
     u.incident_field(u0, z0=z[iz0])
     assert not np.any(u.u0.u)
-    getattr(u, method)(has_edges=False)
+    getattr(u, method)(absorbing_edges=False)
 
     assert np.abs(u.u[:, :, :iz0]).max() == 0
     assert np.allclose(u.u[:, :, iz0], u0.u)
 
     reference = Diffractio("scalar", "mask", x=x, y=y, z=z[iz0:], wavelength=wavelength)
     reference.incident_field(u0)
-    getattr(reference, method)(has_edges=False)
+    getattr(reference, method)(absorbing_edges=False)
     assert np.allclose(u.u[:, :, iz0:], reference.u, atol=1e-12)
 
 
@@ -59,6 +59,6 @@ def test_incident_field_as_in_XZ():
     u0.gauss_beam(x0=2 * um, w0=6 * um, z0=0)
     u = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     u.incident_field(u0, z0=z[iz0])
-    u.WPM(has_edges=False)
+    u.WPM(absorbing_edges=False)
     assert np.abs(u.u[:iz0]).max() == 0
     assert np.allclose(u.u[iz0], u0.u)

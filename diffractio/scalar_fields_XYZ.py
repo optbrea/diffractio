@@ -76,7 +76,7 @@ from .utils_common import (
     rmul,
 )
 from .utils_drawing import normalize_draw, phase_colormap
-from .utils_math import planes_with_edges, uniform_step
+from .utils_math import absorbing_edges_option, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import FWHM2D, beam_width_2D, detect_surfaces, field_parameters, normalize_field
@@ -929,11 +929,12 @@ class Scalar_field_XYZ:
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def BPM(
         self,
-        has_edges: bool = True,
+        absorbing_edges: bool = True,
         pow_edge: int = 80,
         verbose: bool = False,
         device: str | None = None,
         num_planes: int | None = None,
+        has_edges=None,
     ):
         """3D Beam propagation method (BPM).
 
@@ -942,9 +943,10 @@ class Scalar_field_XYZ:
         their planes and propagated, as in WPM. See scalar_fields_XZ.step_by_step.
 
         Args:
-            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+            absorbing_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
                 the position z from which they are used, or 0 or 1 for each plane z.
-            pow_edge (float): If has_edges, power of the supergaussian
+            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            pow_edge (float): If absorbing_edges, power of the supergaussian
             verbose (bool): shows data process by screen
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
             num_planes (int | None): planes moved together to the device (n and the field); None: as many as fit
@@ -953,6 +955,7 @@ class Scalar_field_XYZ:
         References:
             Algorithm in "Engineering optics with matlab" pag 119
         """
+        absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
 
         k0 = 2 * np.pi / self.wavelength
         dz = uniform_step(self.z, "BPM")
@@ -968,7 +971,7 @@ class Scalar_field_XYZ:
         def step(field, n):
             return bk.ifft2(bk.fft2(field) * transfer) * bk.xp.exp(1j * k0 * dz * n)
 
-        has_filter = planes_with_edges(has_edges, self.z)
+        has_filter = planes_with_edges(absorbing_edges, self.z)
 
         width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
         width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2  # B70
@@ -1035,12 +1038,13 @@ class Scalar_field_XYZ:
     @check_none("x", "y", "z", raise_exception=bool_raise_exception)
     def WPM(
         self,
-        has_edges: bool = True,
+        absorbing_edges: bool = True,
         pow_edge: int = 80,
         verbose: bool = False,
         kappa: float = 0.0,
         device: str | None = None,
         num_planes: int | None = None,
+        has_edges=None,
     ):
         """
         WPM Methods.
@@ -1048,9 +1052,10 @@ class Scalar_field_XYZ:
 
 
         Args:
-            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+            absorbing_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
                 the position z from which they are used, or 0 or 1 for each plane z.
-            pow_edge (float): If has_edges, power of the supergaussian
+            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            pow_edge (float): If absorbing_edges, power of the supergaussian
             verbose (bool): If True prints information
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
                 refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
@@ -1068,6 +1073,7 @@ class Scalar_field_XYZ:
             2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
 
         """
+        absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
 
         k0 = 2 * np.pi / self.wavelength
         dz = uniform_step(self.z, "WPM")
@@ -1075,7 +1081,7 @@ class Scalar_field_XYZ:
         self._restart_from_sources()
         self.u[:, :, 0] = self.u0.u
         has_sources = np.any(self.u[:, :, 1:] != 0)
-        has_filter = planes_with_edges(has_edges, self.z)
+        has_filter = planes_with_edges(absorbing_edges, self.z)
 
         width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
         width_edge_y = 0.95 * (self.y[-1] - self.y[0]) / 2  # B70

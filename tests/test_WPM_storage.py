@@ -39,7 +39,7 @@ def field_X():
     full = Diffractio("scalar", "mask", x=x, z=zs, wavelength=wavelength)
     full.incident_field(u0)
     full.n = index_X(x, zs, wavelength)
-    full.WPM(has_edges=False, verbose=False)
+    full.WPM(absorbing_edges=False, verbose=False)
     return u0, zs, full
 
 
@@ -52,7 +52,7 @@ def field_XY():
     full = Diffractio("scalar", "mask", x=x, y=y, z=zs, wavelength=wavelength)
     full.incident_field(u0)
     full.n = index_XY(x, y, zs, wavelength)
-    full.WPM(has_edges=False, verbose=False)
+    full.WPM(absorbing_edges=False, verbose=False)
     return u0, zs, full
 
 
@@ -62,7 +62,7 @@ def test_X_global_view_ROI_and_axes():
     xout_roi, zout_roi = x[100:140], zs[10:25]
     u_iter, gv, roi, axis_x, axis_z, u_max, z_max = u0.WPM(
         index_X, zs, num_sampling=(64, 16), ROI=(xout_roi, zout_roi), x_pos=2 * um, z_pos=zs[20],
-        get_u_max=True, has_edges=False,
+        get_u_max=True, absorbing_edges=False,
     )
     ix, _, _ = nearest2(x, gv.x)
     iz, _, _ = nearest2(zs, gv.z)
@@ -86,7 +86,7 @@ def test_X_global_view_ROI_and_axes():
 def test_X_global_view_denser_than_zs():
     """More rows than planes: repeated planes are stored in all their rows (before, rows were skipped)."""
     u0, zs, full = field_X()
-    _, gv, *_ = u0.WPM(index_X, zs[:11], num_sampling=(32, 21), has_edges=False)
+    _, gv, *_ = u0.WPM(index_X, zs[:11], num_sampling=(32, 21), absorbing_edges=False)
     ix, _, _ = nearest2(u0.x, gv.x)
     iz, _, _ = nearest2(zs[:11], gv.z)
     np.testing.assert_allclose(gv.u, full.u[np.ix_(iz, ix)], atol=1e-12)
@@ -98,7 +98,7 @@ def test_XY_global_view_ROI_and_axes():
     ROI = (x[10:30], y[12:28], zs[5:15])
     u_iter, gv, roi, axis_r, axis_z, u_max, z_max = u0.WPM(
         index_XY, zs, num_sampling=(24, 20, 11), ROI=ROI, r_pos=(0, 0), z_pos=zs[8], get_u_max=True,
-        has_edges=False,
+        absorbing_edges=False,
     )
     for stored, (xo, yo, zo) in ((gv, (gv.x, gv.y, gv.z)), (roi, ROI)):
         ix, _, _ = nearest2(x, xo)

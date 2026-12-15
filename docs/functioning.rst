@@ -21,7 +21,7 @@ About functiong
    source/functioning/gpu_propagation.ipynb
    source/functioning/power_z_propagation.ipynb
    source/functioning/wpm_without_storing.ipynb
-   source/functioning/has_edges.ipynb
+   source/functioning/absorbing_edges.ipynb
    source/functioning/mask_rotations.ipynb
    source/functioning/dxf_XY.ipynb
    source/functioning/dxf_XZ.ipynb

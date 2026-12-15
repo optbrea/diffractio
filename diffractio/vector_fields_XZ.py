@@ -77,7 +77,7 @@ from .utils_common import (
 from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, normalize_draw_group, reduce_matrix_size, draw_edges, draw2D
 from .backend import get_backend
-from .utils_math import planes_with_edges, uniform_step
+from .utils_math import absorbing_edges_option, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest
 from .utils_math import WPM_POWER_TOLERANCE_VECTOR, WPM_damping, warn_WPM_power
 from .utils_optics import detect_surfaces, fresnel_equations_kx, normalize_field
@@ -619,21 +619,23 @@ class Vector_field_XZ:
     @check_none("x", "z", raise_exception=bool_raise_exception)
     def FP_WPM(
         self,
-        has_edges: bool = True,
+        absorbing_edges: bool = True,
         pow_edge: int = 80,
         matrix: bool = False,
         verbose: bool = False,
         kappa: float = 0.0,
         device: str | None = None,
         num_planes: int | None = None,
+        has_edges=None,
     ):
         """
         WPM Method. 'schmidt methodTrue is very fast, only needs discrete number of refractive indexes'
 
         Args:
-            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+            absorbing_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
                 the position z from which they are used, or 0 or 1 for each plane z.
-            pow_edge (float): If has_edges, power of the supergaussian
+            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            pow_edge (float): If absorbing_edges, power of the supergaussian
             matrix (bool): if True returns a matrix else
             verbose (bool): If True prints information
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
@@ -651,13 +653,14 @@ class Vector_field_XZ:
             - 1. M. W. Fertig and K.-H. Brenner, “Vector wave propagation method,” J. Opt. Soc. Am. A, vol. 27, no. 4, p. 709, 2010.
             - 2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
         """
+        absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
         t1 = time.time_ns()
         self._restart_from_sources()
         self.Ex[0, :] = self.Ex0
         self.Ey[0, :] = self.Ey0
         has_sources = np.any(self.Ex[1:] != 0) or np.any(self.Ey[1:] != 0)
 
-        has_filter, filter_function = self._edge_filters(has_edges, pow_edge)
+        has_filter, filter_function = self._edge_filters(absorbing_edges, pow_edge)
         E, H, _ = self._wpm_pass(
             self.Ex,
             self.Ey,
@@ -682,9 +685,9 @@ class Vector_field_XZ:
         if matrix is True:
             return (self.Ex, self.Ey, self.Ez), (self.Hx, self.Hy, self.Hz)
 
-    def _edge_filters(self, has_edges, pow_edge: int):
+    def _edge_filters(self, absorbing_edges, pow_edge: int):
         """Internal: for each plane z, 0 (no filter) or 1 (absorbing edges), and the supergaussian filter in x."""
-        has_filter = planes_with_edges(has_edges, self.z)
+        has_filter = planes_with_edges(absorbing_edges, self.z)
 
         width_edge = 0.95 * (self.x[-1] - self.x[0]) / 2
         x_center = (self.x[-1] + self.x[0]) / 2
@@ -744,7 +747,7 @@ class Vector_field_XZ:
     @check_none("x", "z", raise_exception=bool_raise_exception)
     def BWPM(
         self,
-        has_edges: bool = True,
+        absorbing_edges: bool = True,
         pow_edge: int = 80,
         matrix: bool = False,
         num_iterations: int = 1,
@@ -754,6 +757,7 @@ class Vector_field_XZ:
         kappa: float = 0.0,
         device: str | None = None,
         num_planes: int | None = None,
+        has_edges=None,
     ):
         """Bidirectional Wave Propagation Method (BWPM), with multiple reflections.
 
@@ -763,8 +767,9 @@ class Vector_field_XZ:
         field is a forward pass from s plus the backward pass of its reflections.
 
         Args:
-            has_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
+            absorbing_edges (bool, float or np.array): True (absorbing edges at all the planes), False (none),
                 the position z from which they are used, or 0 or 1 for each plane z. Defaults to True.
+            has_edges: deprecated name of absorbing_edges (removed in 2.1).
             pow_edge (int, optional): Power of the supergaussian. Defaults to 80.
             matrix (bool, optional): If True returns ((Ex, Ey, Ez), (Hx, Hy, Hz)) of the whole field.
             num_iterations (int, optional): maximum number of forward and backward passes K. 1: one reflection at
@@ -794,11 +799,12 @@ class Vector_field_XZ:
               showcased on targeted noise reduction in imaging fiber bundles using 3D-printed micro optics",
               Opt. Express 31, 28874 (2023), eqs. 6-11.
         """
+        absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
         if solver not in ("series", "gmres"):
             raise ValueError("solver must be 'series' or 'gmres'")
 
         t1 = time.time_ns()
-        has_filter, filter_function = self._edge_filters(has_edges, pow_edge)
+        has_filter, filter_function = self._edge_filters(absorbing_edges, pow_edge)
 
         def forward(sources, reflect=True):
             """Forward pass: field and the waves reflected backwards at each interface."""

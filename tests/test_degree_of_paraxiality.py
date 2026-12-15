@@ -109,7 +109,7 @@ def test_vector_XZ_agrees_with_spectrum(polarization, kind):
     z = np.linspace(0, 10 * um, 51)
     E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
     E.incident_field(E0)
-    E.FP_WPM(has_edges=False, verbose=False)
+    E.FP_WPM(absorbing_edges=False, verbose=False)
     P = E.degree_of_paraxiality(kind)
     assert P.shape == z.shape
     far = z > 5 * um  # the evanescent waves have decayed
@@ -124,7 +124,7 @@ def test_vector_XZ_plane_wave_in_glass(kind):
     z = np.linspace(0, 4 * um, 21)
     E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength, n_background=1.5)
     E.incident_field(E0)
-    E.FP_WPM(has_edges=False, verbose=False)
+    E.FP_WPM(absorbing_edges=False, verbose=False)
     cos = np.sqrt(1 - (np.sin(theta) / 1.5) ** 2)
     np.testing.assert_allclose(E.degree_of_paraxiality(kind)[1:], P_plane_wave(cos, kind), rtol=1e-6)
 
@@ -157,7 +157,7 @@ def test_vector_XYZ_agrees_with_spectrum(kind):
     z = np.linspace(0, 6 * um, 13)
     E = Diffractio("vector", "field", x=xs, y=xs, z=z, wavelength=wavelength)
     E.incident_field(E0)
-    E.FP_WPM(has_edges=False, verbose=False)
+    E.FP_WPM(absorbing_edges=False, verbose=False)
     P = E.degree_of_paraxiality(kind)
     assert P.shape == z.shape
     np.testing.assert_allclose(P[z > 3 * um], E0.degree_of_paraxiality(kind, evanescent=False), rtol=5e-3)

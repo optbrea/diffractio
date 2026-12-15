@@ -75,7 +75,7 @@ from .utils_common import (
 )
 from .utils_drawing import normalize_draw
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
-from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, chirp_z_sum, get_k, nearest2, warn_WPM_cost
+from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, chirp_z_sum, get_k, nearest2, warn_WPM_cost, index_on_plane
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_multiprocessing import execute_multiprocessing
 from .utils_optics import degree_of_paraxiality, field_parameters, normalize_field
@@ -1243,7 +1243,8 @@ class Scalar_field_X:
             - Region of interest given by ROI.
 
         Args:
-            fn (function): Function that returns the refractive index at a plane in a numpy.array
+            fn (function): fn(x, z, wavelength) returns the refractive index at the plane z: a number or an
+                array with shape (len(x),), axes of length 1 allowed (as np.meshgrid(x, z)). Other shapes raise ValueError.
             zs (np.array): linspace with positions z where to evaluate the field.
             num_sampling (int, int) or None: If None, it does not storage intermediate data. Otherwise, it stores a small XZ matrix which size in num_sampling.
             ROI (np.array, np.array) or None: x and z arrays with positions and sampling to store. It is used when we need to store with a high density a small area of the total field.
@@ -1360,7 +1361,9 @@ class Scalar_field_X:
         filter_function = bk.asarray(filter_function)
         for j in range(num_steps):
             # refractive index at the plane zs[j]: it is stored with the field and used for the step to zs[j + 1]
-            refractive_index = np.asarray(fn(x_work, np.array([zs[j]]), self.wavelength)).reshape(x_work.shape)
+            refractive_index = index_on_plane(
+                fn(x_work, np.array([zs[j]]), self.wavelength), x_work.shape, "fn(x, z, wavelength)"
+            )
             if j == 0:
                 # estimated with the first plane
                 warn_WPM_cost(np.full(num_steps - 1, np.unique(refractive_index).size), self.x.size)

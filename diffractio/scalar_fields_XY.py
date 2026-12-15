@@ -83,7 +83,7 @@ from .utils_common import (
 )
 from .utils_drawing import draw2D, normalize_draw, phase_colormap, prepare_drawing, reduce_matrix_size
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
-from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, chirp_z_sum, warn_WPM_cost
+from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, chirp_z_sum, warn_WPM_cost, index_on_plane
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import beam_width_2D, degree_of_paraxiality, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
@@ -1214,8 +1214,9 @@ class Scalar_field_XY:
             - Region of interest given by ROI.
 
         Args:
-            fn (function): fn(x, y, z, wavelength) returns the refractive index with shape
-                (len(y), len(x), len(z)), squeezed (as Scalar_mask_XYZ.n).
+            fn (function): fn(x, y, z, wavelength) returns the refractive index at the plane z: a number or an
+                array with shape (len(y), len(x)), axes of length 1 allowed (as np.meshgrid(x, y, z)).
+                Other shapes, e.g. (len(x), len(y)), raise ValueError.
             zs (np.array): np.linspace with positions z where to evaluate the field.
             num_sampling (int, int, int) or None: (len_x, len_y, len_z) of the global view, a small
                 XYZ field stored during the propagation. If None, it is not stored.
@@ -1353,8 +1354,9 @@ class Scalar_field_XY:
         filter_function = bk.asarray(filter_function)
         for j in range(num_steps):
             # refractive index at the plane zs[j]: it is stored with the field and used for the step to zs[j + 1]
-            refractive_index = np.asarray(fn(x_work, y_work, np.array([zs[j]]), self.wavelength)).reshape(
-                (len(y_work), len(x_work))
+            refractive_index = index_on_plane(
+                fn(x_work, y_work, np.array([zs[j]]), self.wavelength), (len(y_work), len(x_work)),
+                "fn(x, y, z, wavelength)"
             )
             if j == 0:
                 # estimated with the first plane

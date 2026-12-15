@@ -996,6 +996,23 @@ def num_refractive_indexes(n: NDArrayComplex, axis: int = -1) -> NDArray:
     return 1 + (planes[:, 1:] != planes[:, :-1]).sum(axis=1)
 
 
+def index_on_plane(value, shape: tuple[int, ...], name: str = "fn") -> NDArray:
+    """Refractive index returned by a function fn at one plane z, with the shape of the plane.
+
+    fn may return a number (homogeneous plane) or an array with the shape of the plane, with or without axes of
+    length 1 (as given by np.meshgrid(x, z) or np.meshgrid(x, y, z)). Any other shape raises ValueError: reshaping it
+    would give an unclear error or, with the same number of points (e.g. transposed), a wrong index without warning.
+    """
+    value = np.asarray(value)
+    if value.ndim == 0:
+        return np.full(shape, value)
+    if tuple(n for n in value.shape if n != 1) == tuple(n for n in shape if n != 1):
+        return value.reshape(shape)
+    raise ValueError(
+        f"{name} returned a refractive index with shape {value.shape}: it must be a number or have shape {tuple(shape)}"
+    )
+
+
 def warn_WPM_cost(num_indexes: NDArray | list[int], num_pixels: int) -> float:
     """Estimates the time of WPM_schmidt_kernel and warns if it is long due to many refractive indexes.
 

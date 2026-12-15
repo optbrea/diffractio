@@ -205,7 +205,8 @@ KINDS_COLORBAR_BELOW = [
 
 @pytest.mark.parametrize("kind", KINDS_COLORBAR_BELOW)
 def test_colorbar_below_without_tight_layout_warning(field, kind):
-    """B105: no warning of tight_layout, and the colorbar is inside the figure and below the panels."""
+    """B105: no warning of tight_layout, and the colorbars are inside the figure and below the panels (one
+    colorbar for the figure, or one under each panel, as in param_ellipses)."""
     plt.close("all")
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
@@ -215,12 +216,12 @@ def test_colorbar_below_without_tight_layout_warning(field, kind):
     colorbars = [ax for ax in fig.axes if hasattr(ax, "_colorbar")]
     panels = [ax for ax in fig.axes if not hasattr(ax, "_colorbar") and ax.get_images()]
     assert colorbars and panels
-    bottom_of_panels = min(ax.get_position().y0 for ax in panels)
     for cb in colorbars:
         box = cb.get_position()
         assert box.y0 >= 0 and box.y1 <= 1  # inside the figure
-        if box.width > box.height:  # horizontal colorbar of the figure: below the panels
-            assert box.y1 <= bottom_of_panels + 1e-3
+        if box.width > box.height:  # horizontal colorbar: below the panels over it
+            over = [ax.get_position() for ax in panels if ax.get_position().x0 < box.x1 and ax.get_position().x1 > box.x0]
+            assert over and box.y1 <= min(p.y0 for p in over if p.y0 > box.y0) + 1e-3
     plt.close("all")
 
 

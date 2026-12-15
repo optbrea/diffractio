@@ -986,7 +986,7 @@ class Vector_field_XYZ:
 
             elif z_scale == "um":
                 plt.plot(self.z, field_x, "k", lw=2)
-                plt.xlabel(r"$z\,(\mu m)$")
+                plt.xlabel(r"z ($\mu$m)")
                 plt.xlim(left=self.z[0], right=self.z[-1])
 
             plt.ylabel(kind)

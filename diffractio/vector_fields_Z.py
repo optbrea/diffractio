@@ -307,7 +307,7 @@ class Vector_field_Z:
         plt.plot(self.z, intensity, "k", lw=2)
         plt.xlim(self.z[0], self.z[-1])
         plt.ylim(ymin=0)
-        plt.xlabel(r"z($\mu$m)", fontsize=16)
+        plt.xlabel(r"z ($\mu$m)", fontsize=16)
         plt.ylabel("I(z)", fontsize=16)
 
         return h1
@@ -581,6 +581,6 @@ class Vector_field_Z:
         plt.plot(self.z, data, "k", lw=2)
         plt.xlim(self.z[0], self.z[-1])
         plt.ylim(ymin=0)
-        plt.xlabel(r"z($\mu$m)")
+        plt.xlabel(r"z ($\mu$m)")
         plt.ylabel(ylabel)
         plt.title(title)

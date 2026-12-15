@@ -30,6 +30,86 @@ from .utils_optics import field_parameters
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
 MAX_DECADES = 20  # largest logarithm (decades) in log_scale
 
+# labels of the axes of the drawings: positions in um
+X_LABEL = r"x ($\mu$m)"
+Y_LABEL = r"y ($\mu$m)"
+Z_LABEL = r"z ($\mu$m)"
+
+# units of the electromagnetic magnitudes (SI; positions in um)
+UNITS = {
+    "E": "V/m",
+    "H": "A/m",
+    "E2": r"V$^2$/m$^2$",
+    "H2": r"A$^2$/m$^2$",
+    "S": r"W/m$^2$",
+    "u": r"J/m$^3$",
+    "angle": r"$^\circ$",
+}
+
+
+COLORBAR_SHRINK = 0.8  # length of the colorbars / width of the images below which they are
+COLORBAR_ASPECT = 20  # length / thickness of a colorbar under one image (x the number of images it spans)
+COLORBAR_PAD = 0.25  # gap between the images and the colorbar / height of the images, without layout engine
+
+
+def add_colorbar(image, ax=None, label: str = "", ticks=None, fig=None):
+    """Colorbar of the drawings: horizontal, below the images it refers to, and with the same thickness
+    relative to one image in all the drawings.
+
+    Args:
+        image: matplotlib image of the colorbar.
+        ax (Axes or array of Axes): images below which the colorbar is drawn (one, a row, or all the figure).
+            None: the current axes.
+        label (str): label of the colorbar (colorbar_label).
+        ticks (list | None): ticks of the colorbar.
+        fig (Figure | None): figure. None: the figure of the axes.
+
+    Returns:
+        Colorbar
+    """
+    if ax is None:
+        ax = plt.gca()
+    axes = np.atleast_1d(ax).ravel()
+    if fig is None:
+        fig = axes[0].figure
+    columns = len({round(a.get_position().x0, 3) for a in axes})  # images side by side spanned by the colorbar
+    # without a layout engine the gap is a fraction of the height of the images: room for the ticks and the
+    # label of the axis x (constrained layout places it by itself)
+    pad = {} if fig.get_layout_engine() is not None else {"pad": COLORBAR_PAD}
+    return fig.colorbar(
+        image,
+        ax=ax,
+        orientation="horizontal",
+        location="bottom",
+        shrink=COLORBAR_SHRINK,
+        aspect=COLORBAR_ASPECT * columns,
+        ticks=ticks,
+        label=label,
+        **pad,
+    )
+
+
+def colorbar_label(magnitude: str, unit: str = "", logarithm: float = 0, normalize: bool | str = False) -> str:
+    """Label of a colorbar: the magnitude and its units, or the scale when it has no units.
+
+    Args:
+        magnitude (str): name or symbol of the magnitude, e.g. r"$|E|^2$".
+        unit (str): units of the magnitude (UNITS), "" if it has none.
+        logarithm (float): decades of the logarithmic scale (log_scale), 0 if linear: the values are relative
+            (0 to 1) and have no units.
+        normalize (bool or str): normalization of normalize_draw: the values have no units.
+
+    Returns:
+        str: e.g. "$|E|^2$ (V$^2$/m$^2$)", "$|E|^2$ (log, 2 decades)", "$|E|^2$ (normalized)".
+    """
+    if logarithm and logarithm > 0:
+        decades = 1 if logarithm is True else logarithm
+        return f"{magnitude} (log, {decades:g} decade{'s' if decades != 1 else ''})"
+    if normalize not in (False, None, ""):
+        return f"{magnitude} (normalized)"
+    return f"{magnitude} ({unit})" if unit else magnitude
+
+
 
 def phase_colormap(cmap=None):
     """Colormap for the phase, with the pixels without light (NaN) in CONF_DRAWING['color_no_light'].

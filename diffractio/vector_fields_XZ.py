@@ -76,7 +76,7 @@ from .utils_common import (
     is_empty,
 )
 from .utils_common import get_instance_size_MB
-from .utils_drawing import normalize_draw, normalize_draw_group, reduce_matrix_size, draw_edges, draw2D
+from .utils_drawing import UNITS, add_colorbar, colorbar_label, draw2D, draw_edges, normalize_draw, normalize_draw_group, reduce_matrix_size
 from .backend import get_backend
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest
@@ -998,7 +998,7 @@ class Vector_field_XZ:
 
             plt.xlim(self.z[0], self.z[-1])
             plt.grid("on")
-            plt.xlabel(r"$z\,(\mu m)$")
+            plt.xlabel(r"z ($\mu$m)")
             plt.ylabel(r"$Check$")
             plt.ylim(bottom=0)
             plt.legend()
@@ -1236,8 +1236,8 @@ class Vector_field_XZ:
             self.z,
             self.x,
             ax=axs,
-            xlabel=r"z $(\mu m)$",
-            ylabel=r"x $(\mu m)$",
+            xlabel=r"z ($\mu$m)",
+            ylabel=r"x ($\mu$m)",
             cmap=CONF_DRAWING["color_intensity"],
             title=r"$I$",
         )
@@ -1245,7 +1245,7 @@ class Vector_field_XZ:
         draw_edges(self, plt, draw_borders, **kwargs)
 
         IDimage.set_clim(vmin=0)
-        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
+        add_colorbar(IDimage, axs, label=colorbar_label(r"$|E|^2$", UNITS["E2"], logarithm, normalize))
 
         return id_fig, ax, IDimage
 
@@ -1303,7 +1303,7 @@ class Vector_field_XZ:
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(0, intensity_max)
 
-            cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
+            add_colorbar(IDimage, axs, label=colorbar_label(r"$|E_i|^2$", UNITS["E2"], logarithm, normalize))
 
         else:
             fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
@@ -1331,7 +1331,7 @@ class Vector_field_XZ:
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(0, intensity_max)
 
-            cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
+            add_colorbar(IDimage, axs, label=colorbar_label(r"$|E_i|^2$", UNITS["E2"], logarithm, normalize))
 
         return fig, axs
 
@@ -1363,7 +1363,7 @@ class Vector_field_XZ:
         phase_z = np.angle(self.Ez) / degrees
 
         intensity1 = np.abs(self.Ex) ** 2
-        intensity2 = np.abs(self.Ex) ** 2
+        intensity2 = np.abs(self.Ey) ** 2  # it was Ex (B116)
         intensity3 = np.abs(self.Ez) ** 2
 
         intensity1, intensity2, intensity3 = normalize_draw_group(
@@ -1400,7 +1400,7 @@ class Vector_field_XZ:
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(-180, 180)
 
-            cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
+            add_colorbar(IDimage, axs, label=colorbar_label("phase", UNITS["angle"]))
 
         else:
             fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
@@ -1428,7 +1428,7 @@ class Vector_field_XZ:
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(-180, 180)
 
-            cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
+            add_colorbar(IDimage, axs, label=colorbar_label("phase", UNITS["angle"]))
 
         return fig, axs
 
@@ -1470,13 +1470,13 @@ class Vector_field_XZ:
 
         h1 = plt.subplot(2, 2, 1)
 
-        self.__draw1__(intensity_x, color_intensity, r"$I_x$")
+        self.__draw1__(intensity_x, color_intensity, r"$I_x$", label=colorbar_label(r"$|E_x|^2$", UNITS["E2"], logarithm, normalize))
         plt.axis(scale)
         draw_edges(self, plt, draw_borders, **kwargs)
         plt.clim(0, intensity_max)
 
         h2 = plt.subplot(2, 2, 2)
-        self.__draw1__(intensity_y, color_intensity, "$I_y$")
+        self.__draw1__(intensity_y, color_intensity, "$I_y$", label=colorbar_label(r"$|E_y|^2$", UNITS["E2"], logarithm, normalize))
         plt.axis(scale)
         draw_edges(self, plt, draw_borders, **kwargs)
         plt.clim(0, intensity_max)
@@ -1485,7 +1485,7 @@ class Vector_field_XZ:
         phase = np.angle(self.Ex)
         phase[intensity_x < percentage_intensity * (intensity_x.max())] = 0
 
-        self.__draw1__(phase / degrees, color_phase, r"$\phi_x$")
+        self.__draw1__(phase / degrees, color_phase, r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]))
         plt.axis(scale)
         draw_edges(self, plt, draw_borders, **kwargs)
         plt.clim(-180, 180)
@@ -1494,7 +1494,7 @@ class Vector_field_XZ:
         phase = np.angle(self.Ey)
         phase[intensity_y < percentage_intensity * (intensity_y.max())] = 0
 
-        self.__draw1__(phase / degrees, color_phase, r"$\phi_y$")
+        self.__draw1__(phase / degrees, color_phase, r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]))
         plt.axis(scale)
         draw_edges(self, plt, draw_borders, **kwargs)
         plt.clim(-180, 180)
@@ -1536,13 +1536,13 @@ class Vector_field_XZ:
 
         tx, ty = rcParams["figure.figsize"]
 
-        E_max = np.max((E_x.max(), E_y.max(), E_z.max()))
+        E_max = np.max(np.abs((E_x, E_y, E_z)))  # symmetric limits (B117)
 
         if draw_z is True:
             fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, sharey=True, figsize=(2 * tx, 1 * ty))
 
             id_fig, ax, IDimage = draw2D_xz(
-                E_x, self.z, self.x, ax=axs[0], scale=scale, xlabel="", ylabel=r"x $(\mu m)$", cmap=cmap, title=r"E$_x$"
+                E_x, self.z, self.x, ax=axs[0], scale=scale, xlabel="", ylabel=r"x ($\mu$m)", cmap=cmap, title=r"E$_x$"
             )
             draw_edges(self, axs[0], draw_borders, **kwargs)
             IDimage.set_clim(-E_max, E_max)
@@ -1561,7 +1561,7 @@ class Vector_field_XZ:
             fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=2, sharex=True, sharey=True, figsize=(1.5 * tx, 1 * ty))
 
             id_fig, ax, IDimage = draw2D_xz(
-                E_x, self.z, self.x, ax=axs[0], scale=scale, xlabel="", ylabel=r"x $(\mu m)$", cmap=cmap, title=r"E$_x$"
+                E_x, self.z, self.x, ax=axs[0], scale=scale, xlabel="", ylabel=r"x ($\mu$m)", cmap=cmap, title=r"E$_x$"
             )
             draw_edges(self, axs[0], draw_borders, **kwargs)
             IDimage.set_clim(-E_max, E_max)
@@ -1572,7 +1572,7 @@ class Vector_field_XZ:
             draw_edges(self, axs[1], draw_borders, **kwargs)
             IDimage.set_clim(-E_max, E_max)
 
-        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
+        add_colorbar(IDimage, axs, label=colorbar_label(r"Re($E_i$)", UNITS["E"], logarithm, normalize))
         return fig, axs
 
     @check_none("x", "z", "Ex", "Ey", "Ez", "Hx", "Hy", "Hz", raise_exception=bool_raise_exception)
@@ -1628,7 +1628,7 @@ class Vector_field_XZ:
                 ax=axs[0, 0],
                 scale=scale,
                 xlabel="",
-                ylabel=r"x $(\mu m)$",
+                ylabel=r"x ($\mu$m)",
                 cmap=cmap,
                 title=r"E$_x$",
             )
@@ -1651,8 +1651,8 @@ class Vector_field_XZ:
                 self.x,
                 ax=axs[1, 0],
                 scale=scale,
-                xlabel=r"z $(\mu m)$",
-                ylabel=r"x $(\mu m)$",
+                xlabel=r"z ($\mu$m)",
+                ylabel=r"x ($\mu$m)",
                 cmap=cmap,
                 title=r"H$_x$",
             )
@@ -1664,7 +1664,7 @@ class Vector_field_XZ:
                 self.x,
                 ax=axs[1, 1],
                 scale=scale,
-                xlabel=r"z $(\mu m)$",
+                xlabel=r"z ($\mu$m)",
                 ylabel="",
                 cmap=cmap,
                 title=r"H$_y$",
@@ -1677,7 +1677,7 @@ class Vector_field_XZ:
                 self.x,
                 ax=axs[1, 2],
                 scale=scale,
-                xlabel=r"z $(\mu m)$",
+                xlabel=r"z ($\mu$m)",
                 ylabel="",
                 cmap=cmap,
                 title=r"H$_z$",
@@ -1695,7 +1695,7 @@ class Vector_field_XZ:
                 ax=axs[0, 0],
                 scale=scale,
                 xlabel="",
-                ylabel=r"x $(\mu m)$",
+                ylabel=r"x ($\mu$m)",
                 cmap=cmap,
                 title=r"E$_x$",
             )
@@ -1714,8 +1714,8 @@ class Vector_field_XZ:
                 self.x,
                 ax=axs[1, 0],
                 scale=scale,
-                xlabel=r"z $(\mu m)$",
-                ylabel=r"x $(\mu m)$",
+                xlabel=r"z ($\mu$m)",
+                ylabel=r"x ($\mu$m)",
                 cmap=cmap,
                 title=r"H$_x$",
             )
@@ -1728,7 +1728,7 @@ class Vector_field_XZ:
                 self.x,
                 ax=axs[1, 1],
                 scale=scale,
-                xlabel=r"z $(\mu m)$",
+                xlabel=r"z ($\mu$m)",
                 ylabel="",
                 cmap=cmap,
                 title=r"H$_y$",
@@ -1737,8 +1737,8 @@ class Vector_field_XZ:
             IDimage.set_clim(-H_max, H_max)
 
         # one colorbar for E and another for H, which have different scales (B85)
-        fig.colorbar(axs[0, 0].images[0], ax=axs[0, :], orientation="vertical", shrink=0.9, label="E")
-        fig.colorbar(axs[1, 0].images[0], ax=axs[1, :], orientation="vertical", shrink=0.9, label="H")
+        add_colorbar(axs[0, 0].images[0], axs[0, :], label=colorbar_label(r"Re($E_i$)", UNITS["E"], logarithm, normalize))
+        add_colorbar(axs[1, 0].images[0], axs[1, :], label=colorbar_label(r"Re($H_i$)", UNITS["H"], logarithm, normalize))
 
         return fig, axs
 
@@ -1794,7 +1794,7 @@ class Vector_field_XZ:
                 ax=axs[0, 0],
                 scale=scale,
                 xlabel="",
-                ylabel=r"x $(\mu m)$",
+                ylabel=r"x ($\mu$m)",
                 cmap=cmap,
                 title=r"E$_x^2$",
             )
@@ -1817,8 +1817,8 @@ class Vector_field_XZ:
                 self.x,
                 ax=axs[1, 0],
                 scale=scale,
-                xlabel=r"z $(\mu m)$",
-                ylabel=r"x $(\mu m)$",
+                xlabel=r"z ($\mu$m)",
+                ylabel=r"x ($\mu$m)",
                 cmap=cmap,
                 title=r"H$_x^2$",
             )
@@ -1830,7 +1830,7 @@ class Vector_field_XZ:
                 self.x,
                 ax=axs[1, 1],
                 scale=scale,
-                xlabel=r"z $(\mu m)$",
+                xlabel=r"z ($\mu$m)",
                 ylabel="",
                 cmap=cmap,
                 title=r"H$_y^2$",
@@ -1843,7 +1843,7 @@ class Vector_field_XZ:
                 self.x,
                 ax=axs[1, 2],
                 scale=scale,
-                xlabel=r"z $(\mu m)$",
+                xlabel=r"z ($\mu$m)",
                 ylabel="",
                 cmap=cmap,
                 title=r"H$_z^2$",
@@ -1861,7 +1861,7 @@ class Vector_field_XZ:
                 ax=axs[0, 0],
                 scale=scale,
                 xlabel="",
-                ylabel=r"x $(\mu m)$",
+                ylabel=r"x ($\mu$m)",
                 cmap=cmap,
                 title=r"E$_x^2$",
             )
@@ -1880,8 +1880,8 @@ class Vector_field_XZ:
                 self.x,
                 ax=axs[1, 0],
                 scale=scale,
-                xlabel=r"z $(\mu m)$",
-                ylabel=r"x $(\mu m)$",
+                xlabel=r"z ($\mu$m)",
+                ylabel=r"x ($\mu$m)",
                 cmap=cmap,
                 title=r"H$_x^2$",
             )
@@ -1894,7 +1894,7 @@ class Vector_field_XZ:
                 self.x,
                 ax=axs[1, 1],
                 scale=scale,
-                xlabel=r"z $(\mu m)$",
+                xlabel=r"z ($\mu$m)",
                 ylabel="",
                 cmap=cmap,
                 title=r"H$_y^2$",
@@ -1902,7 +1902,9 @@ class Vector_field_XZ:
             draw_edges(self, axs[1, 1], draw_borders, **kwargs)
             IDimage.set_clim(0, H_max)
 
-        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
+        # one colorbar for E and another for H, which have different units (as EH, B85)
+        add_colorbar(axs[0, 0].images[0], axs[0, :], label=colorbar_label(r"$|E_i|^2$", UNITS["E2"], logarithm, normalize))
+        add_colorbar(axs[1, 0].images[0], axs[1, :], label=colorbar_label(r"$|H_i|^2$", UNITS["H2"], logarithm, normalize))
 
         return fig, axs
 
@@ -1957,7 +1959,7 @@ class Vector_field_XZ:
         IDimage.set_clim(-S_lim, S_lim)
         # axes[2].set_axis_off()
 
-        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
+        add_colorbar(IDimage, axs, label=colorbar_label(r"$\langle S_i \rangle$", UNITS["S"], logarithm, normalize))
         return fig, axs
 
     def __draw_poynting_vector__(
@@ -2022,7 +2024,7 @@ class Vector_field_XZ:
         IDimage.set_clim(-S_lim, S_lim)
         # axes[2].set_axis_off()
 
-        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.8)
+        add_colorbar(IDimage, axs, label=colorbar_label(r"$S_i$ (t = 0)", UNITS["S"], logarithm, normalize))
         return fig, axs
 
     def __draw_poynting_total__(
@@ -2052,8 +2054,8 @@ class Vector_field_XZ:
             self.z,
             self.x,
             ax=axs,
-            xlabel=r"z $(\mu m)$",
-            ylabel=r"x $(\mu m)$",
+            xlabel=r"z ($\mu$m)",
+            ylabel=r"x ($\mu$m)",
             cmap=CONF_DRAWING["color_intensity"],
             title=r"$S_{total}$",
         )
@@ -2061,7 +2063,7 @@ class Vector_field_XZ:
         draw_edges(self, plt, draw_borders, **kwargs)
 
         IDimage.set_clim(vmin=0)
-        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
+        add_colorbar(IDimage, axs, label=colorbar_label(r"$|\langle S \rangle|$", UNITS["S"], logarithm, normalize))
         return fig, axs
 
     def __draw_energy_density__(
@@ -2092,8 +2094,8 @@ class Vector_field_XZ:
             self.z,
             self.x,
             ax=axs,
-            xlabel=r"z $(\mu m)$",
-            ylabel=r"x $(\mu m)$",
+            xlabel=r"z ($\mu$m)",
+            ylabel=r"x ($\mu$m)",
             cmap=CONF_DRAWING["color_intensity"],
             title=r"energy density",
         )
@@ -2101,7 +2103,7 @@ class Vector_field_XZ:
         draw_edges(self, plt, draw_borders, **kwargs)
 
         IDimage.set_clim(vmin=0)
-        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
+        add_colorbar(IDimage, axs, label=colorbar_label(r"$\langle u \rangle$", UNITS["u"], logarithm, normalize))
         return fig, axs
 
     def __draw_irradiance__(
@@ -2133,8 +2135,8 @@ class Vector_field_XZ:
             self.z,
             self.x,
             ax=axs,
-            xlabel=r"z $(\mu m)$",
-            ylabel=r"x $(\mu m)$",
+            xlabel=r"z ($\mu$m)",
+            ylabel=r"x ($\mu$m)",
             cmap=CONF_DRAWING["color_intensity"],
             title=r"irradiance",
         )
@@ -2142,7 +2144,7 @@ class Vector_field_XZ:
         draw_edges(self, plt, draw_borders, **kwargs)
 
         IDimage.set_clim(vmin=0)
-        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
+        add_colorbar(IDimage, axs, label=colorbar_label("irradiance", UNITS["S"], logarithm, normalize))
         return fig, axs
 
     def __draw_stokes__(
@@ -2182,7 +2184,7 @@ class Vector_field_XZ:
             plt.figure(figsize=(1.5 * tx, 1.5 * ty))
             h1 = plt.subplot(2, 2, 1)
 
-        self.__draw1__(S0, color_intensity, r"$S_0$")
+        self.__draw1__(S0, color_intensity, r"$S_0$", label=colorbar_label(r"$S_0$", UNITS["E2"], logarithm, normalize))
         plt.axis(scale)
         draw_edges(self, plt, draw_borders, color="w.")
         plt.clim(0, intensity_max)
@@ -2193,7 +2195,7 @@ class Vector_field_XZ:
             h2 = plt.subplot(4, 1, 2)
         else:
             h2 = plt.subplot(2, 2, 2)
-        self.__draw1__(S1, color_stokes, r"$S_1$")
+        self.__draw1__(S1, color_stokes, r"$S_1$", label=colorbar_label(r"$S_1$", UNITS["E2"], logarithm, normalize))
         plt.axis(scale)
         draw_edges(self, plt, draw_borders, color="k.")
         plt.clim(-intensity_max, intensity_max)
@@ -2204,7 +2206,7 @@ class Vector_field_XZ:
             h3 = plt.subplot(4, 1, 3)
         else:
             h3 = plt.subplot(2, 2, 3)
-        self.__draw1__(S2, color_stokes, r"$S_2$")
+        self.__draw1__(S2, color_stokes, r"$S_2$", label=colorbar_label(r"$S_2$", UNITS["E2"], logarithm, normalize))
         plt.axis(scale)
         draw_edges(self, plt, draw_borders, color="k.")
         plt.clim(-intensity_max, intensity_max)
@@ -2215,7 +2217,7 @@ class Vector_field_XZ:
             h4 = plt.subplot(4, 1, 4)
         else:
             h4 = plt.subplot(2, 2, 4)
-        self.__draw1__(S3, color_stokes, r"$S_3$")
+        self.__draw1__(S3, color_stokes, r"$S_3$", label=colorbar_label(r"$S_3$", UNITS["E2"], logarithm, normalize))
         plt.axis(scale)
         draw_edges(self, plt, draw_borders, color="k.")
         plt.clim(-intensity_max, intensity_max)
@@ -2272,7 +2274,7 @@ class Vector_field_XZ:
             ax=axs[0, 0],
             scale=scale,
             xlabel="",
-            ylabel=r"x $(\mu m)$",
+            ylabel=r"x ($\mu$m)",
             cmap=cmap_intensity,
             title=r"A",
         )
@@ -2291,8 +2293,8 @@ class Vector_field_XZ:
             self.x,
             ax=axs[1, 0],
             scale=scale,
-            xlabel=r"z $(\mu m)$",
-            ylabel=r"x $(\mu m)$",
+            xlabel=r"z ($\mu$m)",
+            ylabel=r"x ($\mu$m)",
             cmap=cmap_phase,
             title=r"$\theta$",
         )
@@ -2300,12 +2302,21 @@ class Vector_field_XZ:
         IDimage.set_clim(-90, 90)  # azimuth of the ellipse
 
         id_fig, ax, IDimage = draw2D_xz(
-            h, self.z, self.x, ax=axs[1, 1], scale=scale, xlabel=r"z $(\mu m)$", ylabel="", cmap=cmap_phase, title=r"h"
+            h, self.z, self.x, ax=axs[1, 1], scale=scale, xlabel=r"z ($\mu$m)", ylabel="", cmap=cmap_phase, title=r"h"
         )
         draw_edges(self, axs[1, 1], draw_borders, **kwargs)
         IDimage.set_clim(-1, 1)
 
-        cbar = fig.colorbar(IDimage, ax=axs, orientation="horizontal", shrink=0.6)
+        # one horizontal colorbar under each image (A and B with the same limits)
+        labels = (
+            colorbar_label("A", UNITS["E"], logarithm, normalize),
+            colorbar_label("B", UNITS["E"], logarithm, normalize),
+            colorbar_label(r"$\theta$", UNITS["angle"]),
+            "h (handedness)",
+        )
+        for ax_i, label in zip(axs.flat, labels):
+            ticks = (-1, 0, 1) if label.startswith("h") else None
+            add_colorbar(ax_i.images[0], ax_i, label=label, ticks=ticks)
         return fig, axs
 
     def __draw_ellipses__(
@@ -2344,6 +2355,9 @@ class Vector_field_XZ:
         percentage_intensity = CONF_DRAWING["percentage_intensity"]
         intensity_max = (np.abs(self.Ex) ** 2 + np.abs(self.Ey) ** 2).max()
 
+        # at most one ellipse per point, and the centres inside the arrays (B118)
+        num_ellipses = (min(num_ellipses[0], len(self.x)), min(num_ellipses[1], len(self.z)))
+
         Dx = self.x[-1] - self.x[0]
         Dz = self.z[-1] - self.z[0]
         size_x = Dx / (num_ellipses[0])
@@ -2357,6 +2371,9 @@ class Vector_field_XZ:
 
         ix_centers = (np.round(ix_centers / 2 + ix_centers * np.array(range(0, num_ellipses[0])))).astype("int")
         iz_centers = (np.round(iz_centers / 2 + iz_centers * np.array(range(0, num_ellipses[1])))).astype("int")
+
+        ix_centers = np.minimum(ix_centers, num_x - 1)
+        iz_centers = np.minimum(iz_centers, num_z - 1)
 
         Ix_centers, Iz_centers = np.meshgrid(ix_centers.astype("int"), iz_centers.astype("int"))
 
@@ -2412,7 +2429,7 @@ class Vector_field_XZ:
         draw_borders: bool = True,
         scale: str = "scaled",
         cmap=CONF_DRAWING["color_directions"],
-        colorbar_kind="vertical",
+        colorbar_kind="horizontal",
         percentage_intensity: float = 0.01,
         **kwargs,
     ):
@@ -2448,11 +2465,10 @@ class Vector_field_XZ:
             drawing.transpose(), x=self.z, y=self.x, color=CONF_DRAWING["color_directions"], scale=scale
         )
         plt.title("Direction of Poynting vector")
-        plt.xlabel(r"z $(\mu m)$")  # B86
-        plt.ylabel(r"x $(\mu m)$")
-        ax_bar = plt.colorbar(orientation="vertical")
+        plt.xlabel(r"z ($\mu$m)")  # B86
+        plt.ylabel(r"x ($\mu$m)")
         plt.clim(-180, 180)
-        ax_bar.set_ticks(np.arange(-180, 181, 45))
+        add_colorbar(IDimage, IDax, label=colorbar_label("direction", UNITS["angle"]), ticks=np.arange(-180, 181, 90))
         draw_edges(self, plt, draw_borders, **kwargs)
 
         plt.tight_layout()
@@ -2524,13 +2540,13 @@ class Vector_field_XZ:
             self.z,
             self.x,
             ax=ax,
-            xlabel=r"z $(\mu m)$",
-            ylabel=r"x $(\mu m)$",
+            xlabel=r"z ($\mu$m)",
+            ylabel=r"x ($\mu$m)",
             cmap=cmap,
             title=r"$\langle \vec{S} \rangle$",
         )
         IDimage.set_clim(vmin=0)
-        fig.colorbar(IDimage, ax=ax, orientation="vertical", label=r"$|\langle S \rangle|$")
+        add_colorbar(IDimage, ax, label=colorbar_label(r"$|\langle S \rangle|$", UNITS["S"], logarithm, normalize))
 
         # length of the arrows in data units: the maximum one is size_arrow times their separation
         separation = min(step_z * (self.z[1] - self.z[0]), step_x * (self.x[1] - self.x[0]))
@@ -2559,7 +2575,7 @@ class Vector_field_XZ:
         cut_value: float = 0,
         draw_borders: bool = True,
         scale: str = "scaled",
-        colorbar_kind="vertical",
+        colorbar_kind="horizontal",
     ):
         """Draws refractive index.
 
@@ -2637,8 +2653,8 @@ class Vector_field_XZ:
                 extent=extension,
             )
 
-        plt.xlabel(r"z ($\mu m$)")
-        plt.ylabel(r"x ($\mu m$)")
+        plt.xlabel(r"z ($\mu$m)")
+        plt.ylabel(r"x ($\mu$m)")
         plt.title(title)
         if n_draw.min() < 1:
             if n_draw.max() > 100:
@@ -2655,7 +2671,7 @@ class Vector_field_XZ:
         h1.set_cmap(colormap_kind)  # flag OrRd # Reds_r gist_heat # gist_heat
 
         if colorbar_kind not in (False, "", None):
-            plt.colorbar(orientation=colorbar_kind, shrink=0.66)
+            add_colorbar(h1, plt.gca(), label="|n|")
 
         if scale != "":
             plt.axis(scale)
@@ -2674,17 +2690,18 @@ class Vector_field_XZ:
 
         return h1
 
-    def __draw1__(self, image, colormap, title: str = "", has_max=False):
-        """_summary_
+    def __draw1__(self, image, colormap, title: str = "", has_max=False, label: str = ""):
+        """Draws one image (z horizontal, x vertical) with a horizontal colorbar.
 
         Args:
-            image (_type_): _description_
-            colormap (_type_): _description_
-            title (str, optional): _description_. Defaults to "".
-            has_max (bool, optional): _description_. Defaults to False.
+            image (np.array): image (x, z)
+            colormap (str): colormap; None: without colorbar
+            title (str): title of the image
+            has_max (bool): if True, writes the maximum and minimum values
+            label (str): label of the colorbar (colorbar_label)
 
         Returns:
-            _type_: _description_
+            matplotlib image
         """
         extension = [self.z[0], self.z[-1], self.x[0], self.x[-1]]
 
@@ -2713,11 +2730,11 @@ class Vector_field_XZ:
                 bbox=dict(edgecolor="white", facecolor="white", alpha=0.75),
             )
 
-        plt.xlabel(r"z $(\mu m)$")
-        plt.ylabel(r"x $(\mu m)$")
+        plt.xlabel(r"z ($\mu$m)")
+        plt.ylabel(r"x ($\mu$m)")
         if colormap is not None:
-            plt.colorbar(orientation="horizontal", fraction=0.046, shrink=0.5)
-            h.set_clim(0, image.max())
+            add_colorbar(h, plt.gca(), label=label)
+            h.set_clim(0, image.max() if image.max() > 0 else 1)  # an image without light is dark (B119)
 
         return h
 
@@ -2993,8 +3010,8 @@ def draw2D_xz(
     x,
     y,
     ax=None,
-    xlabel=r"x $(\mu m)$",
-    ylabel=r"$y  (\mu m)$",
+    xlabel=r"x ($\mu$m)",
+    ylabel=r"y ($\mu$m)",
     title="",
     cmap="YlGnBu",  # YlGnBu  seismic
     interpolation="bilinear",  # 'bilinear', 'nearest'

@@ -329,6 +329,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - New notebook tutorial_vector/vector_XYZ/tutorial_vector_XYZ_draw: drawings of Vector_field_XYZ (profiles draw_XY, draw_XZ, draw_YZ; 3D draw of intensity, components, energy density, irradiance; intensities in panels with linear and radial polarization; save_html and video_slices), with a ball lens propagated with FP_WPM.
   - Notebook tutorial_vector_XYZ_draw: Stokes parameters in panels (kind='stokes') with radial polarization. Notebooks that use cut_resample (B129) and notebooks with 3D planes (B130) executed again.
   - Notebook examples_scalar/talbot_effect: new section on the Talbot effect in a focused beam (a grating and a lens as thin masks), with self-images bent as arcs centered at the focus.
+  - New notebook articles_vector/microlens_cmos_pixels: reproduction of Huo et al., Opt. Express 18, 5861 (2010), microlenses in sub-2 um CMOS pixels with BWPM (figures 1, 2, 3, 4 and 7): optical efficiency and crosstalk within a few per cent of the FDTD of the paper.
 
   - tests/test_incident_field_XYZ.py: incident field at the beginning and source at z0 with WPM and BPM (zero before z0, same propagation as a field that starts at z0), as in XZ.
 

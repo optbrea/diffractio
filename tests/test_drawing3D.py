@@ -593,3 +593,14 @@ def test_draw_phase_percentage_intensity(monkeypatch):
         assert np.allclose(plane["scalars"][weak], value_weak, equal_nan=True)
         assert np.allclose(plane["scalars"][plane.points[:, 0] < -1 * um], 90)
         pl.close()
+
+
+def test_save_html_without_deprecation_warning(tmp_path):
+    """Plotter.export_html is deprecated in pyvista 0.49: the html is exported with plotter.trame.export_html."""
+    import warnings
+
+    u = sphere_mask()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", pv.PyVistaDeprecationWarning)
+        path = u.save_html(str(tmp_path / "sphere.html"), kind="refractive_index", drawing="slices")
+    assert "vtk" in open(path).read()

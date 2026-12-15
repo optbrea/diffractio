@@ -561,7 +561,12 @@ def draw(
 def _save_and_show(pl, filename: str, show: bool, jupyter_backend):
     """Saves the drawing (html, png or svg, by the extension of filename) and shows it (unless show is False)."""
     if filename[-4:] == "html":
-        pl.export_html(filename)
+        # pyvista >= 0.49: plotter.trame.export_html (Plotter.export_html is deprecated); before, Plotter.export_html
+        trame = getattr(pl, "trame", None)
+        if trame is not None:
+            trame.export_html(filename)
+        else:
+            pl.export_html(filename)
 
     if show is False:
         return pl

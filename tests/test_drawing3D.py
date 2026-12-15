@@ -11,6 +11,7 @@ axes is detected.
 import os
 import shutil
 import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -657,3 +658,32 @@ def test_voxelize_without_deprecation_warning():
         warnings.simplefilter("error", pv.PyVistaDeprecationWarning)
         u, _ = voxelize_volume_diffractio(u, box, refractive_index=1.5)
     assert (np.abs(u.n) > 1.2).any()
+
+
+def test_outline_after_clip_scene_traversal():
+    """A trame backend walks the scene of drawing 'clip' and receives the vtkOutlineFilter of the
+    clip plane widget: if vtkFiltersModeling was not imported yet, VTK binds that name to
+    vtkPolyDataAlgorithm for the whole process and later outlines ('slider', 'isovalue') fail (B134)."""
+    code = """
+import numpy as np
+import pyvista as pv
+import diffractio.utils_drawing3D
+
+pl = pv.Plotter(off_screen=True)
+grid = pv.ImageData(dimensions=(5, 5, 5))
+grid["s"] = np.arange(125.0)
+pl.add_volume_clip_plane(grid, normal="z")
+props = pl.renderer.GetViewProps()
+props.InitTraversal()
+for _ in range(props.GetNumberOfItems()):
+    prop = props.GetNextProp()
+    mapper = prop.GetMapper() if hasattr(prop, "GetMapper") else None
+    if mapper is not None and mapper.GetNumberOfInputPorts() and mapper.GetInputConnection(0, 0):
+        mapper.GetInputAlgorithm()
+pl.close()
+print(grid.outline().n_points)
+"""
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=120)
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert result.stdout.strip() == "8"

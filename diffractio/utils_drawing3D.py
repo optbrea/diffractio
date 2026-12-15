@@ -29,6 +29,11 @@ from .config import CONF_DRAWING, Draw_pyvista_Options, Draw_XYZ_Options, Jupyte
 from .utils_drawing import log_scale, normalize_draw
 from .utils_typing import NDArray
 
+# A C++ object handed to python before its VTK module is imported binds its class name to a base
+# class for the whole process: the trame backend walks the scene of drawing 'clip' and gets the
+# vtkOutlineFilter of the plane widget, and later outlines fail (B134). Import every class first.
+pv._vtk.import_all()
+
 # drawings made of planes: the only ones where the phase, which is cyclic, can be drawn
 PLANE_DRAWINGS = ("slices", "projections", "slider")
 

@@ -99,3 +99,49 @@ def test_draw_without_H(kind):
 def test_draw_unknown_kind():
     with pytest.raises(ValueError, match="kind"):
         vector_field().draw(kind="phase", show=False)
+
+
+@pytest.mark.parametrize("drawing", ["slices", "projections"])
+def test_save_html(drawing, tmp_path, monkeypatch):
+    """save_html of a vector magnitude: html file with the magnitude, without showing anything."""
+
+    def no_show(*args, **kwargs):
+        raise AssertionError("save_html must not show the drawing")
+
+    monkeypatch.setattr(pv.Plotter, "show", no_show)
+    received = spy_scalar_draw(monkeypatch)
+    E = vector_field()
+    filename = tmp_path / "new_dir" / "energy.html"
+    path = E.save_html(str(filename), kind="energy_density", drawing=drawing, logarithm=1)
+
+    assert path == str(filename.resolve())
+    text = filename.read_text()
+    assert text.lower().startswith("<!doctype html>") and "vtk" in text
+    assert received["kind"] == "intensity"
+    np.testing.assert_allclose(received["field"].intensity(), E.get("energy_density"), rtol=1e-12, atol=0)
+
+
+def test_video_slices(tmp_path, monkeypatch):
+    """video_slices of a vector magnitude: gif forward and back, with the magnitude in every frame."""
+    from PIL import Image
+
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    received = spy_scalar_draw(monkeypatch)
+    E = vector_field()
+    filename = str(tmp_path / "Ez.gif")
+    path = E.video_slices(filename, kind="intensity_z", normal="z", num_frames=4, window_size=(200, 150))
+
+    assert path == filename
+    with Image.open(path) as gif:
+        assert gif.n_frames == 4 + 2
+        assert gif.size == (200, 150)
+    np.testing.assert_allclose(received["field"].intensity(), np.abs(E.Ez) ** 2, rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize("method", ["save_html", "video_slices"])
+def test_save_without_H_and_unknown_kind(method, tmp_path):
+    extension = ".html" if method == "save_html" else ".gif"
+    with pytest.raises(ValueError, match="H has not been computed"):
+        getattr(vector_field(with_H=False), method)(str(tmp_path / f"a{extension}"), kind="irradiance")
+    with pytest.raises(ValueError, match="kind"):
+        getattr(vector_field(), method)(str(tmp_path / f"a{extension}"), kind="phase")

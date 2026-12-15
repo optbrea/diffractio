@@ -1138,6 +1138,31 @@ class Vector_field_XYZ:
         import_optional("pyvista", "3d")
         from . import utils_drawing3D
 
+        field, scalar_kind = self._magnitude_as_scalar_field(kind)
+        return utils_drawing3D.draw(
+            field,
+            scalar_kind,
+            drawing,
+            has_grid,
+            filename,
+            logarithm=logarithm,
+            jupyter_backend=jupyter_backend,
+            **kwargs,
+        )
+
+    def _magnitude_as_scalar_field(self, kind: Draw_Vector_XYZ_Options):
+        """Scalar field XYZ to draw a magnitude of the vector field with the 3D drawings of Scalar_field_XYZ.
+
+        The scalar field has |u|^2 = magnitude, so that the 3D drawings of the intensity of Scalar_field_XYZ
+        (normalization, logarithm, colormap) are used as they are. It also has n, for draw_borders.
+
+        Args:
+            kind (str): 'intensity', 'intensity_x', 'intensity_y', 'intensity_z', 'energy_density',
+                'irradiance' or 'refractive_index' (see draw).
+
+        Returns:
+            (Scalar_field_XYZ, str): the scalar field and the kind of its 3D drawing ('intensity' or 'refractive_index').
+        """
         if kind not in get_args(Draw_Vector_XYZ_Options):
             raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XYZ_Options)}")
 
@@ -1152,20 +1177,99 @@ class Vector_field_XYZ:
         else:  # 'intensity', 'energy_density', 'irradiance' (modulus)
             magnitude = self.get(kind)
 
-        # The scalar field drawn has |u|^2 = magnitude, so that the 3D drawings of the intensity of
-        # Scalar_field_XYZ (normalization, logarithm, colormap) are used as they are. It also has n,
-        # for draw_borders.
         field = vector_to_scalar_fields(self, np.sqrt(np.real(magnitude)))
         scalar_kind = "refractive_index" if kind == "refractive_index" else "intensity"
+        return field, scalar_kind
 
-        return utils_drawing3D.draw(
+    @check_none("x", "y", "z", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
+    def save_html(
+        self,
+        filename: str,
+        kind: Draw_Vector_XYZ_Options = "intensity",
+        drawing: str = "slices",
+        logarithm: float = 0.0,
+        **kwargs,
+    ) -> str:
+        """Saves the 3D drawing of a magnitude in a html file, interactive (rotate, move and zoom with the
+        mouse), that is opened with any browser, without python.
+
+        Args:
+            filename (str): name of the file, with its directory (created if it does not exist).
+            kind (str): magnitude, as in draw: 'intensity', 'intensity_x', 'intensity_y', 'intensity_z',
+                'energy_density', 'irradiance' or 'refractive_index'. Defaults to 'intensity'.
+            drawing (str): 'slices' or 'projections'. Volumes are not exported to html and the
+                sliders need python. Defaults to 'slices'.
+            logarithm (float): decades of the logarithmic scale of the magnitude (see log_scale). Defaults to 0.
+            **kwargs: options of draw (cmap, scale, slice_center, camera_position, draw_borders...).
+
+        Returns:
+            str: absolute path of the html file.
+        """
+        import_optional("pyvista", "3d")
+        from . import utils_drawing3D
+
+        field, scalar_kind = self._magnitude_as_scalar_field(kind)
+        return utils_drawing3D.save_html(
+            field, filename, kind=scalar_kind, drawing=drawing, logarithm=logarithm, **kwargs
+        )
+
+    @check_none("x", "y", "z", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
+    def video_slices(
+        self,
+        filename: str,
+        kind: Draw_Vector_XYZ_Options = "intensity",
+        drawing: str = "slices",
+        normal: str = "z",
+        num_frames: int = 50,
+        back_and_forth: bool = True,
+        fps: int = 12,
+        window_size: tuple[int, int] = (600, 600),
+        logarithm: float = 0.0,
+        **kwargs,
+    ) -> str:
+        """Saves a gif (or mp4) with the planes of 'slices' or 'projections' of a magnitude moving
+        through the field.
+
+        The plane normal to the axis normal goes from one side of the field to the other (and back,
+        if back_and_forth); the other two planes stay at slice_center. The camera does not move.
+
+        Args:
+            filename (str): name of the file, .gif or .mp4 (needs the program ffmpeg).
+            kind (str): magnitude, as in draw: 'intensity', 'intensity_x', 'intensity_y', 'intensity_z',
+                'energy_density', 'irradiance' or 'refractive_index'. Defaults to 'intensity'.
+            drawing (str): 'slices' or 'projections'.
+            normal (str): 'x', 'y' or 'z': axis along which the plane moves.
+            num_frames (int): positions of the plane (2 * num_frames - 2 frames with back_and_forth).
+            back_and_forth (bool): if True, the plane goes and comes back, and the video loops without jumps.
+            fps (int): frames per second.
+            window_size (tuple[int, int]): size of the frames in pixels (width, height).
+            logarithm (float): decades of the logarithmic scale of the magnitude (see log_scale).
+            **kwargs: options of draw (slice_center, draw_borders, scale, cmap, camera_position, ...).
+
+        Returns:
+            str: absolute path of the file.
+
+        Example:
+
+        .. code-block:: python
+
+            EM.video_slices("energy.gif", kind="energy_density", drawing="projections", logarithm=2)
+        """
+        import_optional("pyvista", "3d")
+        from . import utils_drawing3D
+
+        field, scalar_kind = self._magnitude_as_scalar_field(kind)
+        return utils_drawing3D.video_slices(
             field,
+            filename,
             scalar_kind,
             drawing,
-            has_grid,
-            filename,
-            logarithm=logarithm,
-            jupyter_backend=jupyter_backend,
+            normal,
+            num_frames,
+            back_and_forth,
+            fps,
+            window_size,
+            logarithm,
             **kwargs,
         )
 

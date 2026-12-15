@@ -9,6 +9,7 @@ B76: energy_density used eps = n^2 mu0 and no 1/4.  B77: <S> without 1/2.
 B78: instantaneous S was Re(E x H), not Re(E) x Re(H).  B79: energy_density2 with incoherent units.
 B80: irradiance with an unknown mode.  B81: complex n gave a complex energy density.
 B82: check_energy (label in mm, the curve of u not returned).
+B135: check_energy with the flux of Sz and the flux through the lateral lines, not curves that are not conserved.
 """
 
 import matplotlib
@@ -21,6 +22,7 @@ import pytest
 
 from diffractio import degrees, um
 from diffractio.diffractio import Diffractio
+from py_pol.jones_vector import Jones_vector  # type: ignore
 
 from scipy.constants import c as c_light
 from scipy.constants import epsilon_0 as eps0
@@ -113,11 +115,36 @@ def test_irradiance_modes():
 
 
 def test_check_energy():
-    """B82: in a homogeneous medium every curve is 1; the curve of u is returned; z in um."""
+    """B82, B135: in a homogeneous medium the flux of Sz is 1 and nothing leaves through the lateral lines
+    (the plane wave enters through one and leaves through the other); z in um."""
     E, _, _ = plane_wave()
-    curves = E.check_energy(has_draw=True)
-    assert len(curves) == 4
-    for curve in (curves[0], curves[1], curves[3]):
-        np.testing.assert_allclose(curve, 1, rtol=1e-10)
+    flux, lateral = E.check_energy(has_draw=True)
+    np.testing.assert_allclose(flux, 1, rtol=1e-10)
+    np.testing.assert_allclose(lateral, 0, atol=1e-10)
     assert "mu" in plt.gca().get_xlabel()
     plt.close("all")
+
+
+def test_check_energy_lateral_losses():
+    """B135: a tilted gaussian beam leaves the window through its side: the flux of Sz decreases and the
+    flux through the lateral lines makes up for it, flux + lateral = 1."""
+    xs = np.linspace(-20 * um, 20 * um, 1024)
+    zs = np.linspace(0, 60 * um, 300)
+    u0 = Diffractio("scalar", "source", x=xs, wavelength=wavelength)
+    u0.gauss_beam(x0=0, z0=0, w0=4 * um, theta=20 * degrees)
+    E = Diffractio("vector", "field", x=xs, z=zs, wavelength=wavelength)
+    E.incident_field(u0=u0, j0=Jones_vector().linear_light(azimuth=0))
+    E.n = np.ones((len(zs), len(xs)), dtype=complex)
+    E.FP_WPM(absorbing_edges=True)
+    flux, lateral = E.check_energy(has_draw=False)
+    assert flux[-1] < 0.05  # the beam has left the window
+    assert lateral[-1] > 0.9
+    np.testing.assert_allclose(flux + lateral, 1, atol=0.02)
+
+
+def test_check_energy_x_limits():
+    """B135: the lateral lines can be chosen; with them at the borders of the beam nothing leaves."""
+    E, _, _ = plane_wave()
+    flux, lateral = E.check_energy(x_limits=(-5 * um, 5 * um), has_draw=False)
+    np.testing.assert_allclose(flux, 1, rtol=1e-10)
+    np.testing.assert_allclose(lateral, 0, atol=1e-10)

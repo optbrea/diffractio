@@ -291,7 +291,7 @@ class Vector_field_XYZ:
         """Degree of paraxiality at each plane z, from E and H.
 
         - kind='flux' (El Gawhary and Severini 2008): P(z) = int Sz / int (c/n) <u>, the mean cosine of the
-          plane waves weighted with their energy. It is the quotient of the curves of check_energy.
+          plane waves weighted with their energy.
         - kind='energy' (Wang and Li 2012): P(z) = (W_t - W_z) / W_t, with the energies of the transverse and
           longitudinal components of E and H.
 

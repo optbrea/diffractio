@@ -53,6 +53,7 @@ from matplotlib import cm, rcParams
 import time
 from scipy.constants import epsilon_0, mu_0
 from scipy.constants import c as speed_of_light
+from scipy.integrate import trapezoid
 import cmath
 
 
@@ -409,7 +410,7 @@ class Vector_field_XZ:
         """Degree of paraxiality at each plane z, from E and H.
 
         - kind='flux' (El Gawhary and Severini 2008): P(z) = int Sz / int (c/n) <u>, the mean cosine of the
-          plane waves weighted with their energy. It is the quotient of the curves of check_energy.
+          plane waves weighted with their energy.
         - kind='energy' (Wang and Li 2012): P(z) = (W_t - W_z) / W_t, with the energies of the transverse and
           longitudinal components of E and H.
 
@@ -861,55 +862,55 @@ class Vector_field_XZ:
 
         return intensity
 
-    def check_energy(self, kind="all", has_draw: bool = True):
-        """
-        check_energy. Integrates the Sz field and checks the energy conservation.
+    def check_energy(self, x_limits: tuple[float, float] | None = None, has_draw: bool = True):
+        """Energy balance along z, with the flux of the time averaged Poynting vector <S> (B135).
 
-        Curves, each one the mean over x at each plane z, normalized:
-            Sz: z component of the time averaged Poynting vector <S> (to the first plane).
-            Stot: modulus of <S> (to the first plane).
-            Strans: modulus of the transversal components of <S> (to its maximum).
-            U: <u> c / n, which is ``|<S>|`` for a plane wave (to the first plane).
+        The quantity that is conserved (Poynting theorem) is the flux of <S>, for any field, paraxial or not.
+        Between two lateral lines x1, x2:
+
+            flux(z) = int_x1^x2 <Sz>(x, z) dx / flux(z0)
+            lateral(z) = int_z0^z (<Sx>(x2, z') - <Sx>(x1, z')) dz' / flux(z0)
+
+        lateral is the light that has left through the lateral lines between z0 and z (negative if it enters).
+        Without absorption flux + lateral = 1: what is missing is the light absorbed by the materials, or by
+        the absorbing edges if the lines are inside them, or the error of the method. With light reflected
+        backwards (BWPM), flux(z0) is the incident flux minus the reflected one.
 
         Args:
-            kind (str): 'all', 'Sz', 'Stot', 'Strans', 'U'
-            has_draw (bool, optional): If True, it draws the energy at each plane z. Defaults to True.
+            x_limits (tuple, optional): (x1, x2) positions of the lateral lines. Defaults to None: 85 % of the
+                window around its center, inside the zone of the absorbing edges of the propagation methods.
+            has_draw (bool, optional): If True, it draws flux, lateral and flux + lateral. Defaults to True.
 
         Returns:
-            (np.array, np.array, np.array, np.array): curves Sz, Stot, Strans and U at each plane z.
+            (np.array, np.array): flux and lateral at each plane z.
         """
+        if x_limits is None:
+            x_center, half_width = (self.x[-1] + self.x[0]) / 2, (self.x[-1] - self.x[0]) / 2
+            x_limits = (x_center - 0.85 * half_width, x_center + 0.85 * half_width)
+        i1, i2 = np.searchsorted(self.x, min(x_limits)), np.searchsorted(self.x, max(x_limits), side="right") - 1
+        if i2 <= i1:
+            raise ValueError(f"x_limits {x_limits} do not contain two points of x")
 
-        Sx, Sy, Sz = self.get("poynting_vector_averaged")
-        U = self.get("energy_density")
-        S_tot = np.sqrt(Sx**2 + Sy**2 + Sz**2)
-        S_trans = np.sqrt(Sx**2 + Sy**2)
-
-        energy_z1 = (Sz).mean(axis=1) / (Sz[0, :]).mean()
-        energy_z2 = S_tot.mean(axis=1) / (S_tot[0, :]).mean()
-        energy_z3 = S_trans.mean(axis=1) / (S_trans.mean(axis=1)).max()
-        # <u> v with v = c / n: |<S>| for a plane wave
-        U_v = U / np.real(self.n)
-        energy_z4 = U_v.mean(axis=1) / U_v[0, :].mean()
+        Sx, _, Sz = self.get("poynting_vector_averaged")
+        x_in = self.x[i1 : i2 + 1]
+        flux = trapezoid(Sz[:, i1 : i2 + 1], x_in, axis=1)
+        leaving = Sx[:, i2] - Sx[:, i1]
+        lateral = np.concatenate(([0.0], np.cumsum((leaving[1:] + leaving[:-1]) / 2 * np.diff(self.z))))
+        reference = flux[0]
+        flux, lateral = flux / reference, lateral / reference
 
         if has_draw:
             plt.figure()
-            if kind == "all" or kind == "Sz":
-                plt.plot(self.z, energy_z1, "r", label="S$_{z}$")
-            if kind == "all" or kind == "Strans":
-                plt.plot(self.z, energy_z3, "k", label="S$_{trans}$")
-            if kind == "all" or kind == "Stot":
-                plt.plot(self.z, energy_z2, "g", label="S$_{tot}$")
-            if kind == "all" or kind == "U":
-                plt.plot(self.z, energy_z4, "b", label=r"$\langle u \rangle c/n$")
-
+            plt.plot(self.z, flux, "r", label=r"flux of $S_z$")
+            plt.plot(self.z, lateral, "b", label="lateral")
+            plt.plot(self.z, flux + lateral, "k", label="flux + lateral")
             plt.xlim(self.z[0], self.z[-1])
-            plt.grid("on")
+            plt.grid(True)
             plt.xlabel(r"z ($\mu$m)")
-            plt.ylabel(r"$Check$")
-            plt.ylim(bottom=0)
+            plt.ylabel("energy balance")
             plt.legend()
 
-        return energy_z1, energy_z2, energy_z3, energy_z4  # B82
+        return flux, lateral
 
     @check_none("x", "z", "n")
     def surface_detection(self, mode: int = 1, min_incr: float = 0.01, has_draw: bool = False):
@@ -1111,7 +1112,7 @@ class Vector_field_XZ:
         plt.show()
         # self.draw('param_ellipses', **params_black); plt.show()
 
-        self.check_energy("U")
+        self.check_energy()
 
     def __draw_intensity__(
         self,
@@ -3014,7 +3015,7 @@ def _warn_WPM_flux(E, H, n, z_axis: int, method: str, reference=None, check_ener
         n (np.array): refractive index.
         z_axis (int): axis of z.
         method (str): name of the method, for the message.
-        reference (float): incident flux. If None, the flux at the second plane.
+        reference (float): incident flux. If None, the flux at the first plane, the incident field (B136).
     """
     planes = np.moveaxis(n, z_axis, -1).reshape(-1, n.shape[z_axis])
     homogeneous = np.all(planes == planes[:1], axis=0)
@@ -3024,15 +3025,15 @@ def _warn_WPM_flux(E, H, n, z_axis: int, method: str, reference=None, check_ener
 
     other_axes = tuple(axis for axis in range(n.ndim) if axis != z_axis)
     flux = _poynting_flux(E, H, axis=other_axes)
-    if reference is None and homogeneous[0] and homogeneous[1]:
-        reference = flux[1]
+    if reference is None and homogeneous[0]:
+        reference = flux[0]  # z0 is the incident field since B133, before the absorbing edges (B136)
     growth = 0.0
     if reference is not None and homogeneous[0]:
         growth = warn_WPM_power(flux[homogeneous], reference, WPM_POWER_TOLERANCE_VECTOR, method)
 
     if check_energy and growth <= WPM_POWER_TOLERANCE_VECTOR:
         energy = np.sum(np.real(n) * (np.abs(E[0]) ** 2 + np.abs(E[1]) ** 2), axis=other_axes)
-        warn_WPM_power(energy, energy[1], 1.0, method)
+        warn_WPM_power(energy, energy[0], 1.0, method)
 
 
 def _series_of_reflections(round_trip, incident, num_iterations: int, tolerance: float | None):

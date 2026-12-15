@@ -83,3 +83,29 @@ def test_E_at_the_first_plane_is_the_incident_field(frame, method):
     Ex0, Ey0 = first_planes(frame, EM.Ex)[0], first_planes(frame, EM.Ey)[0]
     np.testing.assert_allclose(Ex0, Ex_incident, atol=1e-12)
     np.testing.assert_allclose(Ey0, Ey_incident, atol=1e-12 * np.abs(Ey_incident).max())
+
+
+@pytest.mark.parametrize("frame", ["XZ", "XYZ"])
+@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+def test_no_power_warning_with_absorbing_edges(frame, method):
+    """B136: a plane wave that fills the window loses some light at the absorbing edges of the first step. The
+    reference of the power warning was the second plane (z0 was not the incident field before B133), so the
+    incident field at z0 seemed a growth of 8 % (XZ) or 20 % (XYZ). The reference is now z0."""
+    import warnings
+
+    if frame == "XZ":
+        u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
+        u0.plane_wave()
+        E0 = Diffractio("vector", "field", x=x, wavelength=wavelength)
+        E0.Ex, E0.Ey = u0.u, np.zeros_like(u0.u)
+        EM = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
+    else:
+        u0 = Diffractio("scalar", "source", x=x, y=y, wavelength=wavelength)
+        u0.plane_wave()
+        E0 = Diffractio("vector", "source", x=x, y=y, wavelength=wavelength)
+        E0.constant_polarization(u0, v=(1, 0))
+        EM = Diffractio("vector", "field", x=x, y=y, z=z[:16], wavelength=wavelength)
+    EM.incident_field(E0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        getattr(EM, method)(absorbing_edges=True)

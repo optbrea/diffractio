@@ -684,118 +684,90 @@ class Scalar_field_XYZ:
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def cut_resample(
         self,
-        x_limits: tuple[float, float] | str = "",
-        y_limits: tuple[float, float] | str = "",
-        z_limits: tuple[float, float] | str = "",
-        num_points: int | None = None,
+        x_limits: tuple[float, float] | None = None,
+        y_limits: tuple[float, float] | None = None,
+        z_limits: tuple[float, float] | None = None,
+        num_points: int | tuple[int, int, int] | None = None,
         new_field: bool = False,
         interp_kind=(3, 1),
     ):
-        """it cut the field to the range (x0,x1). If one of this x0,x1 positions is out of the self.x range it do nothing. It is also valid for resampling the field, just write x0,x1 as the limits of self.x
+        """Cuts the field to the region x_limits, y_limits, z_limits and, with num_points, resamples it.
+
+        The limits are included. Limits outside the field are clipped to its borders.
+
+        Without num_points, the points of the field inside the limits are kept, without interpolation. With
+        num_points, the field is interpolated linearly (its real and imaginary parts, so the jumps of the phase from
+        -pi to pi do not matter) at num_points equidistant points from the first limit to the second, and the
+        refractive index takes the value of the nearest point (a mask keeps its refractive indexes, without false
+        values at the borders of the objects).
 
         Args:
-            x_limits (float,float): (x0,x1) starting and final points to cut, if '' - takes the current limit x[0] and x[-1]
-            y_limits (float,float): (y0,y1) - starting and final points to cut, if '' - takes the current limit y[0] and z[-1]
-            num_points (int): it resamples x, y and u, where [], '',0,None -> it leave the points as it is new_field (bool): it returns a new Scalar_field_XY
-            interp_kind: numbers between 1 and 5
+            x_limits (float, float): (x0, x1) limits in x. None or '': the whole field.
+            y_limits (float, float): (y0, y1) limits in y. None or '': the whole field.
+            z_limits (float, float): (z0, z1) limits in z. None or '': the whole field.
+            num_points (int or (int, int, int)): numbers of points in x, y and z, or one number for the three.
+                None, 0 or '': no resampling, only cut.
+            new_field (bool): if True returns a new Scalar_field_XYZ; if False the field is changed.
+            interp_kind: not used, kept for compatibility (the interpolation is linear).
+
+        Returns:
+            Scalar_field_XYZ if new_field is True, else None.
         """
-        if x_limits == "":
-            x0 = self.x[0]
-            x1 = self.x[-1]
+
+        def limits(values, chosen):
+            """Limits clipped to the coordinates; None or '': the first and last coordinates."""
+            if chosen is None or (isinstance(chosen, str) and chosen == ""):
+                return values[0], values[-1]
+            return max(chosen[0], values[0]), min(chosen[1], values[-1])
+
+        x0, x1 = limits(self.x, x_limits)
+        y0, y1 = limits(self.y, y_limits)
+        z0, z1 = limits(self.z, z_limits)
+
+        if is_empty(num_points, zero=True):
+            # only cut: the points of the field inside the limits (the last one included)
+            i_x0, _, _ = nearest(self.x, x0)
+            i_x1, _, _ = nearest(self.x, x1)
+            i_y0, _, _ = nearest(self.y, y0)
+            i_y1, _, _ = nearest(self.y, y1)
+            i_z0, _, _ = nearest(self.z, z0)
+            i_z1, _, _ = nearest(self.z, z1)
+            xs, ys, zs = slice(i_x0, i_x1 + 1), slice(i_y0, i_y1 + 1), slice(i_z0, i_z1 + 1)
+
+            x_new, y_new, z_new = self.x[xs], self.y[ys], self.z[zs]
+            u_new = self.u[ys, xs, zs]  # the arrays are (y, x, z)
+            n_new = self.n[ys, xs, zs]
+
         else:
-            x0, x1 = x_limits
-
-        if y_limits == "":
-            y0 = self.y[0]
-            y1 = self.y[-1]
-        else:
-            y0, y1 = y_limits
-
-        if z_limits == "":
-            z0 = self.z[0]
-            z1 = self.z[-1]
-        else:
-            z0, z1 = z_limits
-
-        if x0 < self.x[0]:
-            x0 = self.x[0]
-        if x1 > self.x[-1]:
-            x1 = self.x[-1]
-
-        if y0 < self.y[0]:
-            y0 = self.y[0]
-        if y1 > self.y[-1]:
-            y1 = self.y[-1]
-
-        if z0 < self.z[0]:
-            z0 = self.z[0]
-        if z1 > self.z[-1]:
-            z1 = self.z[-1]
-
-        i_x0, _, _ = nearest(self.x, x0)
-        i_x1, _, _ = nearest(self.x, x1)
-
-        i_y0, _, _ = nearest(self.y, y0)
-        i_y1, _, _ = nearest(self.y, y1)
-
-        i_z0, _, _ = nearest(self.z, z0)
-        i_z1, _, _ = nearest(self.z, z1)
-
-        if not is_empty(num_points, zero=True):
+            if np.isscalar(num_points):
+                num_points = (num_points, num_points, num_points)
             num_points_x, num_points_y, num_points_z = num_points
             x_new = np.linspace(x0, x1, num_points_x)
             y_new = np.linspace(y0, y1, num_points_y)
             z_new = np.linspace(z0, z1, num_points_z)
-            field_n = Scalar_field_XYZ(
-                x=x_new, y=y_new, z=z_new, wavelength=self.wavelength, n_background=self.n_background
-            )
 
-            X_new = field_n.X
-            Y_new = field_n.Y
-            Z_new = field_n.Z
+            # new points in the order of the arrays (y, x, z)
+            points = np.stack(np.meshgrid(y_new, x_new, z_new, indexing="ij"), axis=-1)
+            grid = (self.y, self.x, self.z)
+            u_real = RegularGridInterpolator(grid, np.real(self.u))(points)
+            u_imag = RegularGridInterpolator(grid, np.imag(self.u))(points)
+            u_new = u_real + 1j * u_imag
+            n_new = RegularGridInterpolator(grid, self.n, method="nearest")(points)
 
-            f_interp_amplitude = RegularGridInterpolator((self.x, self.y, self.z), np.abs(self.u))
-            f_interp_phase = RegularGridInterpolator((self.x, self.y, self.z), np.angle(self.u))
-            u_new_abs = f_interp_amplitude((X_new, Y_new, Z_new))
-            u_new_phase = f_interp_phase((X_new, Y_new, Z_new))
-            u_new = u_new_abs * np.exp(1j * u_new_phase)
+        X_new, Y_new, Z_new = np.meshgrid(x_new, y_new, z_new)
 
-            n_interp_real = RegularGridInterpolator((self.x, self.y, self.z), np.real(self.n))
-            n_interp_imag = RegularGridInterpolator((self.x, self.y, self.z), np.imag(self.n))
-            n_new_real = n_interp_real((X_new, Y_new, Z_new))
-            n_new_imag = n_interp_imag((X_new, Y_new, Z_new))
-            n_new = n_new_real + 1j * n_new_imag
-
-        else:
-            i_s = slice(i_x0, i_x1)
-            j_s = slice(i_y0, i_y1)
-            k_s = slice(i_z0, i_z1)
-            x_new = self.x[i_s]
-            y_new = self.y[j_s]
-            z_new = self.z[k_s]
-            X_new, Y_new, Z_new = np.meshgrid(x_new, y_new, z_new)
-            u_new = self.u[i_s, j_s, k_s]
-            n_new = self.n[i_s, j_s, k_s]
-
-        if new_field is False:
-            self.x = x_new
-            self.y = y_new
-            self.z = z_new
-
-            self.X = X_new
-            self.Y = Y_new
-            self.Z = Z_new
-
-            self.u = u_new
-            self.n = n_new
-
-        elif new_field is True:
+        if new_field is True:
             field_n = Scalar_field_XYZ(
                 x=x_new, y=y_new, z=z_new, wavelength=self.wavelength, n_background=self.n_background
             )
             field_n.u = u_new
             field_n.n = n_new
             return field_n
+
+        self.x, self.y, self.z = x_new, y_new, z_new
+        self.X, self.Y, self.Z = X_new, Y_new, Z_new
+        self.u = u_new
+        self.n = n_new
 
     def incident_field(self, u0, z0: float | None = None):
         """Incident field for the experiment, as in Scalar_field_XZ.

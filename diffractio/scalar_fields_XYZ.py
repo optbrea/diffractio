@@ -321,30 +321,32 @@ class Scalar_field_XYZ:
     def __XYZ_rotate_point__(self, angles: tuple[float, float, float], point: tuple[float, float, float]):
         """Coordinates of the object rotated with Euler angles around a point.
 
-        Euler angles of Goldstein (z-x-z): the axis z of the object goes to
-        (sin(sigma) sin(phi), -sin(sigma) cos(phi), cos(sigma)). Rotations around z only (sigma = 0)
-        turn the object by psi + phi around z.
+        Euler angles of Goldstein (z-x-z), active rotation of the object: phi around z, then theta around
+        the new x, then psi around the new z, the same as
+        scipy.spatial.transform.Rotation.from_euler('ZXZ', [phi, theta, psi]) (note the order of the tuple).
+        The axis z of the object goes to (sin(theta) sin(phi), -sin(theta) cos(phi), cos(theta)).
+        Rotations around z only (theta = 0) turn the object by psi + phi around z.
 
         Args:
-            angles (float, float, float): Euler angles (psi, phi, sigma) in radians
+            angles (float, float, float): Euler angles (psi, phi, theta) in radians
             point (float, float, float): centre of the rotation
 
         Returns:
             tuple[ NDarray, NDarray, NDarray]: Xrot, Yrot, Zrot
 
         References:
-            http://estudiarfisica.wordpress.com/2011/03/17/ampliacion-del-solido-rigido-matrices-de-rotation-angles-y-transformaciones-de-euler-velocidad-angular-momento-angular-tensor-de-inercia-teorema-de-steiner-utilsizado/
+            H. Goldstein, Classical Mechanics, Sec. 4.4 (Euler angles, z-x-z convention).
         """
 
-        psi, phi, sigma = angles
+        psi, phi, theta = angles
         x0, y0, z0 = point
 
         cp = cos(psi)
         sp = sin(psi)
         cf = cos(phi)
         sf = sin(phi)
-        cs = cos(sigma)
-        ss = sin(sigma)
+        cs = cos(theta)
+        ss = sin(theta)
 
         Xrot = (
             (self.X - x0) * (cp * cf - sp * cs * sf)
@@ -363,7 +365,8 @@ class Scalar_field_XYZ:
 
     @check_none("X", "Y", "Z", "u", raise_exception=bool_raise_exception)
     def __XYZ_rotate_axis__(self, angle: float, point: tuple[float, float, float], axis: tuple[float, float, float]):
-        """Coordinates of the object rotated angle around an axis (right-hand rule).
+        """Coordinates of the object rotated angle around an axis (right-hand rule, active rotation): the same
+        as scipy.spatial.transform.Rotation.from_rotvec(angle * axis / |axis|).
 
         Args:
             angle (float): angle of rotation in radians
@@ -407,8 +410,8 @@ class Scalar_field_XYZ:
 
         Args:
             rotation (dict): kind: 'axis' or 'point'
-                             if 'axis': angle (float) and axis (tuple[float,float,float])
-                             if 'point': angle (tuple[float,float,float]) and point (tuple[float,float,float])
+                             if 'axis': angle (float, right-hand rule) and axis (tuple[float,float,float])
+                             if 'point': angle (psi, phi, theta) (Euler z-x-z, __XYZ_rotate_point__) and point (x, y, z)
 
         Returns:
             tuple[ NDarray, NDarray, NDarray]: Xrot, Yrot, Zrot

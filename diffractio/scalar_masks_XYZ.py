@@ -305,8 +305,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             length (float): length of cylidner
             refractive_index (float, str): refractive index , for example: 1.5 + 1.0j
             rotation (dict): kind: 'axis' or 'point'
-                            if 'axis': angle (float) and axis (tuple[float,float,float])
-                            if 'point': angle (tuple[float,float,float]) and point (tuple[float,float,float])
+                            if 'axis': angle (float, right-hand rule) and axis (tuple[float,float,float])
+                            if 'point': angle (psi, phi, theta) (Euler z-x-z, __XYZ_rotate_point__) and point (x, y, z)
 
         """
 
@@ -346,8 +346,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             size (float, float, float): x,y,z size of the square
             refractive_index (float, str): refractive index , for example: 1.5 + 1.0j
             rotation (dict): kind: 'axis' or 'point'
-                            if 'axis': angle (float) and axis (tuple[float,float,float])
-                            if 'point': angle (tuple[float,float,float]) and point (tuple[float,float,float])
+                            if 'axis': angle (float, right-hand rule) and axis (tuple[float,float,float])
+                            if 'point': angle (psi, phi, theta) (Euler z-x-z, __XYZ_rotate_point__) and point (x, y, z)
 
         """
         x0, y0, z0 = r0
@@ -395,8 +395,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             length (float): length of cylidner
             refractive_index (float, str): refractive index , for example: 1.5 + 1.0j
             rotation (dict): kind: 'axis' or 'point'
-                            if 'axis': angle (float) and axis (tuple[float,float,float])
-                            if 'point': angle (tuple[float,float,float]) and point (tuple[float,float,float])
+                            if 'axis': angle (float, right-hand rule) and axis (tuple[float,float,float])
+                            if 'point': angle (psi, phi, theta) (Euler z-x-z, __XYZ_rotate_point__) and point (x, y, z)
 
         """
 
@@ -450,8 +450,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             mask (tuple | None): if not None, (thickness, refractive index) of an absorbing pupil around the lens,
                 centred at the centre of the lens (not rotated). Defaults to None.
             rotation (dict | None): kind: 'axis' or 'point'.
-                if 'axis': angle (float) and axis (tuple[float, float, float]);
-                if 'point': angle (tuple[float, float, float]) and point (tuple[float, float, float]).
+                if 'axis': angle (float, right-hand rule) and axis (tuple[float, float, float]);
+                if 'point': angle (psi, phi, theta) (Euler z-x-z, __XYZ_rotate_point__) and point (x, y, z).
                 Defaults to None (no rotation).
 
         Reference:

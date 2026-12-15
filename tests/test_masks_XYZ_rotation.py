@@ -116,3 +116,58 @@ def test_sphere_and_cube_rotated_around_their_centre():
     inside = np.abs(mask.n - 2) < 1e-6
     width_x = mask.X[inside].max() - mask.X[inside].min()
     assert abs(width_x - 20 * um * np.sqrt(2)) < 2 * um
+
+
+# the rotations are the standard ones (scipy.spatial.transform.Rotation, active rotations): the object is rotated,
+# so the coordinates of the object at a position r are R^-1 (r - point)
+
+
+def rotated_coordinates(rotation):
+    mask = new_mask()
+    Xr, Yr, Zr = mask.__XYZ_rotate__(rotation)
+    point = np.asarray(rotation["point"])
+    positions = np.stack((mask.X, mask.Y, mask.Z), axis=-1).reshape(-1, 3) - point
+    rotated = np.stack((Xr, Yr, Zr), axis=-1).reshape(-1, 3) - point
+    return positions, rotated
+
+
+@pytest.mark.parametrize("axis", [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, -2, 3)])
+def test_axis_is_scipy_rotvec(axis):
+    from scipy.spatial.transform import Rotation
+
+    angle = 25 * degrees
+    positions, rotated = rotated_coordinates({"kind": "axis", "point": r0, "axis": np.array(axis), "angle": angle})
+    unit = np.asarray(axis, dtype=float) / np.linalg.norm(axis)
+    expected = Rotation.from_rotvec(angle * unit).inv().apply(positions)
+    np.testing.assert_allclose(rotated, expected, atol=1e-9)
+
+
+@pytest.mark.parametrize("angles", [(10, 20, 30), (70, -40, 15), (0, 90, 30)])
+def test_euler_is_scipy_ZXZ(angles):
+    """angle = (psi, phi, theta): Goldstein z-x-z, phi around z, then theta around the new x, then psi around
+    the new z, as Rotation.from_euler('ZXZ', [phi, theta, psi]) (intrinsic). Note the order of the tuple."""
+    from scipy.spatial.transform import Rotation
+
+    psi, phi, theta = np.radians(angles)
+    positions, rotated = rotated_coordinates({"kind": "point", "point": r0, "angle": (psi, phi, theta)})
+    expected = Rotation.from_euler("ZXZ", [phi, theta, psi]).inv().apply(positions)
+    np.testing.assert_allclose(rotated, expected, atol=1e-9)
+
+
+def test_XY_same_direction_as_XYZ_around_z():
+    """XY is a plane z of XYZ: a positive angle in XY (counterclockwise) is a positive rotation around +z."""
+    xs = np.linspace(-40 * um, 40 * um, 161)
+    zs = np.linspace(0, 20 * um, 5)
+    angle = 30 * degrees
+    plate = Diffractio("scalar", "mask", x=xs, y=xs, z=zs, wavelength=wavelength)
+    plate.cube(r0=(10 * um, 0, 10 * um), size=(40 * um, 10 * um, 40 * um), refractive_index=1.5,
+               rotation={"kind": "axis", "point": (10 * um, 0, 10 * um), "axis": (0, 0, 1), "angle": angle})
+    square = Diffractio("scalar", "mask", x=xs, y=xs, wavelength=wavelength)
+    square.square(r0=(10 * um, 0), size=(40 * um, 10 * um), angle=angle)
+    inside_XYZ = plate.n[:, :, 2] != 1
+    inside_XY = np.abs(square.u) > 0.5
+    assert inside_XY.sum() > 100
+    assert np.mean(inside_XYZ != inside_XY) < 0.002
+    # counterclockwise: the end at +x moves towards +y
+    y_of_right_end = square.Y[inside_XY][square.X[inside_XY].argmax()]
+    assert y_of_right_end > 0

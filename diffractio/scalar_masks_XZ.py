@@ -125,11 +125,10 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         n_real = self.n_background + self.wavelength * phase / (2 * np.pi * hj)
 
-        if amplitude.all() == 1:
-            kappa = np.zeros_like(self.x)
-        else:
-            kappa = -self.wavelength * np.log(amplitude) / (2 * np.pi * hj)
-            kappa[amplitude == 0] = 10000
+        # exp(-2 pi kappa hj / wavelength) = amplitude; large kappa (opaque) where the amplitude is 0
+        transparent = amplitude > 0
+        kappa = np.full(amplitude.shape, 10000.0)
+        kappa[transparent] = -self.wavelength * np.log(amplitude[transparent]) / (2 * np.pi * hj)
 
         n_complex = n_real + 1j * kappa
 

@@ -646,3 +646,14 @@ def test_panel_planes_without_lighting(kind, monkeypatch):
     assert all(actor.prop.lighting is False for actor in actors)
     pl.close()
 
+
+def test_voxelize_without_deprecation_warning():
+    """voxelize_volume_diffractio used mesh.extract_geometry, deprecated in pyvista 0.49 (B131)."""
+    import warnings
+
+    u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
+    box = pv.Box(bounds=(5, 15, -10, -2, 30, 50)).triangulate()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", pv.PyVistaDeprecationWarning)
+        u, _ = voxelize_volume_diffractio(u, box, refractive_index=1.5)
+    assert (np.abs(u.n) > 1.2).any()

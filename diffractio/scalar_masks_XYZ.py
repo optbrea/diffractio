@@ -172,11 +172,10 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
         n_real = self.n_background + self.wavelength * phase / (2 * np.pi * hj)
 
-        if amplitude.all() == 1:
-            kappa = np.zeros_like(self.x)
-        else:
-            kappa = -self.wavelength * np.log(amplitude) / (2 * np.pi * hj)
-            kappa[amplitude == 0] = 100
+        # exp(-2 pi kappa hj / wavelength) = amplitude; large kappa (opaque) where the amplitude is 0
+        transparent = amplitude > 0
+        kappa = np.full(amplitude.shape, 100.0)
+        kappa[transparent] = -self.wavelength * np.log(amplitude[transparent]) / (2 * np.pi * hj)
 
         n_complex = n_real + 1j * kappa
 
@@ -186,18 +185,9 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             axs[1].imshow(kappa)
             axs[2].imshow(phase)
 
-        if z0 is None:
-            self.n[0:num_layers] = n_complex
-        else:
-            iz, _, _ = nearest(self.z, z0)
-
-            generated = np.broadcast_to(n_complex, (num_layers,) + n_complex.shape)
-            generated = np.broadcast_to(n_complex[..., None], n_complex.shape + (num_layers,))
-
-            # print(generated.shape)
-            # print(self.n[:, :, iz:iz+num_layers].shape)
-
-            self.n[:, :, iz : iz + num_layers] = generated
+        iz = 0 if z0 is None else nearest(self.z, z0)[0]
+        # n has shape (len(y), len(x), len(z)): the layers are along the last axis
+        self.n[:, :, iz : iz + num_layers] = n_complex[..., None]
 
     def extrude_mask_XY(
         self,

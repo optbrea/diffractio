@@ -214,7 +214,11 @@ def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True)
     mesh = wrap(mesh)
 
     # check and pre-process input mesh
-    surface = mesh.extract_geometry()  # filter preserves topology
+    # filter preserves topology; extract_geometry is deprecated in pyvista 0.49
+    try:
+        surface = mesh.extract_surface(algorithm=None)
+    except TypeError:  # pyvista < 0.49
+        surface = mesh.extract_geometry()
     if not surface.faces.size:
         # we have a point cloud or an empty mesh
         raise ValueError("Input mesh must have faces for voxelization.")
@@ -225,14 +229,23 @@ def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True)
     # grid with the coordinates of the mask: pyvista runs x first, then y, then z
     voi = pyvista.RectilinearGrid(self.x, self.y, self.z)
 
-    selection = voi.select_enclosed_points(surface, tolerance=0.0, check_surface=check_surface)
-    inside = selection.point_data["SelectedPoints"].view(np.bool_)
+    # select_enclosed_points is deprecated in pyvista 0.49; select_interior_points with 'cell_locator' is the same
+    # vtkSelectEnclosedPoints
+    if hasattr(voi, "select_interior_points"):  # pyvista >= 0.47
+        selection = voi.select_interior_points(
+            surface, method="cell_locator", check_surface=check_surface, locator_tolerance=0.0
+        )
+        selected = selection.point_data["selected_points"]
+    else:
+        selection = voi.select_enclosed_points(surface, tolerance=0.0, check_surface=check_surface)
+        selected = selection.point_data["SelectedPoints"]
+    inside = np.asarray(selected).astype(bool)
     inside = inside.reshape(len(self.z), len(self.y), len(self.x))
     # to the shape of diffractio: (len(y), len(x), len(z))
     inside = np.transpose(inside, axes=(1, 2, 0))
 
     # cells within the mesh get refractive_index
-    cell_ids = np.unique(voi.extract_points(np.argwhere(selection.point_data["SelectedPoints"]))["vtkOriginalCellIds"])
+    cell_ids = np.unique(voi.extract_points(np.argwhere(np.asarray(selected)))["vtkOriginalCellIds"])
     voi["InsideMesh"] = self.n_background * np.ones(voi.n_cells)
     voi["InsideMesh"][cell_ids] = refractive_index
 

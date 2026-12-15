@@ -36,7 +36,7 @@ from scipy.interpolate import interp1d
 
 from .__init__ import degrees, np, plt, um
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_math import cut_function, fft_convolution1d, nearest, nearest2
+from .utils_math import cut_function, fft_convolution1d, gray_levels, nearest, nearest2
 from .utils_optics import roughness_1D
 from .utils_common import check_none, is_empty
 from .scalar_fields_X import Scalar_field_X
@@ -249,25 +249,16 @@ class Scalar_mask_X(Scalar_field_X):
         self.u = level1 * np.ones(self.x.shape)
         self.u[self.x > x_edge] = level2
 
-    def gray_scale(self, num_levels: int, level_min: float = 0, level_max: float = 1):
-        """Divides the mask in n, vertical levels.
+    def gray_scale(self, num_levels: int, level_min: float = 0, level_max: float = 1, kind: str = "amplitude"):
+        """Strips of the same width along x with equispaced levels of transmittance.
 
         Args:
-            num_levels (int): number of levels
-            level_min (float): minimum value of levels
-            level_max (float): maximum value of levels
+            num_levels (int): number of levels (strips), at most the number of points.
+            level_min (float): first level.
+            level_max (float): last level.
+            kind (str): 'amplitude': the levels are |t|; 'intensity': the levels are |t|^2.
         """
-        t = np.zeros(self.x.shape, dtype=float)
-
-        xpos = np.linspace(self.x[0], self.x[-1], num_levels + 1)
-        height_levels = np.linspace(level_min, level_max, num_levels)
-        ipos, _, _ = nearest2(self.x, xpos)
-        ipos[-1] = len(self.x)
-
-        for i, h_level in enumerate(height_levels):
-            t[ipos[i] : ipos[i + 1]] = h_level
-
-        self.u = t
+        self.u = gray_levels(len(self.x), num_levels, level_min, level_max, kind)
 
     def prism(self, x0: float, n: float, angle: float):
         """Prism.

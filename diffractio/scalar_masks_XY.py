@@ -54,7 +54,7 @@ import matplotlib.path as mpath
 
 from .__init__ import degrees, np, plt, sp, um, mm
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_math import cart2pol, fft_convolution2d, laguerre_polynomial_nk, make_edge, nearest, nearest2
+from .utils_math import cart2pol, fft_convolution2d, gray_levels, laguerre_polynomial_nk, make_edge, nearest, nearest2
 from .config import bool_raise_exception, Options_squares_nxm
 from .utils_common import check_none, import_optional
 from .utils_optics import roughness_1D, roughness_2D
@@ -1126,25 +1126,17 @@ class Scalar_mask_XY(Scalar_field_XY):
         self.u = u
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
-    def gray_scale(self, num_levels: int, level_min: float = 0.0, level_max: float = 1.0):
-        """Generates a number of strips with different amplitude
+    def gray_scale(self, num_levels: int, level_min: float = 0.0, level_max: float = 1.0, kind: str = "amplitude"):
+        """Vertical strips of the same width with equispaced levels of transmittance.
 
         Args:
-            num_levels (int): number of levels
-            level_min (float): value of minimum level
-            level_max (float): value of maximum level
+            num_levels (int): number of levels (strips), at most the number of points in x.
+            level_min (float): first level.
+            level_max (float): last level.
+            kind (str): 'amplitude': the levels are |t|; 'intensity': the levels are |t|^2.
         """
-        t = np.zeros(self.X.shape, dtype=float)
-
-        xpos = np.linspace(self.x[0], self.x[-1], num_levels + 1)
-        height_levels = np.linspace(level_min, level_max, num_levels)
-        ipos, _, _ = nearest2(self.x, xpos)
-        ipos[-1] = len(self.x)
-
-        for i in range(num_levels):
-            t[:, ipos[i] : ipos[i + 1]] = height_levels[i]
-
-        self.u = t
+        profile = gray_levels(len(self.x), num_levels, level_min, level_max, kind)
+        self.u = np.tile(profile, (len(self.y), 1))
 
     def circle(self, r0: tuple[float, float], radius: float, angle: float = 0 * degrees):
         """Creates a circle or an ellipse.

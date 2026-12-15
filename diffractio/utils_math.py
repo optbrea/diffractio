@@ -1092,6 +1092,36 @@ def warn_WPM_power(power: NDArray, reference: float, tolerance: float, method: s
     return growth
 
 
+def gray_levels(num_points: int, num_levels: int, level_min: float, level_max: float, kind: str) -> NDArray:
+    """Profile of num_levels strips of the same width (they differ at most in one point), with levels equispaced
+    between level_min and level_max, for the gray_scale masks.
+
+    Args:
+        num_points (int): number of points of the profile.
+        num_levels (int): number of strips (1 <= num_levels <= num_points).
+        level_min (float): first level.
+        level_max (float): last level.
+        kind (str): 'amplitude' (equispaced levels of |t|) or 'intensity' (equispaced levels of |t|^2).
+
+    Returns:
+        np.array: complex profile.
+    """
+    if kind not in ("amplitude", "intensity"):
+        raise ValueError(f"kind must be 'amplitude' or 'intensity', not {kind!r}")
+    if not 1 <= num_levels <= num_points:
+        raise ValueError(f"num_levels must be between 1 and the number of points ({num_points}), not {num_levels}")
+
+    levels = np.linspace(level_min, level_max, num_levels)
+    if kind == "intensity":
+        levels = np.sqrt(levels)
+    # integer borders of the strips: equal widths when num_points is a multiple of num_levels
+    borders = np.round(np.linspace(0, num_points, num_levels + 1)).astype(int)
+    profile = np.zeros(num_points, dtype=complex)
+    for i in range(num_levels):
+        profile[borders[i] : borders[i + 1]] = levels[i]
+    return profile
+
+
 def planes_with_edges(has_edges, z: NDArray) -> NDArray:
     """For each plane z, 1 if the absorbing edges are applied there and 0 if not. The same in all the methods. B72
 

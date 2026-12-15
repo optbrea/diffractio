@@ -650,10 +650,6 @@ class Vector_field_XYZ:
             *planes, has_filter, filter_function, kernels, bk, fields, reflected_planes, propagate_first, num_planes
         )
 
-        if store_fields:  # at the initial point Ez and H are not computed.
-            for field in (Ez, Hx, Hy, Hz):
-                field[:, :, 0] = field[:, :, 1]
-
         return (Ex, Ey, Ez), (Hx, Hy, Hz), reflected
 
     @check_none("x", "y", "z", raise_exception=bool_raise_exception)

@@ -690,10 +690,6 @@ class Vector_field_XZ:
         fields = (Ez, Hx, Hy, Hz)
         wpm_planes(Ex, Ey, n, has_filter, filter_function, kernels, bk, fields, reflected, propagate_first, num_planes)
 
-        # at the initial point Ez and H are not computed.
-        for field in (Ex, Ey, Ez, Hx, Hy, Hz):
-            field[0, :] = field[1, :]
-
         return (Ex, Ey, Ez), (Hx, Hy, Hz), reflected
 
     @check_none("x", "z", raise_exception=bool_raise_exception)
@@ -2874,6 +2870,10 @@ def wpm_planes(
 
     E = bk.asarray(Ex[0], dtype=complex), bk.asarray(Ey[0], dtype=complex)
     n1 = bk.asarray(n[0])
+    if fields:  # Ez and H at the first plane, from the incident field in n[0], without propagation (B133)
+        E_first, H_first = transmit(*E, n1, n1, 0, 1.0)
+        for array, value in zip(fields, (E_first[2], *H_first)):
+            array[0] = bk.to_numpy(value)
     for start in range(1, num_z, num_planes):
         stop = min(start + num_planes, num_z)
         n_block = bk.asarray(n[start:stop])

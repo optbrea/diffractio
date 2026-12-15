@@ -27,7 +27,7 @@ path_class = "scalar_fields_XZ"
 newpath = "{}_{}/{}/".format(path_base, date, path_class)
 
 if not os.path.exists(newpath):
-    os.makedirs(newpath)
+    os.makedirs(newpath, exist_ok=True)
 
 
 def _func_polychromatic_RS_(wavelength):

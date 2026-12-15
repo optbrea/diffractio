@@ -30,7 +30,7 @@ path_class = "scalar_fields_XY"
 newpath = "{}_{}/{}/".format(path_base, date, path_class)
 
 if not os.path.exists(newpath):
-    os.makedirs(newpath)
+    os.makedirs(newpath, exist_ok=True)
 
 
 def gauss_beam_test():

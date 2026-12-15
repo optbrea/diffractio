@@ -23,7 +23,7 @@ path_class = "scalar_masks_X"
 newpath = "{}_{}/{}/".format(path_base, date, path_class)
 
 if not os.path.exists(newpath):
-    os.makedirs(newpath)
+    os.makedirs(newpath, exist_ok=True)
 
 
 class Test_Scalar_masks_X:

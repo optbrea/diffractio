@@ -20,7 +20,7 @@ else:
 newpath = "{}_{}/{}/".format(path_base, date, path_class)
 
 if not os.path.exists(newpath):
-    os.makedirs(newpath)
+    os.makedirs(newpath, exist_ok=True)
 
 v_lineal = (1, 0)
 v_circular = (1, 1j) / np.sqrt(2)

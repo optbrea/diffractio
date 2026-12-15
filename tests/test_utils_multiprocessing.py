@@ -34,7 +34,7 @@ path_class = "utils_math"
 newpath = "{}_{}/{}/".format(path_base, date, path_class)
 
 if not os.path.exists(newpath):
-    os.makedirs(newpath)
+    os.makedirs(newpath, exist_ok=True)
 
 
 def function_to_test(iterable, constant):

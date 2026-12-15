@@ -25,7 +25,7 @@ path_class = "scalar_sources_XY"
 newpath = "{}_{}/{}/".format(path_base, date, path_class)
 
 if not os.path.exists(newpath):
-    os.makedirs(newpath)
+    os.makedirs(newpath, exist_ok=True)
 
 
 class Test_Scalar_sources_XY:

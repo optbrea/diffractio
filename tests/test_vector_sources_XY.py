@@ -22,7 +22,7 @@ else:
 newpath = "{}_{}/{}/".format(path_base, date, path_class)
 
 if not os.path.exists(newpath):
-    os.makedirs(newpath)
+    os.makedirs(newpath, exist_ok=True)
 
 polarization_x = [1, 0]
 polarization_y = [0, 1]

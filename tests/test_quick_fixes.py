@@ -1,4 +1,4 @@
-"""Small bugs fixed together: B03, B04, B05, B13, B18, B58, B61, B107."""
+"""Small bugs fixed together: B03, B04, B05, B13, B18, B58, B61, B107, B127."""
 
 import ast
 from pathlib import Path
@@ -86,3 +86,20 @@ def test_XYZ_has_no_broken_RS_amplification():
     """B107: Scalar_field_XYZ.RS_amplification called a method that does not exist. Removed: use
     Scalar_field_XY.RS(z, amplification=(nx, ny))."""
     assert not hasattr(Scalar_field_XYZ, "RS_amplification")
+
+
+def test_tests_create_their_folders_with_exist_ok():
+    """B127: the test modules create their folder of results when they are imported. With pytest -n auto the
+    workers import them at the same time: os.makedirs without exist_ok=True failed (FileExistsError) in the worker
+    that arrived second, between its os.path.exists and its os.makedirs."""
+    without_exist_ok = []
+    for path in sorted((root / "tests").glob("test_*.py")):  # the ones that pytest imports
+        for node in ast.walk(ast.parse(path.read_text())):
+            is_makedirs = (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "makedirs"
+            )
+            if is_makedirs and not any(keyword.arg == "exist_ok" for keyword in node.keywords):
+                without_exist_ok.append(f"{path.name}:{node.lineno}")
+    assert without_exist_ok == []

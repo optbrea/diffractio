@@ -115,7 +115,7 @@ class Test_Scalar_fields_XZ:
 
         u1.lens(
             r0=(0, 100),
-            size=300 * um,
+            aperture_radius=150 * um,
             radii=(1000 * um, -250 * um),
             thickness=100 * um,
             refractive_index=2,

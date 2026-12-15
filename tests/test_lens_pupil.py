@@ -19,7 +19,7 @@ def lens_mask(r0, angle=0 * degrees):
     mask = Diffractio("scalar", "mask", x=x, z=z, wavelength=wavelength)
     mask.lens(
         r0=r0,
-        size=80 * um,
+        aperture_radius=40 * um,
         radii=(100 * um, -100 * um),
         thickness=20 * um,
         refractive_index=1.5,
@@ -52,7 +52,7 @@ def test_pupil_does_not_cover_the_lens(angle):
     reference.n[:] = 1
     reference.lens(
         r0=(10 * um, 100 * um),
-        size=80 * um,
+        aperture_radius=40 * um,
         radii=(100 * um, -100 * um),
         thickness=20 * um,
         refractive_index=1.5,
@@ -90,7 +90,7 @@ def test_pupil_XYZ():
     x0, y0, z0 = 20 * um, -10 * um, 100 * um
     mask.lens(
         r0=(x0, y0, z0),
-        diameter=60 * um,
+        aperture_radius=30 * um,
         radii=(100 * um, -100 * um),
         thickness=20 * um,
         refractive_index=1.5,

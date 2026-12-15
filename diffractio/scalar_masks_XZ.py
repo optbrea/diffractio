@@ -49,7 +49,7 @@ from diffractio.scalar_masks_XY import Scalar_mask_XY
 from .__init__ import degrees, np, plt, sp, um
 from .config import bool_raise_exception
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_math import nearest, nearest2
+from .utils_math import aspheric_sag, nearest, nearest2, thick_lens_focal
 from .utils_optics import refractive_index, roughness_1D
 from .utils_common import check_none, import_optional
 from .scalar_fields_XZ import Scalar_field_XZ
@@ -1230,244 +1230,169 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         r0: tuple[float, float],
         refractive_index: complex | float | str,
         cx: float,
-        Qx: float,
-        a2: float,
-        a3: float,
-        a4: float,
-        side: str,
+        Qx: float = 0,
+        a: tuple[float, ...] = (),
+        side: str = "left",
         angle: float = 0 * degrees,
         rotation_point: tuple[float, float] | None = None,
     ):
-
-        """Define an aspheric surface
+        """Aspheric surface: the material fills one side of the surface.
 
         Args:
-            r0 (float, float): (x0,z0) position of apex
-            refractive_index (float, str): refractive index
-            cx (float): curvature
-            Qx (float): Conic constant
-            side (str): 'left', 'right'
+            r0 (float, float): (x0, z0) position of the vertex.
+            refractive_index (float, complex, str): refractive index of the material.
+            cx (float): curvature at the vertex, 1/R (0 for a plane).
+            Qx (float): conic constant (0 sphere, -1 paraboloid). Defaults to 0.
+            a (tuple[float, ...]): aspheric coefficients (a2, a3, a4, ...) of x^4, x^6, x^8, ...: any number of them.
+                Defaults to () (conic surface).
+            side (str): 'left': material at z < surface; 'right': material at z > surface. Defaults to 'left'.
+            angle (float): rotation angle, counterclockwise around +y. Defaults to 0.
+            rotation_point (float, float) | None: centre of the rotation. Defaults to None (r0).
 
         Reference:
-            Standard sag of an aspheric surface, z(r) = c r^2 / (1 + sqrt(1 - (1 + Q) c^2 r^2)) + a2 r^4 + a3 r^6 + ...,
-            with c = 1/R the curvature and Q the conic constant: ISO 10110-12 (Optics and photonics. Preparation of
-            drawings for optical elements and systems. Part 12: Aspheric surfaces) and
-            https://en.wikipedia.org/wiki/Aspheric_lens
+            Standard sag of an aspheric surface, z(x) = c x^2 / (1 + sqrt(1 - (1 + Q) c^2 x^2)) + a2 x^4 + a3 x^6 + ...:
+            ISO 10110-12 (Optics and photonics. Preparation of drawings for optical elements and systems. Part 12:
+            Aspheric surfaces) and https://en.wikipedia.org/wiki/Aspheric_lens. See utils_math.aspheric_sag.
 
         Returns:
-            numpy.array   : Bool array with positions inside the surface
+            numpy.array: bool array with the positions inside the material.
         """
-
-        x0, z0 = r0
-
         angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
 
-        if side == "right":
-            sign = ">"
-        elif side == "left":
-            sign = "<"
+        if side == "left":
+            cond = "Zrot < z0 + aspheric_sag(Xrot - x0, cx, Qx, a)"
+        elif side == "right":
+            cond = "Zrot > z0 + aspheric_sag(Xrot - x0, cx, Qx, a)"
         else:
-            print("possible error in aspheric")
+            raise ValueError("side must be 'left' or 'right', not {}".format(side))
 
-        params = dict(x0=x0, z0=z0, cx=cx, Qx=Qx, a2=a2, a3=a3, a4=a4)
-        # each number between parentheses ("-0.025**2" is -(0.025**2) in Python) and the standard sag: before, a2 and
-        # a3 were inside the square root and a4 in the denominator (B111)
-        params = {key: "({})".format(value) for key, value in params.items()}
-        cond = (
-            "Zrot{sign}{z0}+{cx}*(Xrot-{x0})**2/(1+np.sqrt(1-(1+{Qx})*{cx}**2*(Xrot-{x0})**2))"
-            "+{a2}*(Xrot-{x0})**4+{a3}*(Xrot-{x0})**6+{a4}*(Xrot-{x0})**8"
-        ).format(sign=sign, **params)
+        # the values are variables of the condition, not text inside it (B110)
+        v_globals = dict(aspheric_sag=aspheric_sag, x0=r0[0], z0=r0[1], cx=cx, Qx=Qx, a=a)
 
-        Fs = [cond]
-        v_globals = {"self": self, "np": np, "degrees": degrees}
-
-        inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals=v_globals)
+        inside = self.object_by_surfaces(rotation_point, refractive_index, [cond], angle, v_globals=v_globals)
         return inside
 
     def aspheric_lens(
         self,
         r0: tuple[float, float],
-        angle: float,
-        refractive_index: complex | float | str,
+        aperture_radius: float,
         cx: tuple[float, float],
-        thickness: tuple[float, float],
-        size: float,
+        thickness: float,
+        refractive_index: complex | float | str,
         Qx: tuple[float, float] = (0, 0),
-        a2: tuple[float, float] = (0, 0),
-        a3: tuple[float, float] = (0, 0),
-        a4: tuple[float, float] = (0, 0),
-        a5: tuple[float, float] = (0, 0),
-        a6: tuple[float, float] = (0, 0),
-        a7=(0, 0),
+        a: tuple[tuple[float, ...], tuple[float, ...]] = ((), ()),
+        mask: tuple | None = None,
+        angle: float = 0 * degrees,
         rotation_point: tuple[float, float] | None = None,
     ):
-        """Define an aspheric surface as defined in Gomez-Pedrero.
+        """Aspheric lens: material between two aspheric surfaces, with a transversal aperture of radius `aperture_radius`.
 
         Args:
-            r0 (float, float): position x,z of lens
-            angle (float): rotation angle of lens + r0_rot
-            refractive_index (float, complex, str): refractive index of the lens
-            cx (float, float): curvatures (1/radius) of the two surfaces
-            thickness (float): distance between the apexes of the two surfaces
-            size (float): diameter of lens
-            Qx (float, float): conic constants
-            a2, a3, a4, a5, a6, a7 (float, float): aspheric coefficients of x**4, x**6, ..., x**14
+            r0 (float, float): (x0, z0) position of the vertex of the first surface.
+            aperture_radius (float): radius of the aperture of the lens (half of its width in x).
+            cx (float, float): curvatures at the vertices, 1/R, of the two surfaces (0 for a plane).
+            thickness (float): distance between the vertices of the two surfaces.
+            refractive_index (float, complex, str): refractive index of the lens.
+            Qx (float, float): conic constants of the two surfaces (0 sphere, -1 paraboloid). Defaults to (0, 0).
+            a (tuple, tuple): aspheric coefficients of each surface, ((a2, a3, ...), (a2, a3, ...)), of x^4, x^6, ...:
+                any number of them. Defaults to ((), ()) (conic surfaces).
+            mask (tuple | None): if not None, (thickness, refractive index) of an absorbing pupil around the lens,
+                centred at the centre of the lens and rotated with it. Defaults to None.
+            angle (float): rotation angle, counterclockwise around +y. Defaults to 0.
+            rotation_point (float, float) | None: centre of the rotation. Defaults to None (r0).
 
         Reference:
-            Standard sag of an aspheric surface, z(r) = c r^2 / (1 + sqrt(1 - (1 + Q) c^2 r^2)) + a2 r^4 + a3 r^6 + ...,
-            with c = 1/R the curvature and Q the conic constant: ISO 10110-12 (Optics and photonics. Preparation of
-            drawings for optical elements and systems. Part 12: Aspheric surfaces) and
-            https://en.wikipedia.org/wiki/Aspheric_lens
+            Standard sag of an aspheric surface, z(x) = c x^2 / (1 + sqrt(1 - (1 + Q) c^2 x^2)) + a2 x^4 + a3 x^6 + ...:
+            ISO 10110-12 (Optics and photonics. Preparation of drawings for optical elements and systems. Part 12:
+            Aspheric surfaces) and https://en.wikipedia.org/wiki/Aspheric_lens. See utils_math.aspheric_sag.
+            Focal length (thick lens formula, paraxial): https://en.wikipedia.org/wiki/Focal_length
 
         Returns:
-            focal (float): focal length (thick lens formula)
-            inside (numpy.array): bool array with positions inside the lens
+            focal (float): focal length (thick lens formula).
+            inside (numpy.array): bool array with the positions inside the lens.
         """
-        x0, z0 = r0
         angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
 
-        cx1, cx2 = cx
-        Qx1, Qx2 = Qx
-        a21, a22 = a2
-        a31, a32 = a3
-        a41, a42 = a4
-        a51, a52 = a5
-        a61, a62 = a6
-        a71, a72 = a7
-        side1, side2 = "left", "right"
-
-        if side1 == "right":
-            sign1 = "<"
-        else:
-            sign1 = ">"
-
-        if side2 == "right":
-            sign2 = "<"
-        else:
-            sign2 = ">"
-
-        params = dict(
-            cx1=cx1,
-            Qx1=Qx1,
-            cx2=cx2,
-            Qx2=Qx2,
-            x0=x0,
-            a21=a21,
-            a22=a22,
-            a31=a31,
-            a32=a32,
-            a41=a41,
-            a42=a42,
-            a51=a51,
-            a52=a52,
-            a61=a61,
-            a62=a62,
-            a71=a71,
-            a72=a72,
-            d1=z0,
-            d2=z0 + thickness,
-            sign1=sign1,
-            sign2=sign2,
+        Fs = [
+            "Zrot > z1 + aspheric_sag(Xrot - x0, c1, Q1, a1)",
+            "Zrot < z2 + aspheric_sag(Xrot - x0, c2, Q2, a2)",
+            "abs(Xrot - x0) < aperture_radius",
+        ]
+        # the values are variables of the conditions, not text inside them (B110)
+        v_globals = dict(
+            aspheric_sag=aspheric_sag,
+            x0=r0[0],
+            z1=r0[1],
+            z2=r0[1] + thickness,
+            c1=cx[0],
+            c2=cx[1],
+            Q1=Qx[0],
+            Q2=Qx[1],
+            a1=a[0],
+            a2=a[1],
+            aperture_radius=aperture_radius,
         )
-        # each number between parentheses: "-0.025**2" is -(0.025**2) in Python (B110)
-        params = {key: value if key.startswith("sign") else "({})".format(value) for key, value in params.items()}
-
-        cond1 = "Zrot{sign1}{d1}+{cx1}*(Xrot-{x0})**2/(1+np.sqrt(1-(1+{Qx1})*{cx1}**2*(Xrot-{x0})**2))+{a21}*(Xrot-{x0})**4+{a31}*(Xrot-{x0})**6+{a41}*(Xrot-{x0})**8+{a51}*(Xrot-{x0})**10+{a61}*(Xrot-{x0})**12+{a71}*(Xrot-{x0})**14".format(
-            **params
-        )
-
-        cond2 = "Zrot{sign2}{d2}+{cx2}*(Xrot-{x0})**2/(1+np.sqrt(1-(1+{Qx2})*{cx2}**2*(Xrot-{x0})**2))+{a22}*(Xrot-{x0})**4+{a32}*(Xrot-{x0})**6+{a42}*(Xrot-{x0})**8+{a52}*(Xrot-{x0})**10+{a62}*(Xrot-{x0})**12+{a72}*(Xrot-{x0})**14".format(
-            **params
-        )
-
-        cond3 = "(Xrot-{})<{}".format(x0, size / 2)
-        cond4 = "(Xrot-{})>{}".format(x0, -size / 2)
-
-        cond5 = "Zrot > {}".format(z0 - thickness)
-        cond6 = "Zrot < {}".format(z0 + thickness)
-
-        Fs = [cond1, cond2, cond3, cond4]
-        v_globals = {"self": self, "np": np, "degrees": degrees}
 
         inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals=v_globals)
 
-        if cx[0] != 0:
-            r1 = 1 / cx[0]
-        else:
-            r1 = 1e12
-
-        if cx[1] != 0:
-            r2 = 1 / cx[1]
-        else:
-            r2 = 1e12
-
-        radii = (r1, r2)
-
-        # https://en.wikipedia.org/wiki/Focal_length
-        focal = (
-            (refractive_index - 1)
-            * (
-                1 / radii[0]
-                - 1 / radii[1]
-                + (refractive_index - 1) * thickness / (refractive_index * radii[0] * radii[1])
-            )
-        ) ** (-1)
-
-        return focal, inside
-
-    def lens(
-        self,
-        r0: tuple[float, float],
-        size: float,
-        radii: tuple[float, float],
-        thickness: float,
-        refractive_index: float,
-        angle: float = 0 * degrees,
-        mask: tuple | None = (50 * um, 1 + 2.05j),
-        rotation_point: tuple[float, float] | None = None,
-    ):
-        """
-        Lens defined by two radii of curvature and thickness.
-
-        Args:
-            r0 (tuple[float, float]): position of the initial point of the lens.
-            size (float): size of the lens, at x dimension
-            radii (tuple[float, float]): radii of curvature of the two surfaces of the lens.
-            thickness (float): thickness of the lens at the central axis.
-            refractive_index (float): refractive index of the lens.
-            angle (float, optional): angle of the lens. Defaults to 0*degrees.
-            mask (tuple | None, optional): If not None, (thickness, refractive index) of an absorbing pupil around
-                the lens, centred at the centre of the lens and rotated with it. Defaults to (50 * um, 1 + 2.05j).
-
-        Reference:
-            Focal length (thick lens formula): https://en.wikipedia.org/wiki/Focal_length
-            Surfaces: see aspheric_lens (standard sag, ISO 10110-12)
-
-        Returns:
-            focal: focal distance of the lens (theoretical)
-        """
-
-        cx = (1 / radii[0], 1 / radii[1])
-
-        angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
-        focal, inside = self.aspheric_lens(r0, angle, refractive_index, cx, thickness, size, rotation_point=rotation_point)
-
         if mask is not None:
-            mask_thickness = mask[0]
-            mask_n = mask[1]
-
-            # pupil centred at the centre of the lens, rotated with it
-
+            mask_thickness, mask_n = mask
+            # absorbing pupil centred at the centre of the lens, rotated with it
             self.slit(
                 r0=(r0[0], r0[1] + thickness / 2 - mask_thickness / 2),
-                aperture=size,
+                aperture=2 * aperture_radius,
                 depth=mask_thickness,
                 refractive_index=mask_n,
                 angle=angle,
                 rotation_point=rotation_point,
             )
 
+        focal = thick_lens_focal(cx, thickness, refractive_index)
         return focal, inside
+
+    def lens(
+        self,
+        r0: tuple[float, float],
+        aperture_radius: float,
+        radii: tuple[float, float],
+        thickness: float,
+        refractive_index: complex | float | str,
+        mask: tuple | None = (50 * um, 1 + 2.05j),
+        angle: float = 0 * degrees,
+        rotation_point: tuple[float, float] | None = None,
+    ):
+        """Spherical lens, defined by the radii of curvature of its two surfaces and its thickness.
+
+        Args:
+            r0 (float, float): (x0, z0) position of the vertex of the first surface.
+            aperture_radius (float): radius of the aperture of the lens (half of its width in x).
+            radii (float, float): radii of curvature of the two surfaces (> 0: centre of curvature at larger z).
+            thickness (float): distance between the vertices of the two surfaces.
+            refractive_index (float, complex, str): refractive index of the lens.
+            mask (tuple | None): if not None, (thickness, refractive index) of an absorbing pupil around the lens,
+                centred at the centre of the lens and rotated with it. Defaults to (50 * um, 1 + 2.05j).
+            angle (float): rotation angle, counterclockwise around +y. Defaults to 0.
+            rotation_point (float, float) | None: centre of the rotation. Defaults to None (r0).
+
+        Reference:
+            Surfaces: see aspheric_lens (standard sag, ISO 10110-12).
+            Focal length (thick lens formula, paraxial): https://en.wikipedia.org/wiki/Focal_length
+
+        Returns:
+            focal (float): focal length (thick lens formula).
+            inside (numpy.array): bool array with the positions inside the lens.
+        """
+        cx = (1 / radii[0], 1 / radii[1])
+        return self.aspheric_lens(
+            r0=r0,
+            aperture_radius=aperture_radius,
+            cx=cx,
+            thickness=thickness,
+            refractive_index=refractive_index,
+            mask=mask,
+            angle=angle,
+            rotation_point=rotation_point,
+        )
 
     def wedge(
         self,

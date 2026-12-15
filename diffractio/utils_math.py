@@ -1241,3 +1241,54 @@ def make_edge(self, edge_size, filter, new_field=False):
         return mask
     else:
         self.u = mask.u
+
+
+def aspheric_sag(r: NDArrayFloat, c: float, Q: float = 0, a: tuple[float, ...] = ()) -> NDArrayFloat:
+    """Sag of an aspheric surface, the standard equation:
+
+        z(r) = c r^2 / (1 + sqrt(1 - (1 + Q) c^2 r^2)) + a2 r^4 + a3 r^6 + a4 r^8 + ...
+
+    Args:
+        r (NDArrayFloat): distance to the axis of the surface (x in XZ, sqrt(x^2 + y^2) in XYZ)
+        c (float): curvature at the vertex, 1/R (0 for a plane)
+        Q (float): conic constant (0 sphere, -1 paraboloid, < -1 hyperboloid, between -1 and 0 prolate ellipsoid,
+            > 0 oblate ellipsoid)
+        a (tuple[float, ...]): aspheric coefficients (a2, a3, a4, ...) of r^4, r^6, r^8, ...: any number of them
+
+    Returns:
+        NDArrayFloat: sag z(r). nan where the conic does not exist (1 - (1 + Q) c^2 r^2 < 0)
+
+    Reference:
+        ISO 10110-12 (Optics and photonics. Preparation of drawings for optical elements and systems. Part 12:
+        Aspheric surfaces) and https://en.wikipedia.org/wiki/Aspheric_lens
+    """
+    r = np.asarray(r, dtype=float)
+    with np.errstate(invalid="ignore"):
+        sag = c * r**2 / (1 + np.sqrt(1 - (1 + Q) * c**2 * r**2))
+    for i, a_i in enumerate(a):
+        sag = sag + a_i * r ** (4 + 2 * i)
+    return sag
+
+
+def thick_lens_focal(c: tuple[float, float], thickness: float, refractive_index: float) -> float:
+    """Focal length of a thick lens in air (paraxial), from the curvatures of its two surfaces:
+
+        1/f = (n - 1) (c1 - c2 + (n - 1) d c1 c2 / n)
+
+    Args:
+        c (float, float): curvatures 1/R of the two surfaces (0 for a plane).
+        thickness (float): distance d between the vertices.
+        refractive_index (float): refractive index n of the lens.
+
+    Returns:
+        float: focal length f (inf if the lens has no power).
+
+    Reference:
+        https://en.wikipedia.org/wiki/Focal_length
+    """
+    c1, c2 = c
+    n = refractive_index
+    power = (n - 1) * (c1 - c2 + (n - 1) * thickness * c1 * c2 / n)
+    if power == 0:
+        return np.inf
+    return 1 / power

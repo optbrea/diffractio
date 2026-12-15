@@ -528,15 +528,17 @@ class Vector_mask_XY(Vector_field_XY):
         Each pixel of the mask is converted to a Jones_matrix, according to its value
 
         Args:
-            mask (Scalar_mask_XY): (0-1) Scalar_mask_XY to send to the SLM. It is a 2D array with values between 0 and 1. The function discretizes the values in the number of levels equal to the length of states_jones.
+            mask (Scalar_mask_XY): levels (0-1) sent to the SLM, in |mask.u| (a gray-scale mask). Each value is
+                rounded to the nearest of the len(states_jones) levels; values out of 0-1 go to the first or
+                last level.
             states_jones (Jones_matrix): Jones matrix calibration of the SLM. It is a LUT with the Jones matrices of the SLM for each level of the mask.
 
-        Returns:
-                Vector_mask_XY: Vector simulation of the Spatial Light Modulator.
-
+        The Jones matrices are written in M00, M01, M10 and M11 of this mask.
         """
 
-        mask_level = np.int_(mask.u * (len(states_jones) - 1))
+        # |u|: the masks are complex (np.int_ dropped the imaginary part); rounded, not truncated (B102)
+        num_levels = len(states_jones)
+        mask_level = np.clip(np.rint(np.abs(mask.u) * (num_levels - 1)), 0, num_levels - 1).astype(int)
 
         for i, matrix in enumerate(states_jones):
             index = np.where(mask_level == i)

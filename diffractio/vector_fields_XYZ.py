@@ -48,6 +48,7 @@ Functions of the module: ``FP_WPM_schmidt_kernel``, ``FP_PWD_kernel_simple``, ``
 
 import copy
 import time
+from typing import get_args
 
 from .__init__ import degrees, mm, np, plt
 from .config import (
@@ -55,6 +56,9 @@ from .config import (
     CONF_DRAWING,
     Draw_Vector_XY_Options,
     Draw_Vector_XZ_Options,
+    Draw_Vector_XYZ_Options,
+    Draw_pyvista_Options,
+    Jupyter_backend_Options,
     get_vector_options,
 )
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
@@ -66,6 +70,7 @@ from .utils_common import (
     get_vector,
     vector_to_scalar_fields,
     is_empty,
+    import_optional,
 )
 from .utils_common import get_instance_size_MB
 
@@ -1084,6 +1089,85 @@ class Vector_field_XYZ:
         )
 
         return h1
+
+    @check_none("x", "y", "z", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
+    def draw(
+        self,
+        kind: Draw_Vector_XYZ_Options = "intensity",
+        drawing: Draw_pyvista_Options = "volume",
+        has_grid: bool = False,
+        filename: str = "",
+        logarithm: float = 0.0,
+        jupyter_backend: Jupyter_backend_Options | None = None,
+        **kwargs,
+    ):
+        """3D drawing of a magnitude of the electromagnetic field with pyvista.
+
+        The magnitude is drawn with the 3D drawings of Scalar_field_XYZ.draw (volume, slices, projections,
+        sliders...), normalized to its maximum. The 2D profiles are draw_XY, draw_XZ and draw_YZ.
+
+        Args:
+            kind (str, optional): magnitude to draw:
+                'intensity': |Ex|^2 + |Ey|^2 + |Ez|^2,
+                'intensity_x', 'intensity_y', 'intensity_z': |Ex|^2, |Ey|^2, |Ez|^2,
+                'energy_density': time average of the energy density, 1/4 (eps0 Re(n^2) |E|^2 + mu0 |H|^2) (needs H),
+                'irradiance': modulus of the time average of the Poynting vector, |1/2 Re(E x H*)| (needs H),
+                'refractive_index': n.
+                Defaults to 'intensity'.
+            drawing (str, optional): 'volume', 'clip', 'slices', 'projections', 'slider', 'isovalue'.
+                Defaults to 'volume'.
+            has_grid (bool, optional): add grid. Defaults to False.
+            filename (str, optional): saves images: html, png or svg. Defaults to ''.
+            logarithm (float): decades of the logarithmic scale of the magnitude (see log_scale). Defaults to 0.
+            jupyter_backend (str, optional): in a notebook, None: pyvista default; 'static': png; 'html':
+                interactive, kept when the notebook is saved; 'trame': interactive, needs the kernel running;
+                'window': separate vtk window. Defaults to None.
+            **kwargs: options of Scalar_field_XYZ.draw (opacity, cmap, scale, slice_center, camera_position,
+                sliders, draw_borders...).
+
+        Returns:
+            pyvista.Plotter
+
+        Example:
+
+        .. code-block:: python
+
+            EM.FP_WPM()
+            EM.draw(kind="energy_density", drawing="projections", logarithm=2, draw_borders=True)
+        """
+        import_optional("pyvista", "3d")
+        from . import utils_drawing3D
+
+        if kind not in get_args(Draw_Vector_XYZ_Options):
+            raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XYZ_Options)}")
+
+        if kind == "refractive_index":
+            magnitude = np.zeros(self.Ex.shape)
+        elif kind == "intensity_x":
+            magnitude = np.abs(self.Ex) ** 2
+        elif kind == "intensity_y":
+            magnitude = np.abs(self.Ey) ** 2
+        elif kind == "intensity_z":
+            magnitude = np.abs(self.Ez) ** 2
+        else:  # 'intensity', 'energy_density', 'irradiance' (modulus)
+            magnitude = self.get(kind)
+
+        # The scalar field drawn has |u|^2 = magnitude, so that the 3D drawings of the intensity of
+        # Scalar_field_XYZ (normalization, logarithm, colormap) are used as they are. It also has n,
+        # for draw_borders.
+        field = vector_to_scalar_fields(self, np.sqrt(np.real(magnitude)))
+        scalar_kind = "refractive_index" if kind == "refractive_index" else "intensity"
+
+        return utils_drawing3D.draw(
+            field,
+            scalar_kind,
+            drawing,
+            has_grid,
+            filename,
+            logarithm=logarithm,
+            jupyter_backend=jupyter_backend,
+            **kwargs,
+        )
 
 
 def _propagate_in_layer(Ex, Ey, n, k0, kx, ky, dz, damping=1.0, bk=None):

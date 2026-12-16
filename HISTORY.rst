@@ -145,6 +145,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - save_data and load_data (B140 to B143, tests/test_save_load.py): .mat did not work (savemat cannot store None: half-written file and False; when loading, vectors (N,) came back as (1, N), numbers as 1x1 matrices, and Diffractio.load failed). The extension was found with split('.'), so a folder with a dot ('data.v1/field.npz') or './field.npz' wrote the file elsewhere (B141). An unknown extension, or none, returned the name of a file that was never written (B141). save_data returned False on any error and load_data printed a message and returned None, or gave UnboundLocalError (B142). save_data added 'description' to the object and changed its 'date' (B143).
   - Scalar_field_XYZ.RS printed 'time in RS= ...' also with verbose=False (B144).
+  - numexpr 2.11 or later is required (B145): numexpr 2.10 with NumPy 2.4 gives wrong values, and sometimes NaN, when it combines arrays of different shapes with more than 4096 elements (the kernel of RS), without any error: RS of XY and XYZ fields, VRS and the CZT that are compared with them were wrong.
 
   - RS of Scalar_field_X, XY, XZ and XYZ warn with warnings.warn when the sampling is too coarse (quality < 1, B62), also with verbose=False and once per call (the lowest quality of all the windows). Before, XZ printed it always with print, X and XY only with verbose=True, and XYZ never: a propagation with quality 0.41 gave wrong results without any warning. New utils_math.warn_RS_quality and tests/test_RS_sampling_warning.py.
 
@@ -303,6 +304,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
   - utils_math.get_k: the default flavour is now '+' (centred axis, the only one used in diffractio), written with numpy fftfreq. '-' gives the order of the FFT. Other values raise ValueError.
 
 * Documentation and tests:
+
+  - installation.rst: how to update diffractio (pip install --upgrade, a given version, from the sources) and a table of the optional extras.
 
   - The notebooks of 'About functioning' are in four folders: accuracy (quality factor, power, absorbing edges, artifacts, backpropagation), performance (multiprocessing, threads, GPU, WPM without storing), objects (adding fields, surfaces, rotations, oversampling, dxf) and data (saving and loading, phase drawings, developing new functions).
 

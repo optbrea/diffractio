@@ -3,7 +3,8 @@
 numpy
 scipy
 matplotlib
-numexpr
+# numexpr 2.10 gives wrong results with NumPy 2.4 when arrays of different shapes are combined (RS)
+numexpr>=2.11
 Pillow
 psutil
 py_pol

@@ -5,4 +5,4 @@ Vector_XZ
    :maxdepth: 2
    :glob:
 
-   tutorial_vector_XZ.ipynb
+   tutorial_xz.ipynb

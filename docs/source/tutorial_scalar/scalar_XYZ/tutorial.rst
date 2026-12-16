@@ -7,14 +7,10 @@ Scalar_XYZ
 
    tutorial_xyz.ipynb
 
-   wpm-bpm 3d.ipynb
+   wpm_bpm_xyz.ipynb
 
-   wpm_without_storing.ipynb
+   wpm_xy_vs_xyz.ipynb
 
    masks_xyz.ipynb
 
    masks_xyz_procedures.ipynb
-
-   drawing_xyz_interactive.ipynb
-
-   sliders_xyz.ipynb

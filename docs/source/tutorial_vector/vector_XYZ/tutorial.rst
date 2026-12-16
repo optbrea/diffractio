@@ -5,5 +5,5 @@ Vector_XYZ
    :maxdepth: 2
    :glob:
 
-   tutorial_vector_XYZ.ipynb
-   tutorial_vector_XYZ_draw.ipynb
+   tutorial_xyz.ipynb
+   drawing_xyz.ipynb

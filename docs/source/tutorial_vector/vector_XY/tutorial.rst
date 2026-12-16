@@ -5,7 +5,7 @@ Vector_XY
    :maxdepth: 2
    :glob:
 
-   tutorial_vector_XY.ipynb
-   tutorial_vector_sources_XY.ipynb
-   tutorial_vector_masks_XY.ipynb
-   tutorial_vector_XY_draw.ipynb
+   tutorial_xy.ipynb
+   sources_xy.ipynb
+   masks_xy.ipynb
+   drawing_xy.ipynb

@@ -4,6 +4,14 @@ diffractio package
 Submodules
 ----------
 
+diffractio.backend module
+-------------------------
+
+.. automodule:: diffractio.backend
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 diffractio.config module
 ------------------------
 
@@ -21,7 +29,7 @@ diffractio.diffractio module
    :show-inheritance:
 
 diffractio.quarantine module
----------------------------
+----------------------------
 
 .. automodule:: diffractio.quarantine
    :members:
@@ -112,6 +120,14 @@ diffractio.scalar\_sources\_XY module
 -------------------------------------
 
 .. automodule:: diffractio.scalar_sources_XY
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+diffractio.utils\_benchmark module
+----------------------------------
+
+.. automodule:: diffractio.utils_benchmark
    :members:
    :undoc-members:
    :show-inheritance:

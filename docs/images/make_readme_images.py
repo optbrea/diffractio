@@ -8,7 +8,7 @@
 - readme_rotating_star_mono.gif and readme_rotating_star_rgb.gif: a larger rotating star with red light, and
   with red, green and blue light (three WPM for each angle, one color channel each). About 40 seconds.
 - readme_3D_projections.png: the projections with sliders of the notebook
-  docs/source/tutorial_scalar/scalar_XYZ/wpm-bpm 3d.ipynb (output of the cell with drawing="projections"
+  docs/source/tutorial_scalar/scalar_XYZ/wpm_bpm_xyz.ipynb (output of the cell with drawing="projections"
   and sliders=True). Execute that notebook first if the drawing has changed.
 
 Run it from any folder: the paths are relative to this file.
@@ -182,8 +182,8 @@ def make_star_rgb(top: float = 0.5, saturation: float = 1.5, width: int = 400):
 
 
 def make_projections():
-    """readme_3D_projections.png: saved output of the notebook wpm-bpm 3d (projections with sliders)."""
-    notebook = SOURCE / "tutorial_scalar" / "scalar_XYZ" / "wpm-bpm 3d.ipynb"
+    """readme_3D_projections.png: saved output of the notebook wpm_bpm_xyz (projections with sliders)."""
+    notebook = SOURCE / "tutorial_scalar" / "scalar_XYZ" / "wpm_bpm_xyz.ipynb"
     cells = json.loads(notebook.read_text(encoding="utf-8"))["cells"]
     for cell in cells:
         code = "".join(cell["source"])

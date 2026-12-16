@@ -38,23 +38,17 @@ pv._vtk.import_all()
 PLANE_DRAWINGS = ("slices", "projections", "slider")
 
 
-def load_stl(
-    filename: str, has_draw: bool = False, verbose: bool = False
-):  # -> tuple[MultiBlock | UnstructuredGrid | DataSet | pyvista_n...:
-    """
-    load_stl _summary_
-
-    _extended_summary_
+def load_stl(filename: str, has_draw: bool = False, verbose: bool = False) -> pv.DataSet:
+    """Reads a mesh (closed surface) from a file: .stl, and also .obj, .ply, .vtk and the other formats of pyvista.
 
     Args:
-        filename (str): _description_
-        has_draw (bool, optional): _description_. Defaults to False.
-        verbose (bool, optional): _description_. Defaults to False.
+        filename (str): name of the file.
+        has_draw (bool): if True, draws the mesh.
+        verbose (bool): if True, prints the bounds, the volume and the centre of the mesh.
 
     Returns:
-        _type_: mesh
+        pyvista.DataSet: the mesh, with the coordinates of the file.
     """
-
     mesh = pv.read(filename)
 
     if has_draw:
@@ -62,12 +56,9 @@ def load_stl(
 
     if verbose:
         print(filename)
-        print("bounds")
-        print(mesh.bounds)
-        print("volume")
-        print(mesh.volume)
-        print("center")
-        print(mesh.center)
+        print("bounds (x0, x1, y0, y1, z0, z1):", mesh.bounds)
+        print("volume:", mesh.volume)
+        print("center:", mesh.center)
     return mesh
 
 
@@ -196,26 +187,22 @@ def _isovalue_gif(grid, filename: str, opacity, cmap):
     plotter.close()
 
 
-def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True):
-    """Voxelize mesh into the refractive index of a XYZ mask.
+def inside_mesh(self, mesh, check_surface: bool = True) -> NDArray:
+    """Points of the grid of a XYZ field that are inside a closed surface (mesh).
 
-    Points of the grid (x, y, z) inside the mesh get refractive_index; the others n_background.
-    The x, y, z coordinates of the mesh are the x, y, z of the mask.
+    The x, y, z coordinates of the mesh are the x, y, z of the field.
 
     Args:
-        self (Scalar_mask_XYZ): mask with x, y, z.
-        mesh (pyvista.DataSet): mesh to voxelize.
-        refractive_index (float): refractive index inside the mesh.
+        self (Scalar_field_XYZ): field with x, y, z.
+        mesh (pyvista.DataSet): closed surface.
         check_surface (bool): check that the surface is closed and manifold. Default True.
 
     Returns:
-        self (Scalar_mask_XYZ): mask with the new refractive index.
-        voi (pyvista.RectilinearGrid): grid with 'InsideMesh' in its cells.
+        np.array of bool, shape (len(y), len(x), len(z)) as self.n: True inside the surface.
 
     See Also:
-        pyvista.voxelize, pyvista.DataSetFilters.select_enclosed_points
+        pyvista.DataSetFilters.select_interior_points (vtkSelectEnclosedPoints)
     """
-
     mesh = wrap(mesh)
 
     # check and pre-process input mesh
@@ -231,11 +218,10 @@ def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True)
         # reduce chance for artifacts, see gh-1743
         surface.triangulate(inplace=True)
 
-    # grid with the coordinates of the mask: pyvista runs x first, then y, then z
+    # grid with the coordinates of the field: pyvista runs x first, then y, then z
     voi = pyvista.RectilinearGrid(self.x, self.y, self.z)
 
     # select_enclosed_points is deprecated in pyvista 0.49; select_interior_points with 'cell_locator' is the same
-    # vtkSelectEnclosedPoints
     if hasattr(voi, "select_interior_points"):  # pyvista >= 0.47
         selection = voi.select_interior_points(
             surface, method="cell_locator", check_surface=check_surface, locator_tolerance=0.0
@@ -247,14 +233,38 @@ def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True)
     inside = np.asarray(selected).astype(bool)
     inside = inside.reshape(len(self.z), len(self.y), len(self.x))
     # to the shape of diffractio: (len(y), len(x), len(z))
-    inside = np.transpose(inside, axes=(1, 2, 0))
+    return np.transpose(inside, axes=(1, 2, 0))
+
+
+def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True):
+    """Voxelize mesh into the refractive index of a XYZ mask.
+
+    Points of the grid (x, y, z) inside the mesh get refractive_index; the others keep their value, so the
+    objects inserted before are kept (B146). The x, y, z coordinates of the mesh are the x, y, z of the mask.
+
+    Args:
+        self (Scalar_mask_XYZ): mask with x, y, z.
+        mesh (pyvista.DataSet): mesh to voxelize.
+        refractive_index (float, complex): refractive index inside the mesh.
+        check_surface (bool): check that the surface is closed and manifold. Default True.
+
+    Returns:
+        self (Scalar_mask_XYZ): mask with the new refractive index.
+        voi (pyvista.RectilinearGrid): grid with 'InsideMesh' in its cells.
+
+    See Also:
+        inside_mesh, pyvista.voxelize
+    """
+    inside = inside_mesh(self, mesh, check_surface)
+    self.n[inside] = refractive_index
 
     # cells within the mesh get refractive_index
-    cell_ids = np.unique(voi.extract_points(np.argwhere(np.asarray(selected)))["vtkOriginalCellIds"])
+    voi = pyvista.RectilinearGrid(self.x, self.y, self.z)
+    points = np.argwhere(np.transpose(inside, axes=(2, 0, 1)).ravel())
     voi["InsideMesh"] = self.n_background * np.ones(voi.n_cells)
-    voi["InsideMesh"][cell_ids] = refractive_index
-
-    self.n = self.n_background + (refractive_index - self.n_background) * inside
+    if len(points):
+        cell_ids = np.unique(voi.extract_points(points)["vtkOriginalCellIds"])
+        voi["InsideMesh"][cell_ids] = np.real(refractive_index)
 
     return self, voi
 

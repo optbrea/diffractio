@@ -29,6 +29,8 @@ Main methods:
 
 # flake8: noqa
 
+import warnings
+
 from .__init__ import degrees, np, um, plt
 from .config import bool_raise_exception
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
@@ -294,21 +296,22 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
     def sphere(
         self,
         r0: tuple[float, float, float],
-        radius: tuple[float],
+        radius: float | tuple[float, float, float],
         refractive_index: float,
         rotation: dict | None = None,
     ) -> bool:
-        """Insert a cylinder in background. If something previous, is removed.
+        """Inserts a sphere, or an ellipsoid if radius has three values. Where it is, the previous objects are replaced.
 
         Args:
-            r0 (float, float, float): (x0, y0,z0) Location of the square, for example (0*um, 0*um, 0*um)
-            radius (float,float): x,y, size of the circular part of cylinder
-            length (float): length of cylidner
+            r0 (float, float, float): (x0, y0, z0) centre of the sphere, for example (0*um, 0*um, 0*um)
+            radius (float or (float, float, float)): radius, or semi-axes along x, y, z of an ellipsoid
             refractive_index (float, str): refractive index , for example: 1.5 + 1.0j
             rotation (dict): kind: 'axis' or 'point'
                             if 'axis': angle (float, right-hand rule) and axis (tuple[float,float,float])
                             if 'point': angle (psi, phi, theta) (Euler z-x-z, __XYZ_rotate_point__) and point (x, y, z)
 
+        Returns:
+            inside (np.array of bool): points inside the sphere.
         """
 
         x0, y0, z0 = r0
@@ -336,15 +339,15 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
     def cube(
         self,
         r0: tuple[float, float, float],
-        size: tuple[float, float, float],
+        size: float | tuple[float, float, float],
         refractive_index: float,
         rotation: dict | None = None,
     ) -> bool:
-        """Insert a square in background. If something previous, is removed.
+        """Inserts a rectangular box (a cube if size is one number). Where it is, the previous objects are replaced.
 
         Args:
-            r0 (float, float, float): (x0, y0,z0) Location of the square, for example (0*um, 0*um, 0*um)
-            size (float, float, float): x,y,z size of the square
+            r0 (float, float, float): (x0, y0, z0) centre of the box, for example (0*um, 0*um, 0*um)
+            size (float or (float, float, float)): sizes of the box along x, y, z; one number: a cube
             refractive_index (float, str): refractive index , for example: 1.5 + 1.0j
             rotation (dict): kind: 'axis' or 'point'
                             if 'axis': angle (float, right-hand rule) and axis (tuple[float,float,float])
@@ -353,9 +356,10 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         """
         x0, y0, z0 = r0
 
-        if isinstance(r0, (float, int, complex)):
-            r0 = (r0[0], r0[0], r0[0])
-        if len(size) == 1:
+        # one number (or a tuple of one number): a cube of that side
+        if np.isscalar(size):
+            size = (size, size, size)
+        elif len(size) == 1:
             size = (size[0], size[0], size[0])
 
         size_x, size_y, size_z = size
@@ -556,57 +560,117 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
     def stl(
         self,
         filename: str,
-        refractive_index: float,
-        Dx: float | None = None,
-        Dy: float | None = None,
-        Dz: float | None = None,
+        refractive_index: complex | float,
+        scale: float = 1.0,
+        r0: tuple[float, float, float] | None = None,
+        rotation: dict | None = None,
+        Dx: float | tuple[float, float] | None = None,
+        Dy: float | tuple[float, float] | None = None,
+        Dz: float | tuple[float, float] | None = None,
         has_draw: bool = False,
         verbose: bool = False,
     ):
-        """
-        stl file
+        """Inserts an object defined by a closed surface (mesh) in a file, for example a .stl file made with a CAD
+        program. The points of the grid inside the surface get refractive_index; the other points keep their value,
+        so the objects inserted before are kept.
 
-        Include a stl part
+        The mesh is transformed in this order: its coordinates are multiplied by scale, it is moved so that its
+        centre (centre of its bounding box) is at r0, and it is rotated.
 
         Args:
-            filename (str): _description_
-            refractive_index (float): _description_
-            Dx (float | None, optional): _description_. Defaults to None.
-            Dy (float | None, optional): _description_. Defaults to None.
-            Dz (float | None, optional): _description_. Defaults to None.
-            has_draw (bool, optional): _description_. Defaults to False.
-            verbose (bool, optional): _description_. Defaults to False.
+            filename (str): file with a closed surface: .stl, and also .obj, .ply, .vtk and the other formats that
+                pyvista reads.
+            refractive_index (float, complex): refractive index inside the object.
+            scale (float): the coordinates of the file are multiplied by scale. Defaults to 1 (the file is in um).
+                CAD programs usually write the files in mm: scale=mm.
+            r0 (float, float, float) | None: position of the centre of the object. Defaults to None (the
+                positions of the file).
+            rotation (dict | None): as in the other XYZ masks, an active rotation of the object:
+                kind 'axis': angle (float, right-hand rule) and axis (tuple[float, float, float]);
+                kind 'point': angle (psi, phi, theta) (Euler z-x-z, __XYZ_rotate_point__).
+                The rotation is around 'point', by default the centre of the object. Defaults to None.
+            Dx, Dy, Dz (float, (float, float) or None): if not None, the frame along x, y or z is changed to the size
+                of the object plus these margins (one number, or (before, after)), with the same number of points.
+                Then the field and the refractive index are set again: the objects inserted before are removed.
+            has_draw (bool): if True, draws the mesh (after scale, r0 and rotation).
+            verbose (bool): if True, prints the bounds, the volume and the centre of the mesh.
 
         Returns:
-            _type_: _description_
+            inside (np.array of bool): points of the grid inside the object, with the shape of self.n.
+            mesh (pyvista.DataSet): the mesh after scale, r0 and rotation.
+
+        Example:
+            >>> inside, mesh = u.stl("part.stl", refractive_index=1.5, scale=mm, r0=(0, 0, 50 * um))
         """
         import_optional("pyvista", "3d")
-        from .utils_drawing3D import load_stl, voxelize_volume_diffractio
+        from .utils_drawing3D import inside_mesh, load_stl
 
-        mesh = load_stl(filename, has_draw=has_draw)
+        mesh = load_stl(filename).copy()
+        points = np.asarray(mesh.points, dtype=float) * scale
 
-        bounds = mesh.bounds
+        # centre of the bounding box of the object
+        centre = (points.min(axis=0) + points.max(axis=0)) / 2
+        if r0 is not None:
+            points = points + (np.asarray(r0, dtype=float) - centre)
+            centre = np.asarray(r0, dtype=float)
 
-        if Dx is None:
-            x = self.x
-        else:
-            x = np.linspace(bounds[0] - Dx[0], bounds[1] + Dx[1], len(self.x))
+        if rotation is not None:
+            point = rotation.get("point")
+            point = centre if point is None else np.asarray(point, dtype=float)
+            rotation_matrix = _rotation_matrix(rotation)
+            # active rotation of the object around point
+            points = (points - point) @ rotation_matrix.T + point
 
-        if Dy is None:
-            y = self.y
-        else:
-            y = np.linspace(bounds[2] - Dy[0], bounds[3] + Dy[1], len(self.y))
+        mesh.points = points
 
-        if Dz is None:
-            z = self.z
-        else:
-            z = np.linspace(bounds[4] - Dz[0], bounds[5] + Dz[1], len(self.z))
+        # new frame: size of the object plus the margins, with the same number of points
+        bounds = (points.min(axis=0), points.max(axis=0))
+        margins = (Dx, Dy, Dz)
+        if any(margin is not None for margin in margins):
+            axes = [self.x, self.y, self.z]
+            for i, margin in enumerate(margins):
+                if margin is not None:
+                    before, after = (margin, margin) if np.isscalar(margin) else margin
+                    axes[i] = np.linspace(bounds[0][i] - before, bounds[1][i] + after, len(axes[i]))
+            self.x, self.y, self.z = axes
+            self.X, self.Y, self.Z = np.meshgrid(self.x, self.y, self.z)
+            self.u = np.zeros_like(self.X, dtype=complex)
+            self.n = self.n_background * np.ones_like(self.X, dtype=complex)
 
-        self.x = x
-        self.y = y
-        self.z = z
+        if has_draw:
+            mesh.plot()
+        if verbose:
+            print(filename)
+            print("bounds (x0, x1, y0, y1, z0, z1):", mesh.bounds)
+            print("volume:", mesh.volume)
+            print("center:", mesh.center)
 
-        self.X, self.Y, self.Z = np.meshgrid(x, y, z)
-        self, voi = voxelize_volume_diffractio(self, mesh, refractive_index=refractive_index)
+        inside = inside_mesh(self, mesh)
+        if not np.iscomplexobj(self.n):
+            self.n = self.n.astype(complex)
+        self.n[inside] = refractive_index
 
-        return voi, mesh, bounds
+        if not inside.any():
+            warnings.warn(
+                f"stl: no point of the grid is inside the object of {filename!r}, with bounds {mesh.bounds}. "
+                "Check scale (a file in mm needs scale=mm), r0 and the size of the frame.",
+                UserWarning,
+                stacklevel=3,
+            )
+
+        return inside, mesh
+
+
+def _rotation_matrix(rotation: dict) -> NDArrayFloat:
+    """Matrix of the active rotation of a XYZ object, with the conventions of Scalar_field_XYZ.__XYZ_rotate__:
+    kind 'axis', scipy Rotation.from_rotvec(angle * axis / |axis|); kind 'point', angles (psi, phi, theta) and
+    scipy Rotation.from_euler('ZXZ', [phi, theta, psi])."""
+    from scipy.spatial.transform import Rotation
+
+    if rotation["kind"] == "axis":
+        axis = np.asarray(rotation["axis"], dtype=float)
+        return Rotation.from_rotvec(rotation["angle"] * axis / np.linalg.norm(axis)).as_matrix()
+    if rotation["kind"] == "point":
+        psi, phi, theta = rotation["angle"]
+        return Rotation.from_euler("ZXZ", [phi, theta, psi]).as_matrix()
+    raise ValueError(f"rotation kind must be 'axis' or 'point', not {rotation['kind']!r}")

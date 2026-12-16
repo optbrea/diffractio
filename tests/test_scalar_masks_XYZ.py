@@ -50,3 +50,14 @@ class Test_Scalar_masks_XYZ:
         uxyz.sphere(r0=(0 * um, 0 * um, 0 * um), radius=(10 * um, 30 * um, 50 * um), refractive_index=2, rotation=None)
         uxyz.incident_field(t1)
         assert True
+
+
+def test_cube_with_one_size():
+    """B150: cube(size=10) gave TypeError (only a tuple was accepted); a number is the side of a cube."""
+    x = np.linspace(-20 * um, 20 * um, 32)
+    u = Scalar_mask_XYZ(x=x, y=x, z=x, wavelength=0.6328 * um)
+    inside = u.cube(r0=(0, 0, 0), size=10 * um, refractive_index=1.5)
+    v = Scalar_mask_XYZ(x=x, y=x, z=x, wavelength=0.6328 * um)
+    inside_tuple = v.cube(r0=(0, 0, 0), size=(10 * um, 10 * um, 10 * um), refractive_index=1.5)
+    assert inside.sum() > 0
+    assert np.array_equal(inside, inside_tuple)

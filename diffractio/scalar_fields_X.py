@@ -402,7 +402,8 @@ class Scalar_field_X:
         The limits are included. Limits outside the field are clipped to its borders. Without num_points, the points
         of the field inside the limits are kept, without interpolation. With num_points, the field is interpolated at
         num_points equidistant points from the first limit to the second: its real and imaginary parts (the jumps of
-        the phase from -pi to pi do not matter).
+        the phase from -pi to pi do not matter; with fewer than about 4 points per wavelength, its modulus by
+        itself, without false fringes: see utils_math.cut_resample_arrays).
 
         Args:
             x_limits (float, float): (x0, x1) limits. None or '': the whole field.

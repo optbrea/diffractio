@@ -689,9 +689,10 @@ class Scalar_field_XYZ:
 
         Without num_points, the points of the field inside the limits are kept, without interpolation. With
         num_points, the field is interpolated linearly (its real and imaginary parts, so the jumps of the phase from
-        -pi to pi do not matter) at num_points equidistant points from the first limit to the second, and the
-        refractive index takes the value of the nearest point (a mask keeps its refractive indexes, without false
-        values at the borders of the objects).
+        -pi to pi do not matter; with fewer than about 4 points per wavelength, its modulus by itself, without false
+        fringes: see utils_math.cut_resample_arrays) at num_points equidistant points from the first limit to the
+        second, and the refractive index takes the value of the nearest point (a mask keeps its refractive indexes,
+        without false values at the borders of the objects).
 
         Args:
             x_limits (float, float): (x0, x1) limits in x. None or '': the whole field.

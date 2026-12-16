@@ -258,9 +258,11 @@ def cut_resample_arrays(
 
     Without num_points, the points of the grid inside the limits are kept (the limits included), without
     interpolation. With num_points, the arrays are interpolated at num_points equidistant points from the first limit
-    to the second: the real and imaginary parts separately (the jumps of the phase from -pi to pi do not matter), and
-    the arrays in nearest_names (the refractive index) take the value of the nearest point, so a mask keeps its
-    refractive indexes, without false values at the borders of the objects.
+    to the second: the real and imaginary parts separately (the jumps of the phase from -pi to pi do not matter),
+    except where the field has fewer than about 4 points per wavelength (undersampling_weight), where the modulus is
+    interpolated by itself, so that the intensity is smooth, without false fringes. The arrays in nearest_names (the
+    refractive index) take the value of the nearest point, so a mask keeps its refractive indexes, without false
+    values at the borders of the objects.
 
     Args:
         axes (list): coordinates of each axis, in the order of the axes of the arrays: [x] for X, [z] for Z,
@@ -329,10 +331,54 @@ def cut_resample_arrays(
             new_arrays[name] = None
         elif name in nearest_names:
             new_arrays[name] = interpolate(np.asarray(a), "nearest")
+        elif not np.iscomplexobj(a):
+            new_arrays[name] = interpolate(np.asarray(a), interpolation)
         else:
             a = np.asarray(a)
-            new_arrays[name] = interpolate(np.real(a), interpolation) + 1j * interpolate(np.imag(a), interpolation)
+            field = interpolate(np.real(a), interpolation) + 1j * interpolate(np.imag(a), interpolation)
+            # where the phase changes by more than pi/2 between two points (few points per wavelength), the
+            # interpolation of the real and imaginary parts passes near 0 between them: false fringes of intensity
+            # with the period of the old grid (B154). There the modulus is interpolated by itself (smooth, not wrong),
+            # with the phase of the interpolated field. Where the field is well sampled (also at its zeros, where it
+            # changes sign) the interpolation is the same as before.
+            weight = np.clip(interpolate(undersampling_weight(a), 1 if len(axes) == 2 else "linear"), 0, 1)
+            if weight.any():
+                modulus = np.maximum(interpolate(np.abs(a), interpolation), 0)  # a spline can go below 0
+                field = np.exp(1j * np.angle(field)) * ((1 - weight) * np.abs(field) + weight * modulus)
+            new_arrays[name] = field
     return new_axes, new_arrays
+
+
+def undersampling_weight(u: NDArray, window: int = 5) -> NDArray:
+    """Weight of undersampling of a complex field at each point: 0 where the phase changes by less than pi/4 between
+    neighbouring points, 1 where it changes by more than pi/2 (fewer than 4 points per wavelength), linear between
+    them. The local step of the phase is the angle of u[i + 1] conj(u[i]) averaged over window points along each
+    axis, so it is weighted by the amplitude: the change of sign of a well sampled field at a zero does not count.
+    Used by cut_resample_arrays (B154).
+
+    Args:
+        u (NDArray): complex field (any number of axes).
+        window (int): number of points of the average.
+
+    Returns:
+        NDArray: weights between 0 and 1, with the shape of u.
+    """
+    from scipy.ndimage import uniform_filter1d
+
+    steps = np.zeros(u.shape)
+    for axis in range(u.ndim):
+        if u.shape[axis] < 2:
+            continue
+        upper = np.take(u, np.arange(1, u.shape[axis]), axis=axis)
+        lower = np.take(u, np.arange(0, u.shape[axis] - 1), axis=axis)
+        product = upper * np.conj(lower)
+        product = uniform_filter1d(product.real, window, axis=axis) + 1j * uniform_filter1d(
+            product.imag, window, axis=axis
+        )
+        step = np.abs(np.angle(product))
+        step = np.concatenate((step, np.take(step, [-1], axis=axis)), axis=axis)  # one value per point
+        steps = np.maximum(steps, step)
+    return np.clip((steps - np.pi / 4) / (np.pi / 4), 0, 1)
 
 
 def nearest2(vector: NDArray, numbers: NDArray, verbose: bool = False):

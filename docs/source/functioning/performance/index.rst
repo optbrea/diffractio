@@ -7,6 +7,7 @@ Speed and memory
 
    multiprocessing.ipynb
    parallel_RS_threads.ipynb
+   benchmark_threads.ipynb
    gpu_fft.ipynb
    gpu_rs.ipynb
    gpu_propagation.ipynb

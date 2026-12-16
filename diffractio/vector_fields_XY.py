@@ -69,7 +69,7 @@ from .utils_common import (
 )
 from .utils_common import get_instance_size_MB
 
-from .utils_drawing import UNITS, add_colorbar, colorbar_label, draw_edges, normalize_draw, normalize_draw_group, reduce_matrix_size
+from .utils_drawing import UNITS, add_colorbar, colorbar_label, colorbar_option, colorbar_setting, draw_edges, normalize_draw, normalize_draw_group, reduce_matrix_size
 from .utils_math import cut_resample_arrays, spline_degree
 from .scalar_fields_XY import Scalar_field_XY, CZT_planes
 from .scalar_masks_XY import Scalar_mask_XY
@@ -1009,6 +1009,7 @@ class Vector_field_XY:
         amplification: float = 0.5,
         filename: str = "",
         draw: bool = True,
+        colorbar: bool | str | None = True,
         **kwargs,
     ):
         """Draws electromagnetic field
@@ -1021,48 +1022,54 @@ class Vector_field_XY:
             num_ellipses (int): number of ellipses for parameters_ellipse
             amplification (float): amplification of ellipses
             filename (str): if not '' stores drawing in file,
+            colorbar (bool, str or None): False or None: without colorbars; True or 'horizontal': colorbars below
+                the images (default); 'vertical': at their right. B153
         """
+        orientation = colorbar_option(
+            colorbar, "horizontal", "Vector_field_XY.draw", colorbar_kind=kwargs.pop("colorbar_kind", None)
+        )
         if self.n is not None:
             self.surface_detection()
 
         draw_borders = 0
         if draw is True:
-            if kind == "intensity":
-                id_fig = self.__draw_intensity__(logarithm, normalize, cut_value, **kwargs)
-            elif kind == "intensities":
-                id_fig = self.__draw_intensities__(logarithm, normalize, cut_value, **kwargs)
+            with colorbar_setting(orientation):
+                if kind == "intensity":
+                    id_fig = self.__draw_intensity__(logarithm, normalize, cut_value, **kwargs)
+                elif kind == "intensities":
+                    id_fig = self.__draw_intensities__(logarithm, normalize, cut_value, **kwargs)
 
-            elif kind == "intensities_rz":
-                id_fig = self.__draw_intensities_rz__(logarithm, normalize, cut_value, **kwargs)
+                elif kind == "intensities_rz":
+                    id_fig = self.__draw_intensities_rz__(logarithm, normalize, cut_value, **kwargs)
 
-            elif kind == "phases":
-                id_fig = self.__draw_phases__(**kwargs)
+                elif kind == "phases":
+                    id_fig = self.__draw_phases__(**kwargs)
 
-            elif kind == "EH":
-                id_fig = self.__draw_EH__(logarithm, normalize, cut_value, **kwargs)
+                elif kind == "EH":
+                    id_fig = self.__draw_EH__(logarithm, normalize, cut_value, **kwargs)
 
-            elif kind == "E2H2":
-                id_fig = self.__draw_E2H2__(logarithm, normalize, cut_value, **kwargs)
+                elif kind == "E2H2":
+                    id_fig = self.__draw_E2H2__(logarithm, normalize, cut_value, **kwargs)
 
-            elif kind == "fields":
-                id_fig = self.__draw_fields__(logarithm, normalize, cut_value, **kwargs)
+                elif kind == "fields":
+                    id_fig = self.__draw_fields__(logarithm, normalize, cut_value, **kwargs)
 
-            elif kind == "stokes":
-                id_fig = self.__draw_stokes__(logarithm, normalize, cut_value, **kwargs)
+                elif kind == "stokes":
+                    id_fig = self.__draw_stokes__(logarithm, normalize, cut_value, **kwargs)
 
-            elif kind in ("param_ellipses", "param_ellipse"):
-                id_fig = self.__draw_param_ellipse__(**kwargs)
+                elif kind in ("param_ellipses", "param_ellipse"):
+                    id_fig = self.__draw_param_ellipse__(**kwargs)
 
-            elif kind == "ellipses":
-                id_fig = self.__draw_ellipses__(logarithm, normalize, cut_value, num_ellipses, amplification, **kwargs)
+                elif kind == "ellipses":
+                    id_fig = self.__draw_ellipses__(logarithm, normalize, cut_value, num_ellipses, amplification, **kwargs)
 
-            else:
-                raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XY_Options)}")
+                else:
+                    raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XY_Options)}")
 
-            if filename != "":
-                plt.savefig(filename, dpi=100, bbox_inches="tight", pad_inches=0.1)
+                if filename != "":
+                    plt.savefig(filename, dpi=100, bbox_inches="tight", pad_inches=0.1)
 
-            return id_fig
+                return id_fig
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def __draw_intensity__(

@@ -91,12 +91,12 @@ class Test_Scalar_fields_XY:
         t1 = field_gauss
         t2 = field_gauss
 
-        t1.draw(kind="amplitude", has_colorbar="horizontal")
+        t1.draw(kind="amplitude", colorbar="horizontal")
         save_figure_test(newpath, func_name, add_name="_1")
 
         t = t1 + t2
 
-        t.draw(kind="amplitude", has_colorbar="horizontal")
+        t.draw(kind="amplitude", colorbar="horizontal")
 
         proposal = 2 * t1.u
         solution = t.u
@@ -110,12 +110,12 @@ class Test_Scalar_fields_XY:
         t1 = field_gauss
         t2 = field_gauss
 
-        t1.draw(kind="amplitude", has_colorbar="horizontal")
+        t1.draw(kind="amplitude", colorbar="horizontal")
         save_figure_test(newpath, func_name, add_name="_1")
 
         t = t1 - t2
 
-        t.draw(kind="amplitude", has_colorbar="horizontal")
+        t.draw(kind="amplitude", colorbar="horizontal")
 
         proposal = 0 * t1.u
         solution = t.u
@@ -131,7 +131,7 @@ class Test_Scalar_fields_XY:
 
         u1 = u0 * t0
 
-        u1.draw(kind="intensity", has_colorbar="horizontal")
+        u1.draw(kind="intensity", colorbar="horizontal")
 
         save_figure_test(newpath, func_name, add_name="")
         assert True
@@ -141,12 +141,12 @@ class Test_Scalar_fields_XY:
         # filename = '{}{}.npz'.format(newpath, func_name)
 
         t0 = square
-        t0.draw(kind="intensity", has_colorbar="horizontal")
+        t0.draw(kind="intensity", colorbar="horizontal")
         save_figure_test(newpath, func_name, add_name="_00")
 
         t0.rotate(angle=45 * degrees, position=(-50, -50))
 
-        t0.draw(kind="intensity", has_colorbar="horizontal")
+        t0.draw(kind="intensity", colorbar="horizontal")
 
         save_figure_test(newpath, func_name, add_name="_45")
         assert True
@@ -161,7 +161,7 @@ class Test_Scalar_fields_XY:
         u0.clear_field()
         solution = u0.u
 
-        u0.draw(kind="intensity", has_colorbar="horizontal")
+        u0.draw(kind="intensity", colorbar="horizontal")
         plt.clim(0, 1)
 
         save_figure_test(newpath, func_name, add_name="")

@@ -75,7 +75,7 @@ from .utils_common import (
     is_empty,
 )
 from .utils_common import get_instance_size_MB
-from .utils_drawing import UNITS, add_colorbar, colorbar_label, draw2D, draw_edges, normalize_draw, normalize_draw_group, reduce_matrix_size
+from .utils_drawing import UNITS, add_colorbar, colorbar_label, colorbar_option, colorbar_setting, draw2D, draw_edges, normalize_draw, normalize_draw_group, reduce_matrix_size
 from .backend import get_backend
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest
@@ -948,6 +948,8 @@ class Vector_field_XZ:
         params_black: dict = None,
         params_white: dict = None,
         draw=True,
+        colorbar: bool | str | None = True,
+        colorbar_kind: str | None = None,
         **kwargs,
     ):
         """Draws electromagnetic field
@@ -962,11 +964,16 @@ class Vector_field_XZ:
             scale (str): 'scaled', 'physical'
             percentage_intensity (None or number): If None it takes from CONF_DRAWING['percentage_intensity'], else uses this value
             draw (bool): If True, it draws the field. Defaults to True.
+            colorbar (bool, str or None): False or None: without colorbars; True or 'horizontal': colorbars below
+                the images (default); 'vertical': at their right. B153
+            colorbar_kind: deprecated name of colorbar (removed in 2.1).
             **kwargs: options of each kind. For 'arrows': num_arrows (int or (int, int)) or sep_z, sep_x (pixels
                 between arrows), size_arrow, proportional, color_arrows, cmap.
 
 
         """
+
+        orientation = colorbar_option(colorbar, "horizontal", "Vector_field_XZ.draw", colorbar_kind=colorbar_kind)
 
         if kind == "arrows" and percentage_intensity is not None:
             kwargs["percentage_intensity"] = percentage_intensity  # the arrows have their own default
@@ -974,84 +981,85 @@ class Vector_field_XZ:
             percentage_intensity = percentage_intensity_config
 
         if draw is True:
-            if kind == "intensity":
-                id_fig = self.__draw_intensity__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
-            elif kind == "intensities":
-                id_fig = self.__draw_intensities__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+            with colorbar_setting(orientation):
+                if kind == "intensity":
+                    id_fig = self.__draw_intensity__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "intensities":
+                    id_fig = self.__draw_intensities__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "phases":
-                id_fig = self.__draw_phases__(
-                    logarithm, normalize, cut_value, draw_borders, scale, percentage_intensity, **kwargs
-                )
+                elif kind == "phases":
+                    id_fig = self.__draw_phases__(
+                        logarithm, normalize, cut_value, draw_borders, scale, percentage_intensity, **kwargs
+                    )
 
-            elif kind == "fields":
-                id_fig = self.__draw_fields__(
-                    logarithm, normalize, cut_value, draw_borders, scale, percentage_intensity, **kwargs
-                )
+                elif kind == "fields":
+                    id_fig = self.__draw_fields__(
+                        logarithm, normalize, cut_value, draw_borders, scale, percentage_intensity, **kwargs
+                    )
 
-            elif kind == "E":
-                id_fig = self.__draw_E__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "E":
+                    id_fig = self.__draw_E__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "EH":
-                id_fig = self.__draw_EH__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "EH":
+                    id_fig = self.__draw_EH__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "E2H2":
-                id_fig = self.__draw_E2H2__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "E2H2":
+                    id_fig = self.__draw_E2H2__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "poynting_vector":
-                id_fig = self.__draw_poynting_vector__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "poynting_vector":
+                    id_fig = self.__draw_poynting_vector__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "poynting_vector_averaged":
-                id_fig = self.__draw_poynting_vector_averaged__(
-                    logarithm, normalize, cut_value, draw_borders, scale, **kwargs
-                )
+                elif kind == "poynting_vector_averaged":
+                    id_fig = self.__draw_poynting_vector_averaged__(
+                        logarithm, normalize, cut_value, draw_borders, scale, **kwargs
+                    )
 
-            elif kind == "poynting_total":
-                id_fig = self.__draw_poynting_total__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "poynting_total":
+                    id_fig = self.__draw_poynting_total__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "energy_density":
-                id_fig = self.__draw_energy_density__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "energy_density":
+                    id_fig = self.__draw_energy_density__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "irradiance":
-                id_fig = self.__draw_irradiance__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "irradiance":
+                    id_fig = self.__draw_irradiance__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "stokes":
-                id_fig = self.__draw_stokes__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "stokes":
+                    id_fig = self.__draw_stokes__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "ellipses":
-                id_fig = self.__draw_ellipses__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "ellipses":
+                    id_fig = self.__draw_ellipses__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "param_ellipses":
-                id_fig = self.__draw_param_ellipse__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "param_ellipses":
+                    id_fig = self.__draw_param_ellipse__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "refractive_index":
-                id_fig = self.__draw_refractive_index__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "refractive_index":
+                    id_fig = self.__draw_refractive_index__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "directions":
-                id_fig = self.__draw_directions__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "directions":
+                    id_fig = self.__draw_directions__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "arrows":
-                id_fig = self.__draw_arrows__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+                elif kind == "arrows":
+                    id_fig = self.__draw_arrows__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
-            elif kind == "all":
-                self.__draw_all__(params_black=params_black, params_white=params_white)
-                id_fig = None
+                elif kind == "all":
+                    self.__draw_all__(params_black=params_black, params_white=params_white, colorbar=colorbar)
+                    id_fig = None
 
-            elif kind.isdigit():
-                pass
+                elif kind.isdigit():
+                    pass
 
-            else:
-                raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XZ_Options)}")
+                else:
+                    raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XZ_Options)}")
 
-            if plt.gcf().get_layout_engine() is None:  # figures with constrained layout keep it
-                plt.tight_layout()
+                if plt.gcf().get_layout_engine() is None:  # figures with constrained layout keep it
+                    plt.tight_layout()
 
-            if filename != "":
-                plt.savefig(filename, dpi=300, bbox_inches="tight", pad_inches=0.1)
+                if filename != "":
+                    plt.savefig(filename, dpi=300, bbox_inches="tight", pad_inches=0.1)
 
-            return id_fig
+                return id_fig
 
-    def __draw_all__(self, params_black: dict = None, params_white: dict = None):
+    def __draw_all__(self, params_black: dict = None, params_white: dict = None, colorbar=True):
 
         if params_black is None:
             params_black = dict(
@@ -1077,35 +1085,35 @@ class Vector_field_XZ:
                 ms=0.75,
             )
 
-        self.draw("refractive_index")
+        self.draw("refractive_index", colorbar=colorbar)
         plt.show()
-        self.draw("intensities", **params_white)
+        self.draw("intensities", colorbar=colorbar, **params_white)
         plt.show()
-        self.draw("phases", **params_white)
+        self.draw("phases", colorbar=colorbar, **params_white)
         plt.show()
-        self.draw("EH", **params_black)
+        self.draw("EH", colorbar=colorbar, **params_black)
         plt.show()
-        self.draw("E2H2", **params_white)
+        self.draw("E2H2", colorbar=colorbar, **params_white)
         plt.show()
-        self.draw("poynting_vector", **params_black)
+        self.draw("poynting_vector", colorbar=colorbar, **params_black)
         plt.show()
-        self.draw("poynting_vector_averaged", **params_black)
+        self.draw("poynting_vector_averaged", colorbar=colorbar, **params_black)
         plt.show()
-        self.draw("stokes", **params_black)
+        self.draw("stokes", colorbar=colorbar, **params_black)
         plt.show()
-        self.draw("intensity", **params_white)
+        self.draw("intensity", colorbar=colorbar, **params_white)
         plt.show()
-        self.draw("poynting_total", **params_white)
+        self.draw("poynting_total", colorbar=colorbar, **params_white)
         plt.show()
-        self.draw("energy_density", **params_white)
+        self.draw("energy_density", colorbar=colorbar, **params_white)
         plt.show()
-        self.draw("irradiance", **params_white)
+        self.draw("irradiance", colorbar=colorbar, **params_white)
         plt.show()
-        self.draw("ellipses", draw_arrow=False, **params_white)
+        self.draw("ellipses", colorbar=colorbar, draw_arrow=False, **params_white)
         plt.show()
-        self.draw("directions")
+        self.draw("directions", colorbar=colorbar)
         plt.show()
-        self.draw("arrows", size_arrow=1)
+        self.draw("arrows", colorbar=colorbar, size_arrow=1)
         plt.show()
         # self.draw('param_ellipses', **params_black); plt.show()
 
@@ -2338,7 +2346,6 @@ class Vector_field_XZ:
         draw_borders: bool = True,
         scale: str = "scaled",
         cmap=CONF_DRAWING["color_directions"],
-        colorbar_kind="horizontal",
         percentage_intensity: float = 0.01,
         **kwargs,
     ):
@@ -2482,7 +2489,6 @@ class Vector_field_XZ:
         cut_value: float = 0,
         draw_borders: bool = True,
         scale: str = "scaled",
-        colorbar_kind="horizontal",
     ):
         """Draws refractive index.
 
@@ -2577,8 +2583,7 @@ class Vector_field_XZ:
         plt.axis(extension)
         h1.set_cmap(colormap_kind)  # flag OrRd # Reds_r gist_heat # gist_heat
 
-        if colorbar_kind not in (False, "", None):
-            add_colorbar(h1, plt.gca(), label="|n|")
+        add_colorbar(h1, plt.gca(), label="|n|")
 
         if scale != "":
             plt.axis(scale)

@@ -73,7 +73,7 @@ from .utils_common import (
     sub,
     rmul,
 )
-from .utils_drawing import normalize_draw, phase_colormap
+from .utils_drawing import colorbar_option, normalize_draw, phase_colormap
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
 from .utils_math import cut_resample_arrays
@@ -1354,8 +1354,10 @@ class Scalar_field_XYZ:
         title: str = "",
         filename: str = "",
         cut_value: float or None = None,
-        has_colorbar="False",
+        colorbar: bool | str | None = False,
         reduce_matrix="",
+        has_colorbar: str | None = None,
+        **kwargs,
     ):
         """longitudinal profile XY at a given z value
 
@@ -1367,9 +1369,13 @@ class Scalar_field_XYZ:
             title (str): title for the drawing
             filename (str): if not '' stores drawing in file,
             cut_value (float): if provided, maximum value to show
-            has_colorbar (bool): if True draws the colorbar
+            colorbar (bool, str or None): False or None: without colorbar; True or 'vertical': vertical colorbar;
+                'horizontal'. Defaults to False.
             reduce_matrix ()
+            has_colorbar: deprecated name of colorbar (removed in 2.1).
+            **kwargs: options of Scalar_field_XY.draw (colormap_kind, percentage_intensity...)
         """
+        orientation = colorbar_option(colorbar, "vertical", "Scalar_field_XYZ.draw_XY", has_colorbar=has_colorbar)
 
         ufield = self.to_Scalar_field_XY(iz0=None, z0=z0, is_class=True, matrix=False)
         ufield.draw(
@@ -1379,8 +1385,9 @@ class Scalar_field_XYZ:
             title=title,
             filename=filename,
             cut_value=cut_value,
-            has_colorbar=has_colorbar,
+            colorbar=orientation or False,
             reduce_matrix=reduce_matrix,
+            **kwargs,
         )
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
@@ -1402,6 +1409,7 @@ class Scalar_field_XYZ:
             normalize (str):  False, 'maximum', 'intensity', 'area'
             draw_borders (bool): check
             filename (str): filename to save
+            **kwargs: options of Scalar_field_XZ.draw (colorbar, colormap_kind, scale...)
         """
 
         ufield = self.to_Scalar_field_XZ(y0=y0)
@@ -1430,7 +1438,7 @@ class Scalar_field_XYZ:
             normalize (str):  False, 'maximum', 'intensity', 'area'
             draw_borders (bool): If True, draws the borders of the objects
             filename (str): if not '' stores drawing in file
-            **kwargs: options of Scalar_field_XZ.draw (colorbar_kind, colormap_kind, scale...)
+            **kwargs: options of Scalar_field_XZ.draw (colorbar, colormap_kind, scale...)
 
         Returns:
             matplotlib.image.AxesImage
@@ -1477,7 +1485,7 @@ class Scalar_field_XYZ:
                 separate vtk window, as in a .py, and the cell waits until it is closed; 'none':
                 not shown. Defaults to None.
             **kwargs: options of utils_drawing3D.draw (opacity, cmap, scale, slice_center,
-                camera_position, sliders, draw_borders...).
+                camera_position, sliders, draw_borders, colorbar (False: without colorbars)...).
 
         Returns:
             pyvista.Plotter

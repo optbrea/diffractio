@@ -1121,7 +1121,7 @@ class Vector_field_XYZ:
                 interactive, kept when the notebook is saved; 'trame': interactive, needs the kernel running;
                 'window': separate vtk window. Defaults to None.
             **kwargs: options of Scalar_field_XYZ.draw (opacity, cmap, scale, slice_center, camera_position,
-                sliders, draw_borders...).
+                sliders, draw_borders, colorbar (False: without colorbars)...).
 
         Returns:
             pyvista.Plotter
@@ -1194,7 +1194,7 @@ class Vector_field_XYZ:
             **kwargs: num_arrows (approximate number along x, y, z, (8, 8, 16)), size_arrow (0.8, in units of the
                 separation), proportional (False); num_streamlines (100), seed_z (None), tube_radius (0.003 of the
                 diagonal); percentage_intensity (0.05), cmap ('plasma'), scale, camera_position, draw_borders,
-                background_color, off_screen, show, window_size, title. See utils_drawing3D.draw_vectors.
+                background_color, off_screen, show, window_size, title, colorbar. See utils_drawing3D.draw_vectors.
 
         Returns:
             pyvista.Plotter
@@ -1248,7 +1248,7 @@ class Vector_field_XYZ:
                 units of half the separation), percentage_intensity (0.05), num_points (48), transverse (False),
                 x_limits, y_limits (region of the ellipses and of the drawing, to see a small focus), line_width (3),
                 size_cone (0.5 of the semi-axis; 0: no cones), cmap, scale, camera_position, draw_borders,
-                background_color, off_screen, show, window_size, title. See utils_drawing3D.draw_ellipses.
+                background_color, off_screen, show, window_size, title, colorbar. See utils_drawing3D.draw_ellipses.
 
         Returns:
             pyvista.Plotter

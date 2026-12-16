@@ -82,7 +82,7 @@ from .utils_common import (
     is_empty,
 )
 from .utils_common import get_instance_size_MB
-from .utils_drawing import normalize_draw, phase_colormap, prepare_drawing
+from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, prepare_drawing
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rotate_image, warn_WPM_cost
 from .utils_math import cut_resample_arrays, spline_degree
@@ -1538,12 +1538,13 @@ class Scalar_field_XZ:
         scale: str = "",
         min_incr: float = 0.0005,
         reduce_matrix: str = "standard",
-        colorbar_kind: str | None = None,
+        colorbar: bool | str | None = False,
         colormap_kind: str = "",
         z_scale: str = "um",
         edge_matrix: NDArrayFloat | None = None,
         interpolation: str = "bilinear",
         percentage_intensity: float | None = None,
+        colorbar_kind: str | None = None,
         **kwargs,
     ):
         """Draws  XZ field.
@@ -1557,11 +1558,17 @@ class Scalar_field_XZ:
             scale (str): '', 'scaled', 'equal', scales the XY drawing
             min_incr: incrimum increment in refractive index for detecting edges
             reduce_matrix (int, int), 'standard' or False: when matrix is enormous, we can reduce it only for drawing purposes. If True, reduction factor
+            colorbar (bool, str or None): False or None: without colorbar; True or 'vertical': vertical colorbar;
+                'horizontal'. Defaults to False.
+            colorbar_kind: deprecated name of colorbar (removed in 2.1).
             z_scale (str): 'mm', 'um'
             edge_matrix (numpy.array): positions of borders
             interpolation(str): methods = [None, 'none', 'nearest', 'bilinear', 'bicubic', 'spline16', 'spline36', 'hanning', 'hamming', 'hermite', 'kaiser', 'quadric', 'catrom', 'gaussian', 'bessel', 'mitchell', 'sinc', 'lanczos']
             percentage_intensity (None or number): If None it takes from CONF_DRAWING['percentage_intensity'], else uses this value
         """
+
+        # the same option in all the drawings (B153): before, colorbar_kind=True gave ValueError
+        orientation = colorbar_option(colorbar, "vertical", "Scalar_field_XZ.draw", colorbar_kind=colorbar_kind)
 
         if kind == "refractive_index":
             # the refractive index has its own method (colormap, borders, real or imaginary part)
@@ -1573,7 +1580,7 @@ class Scalar_field_XZ:
                 scale=scale,
                 min_incr=min_incr,
                 reduce_matrix=reduce_matrix,
-                colorbar_kind=colorbar_kind,
+                colorbar=orientation or False,
                 colormap_kind=colormap_kind,
                 edge_matrix=edge_matrix,
             )
@@ -1661,8 +1668,8 @@ class Scalar_field_XZ:
 
         plt.axis(extension)
 
-        if colorbar_kind not in (False, "", [], None):
-            plt.colorbar(orientation=colorbar_kind, shrink=0.66)
+        if orientation is not None:
+            plt.colorbar(orientation=orientation, shrink=0.66)
 
         if kind == "phase":
             colormap_kind = phase_colormap(colormap_kind)  # pixels without light in gray
@@ -1695,9 +1702,10 @@ class Scalar_field_XZ:
         scale: str = "",
         min_incr: float = 0.01,
         reduce_matrix: str = "standard",
-        colorbar_kind: str | None = None,
+        colorbar: bool | str | None = False,
         colormap_kind: str | str = cm.Blues,
         edge_matrix: NDArrayFloat | None = None,
+        colorbar_kind: str | None = None,
     ):
         """Draws refractive index.
 
@@ -1709,8 +1717,14 @@ class Scalar_field_XZ:
             scale (str): '', 'scaled', 'equal', scales the XY drawing
             min_incr: minimum increment in refractive index for detecting edges
             reduce_matrix (int, int), 'standard' or False: when matrix is enormous, we can reduce it only for drawing purposes. If True, reduction factor
+            colorbar (bool, str or None): False or None: without colorbar; True or 'vertical': vertical colorbar;
+                'horizontal'. Defaults to False.
             edge_matrix (numpy.array): positions of borders
+            colorbar_kind: deprecated name of colorbar (removed in 2.1).
         """
+        orientation = colorbar_option(
+            colorbar, "vertical", "Scalar_field_XZ.draw_refractive_index", colorbar_kind=colorbar_kind
+        )
 
         plt.figure()
         extension = [self.z[0], self.z[-1], self.x[0], self.x[-1]]
@@ -1782,8 +1796,8 @@ class Scalar_field_XZ:
         plt.axis(extension)
         h1.set_cmap(colormap_kind)  # flag OrRd # Reds_r gist_heat # gist_heat
 
-        if colorbar_kind not in (False, "", None):
-            plt.colorbar(orientation=colorbar_kind, shrink=0.66)
+        if orientation is not None:
+            plt.colorbar(orientation=orientation, shrink=0.66)
 
         if scale != "":
             plt.axis(scale)

@@ -157,7 +157,7 @@ class Test_Scalar_fields_XZ:
         u0.clear_field()
         solution = u0.u
 
-        u0.draw(kind="intensity", colorbar_kind="horizontal")
+        u0.draw(kind="intensity", colorbar="horizontal")
         plt.clim(0, 1)
 
         save_figure_test(newpath, func_name, add_name="")

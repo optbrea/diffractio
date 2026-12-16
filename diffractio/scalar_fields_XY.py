@@ -79,7 +79,7 @@ from .utils_common import (
     rmul,
     is_empty,
 )
-from .utils_drawing import draw2D, normalize_draw, phase_colormap, prepare_drawing, reduce_matrix_size
+from .utils_drawing import colorbar_option, draw2D, normalize_draw, phase_colormap, prepare_drawing, reduce_matrix_size
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, chirp_z_sum, warn_WPM_cost, index_on_plane
 from .utils_math import cut_resample_arrays, spline_degree
@@ -2471,10 +2471,11 @@ class Scalar_field_XY:
         title: str = "",
         filename: str = "",
         cut_value: float | None = None,
-        has_colorbar: str = "",
+        colorbar: bool | str | None = None,
         colormap_kind: str = "",
         reduce_matrix: str = "standard",
         percentage_intensity: float | None = None,
+        has_colorbar: str | None = None,
         **kwargs,
     ):
         """Draws  XY field.
@@ -2486,7 +2487,10 @@ class Scalar_field_XY:
             title (str): title for the drawing
             filename (str): if not '' stores drawing in file,
             cut_value (float): if provided, maximum value to show
-            has_colorbar (bool): if True draws the colorbar
+            colorbar (bool, str or None): None: the default of the drawing (without colorbar, except kind
+                'field', with a horizontal colorbar under each image); False: without colorbar; True: the usual
+                orientation (vertical, horizontal for 'field'); 'vertical' or 'horizontal'.
+            has_colorbar: deprecated name of colorbar (removed in 2.1).
             percentage_intensity (None or number): If None it takes from CONF_DRAWING['percentage_intensity'], else uses this value
             reduce_matrix (str): 'standard'
         """
@@ -2495,6 +2499,13 @@ class Scalar_field_XY:
             pass
         else:
             self.reduce_matrix = reduce_matrix
+
+        # the same option in all the drawings (B153): before, has_colorbar=True drew nothing
+        usual = "horizontal" if kind == "field" else "vertical"
+        if colorbar is None and has_colorbar is None:
+            orientation = usual if kind == "field" else None
+        else:
+            orientation = colorbar_option(colorbar, usual, "Scalar_field_XY.draw", has_colorbar=has_colorbar)
 
         if kind == "intensity":
             id_fig, IDax, IDimage = self.__draw_intensity__(
@@ -2508,7 +2519,7 @@ class Scalar_field_XY:
             id_fig, IDax, IDimage = self.__draw_phase__(title, colormap_kind, percentage_intensity, **kwargs)
         elif kind == "field":
             id_fig = self.__draw_field__(
-                logarithm, normalize, title, cut_value, colormap_kind, percentage_intensity, **kwargs
+                logarithm, normalize, title, cut_value, colormap_kind, percentage_intensity, orientation, **kwargs
             )
             IDax = None
             IDimage = None
@@ -2520,8 +2531,8 @@ class Scalar_field_XY:
         else:
             print("Accepted values:", Draw_XY_Options)
 
-        if has_colorbar in ("horizontal", "vertical"):
-            plt.colorbar(orientation=has_colorbar, shrink=0.5)
+        if orientation is not None and kind != "field":  # 'field' draws its own colorbars
+            plt.colorbar(orientation=orientation, shrink=0.5)
 
         plt.tight_layout()
         if filename != "":
@@ -2651,6 +2662,7 @@ class Scalar_field_XY:
         cut_value: float = 0.0,
         colormap_kind: str = "",
         percentage_intensity: float = 0.0,
+        orientation: str | None = "horizontal",
         **kwargs,
     ):
         """Draws field  XY field.
@@ -2660,6 +2672,7 @@ class Scalar_field_XY:
             normalize(str):  False, 'maximum', 'area', 'intensity'
             title(str): title for the drawing
             cut_value(float): if provided, maximum value to show
+            orientation (str | None): orientation of the colorbars ('horizontal', 'vertical'); None: without
         """
 
         amplitude, intensity, phase = field_parameters(self.u, has_amplitude_sign=True)
@@ -2685,7 +2698,8 @@ class Scalar_field_XY:
         h1 = plt.imshow(intensity, interpolation="bilinear", aspect="auto", origin="lower", extent=extension)
         plt.xlabel(r"$x  (\mu m)$")
         plt.ylabel(r"$y  (\mu m)$")
-        plt.colorbar(orientation="horizontal", shrink=0.66, pad=0.1)
+        if orientation is not None:
+            plt.colorbar(orientation=orientation, shrink=0.66, pad=0.1)
 
         plt.axis("scaled")
         plt.axis(extension)
@@ -2701,7 +2715,8 @@ class Scalar_field_XY:
         h2 = plt.imshow(phase, interpolation="bilinear", aspect="auto", origin="lower", extent=extension)
         plt.xlabel(r"$x  (\mu m)$")
         plt.ylabel(r"$y  (\mu m)$")
-        plt.colorbar(orientation="horizontal", shrink=0.66, pad=0.1)
+        if orientation is not None:
+            plt.colorbar(orientation=orientation, shrink=0.66, pad=0.1)
 
         plt.axis("scaled")
         plt.axis(extension)

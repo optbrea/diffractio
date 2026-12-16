@@ -50,6 +50,7 @@ from .__init__ import degrees, np, plt
 from .config import bool_raise_exception, CONF_DRAWING, number_types
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from .utils_common import check_none
+from .utils_drawing import colorbar_option
 from .scalar_masks_XY import Scalar_mask_XY
 from .utils_optics import field_parameters
 from .vector_fields_XY import Vector_field_XY
@@ -547,15 +548,30 @@ class Vector_mask_XY(Vector_field_XY):
             self.M10[index] = matrix.M[1, 0]
             self.M11[index] = matrix.M[1, 1]
 
-    def draw(self, kind: Draw_Options = "amplitudes", range_scale: str = "um", cmap_max=1.0):
+    def draw(
+        self, kind: Draw_Options = "amplitudes", range_scale: str = "um", cmap_max=1.0, colorbar: bool | str = True
+    ):
         """Draws the mask. It must be different to sources.
 
         Args:
             kind (str): 'amplitudes', 'phases', 'jones', 'jones_ap'.
+            range_scale (str): 'um' or 'mm'.
+            cmap_max (float): 1: the amplitudes from 0 to 1; other value: up to the largest amplitude.
+            colorbar (bool, str or None): False or None: without colorbar; True or 'vertical': one colorbar at the
+                right of the four images (default); 'horizontal': below them. B153
 
             'jones' is for real and imaginary parts.
             'jones_ap' is for amplitude and phase.
         """
+        orientation = colorbar_option(colorbar, "vertical", "Vector_mask_XY.draw")
+
+        def add_colorbar_of_mask(fig, axs, image):
+            if orientation is None:
+                return None
+            if orientation == "vertical":
+                return fig.colorbar(image, cax=fig.add_axes([0.89, 0.2, 0.03, 0.6]))
+            return fig.colorbar(image, ax=axs, orientation="horizontal", shrink=0.66)
+
         xsize, ysize = rcParams["figure.figsize"]
 
         extension = np.array([self.x[0], self.x[-1], self.y[0], self.y[-1]])
@@ -596,9 +612,8 @@ class Vector_mask_XY(Vector_field_XY):
             axs[1, 1].set_title("J11")
 
             plt.suptitle("amplitudes", fontsize=15)
-            cax = plt.axes([0.89, 0.2, 0.03, 0.6])
-            cbar = plt.colorbar(im1, cax=cax, shrink=0.66)
-            if cmap_max == 1.0:
+            cbar = add_colorbar_of_mask(fig, axs, im1)
+            if cmap_max == 1.0 and cbar is not None:
                 cbar.set_ticks([0, 0.25, 0.5, 0.75, 1.0])
 
             if range_scale == "um":
@@ -630,9 +645,8 @@ class Vector_mask_XY(Vector_field_XY):
             axs[1, 1].set_title("J11")
 
             plt.suptitle("phases", fontsize=15)
-            cax = plt.axes([0.89, 0.2, 0.03, 0.6])
-            cbar = plt.colorbar(im1, cax=cax, shrink=0.66)
-            if cmap_max == 1.0:
+            cbar = add_colorbar_of_mask(fig, axs, im1)
+            if cmap_max == 1.0 and cbar is not None:
                 cbar.set_ticks([-180, -135, -90, -45, 0, 45, 90, 135, 180])
 
             if range_scale == "um":
@@ -667,8 +681,7 @@ class Vector_mask_XY(Vector_field_XY):
 
             plt.tight_layout()
             plt.suptitle(r"$\Re$ (Jones)", fontsize=15)
-            cax = plt.axes([0.89, 0.2, 0.03, 0.6])
-            cbar = plt.colorbar(im1, cax=cax, shrink=0.66)
+            cbar = add_colorbar_of_mask(fig, axs, im1)
 
             fig, axs = plt.subplots(2, 2, sharex="col", sharey="row", gridspec_kw={"hspace": 0.25, "wspace": 0.025})
             fig.set_figwidth(xsize)
@@ -692,8 +705,7 @@ class Vector_mask_XY(Vector_field_XY):
 
             plt.tight_layout()
             plt.suptitle(r"$\Im$ (Jones)", fontsize=15)
-            cax = plt.axes([0.89, 0.2, 0.03, 0.6])
-            cbar = plt.colorbar(im1, cax=cax, shrink=0.66)
+            cbar = add_colorbar_of_mask(fig, axs, im1)
 
 
 def rotation_matrix_Jones(angle: float):

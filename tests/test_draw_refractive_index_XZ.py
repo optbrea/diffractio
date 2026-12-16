@@ -25,7 +25,7 @@ def lens():
 
 def test_draw_refractive_index_kind(capsys):
     plt.close("all")
-    lens().draw(kind="refractive_index", draw_borders=True, colorbar_kind="vertical")
+    lens().draw(kind="refractive_index", draw_borders=True, colorbar="vertical")
     assert "bad kind" not in capsys.readouterr().out
     image = plt.gca().get_images()[0].get_array()
     assert np.isclose(image.max(), 1.5)

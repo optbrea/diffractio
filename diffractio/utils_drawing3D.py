@@ -376,7 +376,8 @@ def draw(
             sliders (True: in 'projections', a slider in each plane to move it; False),
             draw_borders (True: surface of the mask, where n differs from n_background; lines in
             the planes of 'projections'), border_color ('deepskyblue'), off_screen (True: no
-            window), show (False: the drawing is built and saved, but not shown).
+            window), show (False: the drawing is built and saved, but not shown), colorbar (False: without
+            colorbars).
 
     Returns:
         pyvista.Plotter
@@ -641,11 +642,20 @@ def draw(
         )
 
     pl.set_background(background_color, all_renderers=True)
-    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend)
+    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend, kwargs.get("colorbar", True))
 
 
-def _save_and_show(pl, filename: str, show: bool, jupyter_backend):
-    """Saves the drawing (html, png or svg, by the extension of filename) and shows it (unless show is False)."""
+def _save_and_show(pl, filename: str, show: bool, jupyter_backend, colorbar: bool = True):
+    """Saves the drawing (html, png or svg, by the extension of filename) and shows it (unless show is False).
+
+    colorbar (bool): if False, the colorbars (scalar bars) are removed. The 3D drawings have only True or False:
+    the orientation of their colorbars is fixed. B153
+    """
+    if colorbar is not True and colorbar is not False and colorbar is not None:
+        raise ValueError(f"colorbar of the 3D drawings must be True or False, not {colorbar!r}")
+    if not colorbar:
+        for title in list(pl.scalar_bars.keys()):
+            pl.remove_scalar_bar(title)
     if filename[-4:] == "html":
         # pyvista >= 0.49: plotter.trame.export_html (Plotter.export_html is deprecated); before, Plotter.export_html
         trame = getattr(pl, "trame", None)
@@ -785,7 +795,7 @@ def draw_panels(
 
     pl.link_views()  # the same camera in all the panels
     pl.set_background(background_color, all_renderers=True)
-    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend)
+    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend, kwargs.get("colorbar", True))
 
 
 def _vector_grid(self, vectors) -> pv.ImageData:
@@ -1003,7 +1013,7 @@ def draw_vectors(
         _add_title_3d(pl, kwargs["title"], (1.0, 1.0, 1.0), color=text_color)
 
     pl.set_background(background_color)
-    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend)
+    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend, kwargs.get("colorbar", True))
 
 
 def _default_planes(z, num_planes: int = 5) -> np.ndarray:
@@ -1239,7 +1249,7 @@ def draw_ellipses(
         _add_title_3d(pl, kwargs["title"], (1.0, 1.0, 1.0), color=text_color)
 
     pl.set_background(background_color)
-    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend)
+    return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend, kwargs.get("colorbar", True))
 
 
 def save_html(

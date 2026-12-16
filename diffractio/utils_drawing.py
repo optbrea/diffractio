@@ -17,6 +17,9 @@
 # flake8: noqa
 
 
+import warnings
+from contextlib import contextmanager
+
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 
 import matplotlib.pyplot as plt
@@ -52,9 +55,63 @@ COLORBAR_ASPECT = 20  # length / thickness of a colorbar under one image (x the 
 COLORBAR_PAD = 0.25  # gap between the images and the colorbar / height of the images, without layout engine
 
 
+COLORBAR_ORIENTATIONS = ("vertical", "horizontal")
+_colorbar_orientation = "horizontal"  # orientation of add_colorbar, set by colorbar_setting; None: no colorbars
+
+
+def colorbar_option(colorbar=True, default: str = "vertical", function: str = "draw", **deprecated) -> str | None:
+    """Orientation of the colorbar of a drawing, from its option colorbar (the same in all the drawings).
+
+    Args:
+        colorbar (bool, str or None): False or None: without colorbar; True: the usual orientation of the
+            drawing (default); 'vertical' or 'horizontal'.
+        default (str): usual orientation of the drawing.
+        function (str): name of the drawing, for the messages.
+        **deprecated: old names of the option (has_colorbar, colorbar_kind), removed in 2.1: if one is not None,
+            its value is used instead of colorbar, with a DeprecationWarning. B153
+
+    Returns:
+        str | None: 'vertical', 'horizontal' or None (without colorbar).
+    """
+    for name, value in deprecated.items():
+        if value is not None:
+            warnings.warn(
+                f"{function}: {name} is deprecated and will be removed in 2.1, use colorbar "
+                "(False, True, 'vertical' or 'horizontal').",
+                DeprecationWarning,
+                stacklevel=3,
+            )
+            colorbar = value
+
+    if colorbar is None or colorbar is False or (isinstance(colorbar, str) and colorbar in ("", "False")):
+        return None  # "" and "False" were values of has_colorbar and colorbar_kind
+    if colorbar is True:
+        return default
+    if isinstance(colorbar, str) and colorbar in COLORBAR_ORIENTATIONS:
+        return colorbar
+    raise ValueError(f"{function}: colorbar must be False, True, 'vertical' or 'horizontal', not {colorbar!r}")
+
+
+@contextmanager
+def colorbar_setting(orientation: str | None):
+    """Orientation of the colorbars drawn with add_colorbar inside the block (None: without colorbars).
+
+    The vector drawings have many panels and colorbars: their option colorbar is applied with this block
+    around the whole drawing.
+    """
+    global _colorbar_orientation
+    previous = _colorbar_orientation
+    _colorbar_orientation = orientation
+    try:
+        yield
+    finally:
+        _colorbar_orientation = previous
+
+
 def add_colorbar(image, ax=None, label: str = "", ticks=None, fig=None):
     """Colorbar of the drawings: horizontal, below the images it refers to, and with the same thickness
-    relative to one image in all the drawings.
+    relative to one image in all the drawings. Inside colorbar_setting('vertical') it is vertical, at the right
+    of the images, and inside colorbar_setting(None) it is not drawn.
 
     Args:
         image: matplotlib image of the colorbar.
@@ -65,13 +122,27 @@ def add_colorbar(image, ax=None, label: str = "", ticks=None, fig=None):
         fig (Figure | None): figure. None: the figure of the axes.
 
     Returns:
-        Colorbar
+        Colorbar, or None without colorbar.
     """
+    if _colorbar_orientation is None:
+        return None
     if ax is None:
         ax = plt.gca()
     axes = np.atleast_1d(ax).ravel()
     if fig is None:
         fig = axes[0].figure
+    if _colorbar_orientation == "vertical":
+        rows = len({round(a.get_position().y0, 3) for a in axes})  # images one above the other
+        return fig.colorbar(
+            image,
+            ax=ax,
+            orientation="vertical",
+            location="right",
+            shrink=COLORBAR_SHRINK,
+            aspect=COLORBAR_ASPECT * rows,
+            ticks=ticks,
+            label=label,
+        )
     columns = len({round(a.get_position().x0, 3) for a in axes})  # images side by side spanned by the colorbar
     # without a layout engine the gap is a fraction of the height of the images: room for the ticks and the
     # label of the axis x (constrained layout places it by itself)
@@ -212,6 +283,7 @@ def draw_several_fields(
     kinds: tuple[str] = "",
     logarithm: tuple[float] | float = False,
     normalize: bool = False,
+    colorbar: bool | str | None = True,
 ):
     """Draws several fields in subplots
 
@@ -223,7 +295,10 @@ def draw_several_fields(
         logarithm (float | tuple): if > 0, decades of the logarithmic scale (see log_scale), one for all the
             fields or one for each field
         normalize (bool): If True, max(intensity)=1
+        colorbar (bool, str or None): False: without colorbars; True: one horizontal colorbar under each
+            field; 'vertical' or 'horizontal'.
     """
+    orientation = colorbar_option(colorbar, "horizontal", "draw_several_fields")
 
     order = [[1, 1], [2, 1], [3, 1], [2, 2], [3, 2], [3, 2]]
     length = [(10, 8), (10, 5), (11, 5), (9, 7), (12, 9), (12, 9)]
@@ -288,7 +363,8 @@ def draw_several_fields(
         plt.suptitle(title, fontsize=26)
         plt.axis("scaled")
         plt.axis(extension)
-        plt.colorbar(orientation="horizontal", fraction=0.046)
+        if orientation is not None:
+            plt.colorbar(orientation=orientation, fraction=0.046)
         if kind == "phase":
             plt.clim(-180, 180)
 

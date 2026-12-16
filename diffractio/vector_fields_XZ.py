@@ -667,11 +667,15 @@ class Vector_field_XZ:
         kx = bk.asarray(get_k(self.x, flavour="+"))
         wavelength = self.wavelength
 
+        cache = {}  # coefficients of each pair of indexes, computed once
+
         def transmit(Ex, Ey, n1, n2, dz, damping):
-            return FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping, bk)
+            return FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping, bk, cache=cache)
 
         def reflect_back(Ex, Ey, n1, n2, propagate):
-            return BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, propagate, bk, only_E=True)
+            return BWPM_schmidt_kernel(
+                Ex, Ey, n1, n2, k0, kx, wavelength, dz, propagate, bk, only_E=True, cache=cache
+            )
 
         def propagate(Ex, Ey, n, damping):
             return _propagate_in_layer(Ex, Ey, n, k0, kx, dz, damping, bk)
@@ -2749,7 +2753,7 @@ def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, kx, wavelength, dz, damping, xp=np):
     return ex0, ey0, ez0, hx0, hy0, hz0
 
 
-def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0, bk=None):
+def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0, bk=None, cache=None):
     """
     Kernel for fast propagation of WPM method
 
@@ -2764,6 +2768,7 @@ def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0, b
         dz (float): increment in distances: z[1]-z[0]
         damping (np.array or float): factor of the propagator, from WPM_damping (kappa). Defaults to 1.
         bk (Backend): device of the arrays (None: CPU).
+        cache (dict | None): coefficients of each pair of indexes, kept for the next steps (see schmidt_kernel).
 
     Returns:
         E  list(Ex, Ey, Ez): Field E(z+dz) at at distance dz from the incident field.
@@ -2777,46 +2782,115 @@ def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0, b
     """
     bk = bk or get_backend("cpu")
 
-    def spectra(Exk, Eyk, n_r, n_s):
-        return _FP_PWD_spectra(Exk, Eyk, n_r, n_s, k0, kx, wavelength, dz, damping, bk.xp)
+    def spectra(Exk, Eyk, n_r, n_s):  # without damping: it is the factor of schmidt_kernel
+        return _FP_PWD_spectra(Exk, Eyk, n_r, n_s, k0, kx, wavelength, dz, 1.0, bk.xp)
 
-    Ex, Ey, Ez, Hx, Hy, Hz = schmidt_kernel(Ex, Ey, n1, n2, spectra, bk.fft, bk.ifft, bk)
+    Ex, Ey, Ez, Hx, Hy, Hz = schmidt_kernel(
+        Ex, Ey, n1, n2, spectra, bk.fft, bk.ifft, bk, cache=cache, cache_key=("FP", dz), factor=damping
+    )
     return (Ex, Ey, Ez), (Hx, Hy, Hz)
 
 
-def schmidt_kernel(Ex, Ey, n1, n2, spectra, fft, ifft, bk, reflection: bool = False):
+VECTOR_WPM_CACHE_BYTES = 256 * 2**20  # memory for the coefficients kept by schmidt_kernel in a propagation
+
+
+def schmidt_kernel(
+    Ex,
+    Ey,
+    n1,
+    n2,
+    spectra,
+    fft,
+    ifft,
+    bk,
+    reflection: bool = False,
+    cache: dict | None = None,
+    cache_key=None,
+    factor=1.0,
+    cache_bytes: int | None = None,
+):
     """Internal: step of WPM between two planes of indexes n1 and n2 (Schmidt 2016). For each pair of indexes
     (n_r, n_s) of the planes, the plane waves are spectra(Exk, Eyk, n_r, n_s) and the field they give is kept
     where n1 == n_r and n2 == n_s.
 
+    spectra is linear in (Exk, Eyk): each output is C0 Exk + C1 Eyk, with coefficients that depend only on the
+    pair of indexes. They are computed once for each pair (spectra with unit plane waves), in the order of the FFT
+    (no fftshift at each step), and kept in cache. The pairs are taken one by one from the first pixel not done,
+    so a homogeneous pair of planes needs neither xp.unique nor xp.where. A pixel with n = nan gets 0.
+
     Args:
         Ex, Ey (array): incident field, in the device of bk.
         n1, n2 (array): refractive indexes of the planes.
-        spectra (callable): (Exk, Eyk, n_r, n_s) -> plane waves of each output (fftshift order).
+        spectra (callable): (Exk, Eyk, n_r, n_s) -> plane waves of each output (fftshift order), linear in
+            (Exk, Eyk).
         fft, ifft (callable): FFT of the planes: bk.fft, bk.ifft (XZ) or bk.fft2, bk.ifft2 (XYZ).
         bk (Backend): device.
         reflection (bool): if True, the pairs n_r == n_s are skipped (they do not reflect).
+        cache (dict | None): coefficients of the previous steps of a propagation. None: only for this step.
+        cache_key (hashable): what spectra depends on besides the indexes (kind of kernel, dz...).
+        factor (array or float): factor of the plane waves of the incident field (fftshift order), as the
+            damping of WPM: spectra must be computed without it.
+        cache_bytes (int | None): memory of the cache. None: VECTOR_WPM_CACHE_BYTES.
 
     Returns:
         list of arrays: the outputs.
     """
     xp = bk.xp
-    Exk = xp.fft.fftshift(fft(Ex))
-    Eyk = xp.fft.fftshift(fft(Ey))
+    if cache is None:
+        cache = {}
+    if cache_bytes is None:
+        cache_bytes = VECTOR_WPM_CACHE_BYTES
+    shape = Ex.shape
+    Exk = fft(Ex)  # order of the FFT
+    Eyk = fft(Ey)
+    if not (np.isscalar(factor) and factor == 1):
+        factor = xp.fft.ifftshift(factor) if getattr(factor, "ndim", 0) else factor
+        Exk, Eyk = Exk * factor, Eyk * factor
+
+    def coefficients(n_r, n_s):
+        key = (cache_key, n_r, n_s)
+        if key in cache:
+            return cache[key]
+        ones, zeros = xp.ones(shape, dtype=complex), xp.zeros(shape, dtype=complex)
+        n_r, n_s = np.complex128(n_r), np.complex128(n_s)  # NumPy scalars, as the spectra expect
+        pairs = zip(spectra(ones, zeros, n_r, n_s), spectra(zeros, ones, n_r, n_s))
+        coefs = [tuple(xp.fft.ifftshift(c) if bool(xp.any(c != 0)) else None for c in pair) for pair in pairs]
+        size = sum(c.nbytes for pair in coefs for c in pair if c is not None)
+        used = sum(c.nbytes for value in cache.values() for pair in value for c in pair if c is not None)
+        if used + size <= cache_bytes:
+            cache[key] = coefs
+        return coefs
+
+    def field(c_x, c_y):
+        if c_x is None and c_y is None:
+            return xp.zeros(shape, dtype=complex)
+        if c_y is None:
+            return ifft(c_x * Exk)
+        if c_x is None:
+            return ifft(c_y * Eyk)
+        return ifft(c_x * Exk + c_y * Eyk)
+
+    n1, n2 = n1.reshape(-1), n2.reshape(-1)
+    done = xp.isnan(n1) | xp.isnan(n2)
     outputs = None
-    for n_r in bk.to_numpy(xp.unique(n1)):
-        for n_s in bk.to_numpy(xp.unique(n2)):
-            if reflection and n_r == n_s:
-                continue
-            mask = (n1 == n_r) & (n2 == n_s)
-            if not mask.any():
-                continue
-            fields = [ifft(xp.fft.ifftshift(a)) for a in spectra(Exk, Eyk, n_r, n_s)]
-            if outputs is None:
-                outputs = [xp.zeros(Ex.shape, dtype=complex) for _ in fields]
-            outputs = [xp.where(mask, field, output) for field, output in zip(fields, outputs)]
-    if outputs is None:  # only when reflection and n1 == n2
-        outputs = [xp.zeros(Ex.shape, dtype=complex) for _ in range(2)]
+    while True:
+        first = int(xp.argmin(done))
+        if done[first]:
+            break
+        n_r, n_s = n1[first], n2[first]
+        mask = (n1 == n_r) & (n2 == n_s)
+        done |= mask
+        if reflection and n_r == n_s:
+            continue
+        fields = [field(*pair) for pair in coefficients(complex(n_r), complex(n_s))]
+        if outputs is None and bool(xp.all(mask)):
+            return fields  # homogeneous pair of planes
+        if outputs is None:
+            outputs = [xp.zeros(shape, dtype=complex) for _ in fields]
+        mask = mask.reshape(shape)
+        outputs = [xp.where(mask, new, output) for new, output in zip(fields, outputs)]
+    if outputs is None:  # only when reflection and n1 == n2 (or all nan)
+        outputs = [xp.zeros(shape, dtype=complex) for _ in range(2)]
     return outputs
 
 
@@ -3224,7 +3298,7 @@ def _BWPM_spectra(Exk, Eyk, n1, n2, k0, kx, wavelength, dz, propagate, xp=np, on
 
 
 def BWPM_schmidt_kernel(
-    Ex, Ey, n1, n2, k0, kx, wavelength, dz, propagate: bool = False, bk=None, only_E: bool = False
+    Ex, Ey, n1, n2, k0, kx, wavelength, dz, propagate: bool = False, bk=None, only_E: bool = False, cache=None
 ):
     """
     Kernel for fast propagation of WPM method
@@ -3241,6 +3315,7 @@ def BWPM_schmidt_kernel(
         propagate (bool): if True, the reflected field is propagated by dz backwards in the first medium
         bk (Backend): device of the arrays (None: CPU).
         only_E (bool): if True, only (Ex, Ey) of the reflected field.
+        cache (dict | None): coefficients of each pair of indexes, kept for the next steps (see schmidt_kernel).
 
     Returns:
         E  list(Ex, Ey, Ez): Field E(z+dz) at at distance dz from the incident field.
@@ -3257,7 +3332,8 @@ def BWPM_schmidt_kernel(
     def spectra(Exk, Eyk, n_r, n_s):
         return _BWPM_spectra(Exk, Eyk, n_r, n_s, k0, kx, wavelength, dz, propagate, bk.xp, only_E)
 
-    outputs = schmidt_kernel(Ex, Ey, n1, n2, spectra, bk.fft, bk.ifft, bk, reflection=True)
+    key = ("BWPM", dz, propagate, only_E)
+    outputs = schmidt_kernel(Ex, Ey, n1, n2, spectra, bk.fft, bk.ifft, bk, reflection=True, cache=cache, cache_key=key)
     if only_E:
         return outputs[0], outputs[1]
     if len(outputs) == 2:  # no reflection at all

@@ -618,11 +618,13 @@ class Vector_field_XYZ:
         K_perp = bk.xp.sqrt(KX**2 + KY**2)
         wavelength = self.wavelength
 
+        cache = {}  # coefficients of each pair of indexes, computed once
+
         def transmit(Ex, Ey, n1, n2, dz, damping):
-            return FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping, bk)
+            return FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping, bk, cache=cache)
 
         def reflect_back(Ex, Ey, n1, n2, propagate):
-            return BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate, bk)
+            return BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate, bk, cache=cache)
 
         def propagate(Ex, Ey, n, damping):
             return _propagate_in_layer(Ex, Ey, n, k0, kx, ky, dz, damping, bk)
@@ -1488,26 +1490,30 @@ def _BWPM_spectra(Exk, Eyk, n1, n2, k0, KX, KY, wavelength, dz, propagate, xp=np
     return ex0, ey0
 
 
-def BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate: bool = False, bk=None):
+def BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate: bool = False, bk=None, cache=None):
     """Field reflected backwards at the plane, for indexes n1(x, y) -> n2(x, y) (Schmidt 2016: one kernel for
     each pair of indexes, applied where it is).
 
-    Args: as BWPM_kernel_simple, with n1 and n2 arrays.
+    Args: as BWPM_kernel_simple, with n1 and n2 arrays, and cache (dict | None): coefficients of each pair of
+    indexes, kept for the next steps (see schmidt_kernel).
 
     Returns:
         (Ex, Ey): transverse reflected field.
     """
     bk = bk or get_backend("cpu")
-    KX, KY = bk.xp.meshgrid(kx, ky)
 
-    def spectra(Exk, Eyk, n_r, n_s):
+    def spectra(Exk, Eyk, n_r, n_s):  # only for the pairs not in the cache
+        KX, KY = bk.xp.meshgrid(kx, ky)
         return _BWPM_spectra(Exk, Eyk, n_r, n_s, k0, KX, KY, wavelength, dz, propagate, bk.xp)
 
-    Ex_final, Ey_final = schmidt_kernel(Ex, Ey, n1, n2, spectra, bk.fft2, bk.ifft2, bk, reflection=True)
+    key = ("BWPM", dz, propagate)
+    Ex_final, Ey_final = schmidt_kernel(
+        Ex, Ey, n1, n2, spectra, bk.fft2, bk.ifft2, bk, reflection=True, cache=cache, cache_key=key
+    )
     return Ex_final, Ey_final
 
 
-def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0, bk=None):
+def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0, bk=None, cache=None):
     """
     Kernel for fast propagation of WPM method
 
@@ -1522,6 +1528,7 @@ def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.
         dz (float): increment in distances: z[1]-z[0]
         damping (np.array or float): factor of the propagator, from WPM_damping (kappa). Defaults to 1.
         bk (Backend): device of the arrays (None: CPU).
+        cache (dict | None): coefficients of each pair of indexes, kept for the next steps (see schmidt_kernel).
 
     Returns:
         E  list(Ex, Ey, Ez): Field E(z+dz) at at distance dz from the incident field.
@@ -1534,12 +1541,14 @@ def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.
         2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
     """
     bk = bk or get_backend("cpu")
-    KX, KY = bk.xp.meshgrid(kx, ky)
 
-    def spectra(Exk, Eyk, n_r, n_s):
-        return _FP_PWD_spectra(Exk, Eyk, n_r, n_s, k0, KX, KY, wavelength, dz, damping, bk.xp)
+    def spectra(Exk, Eyk, n_r, n_s):  # only for the pairs not in the cache; damping is the factor of schmidt_kernel
+        KX, KY = bk.xp.meshgrid(kx, ky)
+        return _FP_PWD_spectra(Exk, Eyk, n_r, n_s, k0, KX, KY, wavelength, dz, 1.0, bk.xp)
 
-    Ex, Ey, Ez, Hx, Hy, Hz = schmidt_kernel(Ex, Ey, n1, n2, spectra, bk.fft2, bk.ifft2, bk)
+    Ex, Ey, Ez, Hx, Hy, Hz = schmidt_kernel(
+        Ex, Ey, n1, n2, spectra, bk.fft2, bk.ifft2, bk, cache=cache, cache_key=("FP", dz), factor=damping
+    )
     return (Ex, Ey, Ez), (Hx, Hy, Hz)
 
 

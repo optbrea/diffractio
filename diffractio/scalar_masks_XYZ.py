@@ -470,7 +470,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             rotation = dict(kind='axis', point=(0, 0, 0), axis=(1, 0, 0), angle=5 * degrees)
 
         Returns:
-            focal (float): focal length (thick lens formula).
+            focal (float): focal length (thick lens formula, in the medium n_background; nan for a gradient index).
             inside (numpy.array): bool array with the positions inside the lens.
         """
         x0, y0, z0 = r0
@@ -509,7 +509,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             z_pupil = z0 + thickness / 2 - mask_thickness / 2
             self.extrude_mask_XY(txy=pupil_xy, z0=z_pupil, z1=z_pupil + mask_thickness, refractive_index=mask_n)
 
-        focal = thick_lens_focal(cx, thickness, refractive_index)
+        focal = thick_lens_focal(cx, thickness, refractive_index, n0=self.n_background)
         return focal, inside
 
     def lens(
@@ -543,7 +543,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             rotation = dict(kind='axis', point=(0, 0, 0), axis=(1, 0, 0), angle=5 * degrees)
 
         Returns:
-            focal (float): focal length (thick lens formula).
+            focal (float): focal length (thick lens formula, in the medium n_background; nan for a gradient index).
             inside (numpy.array): bool array with the positions inside the lens.
         """
         cx = (1 / radii[0], 1 / radii[1])

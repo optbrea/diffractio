@@ -1313,7 +1313,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             Focal length (thick lens formula, paraxial): https://en.wikipedia.org/wiki/Focal_length
 
         Returns:
-            focal (float): focal length (thick lens formula).
+            focal (float): focal length (thick lens formula, in the medium n_background; nan for a gradient index).
             inside (numpy.array): bool array with the positions inside the lens.
         """
         angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
@@ -1352,7 +1352,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
                 rotation_point=rotation_point,
             )
 
-        focal = thick_lens_focal(cx, thickness, refractive_index)
+        focal = thick_lens_focal(cx, thickness, refractive_index, n0=self.n_background)
         return focal, inside
 
     def lens(
@@ -1384,7 +1384,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             Focal length (thick lens formula, paraxial): https://en.wikipedia.org/wiki/Focal_length
 
         Returns:
-            focal (float): focal length (thick lens formula).
+            focal (float): focal length (thick lens formula, in the medium n_background; nan for a gradient index).
             inside (numpy.array): bool array with the positions inside the lens.
         """
         cx = (1 / radii[0], 1 / radii[1])

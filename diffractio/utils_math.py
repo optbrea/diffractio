@@ -1383,7 +1383,9 @@ def planes_with_edges(absorbing_edges, z: NDArray) -> NDArray:
         np.array: 0 or 1 for each plane.
     """
     if isinstance(absorbing_edges, str):
-        raise ValueError(f"absorbing_edges must be True, False, 'outside', a position z or an array, not {absorbing_edges!r}")
+        raise ValueError(
+            f"absorbing_edges must be True, False, 'outside', a position z or an array, not {absorbing_edges!r}"
+        )
     if absorbing_edges is False or absorbing_edges is None:
         return np.zeros(len(z))
     if absorbing_edges is True:
@@ -1551,15 +1553,73 @@ def aspheric_sag(r: NDArrayFloat, c: float, Q: float = 0, a: tuple[float, ...] =
     return sag
 
 
-def thick_lens_focal(c: tuple[float, float], thickness: float, refractive_index: float) -> float:
-    """Focal length of a thick lens in air (paraxial), from the curvatures of its two surfaces:
+def thick_lens(
+    radii: tuple[float | None, float | None],
+    thickness: float,
+    refractive_index: complex | float,
+    n0: float = 1.0,
+    z0: float = 0.0,
+) -> dict:
+    """Cardinal points of a thick lens (paraxial) with spherical surfaces, in a medium of index n0:
 
-        1/f = (n - 1) (c1 - c2 + (n - 1) d c1 c2 / n)
+        P1 = (n - n0) / R1,  P2 = (n0 - n) / R2,  P = P1 + P2 - d P1 P2 / n,  f = n0 / P
+
+    The principal planes are at h1 = n0 d P2 / (n P) from the first vertex and h2 = -n0 d P1 / (n P) from the second.
+
+    Args:
+        radii (float | None, float | None): radii of curvature R1, R2 of the two surfaces, positive when the centre
+            is after the vertex (None, 0 or inf for a plane).
+        thickness (float): distance d between the vertices.
+        refractive_index (complex | float): refractive index n of the lens (the real part is used).
+        n0 (float): refractive index of the medium around the lens. Defaults to 1.
+        z0 (float): position of the first vertex. Defaults to 0.
+
+    Returns:
+        dict: f (effective focal length), FFL and BFL (front and back focal lengths, distances from the vertices to
+        the foci), z_V1, z_V2 (vertices), z_H1, z_H2 (principal planes) and z_F1, z_F2 (foci). Without power f, FFL,
+        BFL and the foci are inf and the principal planes are at the vertices.
+
+    Reference:
+        https://en.wikipedia.org/wiki/Lens#Lensmaker's_equation and
+        https://en.wikipedia.org/wiki/Cardinal_point_(optics)
+    """
+    n = np.real(refractive_index)
+    n0 = np.real(n0)
+    d = thickness
+
+    def surface_power(R, n_before, n_after):
+        if R is None or R == 0 or np.isinf(R):
+            return 0.0
+        return (n_after - n_before) / R
+
+    P1 = surface_power(radii[0], n0, n)
+    P2 = surface_power(radii[1], n, n0)
+    power = P1 + P2 - d * P1 * P2 / n
+
+    z_V1, z_V2 = z0, z0 + d
+    if power == 0:
+        return dict(
+            f=np.inf, FFL=np.inf, BFL=np.inf, z_V1=z_V1, z_V2=z_V2, z_H1=z_V1, z_H2=z_V2, z_F1=-np.inf, z_F2=np.inf
+        )
+
+    f = n0 / power
+    z_H1 = z_V1 + n0 * d * P2 / (n * power)
+    z_H2 = z_V2 - n0 * d * P1 / (n * power)
+    z_F1, z_F2 = z_H1 - f, z_H2 + f
+    return dict(f=f, FFL=z_V1 - z_F1, BFL=z_F2 - z_V2, z_V1=z_V1, z_V2=z_V2, z_H1=z_H1, z_H2=z_H2, z_F1=z_F1, z_F2=z_F2)
+
+
+def thick_lens_focal(
+    c: tuple[float, float], thickness: float, refractive_index: complex | float | str, n0: float = 1.0
+) -> float:
+    """Focal length of a thick lens (paraxial), from the curvatures of its two surfaces. See thick_lens.
 
     Args:
         c (float, float): curvatures 1/R of the two surfaces (0 for a plane).
         thickness (float): distance d between the vertices.
-        refractive_index (float): refractive index n of the lens.
+        refractive_index (complex | float | str): refractive index n of the lens (the real part is used). A str is
+            a gradient index n(x, z): the paraxial focal length is not defined and nan is returned.
+        n0 (float): refractive index of the medium around the lens. Defaults to 1.
 
     Returns:
         float: focal length f (inf if the lens has no power).
@@ -1567,9 +1627,7 @@ def thick_lens_focal(c: tuple[float, float], thickness: float, refractive_index:
     Reference:
         https://en.wikipedia.org/wiki/Focal_length
     """
-    c1, c2 = c
-    n = refractive_index
-    power = (n - 1) * (c1 - c2 + (n - 1) * thickness * c1 * c2 / n)
-    if power == 0:
-        return np.inf
-    return 1 / power
+    if isinstance(refractive_index, str):
+        return np.nan
+    radii = tuple(None if ci == 0 else 1 / ci for ci in c)
+    return thick_lens(radii, thickness, refractive_index, n0=n0)["f"]

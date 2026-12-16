@@ -1137,7 +1137,7 @@ class Scalar_field_XYZ:
 
         """
         if is_class is True:
-            field_output = Scalar_field_XZ(x=self.x, z=self.z, wavelength=self.wavelength)
+            field_output = Scalar_field_XZ(x=self.x, z=self.z, wavelength=self.wavelength, n_background=self.n_background)
             if iy0 is None:
                 iy, _, _ = nearest(self.y, y0)
             else:
@@ -1168,7 +1168,7 @@ class Scalar_field_XYZ:
 
         """
         if is_class is True:
-            field_output = Scalar_field_XZ(x=self.y, z=self.z, wavelength=self.wavelength)
+            field_output = Scalar_field_XZ(x=self.y, z=self.z, wavelength=self.wavelength, n_background=self.n_background)
             if ix0 is None:
                 ix, _, _ = nearest(self.x, x0)
             else:
@@ -1411,71 +1411,44 @@ class Scalar_field_XYZ:
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def draw_YZ(
-        self, kind: Draw_XZ_Options = "intensity", x0=0 * mm, logarithm=0, normalize="", draw_borders=False, filename=""
+        self,
+        kind: Draw_XZ_Options = "intensity",
+        x0: float = 0 * mm,
+        logarithm: float = 0,
+        normalize: str = "",
+        draw_borders: bool = False,
+        filename: str = "",
+        **kwargs,
     ):
         """Longitudinal profile YZ at a given x0 value.
 
         Args:
+            kind (str): type of drawing, as in Scalar_field_XZ.draw: 'intensity', 'amplitude', 'phase', 'real',
+                'refractive_index'
             x0 (float): value of x for interpolation
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'intensity', 'area'
-            draw_borders (bool): check
-            filename (str): filename to save
+            draw_borders (bool): If True, draws the borders of the objects
+            filename (str): if not '' stores drawing in file
+            **kwargs: options of Scalar_field_XZ.draw (colorbar_kind, colormap_kind, scale...)
+
+        Returns:
+            matplotlib.image.AxesImage
         """
-
-        percentage_intensity = CONF_DRAWING["percentage_intensity"]
-
-        plt.figure()
+        # the same drawing as draw_XZ, with y in the vertical axis. Before it had its own code, which ignored
+        # draw_borders and filename and did not draw the refractive index. B152
         ufield = self.to_Scalar_field_YZ(x0=x0)
-
-        # transposed: y in the vertical axis and z in the horizontal one. Before only the intensity was
-        # transposed, and the phase and the amplitude failed when len(y) != len(z). B113
-        amplitude, I_drawing, phase = field_parameters(ufield.u.transpose(), True)
-
-        if kind == "intensity":
-            I_drawing = I_drawing
-            I_drawing = normalize_draw(I_drawing, logarithm, normalize)
-            cmap = CONF_DRAWING["color_intensity"]
-        elif kind == "amplitude":
-            I_drawing = amplitude
-            I_drawing = normalize_draw(I_drawing, logarithm, normalize)
-            cmap = CONF_DRAWING["color_amplitude"]
-        elif kind == "phase":
-            phase = phase / degrees
-            phase[I_drawing < percentage_intensity * (I_drawing.max())] = np.nan  # no light: gray
-            cmap = phase_colormap(CONF_DRAWING["color_phase"])
-
-            I_drawing = phase
-        elif kind == "real":
-            I_drawing = np.real(ufield.u).transpose()  # it was the 3D field. B113
-            cmap = CONF_DRAWING["color_real"]
-        else:
-            print("bad kind parameter")
-            return
-
-        if kind == "phase":
-            normalize = ""  # the phase is in degrees
-        if normalize == "maximum":
-            I_drawing = I_drawing / I_drawing.max()
-        if normalize == "area":
-            area = (self.y[-1] - self.y[0]) * (self.z[-1] - self.z[0])
-            I_drawing = I_drawing / area
-        if normalize == "intensity":
-            I_drawing = I_drawing / (I_drawing.sum() / len(I_drawing))
-
-        h1 = plt.imshow(
-            I_drawing,
-            interpolation="bilinear",
-            aspect="auto",
-            origin="lower",
-            extent=[self.z[0], self.z[-1], self.y[0], self.y[-1]],
+        h1 = ufield.draw(
+            kind=kind, logarithm=logarithm, normalize=normalize, draw_borders=draw_borders, filename="", **kwargs
         )
-        plt.xlabel(r"z ($\mu$m)")
-        plt.ylabel(r"y ($\mu$m)")
-        h1.set_cmap(cmap)  # OrRd # Reds_r gist_heat
-        if kind == "phase":
-            plt.clim(-180, 180)
-        plt.colorbar()
+        if h1 is None:  # bad kind
+            return None
+
+        h1.axes.set_ylabel(r"y ($\mu m$)")
+        if filename != "":
+            h1.figure.savefig(filename, dpi=300, bbox_inches="tight", pad_inches=0.1)
+
+        return h1
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def draw(

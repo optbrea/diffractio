@@ -95,3 +95,37 @@ def test_vector_draw_XY(tmp_path):
     assert len(plt.get_fignums()) == 1
     assert filename.exists()
     plt.close("all")
+
+
+def mask_XYZ_with_cube():
+    y = np.linspace(-4 * um, 4 * um, 24)  # len(y) != len(x) != len(z)
+    t = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength, n_background=1.0)
+    t.cube(r0=(0, 1 * um, 4 * um), size=(4 * um, 3 * um, 3 * um), refractive_index=1.5)
+    t.u = np.ones_like(t.n)
+    return t
+
+
+def test_scalar_draw_YZ_refractive_index():
+    """B152: draw_YZ did not accept kind='refractive_index' ('bad kind parameter', no drawing)."""
+    plt.close("all")
+    t = mask_XYZ_with_cube()
+    image = t.draw_YZ(kind="refractive_index", x0=0)
+    assert image is not None
+    assert image.get_array().shape == (len(t.y), len(t.z))
+    assert np.isclose(image.get_array().max(), 1.5)
+    assert "y" in image.axes.get_ylabel()
+    plt.close("all")
+
+
+def test_scalar_draw_YZ_borders_filename_and_label(tmp_path):
+    """B152: draw_YZ ignored draw_borders and filename, returned None and labelled nothing as in draw_XZ."""
+    plt.close("all")
+    t = mask_XYZ_with_cube()
+    filename = tmp_path / "YZ.png"
+    image = t.draw_YZ(kind="intensity", x0=0, draw_borders=True, filename=str(filename))
+    assert image is not None
+    assert len(image.axes.lines) > 0  # borders of the cube
+    assert "y" in image.axes.get_ylabel()
+    assert filename.exists()
+    assert len(plt.get_fignums()) == 1
+    plt.close("all")

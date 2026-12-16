@@ -21,14 +21,14 @@ Diffractio: A scientific computing package for Scalar and Vector Optical Interfe
 
 import datetime
 import multiprocessing
-from matplotlib import cm, rcParams
-import matplotlib.pyplot as plt
-import numpy as np
-import scipy as sp
-
 import os
 import sys
 from typing import TYPE_CHECKING
+
+import matplotlib.pyplot as plt
+import numpy as np
+import scipy as sp
+from matplotlib import cm, rcParams
 
 if TYPE_CHECKING:  # only for editors and type checkers: at run time Diffractio is loaded by __getattr__
     from .diffractio import Diffractio

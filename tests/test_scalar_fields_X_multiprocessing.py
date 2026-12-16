@@ -8,6 +8,7 @@ import sys
 import time
 
 import numpy as np
+
 from diffractio import degrees, mm, no_date, num_max_processors, plt, um
 from diffractio.scalar_fields_X import (
     Scalar_field_X,
@@ -21,7 +22,6 @@ from diffractio.utils_multiprocessing import execute_multiprocessing
 from diffractio.utils_optics import gauss_spectrum
 from diffractio.utils_tests import save_figure_test
 
-
 if no_date is True:
     date = "0"
 else:
@@ -31,7 +31,7 @@ else:
 path_base = "tests_results"
 path_class = "scalar_fields_X"
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)
@@ -136,7 +136,7 @@ class Test_Scalar_fields_X:
 
         intensities.u = intensities.u / intensities.u.max()
         time_proc = time.time() - time1
-        print("num_proc: {}, time={}".format(1, time_proc))
+        print(f"num_proc: {1}, time={time_proc}")
         intensities.draw(kind="amplitude")
 
         save_figure_test(newpath, func_name)
@@ -246,7 +246,7 @@ class Test_Scalar_fields_X:
         for i in range(0, len(deltas_x), incr_frames):
             intensidad = abs(u_s[i].u) ** 2  # sacar fuera
             perfil[i] = intensidad.mean()
-            plt.suptitle(r"$\delta x={:6.2f}\,\mu m$".format(deltas_x[i]), fontsize=18)
+            plt.suptitle(rf"$\delta x={deltas_x[i]:6.2f}\,\mu m$", fontsize=18)
             h1.set_ydata(intensidad)
             h2.set_ydata(perfil)
             plt.draw()
@@ -377,7 +377,7 @@ class Test_Scalar_fields_X_multiprocessing:
             __experiment_double_slit_dictionary__, dict_Parameters, num_processors, verbose=False
         )
 
-        print("num_proc= {}, time={}".format(num_processors, time_proc))
+        print(f"num_proc= {num_processors}, time={time_proc}")
 
         intensity = np.zeros_like(I_wavelengths[0].x)
         for i in range(len(wavelengths)):
@@ -407,7 +407,7 @@ class Test_Scalar_fields_X_multiprocessing:
         plt.figure()
         ax = plt.subplot(111)
         for i, slit_size in enumerate(slit_sizes):
-            ax.plot(u_s[i].x, abs(u_s[i].u) ** 2 + 2 * i, lw=2, label=r"${:2.2f}\,\mu m$".format(slit_size))
+            ax.plot(u_s[i].x, abs(u_s[i].u) ** 2 + 2 * i, lw=2, label=rf"${slit_size:2.2f}\,\mu m$")
         box = ax.get_position()
         ax.set_position([box.x0, box.y0, box.width * 0.8, box.height])
 

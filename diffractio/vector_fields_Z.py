@@ -38,25 +38,25 @@ Main methods:
 """
 
 import copy
+
 from matplotlib import rcParams
 
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-
 from .__init__ import degrees, eps, mm, np, plt
-from .config import bool_raise_exception, CONF_DRAWING, Draw_Z_Options, get_vector_options
+from .config import CONF_DRAWING, Draw_Z_Options, bool_raise_exception, get_vector_options
 from .scalar_fields_Z import Scalar_field_Z
-from .utils_save import load_into, save_object
 from .utils_common import (
-    get_date,
-    get_vector_options,
     check_none,
+    get_date,
+    get_instance_size_MB,
     get_vector,
+    get_vector_options,
     vector_to_scalar_fields,
 )
-from .utils_common import get_instance_size_MB
 from .utils_drawing import normalize_draw, normalize_draw_group
 from .utils_math import nearest
 from .utils_optics import normalize_field
+from .utils_save import load_into, save_object
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
@@ -101,18 +101,16 @@ class Vector_field_Z:
         Imin = intensity.min()
         Imax = intensity.max()
 
-        print("{}\n - z:  {},     Ex:  {}".format(self.type, self.z.shape, self.Ex.shape))
+        print(f"{self.type}\n - z:  {self.z.shape},     Ex:  {self.Ex.shape}")
         print(
-            " - xmin:       {:2.2f} um,  xmax:      {:2.2f} um,  Dx:   {:2.2f} um".format(
-                self.z[0], self.z[-1], self.z[1] - self.z[0]
-            )
+            f" - xmin:       {self.z[0]:2.2f} um,  xmax:      {self.z[-1]:2.2f} um,  Dx:   {self.z[1] - self.z[0]:2.2f} um"
         )
 
-        print(" - Imin:       {:2.2f},     Imax:      {:2.2f}".format(Imin, Imax))
+        print(f" - Imin:       {Imin:2.2f},     Imax:      {Imax:2.2f}")
 
-        print(" - wavelength: {:2.2f} um".format(self.wavelength))
-        print(" - date:       {}".format(self.date))
-        print(" - info:       {}".format(self.info))
+        print(f" - wavelength: {self.wavelength:2.2f} um")
+        print(f" - date:       {self.date}")
+        print(f" - info:       {self.info}")
 
         return ""
 

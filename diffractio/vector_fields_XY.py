@@ -44,37 +44,39 @@ Main methods:
 Functions of the module: ``draw2D_XY``.
 """
 
-from typing import get_args
-from matplotlib import rcParams
 import copy
 import time
+from typing import get_args
 
-from scipy.fftpack import fft2, fftshift, ifft2
+from matplotlib import rcParams
 from py_pol.jones_matrix import Jones_matrix
 from py_pol.jones_vector import Jones_vector
+from scipy.fftpack import fft2, fftshift, ifft2
 
 from .__init__ import degrees, mm, np, plt, um
 from .backend import get_backend
-from .config import bool_raise_exception, CONF_DRAWING, Draw_Vector_XY_Options, get_vector_options
-from .utils_typing import NDArrayFloat
-from .utils_optics import degree_of_paraxiality, detect_surfaces
-from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
-from .utils_save import load_into, save_object
-from .utils_common import (
-    get_date,
-    check_none,
-    get_vector,
-    vector_to_scalar_fields,
-    is_empty,
-)
-from .utils_common import get_instance_size_MB
-
-from .utils_drawing import UNITS, add_colorbar, colorbar_label, colorbar_option, colorbar_setting, draw_edges, normalize_draw, normalize_draw_group, reduce_matrix_size
-from .utils_math import cut_resample_arrays, spline_degree
-from .scalar_fields_XY import Scalar_field_XY, CZT_planes
-from .scalar_masks_XY import Scalar_mask_XY
+from .config import CONF_DRAWING, Draw_Vector_XY_Options, bool_raise_exception, get_vector_options
 from .scalar_fields_X import fft_axis
-
+from .scalar_fields_XY import CZT_planes, Scalar_field_XY
+from .scalar_masks_XY import Scalar_mask_XY
+from .utils_common import check_none, get_date, get_instance_size_MB, get_vector, is_empty, vector_to_scalar_fields
+from .utils_drawing import (
+    UNITS,
+    add_colorbar,
+    colorbar_label,
+    colorbar_option,
+    colorbar_setting,
+    draw_edges,
+    normalize_draw,
+    normalize_draw_group,
+    reduce_matrix_size,
+)
+from .utils_math import cut_resample_arrays, spline_degree
+from .utils_optics import degree_of_paraxiality, detect_surfaces
+from .utils_optics import encircled_energy as _encircled_energy
+from .utils_optics import radius_encircled_energy as _radius_encircled_energy
+from .utils_save import load_into, save_object
+from .utils_typing import NDArrayFloat
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
 percentage_Ez = CONF_DRAWING["percentage_Ez"]
@@ -136,22 +138,18 @@ class Vector_field_XY:
         Imin = intensity.min()
         Imax = intensity.max()
 
-        print("{}\n - x:  {},   y:  {},   Ex:  {}".format(self.type, self.x.shape, self.y.shape, self.Ex.shape))
+        print(f"{self.type}\n - x:  {self.x.shape},   y:  {self.y.shape},   Ex:  {self.Ex.shape}")
         print(
-            " - xmin:       {:2.2f} um,  xmax:      {:2.2f} um,  Dx:   {:2.2f} um".format(
-                self.x[0], self.x[-1], self.x[1] - self.x[0]
-            )
+            f" - xmin:       {self.x[0]:2.2f} um,  xmax:      {self.x[-1]:2.2f} um,  Dx:   {self.x[1] - self.x[0]:2.2f} um"
         )
         print(
-            " - ymin:       {:2.2f} um,  ymay:      {:2.2f} um,  Dy:   {:2.2f} um".format(
-                self.y[0], self.y[-1], self.y[1] - self.y[0]
-            )
+            f" - ymin:       {self.y[0]:2.2f} um,  ymay:      {self.y[-1]:2.2f} um,  Dy:   {self.y[1] - self.y[0]:2.2f} um"
         )
-        print(" - Imin:       {:2.2f},     Imax:      {:2.2f}".format(Imin, Imax))
+        print(f" - Imin:       {Imin:2.2f},     Imax:      {Imax:2.2f}")
 
-        print(" - wavelength: {:2.2f} um".format(self.wavelength))
-        print(" - date:       {}".format(self.date))
-        print(" - info:       {}".format(self.info))
+        print(f" - wavelength: {self.wavelength:2.2f} um")
+        print(f" - date:       {self.date}")
+        print(f" - info:       {self.info}")
 
         return ""
 
@@ -1854,15 +1852,15 @@ class Vector_field_XY:
 
         size_x = Dx / (num_ellipses[0])
         size_y = Dy / (num_ellipses[1])
-        x_centers = size_x / 2 + size_x * np.array(range(0, num_ellipses[0]))
-        y_centers = size_y / 2 + size_y * np.array(range(0, num_ellipses[1]))
+        x_centers = size_x / 2 + size_x * np.array(range(num_ellipses[0]))
+        y_centers = size_y / 2 + size_y * np.array(range(num_ellipses[1]))
 
         num_x, num_y = len(self.x), len(self.y)
         ix_centers = num_x / (num_ellipses[0])
         iy_centers = num_y / (num_ellipses[1])
 
-        ix_centers = (np.round(ix_centers / 2 + ix_centers * np.array(range(0, num_ellipses[0])))).astype("int")
-        iy_centers = (np.round(iy_centers / 2 + iy_centers * np.array(range(0, num_ellipses[1])))).astype("int")
+        ix_centers = (np.round(ix_centers / 2 + ix_centers * np.array(range(num_ellipses[0])))).astype("int")
+        iy_centers = (np.round(iy_centers / 2 + iy_centers * np.array(range(num_ellipses[1])))).astype("int")
 
         ix_centers = np.minimum(ix_centers, num_x - 1)
         iy_centers = np.minimum(iy_centers, num_y - 1)
@@ -1950,7 +1948,7 @@ class Vector_field_XY:
         plt.title(title, fontsize=16)
 
         if has_max is True:
-            text_up = "{}".format(image.max())
+            text_up = f"{image.max()}"
             plt.text(
                 self.x.max(),
                 self.y.max(),
@@ -1959,7 +1957,7 @@ class Vector_field_XY:
                 bbox=dict(edgecolor="white", facecolor="white", alpha=0.75),
             )
 
-            text_down = "{}".format(image.min())
+            text_down = f"{image.min()}"
             plt.text(
                 self.x.max(),
                 self.y.min(),
@@ -2033,7 +2031,7 @@ def draw2D_XY(
         image = image[:: reduce_matrix[0], :: reduce_matrix[1]]
 
     if verbose is True:
-        print(("image size {}".format(image.shape)))
+        print(f"image size {image.shape}")
 
     if ax is None:
         id_fig = plt.figure()

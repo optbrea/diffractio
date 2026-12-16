@@ -48,48 +48,73 @@ Functions of the module: ``kernelRS``, ``kernelRSinverse``, ``kernelFresnel``, `
 
 import copy
 import datetime
-import time
-from typing import Tuple
 import os
-from concurrent.futures import ThreadPoolExecutor
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import Tuple
 
-import matplotlib.animation as animation
 import scipy.ndimage
-from matplotlib import rcParams
+from matplotlib import animation, rcParams
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft2, fftshift, ifft2, ifftshift
 from scipy.signal import czt
 
-from .__init__ import np, plt
-from .__init__ import degrees, mm, seconds, um
-
+from .__init__ import degrees, mm, np, plt, seconds, um
 from .backend import fast_len, get_backend
-from .config import bool_raise_exception, CONF_DRAWING, Draw_XY_Options, Save_mask_Options, get_scalar_options
-from .config import options_pupil
-
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_save import load_into, save_object
-from .utils_common import (
-    get_date,
-    add,
-    check_none,
-    oversampling,
-    get_scalar,
-    rmul,
-    is_empty,
+from .config import (
+    CONF_DRAWING,
+    Draw_XY_Options,
+    Save_mask_Options,
+    bool_raise_exception,
+    get_scalar_options,
+    options_pupil,
 )
-from .utils_drawing import colorbar_option, draw2D, normalize_draw, phase_colormap, prepare_drawing, reduce_matrix_size
-from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
-from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, chirp_z_sum, warn_WPM_cost, index_on_plane
-from .utils_math import cut_resample_arrays, evaluate, spline_degree
-from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
-from .utils_optics import beam_width_2D, degree_of_paraxiality, detect_surfaces, field_parameters, normalize_field
-from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
 from .scalar_fields_X import RS_quality, Scalar_field_X, WPM_step, fft_axis
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
-from .utils_common import get_instance_size_MB, import_optional, warn_user
+from .utils_common import (
+    add,
+    check_none,
+    get_date,
+    get_instance_size_MB,
+    get_scalar,
+    import_optional,
+    is_empty,
+    oversampling,
+    rmul,
+    warn_user,
+)
+from .utils_drawing import colorbar_option, draw2D, normalize_draw, phase_colormap, prepare_drawing, reduce_matrix_size
+from .utils_math import (
+    WPM_POWER_TOLERANCE_SCALAR,
+    WPM_damping,
+    absorbing_edges_option,
+    chirp_z_sum,
+    cut_resample_arrays,
+    evaluate,
+    extend_field,
+    get_edges,
+    get_k,
+    index_on_plane,
+    nearest,
+    nearest2,
+    outside_padding,
+    padded_coordinates,
+    planes_with_edges,
+    reduce_to_1,
+    rotate_image,
+    spline_degree,
+    uniform_step,
+    warn_RS_quality,
+    warn_WPM_cost,
+    warn_WPM_power,
+)
+from .utils_optics import beam_width_2D, degree_of_paraxiality, detect_surfaces, field_parameters, normalize_field
+from .utils_optics import encircled_energy as _encircled_energy
+from .utils_optics import radius_encircled_energy as _radius_encircled_energy
+from .utils_save import load_into, save_object
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 percentage_intensity_config = CONF_DRAWING["percentage_intensity"]
 
@@ -151,24 +176,20 @@ class Scalar_field_XY:
         Imax = (np.abs(self.u) ** 2).max()
         phase_min = (np.angle(self.u)).min() / degrees
         phase_max = (np.angle(self.u)).max() / degrees
-        print("{}\n - x:  {},   y:  {},   u:  {}".format(self.type, self.x.shape, self.y.shape, self.u.shape))
+        print(f"{self.type}\n - x:  {self.x.shape},   y:  {self.y.shape},   u:  {self.u.shape}")
         print(
-            " - xmin:       {:2.2f} um,  xmax:      {:2.2f} um,  Dx:   {:2.2f} um".format(
-                self.x[0], self.x[-1], self.x[1] - self.x[0]
-            )
+            f" - xmin:       {self.x[0]:2.2f} um,  xmax:      {self.x[-1]:2.2f} um,  Dx:   {self.x[1] - self.x[0]:2.2f} um"
         )
         print(
-            " - ymin:       {:2.2f} um,  ymax:      {:2.2f} um,  Dy:   {:2.2f} um".format(
-                self.y[0], self.y[-1], self.y[1] - self.y[0]
-            )
+            f" - ymin:       {self.y[0]:2.2f} um,  ymax:      {self.y[-1]:2.2f} um,  Dy:   {self.y[1] - self.y[0]:2.2f} um"
         )
-        print(" - Imin:       {:2.2f},     Imax:      {:2.2f}".format(Imin, Imax))
-        print(" - phase_min:  {:2.2f} deg, phase_max: {:2.2f} deg".format(phase_min, phase_max))
+        print(f" - Imin:       {Imin:2.2f},     Imax:      {Imax:2.2f}")
+        print(f" - phase_min:  {phase_min:2.2f} deg, phase_max: {phase_max:2.2f} deg")
 
-        print(" - wavelength: {:2.2f} um".format(self.wavelength))
-        print(" - date:       {}".format(self.date))
+        print(f" - wavelength: {self.wavelength:2.2f} um")
+        print(f" - date:       {self.date}")
         if self.info != "":
-            print(" - info:       {}".format(self.info))
+            print(f" - info:       {self.info}")
         return ""
 
     @check_none("x", "u", raise_exception=bool_raise_exception)
@@ -494,7 +515,7 @@ class Scalar_field_XY:
         # important data
         ofile = open(filename_txt, "w")
         ofile.write("filename %s\n" % filename)
-        ofile.write("date: {}\n".format(datetime.date.today()))
+        ofile.write(f"date: {datetime.date.today()}\n")
         if info is not None:
             ofile.write("\ninfo:\n")
             ofile.write(info)
@@ -713,9 +734,9 @@ class Scalar_field_XY:
 
         if verbose:
             if size_x > 1 * mm or size_y > 1 * mm:
-                print("mask size: {:2.2f} mm, {:2.2f} mm".format(size_x / mm, size_y / mm))
+                print(f"mask size: {size_x / mm:2.2f} mm, {size_y / mm:2.2f} mm")
             else:
-                print("mask size: {:2.2f} um, {:2.2f} um".format(size_x / um, size_y / um))
+                print(f"mask size: {size_x / um:2.2f} um, {size_y / um:2.2f} um")
 
         return size_x, size_y
 
@@ -1361,12 +1382,12 @@ class Scalar_field_XY:
                 field = field * filter_function
 
             if verbose is True:
-                print("{}/{}".format(j + 1, num_steps), sep="\r", end="\r")
+                print(f"{j + 1}/{num_steps}", end="\r")
 
         t2 = time.time()
 
         if verbose is True:
-            print("Time = {:2.2f} s, time/loop = {:2.4} ms".format(t2 - t1, (t2 - t1) / num_steps * 1000))
+            print(f"Time = {t2 - t1:2.2f} s, time/loop = {(t2 - t1) / num_steps * 1000:2.4} ms")
             get_instance_size_MB(self, verbose)
 
         warn_WPM_power(np.array([power]), power_0, WPM_POWER_TOLERANCE_SCALAR, "WPM")
@@ -1616,7 +1637,7 @@ class Scalar_field_XY:
             plt.subplot(1, 2, 2)
             plt.plot(s_line, vals)
             plt.xlabel(r"s $(\mu m)$")
-            plt.ylabel("profile ({})".format(kind))
+            plt.ylabel(f"profile ({kind})")
             plt.tight_layout()
             plt.xlim(s_line.min(), s_line.max())
             plt.ylim(image.min() - 0.01 * value_range, image.max() + 0.01 * value_range)
@@ -1627,7 +1648,7 @@ class Scalar_field_XY:
             plt.figure()
             plt.plot(s_line, vals)
             plt.xlabel(r"s $(\mu m)$")
-            plt.ylabel("profile ({})".format(kind))
+            plt.ylabel(f"profile ({kind})")
             plt.xlim(s_line.min(), s_line.max())
             plt.ylim(image.min() - 0.01 * value_range, image.max() + 0.01 * value_range)
             plt.grid("on")
@@ -1714,7 +1735,7 @@ class Scalar_field_XY:
             pos_x, pos_y, _, _, _ = moments
 
         if verbose is True:
-            print(("x = {:2.3f} um, y = {:2.3f} um".format(pos_x, pos_y)))
+            print(f"x = {pos_x:2.3f} um, y = {pos_y:2.3f} um")
 
         return pos_x, pos_y
 
@@ -2076,11 +2097,9 @@ class Scalar_field_XY:
         if verbose is True:
             print(f"Beam waist (1s): dx = {dx / um:.2f} um, dy = {dy / um:.2f} um")
             print(f"Principal axis angle: {principal_axis / degrees:.2f} degrees")
-            print(("x_mean = {:2.3f} um, y_mean = {:2.3f} um").format(x_mean, y_mean))
+            print(f"x_mean = {x_mean:2.3f} um, y_mean = {y_mean:2.3f} um")
             print(
-                ("x2_mean = {:2.3f} um^2, y2_mean = {:2.3f} um^2, xy_mean = {:2.3f} um^2").format(
-                    x2_mean, y2_mean, xy_mean
-                )
+                f"x2_mean = {x2_mean:2.3f} um^2, y2_mean = {y2_mean:2.3f} um^2, xy_mean = {xy_mean:2.3f} um^2"
             )
 
         return dx, dy, principal_axis, (x_mean, y_mean, x2_mean, y2_mean, xy_mean)
@@ -2102,7 +2121,7 @@ class Scalar_field_XY:
 
         average_intensity = (np.abs(self.u) ** 2).mean()
         if verbose is True:
-            print(("average intensity={} W/m").format(average_intensity))
+            print(f"average intensity={average_intensity} W/m")
 
         return average_intensity
 
@@ -2140,7 +2159,7 @@ class Scalar_field_XY:
             image[0, 1] = 2 * np.pi
             image = image / (2 * np.pi)
 
-        print(("send_image_screen: max={}. min={}".format(image.max(), image.min())))
+        print(f"send_image_screen: max={image.max()}. min={image.min()}")
 
         screen = screeninfo.get_monitors()[id_screen]
         window_name = "projector"
@@ -2460,9 +2479,9 @@ class Scalar_field_XY:
 
         if verbose:
             if z_min > 1000:
-                print("z min = {:2.2f} mm".format(z_min / mm))
+                print(f"z min = {z_min / mm:2.2f} mm")
             else:
-                print("z min = {:2.2f} um".format(z_min))
+                print(f"z min = {z_min:2.2f} um")
 
         return z_min
 
@@ -2835,7 +2854,7 @@ class Scalar_field_XY:
 
             I_drawing = prepare_drawing(image, kind, logarithm, normalize)
             ax.imshow(I_drawing)
-            ax.set_title(r"$z = {:2.0f} \mu m$".format(zs[i]))
+            ax.set_title(rf"$z = {zs[i]:2.0f} \mu m$")
             return i
 
         ani = animation.FuncAnimation(fig, animate, list(range(0, len(zs), frames_reduction)), interval=25, blit=False)
@@ -3191,7 +3210,7 @@ def get_RS_minimum_z(
         zmin = 0
 
     if verbose:
-        print("z min = {:2.2f}".format(zmin))
+        print(f"z min = {zmin:2.2f}")
 
     return zmin
 
@@ -3233,7 +3252,7 @@ def quality_factor(
     quality = quality * 2
 
     if verbose:
-        print("Quality factor = {:2.2f}".format(quality))
+        print(f"Quality factor = {quality:2.2f}")
 
     return quality
 

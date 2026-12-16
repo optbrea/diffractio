@@ -20,10 +20,9 @@ import multiprocessing
 import sys
 import time
 
-from .utils_typing import NDArrayFloat
-
 from .__init__ import mm, no_date, np, plt, um
 from .scalar_masks_XY import Scalar_mask_XY
+from .utils_typing import NDArrayFloat
 
 max_num_cores = multiprocessing.cpu_count()
 min_num_pixels = 8
@@ -43,7 +42,7 @@ else:
 path_base = "tests_results"
 path_class = "utils_math"
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 
 def _test_slit_RS_XY(num_pixels: int):
@@ -86,12 +85,12 @@ def run_benchmark(num_pixels: int):
         plt.plot(NUM_CORES, time_array)
         plt.xlabel("num_cores")
         plt.ylabel("time_array")
-        plt.title("num_pixels: {}, num_processes: {}".format(str(num_pixeles), str(NUM_PROCESSES)))
+        plt.title(f"num_pixels: {str(num_pixeles)}, num_processes: {str(NUM_PROCESSES)}")
         save_figure_test(newpath, func_name, "_time_numpixels")
 
         plt.figure()
         plt.plot(NUM_CORES, time_array[0] / time_array)
-        plt.title("num_pixels: {}, num_processes: {}".format(str(num_pixeles), str(NUM_PROCESSES)))
+        plt.title(f"num_pixels: {str(num_pixeles)}, num_processes: {str(NUM_PROCESSES)}")
         plt.xlabel("num_cores")
         plt.ylabel("aceleracion")
         save_figure_test(newpath, func_name, "_acc")
@@ -122,7 +121,7 @@ def save_figure_test(newpath: str, func_name: str, add_name: str = ""):
         func_name (str): _description_
         add_name (str, optional): _description_. Defaults to ''.
     """
-    title = "{}{}".format(func_name, add_name)
+    title = f"{func_name}{add_name}"
     plt.suptitle(title)
     filename = "{}{}{}.{}".format(newpath, func_name, add_name, "png")
     plt.savefig(filename)

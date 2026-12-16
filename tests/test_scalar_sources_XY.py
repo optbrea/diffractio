@@ -22,7 +22,7 @@ else:
 path_base = "tests_results"
 path_class = "scalar_sources_XY"
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)
@@ -31,7 +31,7 @@ if not os.path.exists(newpath):
 class Test_Scalar_sources_XY:
     def test_plane_wave(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         # definición de parámetros iniciales
         length = 250 * um
@@ -56,7 +56,7 @@ class Test_Scalar_sources_XY:
 
     def test_gauss_beam(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """
         Generación de un haz gaussiano
         """
@@ -82,7 +82,7 @@ class Test_Scalar_sources_XY:
 
     def test_spherical_wave(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """
         Generación de una onda esférica
         """
@@ -108,7 +108,7 @@ class Test_Scalar_sources_XY:
 
     def test_spherical_wave_colimated(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """
         Generación de una onda esférica
         """
@@ -140,7 +140,7 @@ class Test_Scalar_sources_XY:
 
     def test_vortex_beam(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """
         Generación de un vórtice
         """
@@ -170,7 +170,7 @@ class Test_Scalar_sources_XY:
 
     def test_vortices(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         # matrix size
         M = 5
@@ -208,7 +208,7 @@ class Test_Scalar_sources_XY:
 
     def test_1laguerre(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """
         Generación de haz de laguerre_beam
         """
@@ -239,7 +239,7 @@ class Test_Scalar_sources_XY:
 
     def test_num_data(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """
         Generación de varios haces de num_data = 256
         """
@@ -291,7 +291,7 @@ class Test_Scalar_sources_XY:
 
     def test_Hermite_Gauss(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         # definción del tamaño y parámetros iniciales
         length = 250 * um
@@ -311,7 +311,7 @@ class Test_Scalar_sources_XY:
 
     def test_1zernike(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         # parámetros del polinomio de Zernike
         N = np.array([1, 1, 2, 2, 2])
@@ -339,7 +339,7 @@ class Test_Scalar_sources_XY:
 
     def test_zernikes(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """
         Generación de varios haces de Zernike
         """
@@ -360,7 +360,7 @@ class Test_Scalar_sources_XY:
         # Generación de la clase
         u = Scalar_source_XY(x=x0, y=y0, wavelength=wavelength0)
 
-        for n in range(0, N + 1):
+        for n in range(N + 1):
             pos = 0
             for m in range(-n, n + 1, 2):
                 pos = pos + 1
@@ -385,7 +385,7 @@ class Test_Scalar_sources_XY:
 
     def test_plane_waves_several_inclined(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-500 * um, 500 * um, 256)
         y0 = np.linspace(-500 * um, 500 * um, 256)
@@ -404,7 +404,7 @@ class Test_Scalar_sources_XY:
 
     def test_gauss_beams_several_parallel(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-500 * um, 500 * um, 256)
         y0 = np.linspace(-500 * um, 500 * um, 256)
@@ -429,7 +429,7 @@ class Test_Scalar_sources_XY:
 
     def test_gauss_beams_several_inclined(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-500 * um, 500 * um, 256)
         y0 = np.linspace(-500 * um, 500 * um, 256)
@@ -447,7 +447,7 @@ class Test_Scalar_sources_XY:
 
     def test_interferences(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         length = 2 * mm
         x0 = np.linspace(-length / 2, length / 2, 256)
@@ -471,7 +471,7 @@ class Test_Scalar_sources_XY:
 
     def test_extent_source(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """in this test I get a previous mask and then I fill the mask with sperical-waves
         """
 

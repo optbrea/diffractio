@@ -6,6 +6,7 @@ import datetime
 import os
 import sys
 import time
+
 import pytest
 
 from diffractio import degrees, eps, mm, no_date, np, num_max_processors, plt, um
@@ -24,7 +25,7 @@ else:
 path_base = "tests_results"
 path_class = "scalar_fields_XZ"
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)
@@ -83,7 +84,7 @@ def generate_BPM_gauss():
     z0 = np.linspace(0 * um, 500 * um, 256)
 
     x_ini = -250 * um * np.tan(30 * degrees)
-    print("x_ini={}".format(x_ini))
+    print(f"x_ini={x_ini}")
     # source
     f1 = Scalar_source_X(x0, wavelength)
     f1.gauss_beam(A=1, x0=0, z0=250 * um, w0=10 * um, theta=0 * degrees)
@@ -165,7 +166,7 @@ class Test_Scalar_fields_XZ:
 
     def test_save_load(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-25 * um, 25 * um, 512)
         z0 = np.linspace(0 * um, 75 * um, 256)
@@ -193,7 +194,7 @@ class Test_Scalar_fields_XZ:
 
     def test_surface_detection(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-100 * um, 100 * um, 512)
         z0 = np.linspace(-5 * um, 200 * um, 512)
@@ -215,7 +216,7 @@ class Test_Scalar_fields_XZ:
 
     def test_cut_resample(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """
         generates a field and I cut_resample it
         """
@@ -261,7 +262,7 @@ class Test_Scalar_fields_XZ:
 
     def test_incident_field_1(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-60 * um, 60 * um, 512)
         z0 = np.linspace(0 * um, 100 * um, 512)
@@ -286,7 +287,7 @@ class Test_Scalar_fields_XZ:
 
     def test_incident_field_n(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-60 * um, 60 * um, 512)
         z0 = np.linspace(0 * um, 100 * um, 512)
@@ -318,7 +319,7 @@ class Test_Scalar_fields_XZ:
 
     def test_final_field(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-150 * um, 150 * um, 512)
         z0 = np.linspace(0 * um, 500 * um, 512)
@@ -351,7 +352,7 @@ class Test_Scalar_fields_XZ:
 
     def test_RS(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         wavelength = 0.5 * um
         x0 = np.linspace(-200 * um, 200 * um, 512)
@@ -370,7 +371,7 @@ class Test_Scalar_fields_XZ:
         u1.RS()
         u1.draw(logarithm=1, normalize="intensity", draw_borders=False)
         x_f, z_f = u1.search_focus()
-        text = "positions focus: x={:2.2f} um, z={:2.2f} mm".format(x_f, z_f / mm)
+        text = f"positions focus: x={x_f:2.2f} um, z={z_f / mm:2.2f} mm"
         plt.title(text)
 
         u1.save_data(filename=filename + ".npz", add_name="")
@@ -379,7 +380,7 @@ class Test_Scalar_fields_XZ:
 
     def test_BPM(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-100 * um, 100 * um, 512)
         z0 = np.linspace(0 * um, 200 * um, 512)
@@ -403,7 +404,7 @@ class Test_Scalar_fields_XZ:
 
     def test_WPM(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-100 * um, 100 * um, 512)
         z0 = np.linspace(0 * um, 200 * um, 512)
@@ -427,7 +428,7 @@ class Test_Scalar_fields_XZ:
 
     def test_compare_methods(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         length = 200 * um
         wavelength = 5 * um
@@ -469,7 +470,7 @@ class Test_Scalar_fields_XZ:
     @pytest.mark.skip(reason="test_draw_profiles: mp4 generation not working at github")
     def test_draw_profiles(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         length = 200 * um
         wavelength = 5 * um
@@ -508,7 +509,7 @@ class Test_Scalar_fields_XZ:
 
     def test_BPM_profile_automatico(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-25 * um, 25 * um, 512)
         z0 = np.linspace(0 * um, 75 * um, 128)
@@ -640,7 +641,7 @@ class Test_Scalar_fields_XZ:
 
     def test_BPM_backpropagation(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """
         here we do two experiments
         1. propagate and after backpropagate the last field
@@ -685,7 +686,7 @@ class Test_Scalar_fields_XZ:
 
     def test_BPM_backpropagation_2(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """
         we place a field at a certain position and after we backpropagate
         """
@@ -716,7 +717,7 @@ class Test_Scalar_fields_XZ:
 
     def test_BPM_n_background(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-60 * um, 60 * um, 512)
         z0 = np.linspace(0 * um, 120 * um, 512)
@@ -748,7 +749,7 @@ class Test_Scalar_fields_XZ:
 
     def test_RS_polychromatic(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         wavelengths = np.linspace(0.4, 0.8, 5)
         w_central = 0.6
@@ -779,7 +780,7 @@ class Test_Scalar_fields_XZ:
 
     def test_BPM_polychromatic(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         wavelengths = np.linspace(0.4, 0.8, 11)
         spectrum = ""

@@ -19,14 +19,14 @@ import sys
 import warnings
 from copy import deepcopy
 from math import factorial
+
 import numpy as np
-
-import scipy.ndimage as ndimage
-from scipy.signal import fftconvolve
+from scipy import ndimage
 from scipy.ndimage import rank_filter
+from scipy.signal import fftconvolve
 
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from .__init__ import mm
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
 def nextpow2(x: float):
@@ -182,7 +182,7 @@ def distance(p1: NDArray | float, p2: NDArray | float, verbose: bool = False):
     """
 
     if isinstance(p2, (int, float)):
-        d = np.abs((p2 - p1))
+        d = np.abs(p2 - p1)
     else:
         try:
             d = np.sqrt(np.sum(np.abs(p2 - p1) ** 2, axis=1))
@@ -466,7 +466,7 @@ def find_extrema(
 
     indexes = np.zeros((num_extrema, 2), dtype=int)
     xy_ext = np.zeros((num_extrema, 2))
-    extrema = np.zeros((num_extrema))
+    extrema = np.zeros(num_extrema)
 
     for i, cord in enumerate(listOfCordinates):
         indexes[i, :] = cord[0], cord[1]
@@ -810,10 +810,10 @@ def get_edges(
         print(np.array([raising, falling]).T)
 
     if filename != "":
-        np.savetxt("{}_pos_transitions.txt".format(filename), pos_transitions, fmt="%10.6f")
-        np.savetxt("{}_type_transitions.txt".format(filename), type_transitions, fmt="%10.6f")
-        np.savetxt("{}_raising.txt".format(filename), raising, fmt="%10.6f")
-        np.savetxt("{}_falling.txt".format(filename), falling, fmt="%10.6f")
+        np.savetxt(f"{filename}_pos_transitions.txt", pos_transitions, fmt="%10.6f")
+        np.savetxt(f"{filename}_type_transitions.txt", type_transitions, fmt="%10.6f")
+        np.savetxt(f"{filename}_raising.txt", raising, fmt="%10.6f")
+        np.savetxt(f"{filename}_falling.txt", falling, fmt="%10.6f")
 
     return pos_transitions, type_transitions, raising, falling
 
@@ -1038,7 +1038,7 @@ def fZernike(X: NDArrayFloat, Y: NDArrayFloat, n: int, m: int, radius: float):
     N = np.sqrt((n + 1) * (2 - delta_kronecker(m, 0)))
 
     Z = np.zeros(R.shape, dtype=float)
-    s_max = int(((n - np.abs(m)) / 2 + 1))
+    s_max = int((n - np.abs(m)) / 2 + 1)
     for s in np.arange(0, s_max):
         Z = Z + (-1) ** s * R ** (n - 2 * s) * factorial(np.abs(n - s)) / (
             factorial(np.abs(s))
@@ -1532,7 +1532,7 @@ def warn_RS_quality(quality: float, verbose: bool = False) -> None:
             stacklevel=_stacklevel_outside_diffractio(),
         )
     elif verbose:
-        print("Good result: factor {:2.2f}".format(quality))
+        print(f"Good result: factor {quality:2.2f}")
 
 
 def _stacklevel_outside_diffractio() -> int:

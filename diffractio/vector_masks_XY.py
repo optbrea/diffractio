@@ -45,17 +45,15 @@ from typing import Literal
 from matplotlib import rcParams
 from py_pol.jones_matrix import Jones_matrix
 
-
 from .__init__ import degrees, np, plt
-from .config import bool_raise_exception, CONF_DRAWING, number_types
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
+from .config import CONF_DRAWING, bool_raise_exception, number_types
+from .scalar_masks_XY import Scalar_mask_XY
 from .utils_common import check_none
 from .utils_drawing import colorbar_option
-from .scalar_masks_XY import Scalar_mask_XY
 from .utils_optics import field_parameters
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 from .vector_fields_XY import Vector_field_XY
 from .vector_sources_XY import Vector_source_XY
-
 
 Draw_Options = Literal["amplitudes", "phases", "jones", "jones_ap"]
 
@@ -82,22 +80,18 @@ class Vector_mask_XY(Vector_field_XY):
     def __str__(self):
         """Represents data from class."""
 
-        print("{}\n - x:  {},   y:  {},   M00:  {}".format(self.type, self.x.shape, self.y.shape, self.M00.shape))
+        print(f"{self.type}\n - x:  {self.x.shape},   y:  {self.y.shape},   M00:  {self.M00.shape}")
         print(
-            " - xmin:       {:2.2f} um,  xmax:      {:2.2f} um,  Dx:   {:2.2f} um".format(
-                self.x[0], self.x[-1], self.x[1] - self.x[0]
-            )
+            f" - xmin:       {self.x[0]:2.2f} um,  xmax:      {self.x[-1]:2.2f} um,  Dx:   {self.x[1] - self.x[0]:2.2f} um"
         )
         print(
-            " - ymin:       {:2.2f} um,  ymay:      {:2.2f} um,  Dy:   {:2.2f} um".format(
-                self.y[0], self.y[-1], self.y[1] - self.y[0]
-            )
+            f" - ymin:       {self.y[0]:2.2f} um,  ymay:      {self.y[-1]:2.2f} um,  Dy:   {self.y[1] - self.y[0]:2.2f} um"
         )
 
-        print(" - wavelength: {:2.2f} um".format(self.wavelength))
-        print(" - date:       {}".format(self.date))
+        print(f" - wavelength: {self.wavelength:2.2f} um")
+        print(f" - date:       {self.date}")
         if self.info != "":
-            print(" - info:       {}".format(self.info))
+            print(f" - info:       {self.info}")
         return ""
 
     @check_none("x", "y")
@@ -150,7 +144,7 @@ class Vector_mask_XY(Vector_field_XY):
             m3.M11 = other.M10 * self.M01 + other.M11 * self.M11
 
         else:
-            raise ValueError("other thype ({}) is not correct".format(type(other)))
+            raise ValueError(f"other thype ({type(other)}) is not correct")
 
         return m3
 

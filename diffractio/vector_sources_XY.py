@@ -34,14 +34,13 @@ Functions of the module: ``define_initial_field``.
 
 from py_pol.jones_vector import Jones_vector
 
-
 from .__init__ import degrees, eps, np, um
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_common import check_none
 from .config import bool_raise_exception
 from .scalar_fields_XY import Scalar_field_XY
 from .scalar_masks_XY import Scalar_mask_XY
 from .scalar_sources_XY import Scalar_source_XY
+from .utils_common import check_none
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 from .vector_fields_XY import Vector_field_XY
 
 

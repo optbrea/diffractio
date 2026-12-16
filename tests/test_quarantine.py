@@ -6,8 +6,7 @@ They still work, and each one warns with a DeprecationWarning that it will be re
 import numpy as np
 import pytest
 
-from diffractio import nm, um
-from diffractio import quarantine
+from diffractio import nm, quarantine, um
 
 
 def test_quarantine_functions_work_and_warn():

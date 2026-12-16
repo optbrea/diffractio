@@ -7,11 +7,11 @@ import os
 import sys
 
 import numpy as np
-from diffractio import eps, no_date, plt, um, mm
+
+from diffractio import eps, mm, no_date, plt, um
 from diffractio.scalar_fields_X import Scalar_field_X
 from diffractio.scalar_masks_X import Scalar_mask_X
 from diffractio.utils_tests import comparison, save_figure_test
-
 
 if no_date is True:
     date = "0"
@@ -22,7 +22,7 @@ else:
 path_base = "tests_results"
 path_class = "scalar_fields_X"
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)
@@ -40,7 +40,7 @@ class Test_Scalar_fields_X:
 
     def test_clear_field(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-50 * um, 50 * um, 128)
         wavelength = 1 * um
@@ -59,7 +59,7 @@ class Test_Scalar_fields_X:
         Tests save in savez and other functions
         """
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-500 * um, 500 * um, 512)
         wavelength = 0.5 * um
@@ -80,7 +80,7 @@ class Test_Scalar_fields_X:
 
     def test_amplitude_phase(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-1 * mm, 1 * mm, 1024)
         wavelength = 0.6328 * um
@@ -101,7 +101,7 @@ class Test_Scalar_fields_X:
 
     def test_cut_resample(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x1 = np.linspace(-500 * um, 500 * um, 512)
         wavelength = 0.5 * um
@@ -124,7 +124,7 @@ class Test_Scalar_fields_X:
 
     def test_insert_mask(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x1 = np.linspace(-500 * um, 500 * um, 512)
         wavelength = 0.5 * um
@@ -146,7 +146,7 @@ class Test_Scalar_fields_X:
 
     def test_pupil(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-1 * mm, 1 * mm, 1024)
         wavelength = 0.6328 * um
@@ -162,7 +162,7 @@ class Test_Scalar_fields_X:
 
     def test_insert_array_mask(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x1 = np.linspace(-750 * um, 750 * um, 512)
         wavelength = 0.5 * um
@@ -188,7 +188,7 @@ class Test_Scalar_fields_X:
         test a binary mask and obtain positions of transitions
         """
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x1 = np.linspace(-750 * um, 750 * um, 4096)
 
@@ -217,7 +217,7 @@ class Test_Scalar_fields_X:
 
     def test_fft(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-500 * um, 500 * um, 256)
         wavelength = 1 * um
@@ -236,7 +236,7 @@ class Test_Scalar_fields_X:
 
     def test_ifft(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-500 * um, 500 * um, 256)
         wavelength = 1 * um
@@ -261,7 +261,7 @@ class Test_Scalar_fields_X:
 
     def test_RS(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 4096
 
@@ -283,7 +283,7 @@ class Test_Scalar_fields_X:
 
     def test_RS_amplification(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 4096
 
@@ -308,7 +308,7 @@ class Test_Scalar_fields_X:
 
     def test_MTF(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 1024 * 8
         x = np.linspace(-50 * um, 50 * um, num_data)
@@ -336,7 +336,7 @@ class Test_Scalar_fields_X:
 
     def test_draw(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-500 * um, 500 * um, 4096)
         wavelength = 0.5 * um

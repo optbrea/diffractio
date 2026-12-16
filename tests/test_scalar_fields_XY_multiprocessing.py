@@ -20,7 +20,7 @@ else:
 
 path_base = "tests_results"
 path_class = "scalar_fields_XY_multiprocessing"
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 os.makedirs(newpath, exist_ok=True)
 
 

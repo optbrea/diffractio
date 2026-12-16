@@ -45,17 +45,16 @@ from typing import get_args
 from matplotlib import rcParams
 
 from .__init__ import degrees, eps, mm, np, plt
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_optics import degree_of_paraxiality
-from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
-from .config import bool_raise_exception, CONF_DRAWING, Draw_Vector_X_Options, get_vector_options
 from .backend import get_backend
-from .scalar_fields_X import Scalar_field_X, CZT_planes
-from .utils_save import load_into, save_object
-from .utils_common import get_date, check_none, get_vector, vector_to_scalar_fields
-from .utils_common import get_instance_size_MB
-
+from .config import CONF_DRAWING, Draw_Vector_X_Options, bool_raise_exception, get_vector_options
+from .scalar_fields_X import CZT_planes, Scalar_field_X
+from .utils_common import check_none, get_date, get_instance_size_MB, get_vector, vector_to_scalar_fields
 from .utils_drawing import normalize_draw, normalize_draw_group
+from .utils_optics import degree_of_paraxiality
+from .utils_optics import encircled_energy as _encircled_energy
+from .utils_optics import radius_encircled_energy as _radius_encircled_energy
+from .utils_save import load_into, save_object
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
@@ -105,19 +104,17 @@ class Vector_field_X:
         Imin = intensity.min()
         Imax = intensity.max()
 
-        print("{}\n - x:  {},     Ex:  {}".format(self.type, self.x.shape, self.Ex.shape))
+        print(f"{self.type}\n - x:  {self.x.shape},     Ex:  {self.Ex.shape}")
         print(
-            " - xmin:       {:2.2f} um,  xmax:      {:2.2f} um,  Dx:   {:2.2f} um".format(
-                self.x[0], self.x[-1], self.x[1] - self.x[0]
-            )
+            f" - xmin:       {self.x[0]:2.2f} um,  xmax:      {self.x[-1]:2.2f} um,  Dx:   {self.x[1] - self.x[0]:2.2f} um"
         )
 
-        print(" - Imin:       {:2.2f},     Imax:      {:2.2f}".format(Imin, Imax))
+        print(f" - Imin:       {Imin:2.2f},     Imax:      {Imax:2.2f}")
 
-        print(" - wavelength: {:2.2f} um".format(self.wavelength))
-        print(" - date:       {}".format(self.date))
+        print(f" - wavelength: {self.wavelength:2.2f} um")
+        print(f" - date:       {self.date}")
         if self.info != "":
-            print(" - info:       {}".format(self.info))
+            print(f" - info:       {self.info}")
         return ""
 
     @check_none("x", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)

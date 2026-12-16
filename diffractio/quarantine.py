@@ -99,10 +99,10 @@ def computer_parameters(verbose: bool = False) -> tuple[int, float, float, float
     num_max_processors = multiprocessing.cpu_count()
 
     if verbose:
-        print("number of processors: {}".format(num_max_processors))
-        print("total memory        : {:1.1f} Gb".format(info_memory))
-        print("available memory    : {:1.0f} %".format(memory_available))
-        print("max frequency       : {:1.0f} GHz".format(freq_max[2]))
+        print(f"number of processors: {num_max_processors}")
+        print(f"total memory        : {info_memory:1.1f} Gb")
+        print(f"available memory    : {memory_available:1.0f} %")
+        print(f"max frequency       : {freq_max[2]:1.0f} GHz")
 
     return num_max_processors, info_memory, memory_available, freq_max[2]
 
@@ -116,10 +116,10 @@ def print_axis_info(cls, axis: str):
     """
 
     _warn_quarantine("print_axis_info")
-    x0 = eval("cls.{}[0]".format(axis))
-    x1 = eval("cls.{}[-1]".format(axis))
+    x0 = eval(f"cls.{axis}[0]")
+    x1 = eval(f"cls.{axis}[-1]")
     length = x1 - x0
-    Dx = eval("cls.{}[1]-cls.{}[0]".format(axis, axis))
+    Dx = eval(f"cls.{axis}[1]-cls.{axis}[0]")
     axis_info = dict(axis=axis, min=x0, max=x1, length=length, Dx=Dx)
     print("   axis={axis}: min={min}, max={max}, length={length}, Dx={Dx}".format(**axis_info))
 
@@ -140,7 +140,7 @@ def date_in_name(filename: str) -> str:
     initial_name = ".".join(rest)
     now = datetime.datetime.now()
     date = now.strftime("%Y-%m-%d_%H_%M_%S_%f")
-    filename_2 = "{}_{}.{}".format(initial_name, date, extension)
+    filename_2 = f"{initial_name}_{date}.{extension}"
     return filename_2
 
 # ---- from utils_drawing
@@ -183,7 +183,7 @@ def change_image_size(image_name: str, length: str = "800x600", final_filename: 
         - obliga a tener el tamaño, no mantiene escala
     """
     _warn_quarantine("change_image_size")
-    texto = "convert {} -resize {} {}".format(image_name, length, final_filename)
+    texto = f"convert {image_name} -resize {length} {final_filename}"
     print(texto)
     os.system(texto)
 
@@ -426,7 +426,7 @@ def size_from_diffraction_minima(
         verbose (bool): if True, it prints the maxima and minima.
     """
     _warn_quarantine("size_from_diffraction_minima")
-    diff_angles = np.diff((angles_minima))
+    diff_angles = np.diff(angles_minima)
     diff_angles = np.diff(np.sin(angles_minima))
     sizes_slit = wavelength / diff_angles
 

@@ -20,15 +20,14 @@
 import warnings
 from contextlib import contextmanager
 
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-
 import matplotlib.pyplot as plt
 import numpy as np
 
 from .__init__ import degrees, eps, mm
-from .config import bool_raise_exception, CONF_DRAWING
+from .config import CONF_DRAWING, bool_raise_exception
 from .utils_common import is_empty
 from .utils_optics import field_parameters
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
 MAX_DECADES = 20  # largest logarithm (decades) in log_scale
@@ -251,7 +250,7 @@ def draw2D(
         image = image[:: reduce_matrix[0], :: reduce_matrix[1]]
 
     if verbose is True:
-        print(("image size {}".format(image.shape)))
+        print(f"image size {image.shape}")
 
     id_fig = plt.figure()
     IDax = id_fig.add_subplot(111)
@@ -522,7 +521,7 @@ def reduce_matrix_size(
         image = image[:: reduce_matrix[0], :: reduce_matrix[1]]
 
     if verbose:
-        print(("reduce_matrix_size: size ini = {}, size_final = {}".format(image_ini, image.shape)))
+        print(f"reduce_matrix_size: size ini = {image_ini}, size_final = {image.shape}")
     return image
 
 

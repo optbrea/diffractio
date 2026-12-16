@@ -5,6 +5,7 @@ import datetime
 import os
 import sys
 import time
+
 import pytest
 
 from diffractio import degrees, eps, mm, no_date, np, plt, um
@@ -27,7 +28,7 @@ else:
 
 path_base = "tests_results"
 path_class = "scalar_fields_XY"
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)
@@ -169,7 +170,7 @@ class Test_Scalar_fields_XY:
 
     def test_save_load(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-100, 100, 256)
         y = np.linspace(-100, 100, 256)
@@ -206,7 +207,7 @@ class Test_Scalar_fields_XY:
 
     def test_fft(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         field = field_gauss_narrow
 
@@ -219,7 +220,7 @@ class Test_Scalar_fields_XY:
 
     def test_RS(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         length = 160 * um
         num_data = 256
@@ -246,7 +247,7 @@ class Test_Scalar_fields_XY:
 
     def test_RS_amplification(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         num_pixels = 256
         lengthx = 200 * um
@@ -364,7 +365,7 @@ class Test_Scalar_fields_XY:
 
     def test_get_amplitude(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         length = 250 * um
         x0 = np.linspace(-length / 2, length / 2, 256)
@@ -394,7 +395,7 @@ class Test_Scalar_fields_XY:
 
     def test_get_phase(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         length = 250 * um
         x0 = np.linspace(-length / 2, length / 2, 256)
@@ -424,7 +425,7 @@ class Test_Scalar_fields_XY:
 
     def test_remove_phase(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         length = 250 * um
         x0 = np.linspace(-length / 2, length / 2, 256)
@@ -451,7 +452,7 @@ class Test_Scalar_fields_XY:
 
     def test_binarizeAmplitud(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         length = 250 * um
         x0 = np.linspace(-length / 2, length / 2, 256)
@@ -472,7 +473,7 @@ class Test_Scalar_fields_XY:
 
     def test_binarizeFase(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         length = 250 * um
         wavelength = 0.6 * um
@@ -497,7 +498,7 @@ class Test_Scalar_fields_XY:
 
     def test_discretize_1(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         # amplitude
         length = 250 * um
@@ -530,7 +531,7 @@ class Test_Scalar_fields_XY:
 
     def test_discretize_2(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         # phase
         from diffractio.scalar_masks_XY import Scalar_mask_XY
@@ -564,7 +565,7 @@ class Test_Scalar_fields_XY:
 
     def test_discretize_3(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         # lens
         length = 250 * um
@@ -597,7 +598,7 @@ class Test_Scalar_fields_XY:
 
     def test_normalize(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
 
         wavelength = 0.6328 * um
         length = 100 * um
@@ -615,7 +616,7 @@ class Test_Scalar_fields_XY:
 
     def test_draw_several_fields(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}.npz".format(newpath, func_name)
+        filename = f"{newpath}{func_name}.npz"
         """Diversos test para verificar el functionamiento de la
          transformada de Fraunhofer"""
         length = 500 * um

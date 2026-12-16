@@ -39,21 +39,20 @@ from copy import deepcopy
 
 import matplotlib.image as mpimg
 import matplotlib.path as mpath
-import scipy.ndimage as ndimage
+from scipy import ndimage
 from scipy.interpolate import interp1d
 from scipy.signal import fftconvolve
 
 from diffractio.scalar_masks_XY import Scalar_mask_XY
 
-
 from .__init__ import degrees, np, plt, sp, um
 from .config import bool_raise_exception
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_math import aspheric_sag, evaluate, nearest, nearest2, thick_lens_focal
-from .utils_optics import refractive_index, roughness_1D
-from .utils_common import check_none, import_optional
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_masks_X import Scalar_mask_X
+from .utils_common import check_none, import_optional
+from .utils_math import aspheric_sag, evaluate, nearest, nearest2, thick_lens_focal
+from .utils_optics import refractive_index, roughness_1D
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
 def _angle_and_rotation_point(angle, rotation_point, r0):
@@ -187,7 +186,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             inside = inside & cond
 
         if verbose is True:
-            print(("n = {}".format(refractive_index)))
+            print(f"n = {refractive_index}")
 
         if isinstance(refractive_index, (int, float, complex)):
             self.n[inside] = refractive_index
@@ -854,7 +853,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         if rotation_point is None:
             rotation_point = r0  # DUDA
 
-        cond1 = "Zrot>{}".format(z0)
+        cond1 = f"Zrot>{z0}"
 
         Fs = [cond1]
 
@@ -883,8 +882,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         if rotation_point is None:
             rotation_point = r0
 
-        cond1 = "Zrot>{}".format(z0)
-        cond2 = "Zrot<{}".format(z0 + depth)
+        cond1 = f"Zrot>{z0}"
+        cond2 = f"Zrot<{z0 + depth}"
 
         Fs = [cond1, cond2]
 
@@ -924,10 +923,10 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         zmin = z0 - sizez / 2
         zmax = z0 + sizez / 2
 
-        cond1 = "Xrot<{}".format(xmax)
-        cond2 = "Xrot>{}".format(xmin)
-        cond3 = "Zrot<{}".format(zmax)
-        cond4 = "Zrot>{}".format(zmin)
+        cond1 = f"Xrot<{xmax}"
+        cond2 = f"Xrot>{xmin}"
+        cond3 = f"Zrot<{zmax}"
+        cond4 = f"Zrot>{zmin}"
 
         Fs = [cond1, cond2, cond3, cond4]
 
@@ -965,10 +964,10 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         n_back = deepcopy(self.n)
 
-        cond1 = "Zrot>{}".format(z0)
-        cond2 = "Zrot<{}".format(z0 + depth)
-        cond3 = "Xrot<{}".format(x0 + aperture / 2)
-        cond4 = "Xrot>{}".format(x0 - aperture / 2)
+        cond1 = f"Zrot>{z0}"
+        cond2 = f"Zrot<{z0 + depth}"
+        cond3 = f"Xrot<{x0 + aperture / 2}"
+        cond4 = f"Xrot>{x0 - aperture / 2}"
 
         Fs1 = [cond1, cond2]
 
@@ -1122,7 +1121,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         else:
             radiusx, radiusz = radius
 
-        cond = "(Xrot - {})**2 / {}**2 + (Zrot- {})**2 / {}**2 < 1".format(x0, radiusx, z0, radiusz)
+        cond = f"(Xrot - {x0})**2 / {radiusx}**2 + (Zrot- {z0})**2 / {radiusz}**2 < 1"
 
         Fs = [cond]
 
@@ -1156,8 +1155,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         else:
             radiusx, radiusz = radius
 
-        cond1 = "Zrot>{}".format(z0)
-        cond2 = "(Xrot - {})**2 / {}**2 + (Zrot- {})**2 / {}**2 < 1".format(x0, radiusx, z0, radiusz)
+        cond1 = f"Zrot>{z0}"
+        cond2 = f"(Xrot - {x0})**2 / {radiusx}**2 + (Zrot- {z0})**2 / {radiusz}**2 < 1"
 
         Fs = [cond1, cond2]
 
@@ -1262,7 +1261,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         elif side == "right":
             cond = "Zrot > z0 + aspheric_sag(Xrot - x0, cx, Qx, a)"
         else:
-            raise ValueError("side must be 'left' or 'right', not {}".format(side))
+            raise ValueError(f"side must be 'left' or 'right', not {side}")
 
         # the values are variables of the condition, not text inside it (B110)
         v_globals = dict(aspheric_sag=aspheric_sag, x0=r0[0], z0=r0[1], cx=cx, Qx=Qx, a=a)
@@ -1416,9 +1415,9 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         if rotation_point is None:
             rotation_point = r0
 
-        cond1 = "Xrot>{}".format(x0)
-        cond2 = "Zrot<({}+{})".format(z0, length)
-        cond3 = "(Xrot-{})<{}*(Zrot-{})".format(x0, np.tan(angle_wedge), z0)
+        cond1 = f"Xrot>{x0}"
+        cond2 = f"Zrot<({z0}+{length})"
+        cond3 = f"(Xrot-{x0})<{np.tan(angle_wedge)}*(Zrot-{z0})"
         Fs = [cond1, cond2, cond3]
 
         inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={})
@@ -1448,9 +1447,9 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         if rotation_point is None:
             rotation_point = r0
 
-        cond1 = "Xrot>{}".format(x0)
-        cond2 = "Zrot-({})>{}*(Xrot-{})".format(z0, np.tan(angle_prism / 2), x0)
-        cond3 = "Zrot-({})<{}*(Xrot-{})".format(z0 + length, np.tan(np.pi - angle_prism / 2), x0)
+        cond1 = f"Xrot>{x0}"
+        cond2 = f"Zrot-({z0})>{np.tan(angle_prism / 2)}*(Xrot-{x0})"
+        cond3 = f"Zrot-({z0 + length})<{np.tan(np.pi - angle_prism / 2)}*(Xrot-{x0})"
 
         Fs = [cond1, cond2, cond3]
 
@@ -1481,13 +1480,13 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         orientation = 1
         if orientation == 1:
-            cond1 = "Zrot>{}".format(z0)
-            cond2 = "Zrot-({})<{}*(Xrot-{})".format(z0 + height, -2 * height / length, x0)
-            cond3 = "Zrot-({})<{}*(Xrot-{})".format(z0 + height, 2 * height / length, x0)
+            cond1 = f"Zrot>{z0}"
+            cond2 = f"Zrot-({z0 + height})<{-2 * height / length}*(Xrot-{x0})"
+            cond3 = f"Zrot-({z0 + height})<{2 * height / length}*(Xrot-{x0})"
         else:
-            cond1 = "Zrot<{}".format(z0)
-            cond2 = "Zrot-({})>{}*(Xrot-{})".format(z0 - height, -2 * height / length, x0)
-            cond3 = "Zrot-({})>{}*(Xrot-{})".format(z0 - height, +2 * height / length, x0)
+            cond1 = f"Zrot<{z0}"
+            cond2 = f"Zrot-({z0 - height})>{-2 * height / length}*(Xrot-{x0})"
+            cond3 = f"Zrot-({z0 - height})>{+2 * height / length}*(Xrot-{x0})"
 
         Fs = [cond1, cond2, cond3]
 
@@ -1554,11 +1553,11 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         # centred at r0 and limited to a rectangle 3 R1 x 3 R2 (the curve is open for s > 0). Before, it was
         # centred at (0, 0) and everything outside the rectangle, also other objects, was set to the background. B63
-        X, Z = "(Xrot-({}))".format(x0), "(Zrot-({}))".format(z0)
+        X, Z = f"(Xrot-({x0}))", f"(Zrot-({z0}))"
         Fs = [
-            "({X}**2/{R1}**2 + {Z}**2/{R2}**2 - {s}**2*{X}**2*{Z}**2/({R1}**2*{R2}**2)) < 1".format(X=X, Z=Z, R1=R1, R2=R2, s=s),
-            "np.abs({})<{}".format(X, 1.5 * R1),
-            "np.abs({})<{}".format(Z, 1.5 * R2),
+            f"({X}**2/{R1}**2 + {Z}**2/{R2}**2 - {s}**2*{X}**2*{Z}**2/({R1}**2*{R2}**2)) < 1",
+            f"np.abs({X})<{1.5 * R1}",
+            f"np.abs({Z})<{1.5 * R2}",
         ]
         return self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={"np": np})
 
@@ -1601,10 +1600,10 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         z_base = z0 + heigth_substrate / 2
         Fs = [
-            "np.abs(Xrot-({}))<{}".format(x0, length / 2),
-            "Zrot>={}".format(z_base),
-            "Zrot<{}".format(z_base + height),
-            "np.cos(2*np.pi*(Xrot-({}))/{})<={}".format(Dx, period, np.cos(np.pi * fill_factor)),
+            f"np.abs(Xrot-({x0}))<{length / 2}",
+            f"Zrot>={z_base}",
+            f"Zrot<{z_base + height}",
+            f"np.cos(2*np.pi*(Xrot-({Dx}))/{period})<={np.cos(np.pi * fill_factor)}",
         ]
         return self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals={"np": np})
 
@@ -1748,10 +1747,10 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         angle, rotation_point = _angle_and_rotation_point(angle, rotation_point, r0)
 
         # cosine profile from z0: length at x0 and 0 at x0 +- base/2 (before, from length - z0)
-        cond1 = "Zrot<{}+{}/2*(1+np.cos(2*np.pi*(Xrot-{})/{}))".format(z0, length, x0, base)
-        cond2 = "Xrot<{}".format(x0 + base / 2)
-        cond3 = "Xrot>{}".format(x0 - base / 2)
-        cond4 = "Zrot>{}".format(z0)
+        cond1 = f"Zrot<{z0}+{length}/2*(1+np.cos(2*np.pi*(Xrot-{x0})/{base}))"
+        cond2 = f"Xrot<{x0 + base / 2}"
+        cond3 = f"Xrot>{x0 - base / 2}"
+        cond4 = f"Zrot>{z0}"
         Fs = [cond1, cond2, cond3, cond4]
         v_globals = {"self": self, "np": np, "degrees": degrees, "um": um}
         inside = self.object_by_surfaces(rotation_point, refractive_index, Fs, angle, v_globals=v_globals)
@@ -1807,9 +1806,9 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         fx = h_corr / (k * (refractive_index - 1))  # heights
 
-        cond1 = "Zrot>{}".format(z0)
-        cond2 = "Xrot<{}".format(xmax)
-        cond3 = "Xrot>{}".format(xmin)
+        cond1 = f"Zrot>{z0}"
+        cond2 = f"Xrot<{xmax}"
+        cond3 = f"Xrot>{xmin}"
 
         Fs = [cond1, cond2, cond3]
 

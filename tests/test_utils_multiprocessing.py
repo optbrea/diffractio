@@ -19,6 +19,7 @@ import time
 
 import numpy as np
 import pytest
+
 from diffractio import no_date
 from diffractio.utils_multiprocessing import auxiliary_multiprocessing, execute_multiprocessing
 
@@ -31,7 +32,7 @@ else:
 path_base = "tests_results"
 path_class = "utils_math"
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)
@@ -51,12 +52,12 @@ class Test_utils_math:
         sc = auxiliary_multiprocessing()
         sc.execute_multiprocessing(function_to_test, variable_process, 1, 8)
         # print("{}".format(np.array(sc.result)))
-        print("8 processes pool took {} seconds".format(time.time() - start))
+        print(f"8 processes pool took {time.time() - start} seconds")
         start = time.time()
         res = np.zeros(N)
         for ind, val in enumerate(variable_process):
             res[ind] = function_to_test(val, 1)
-        print("Single process pool took {} seconds".format(time.time() - start))
+        print(f"Single process pool took {time.time() - start} seconds")
 
         assert True
 

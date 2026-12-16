@@ -16,6 +16,7 @@ import os
 import sys
 
 import numpy as np
+
 from diffractio import eps, no_date
 from diffractio.utils_math import amplitude2phase, binarize, distance, nearest, nearest2, normalize
 from diffractio.utils_tests import comparison
@@ -29,7 +30,7 @@ else:
 path_base = "tests_results"
 path_class = "utils_math"
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)

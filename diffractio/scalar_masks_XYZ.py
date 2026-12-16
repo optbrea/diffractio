@@ -32,15 +32,14 @@ Main methods:
 import os
 import warnings
 
-from .__init__ import degrees, np, um, plt
+from .__init__ import degrees, np, plt, um
 from .config import bool_raise_exception
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_common import check_none, import_optional
-from .utils_math import aspheric_sag, evaluate, nearest, thick_lens_focal
-
 from .scalar_fields_XYZ import Scalar_field_XYZ
 from .scalar_masks_XY import Scalar_mask_XY
 from .scalar_masks_XZ import Scalar_mask_XZ
+from .utils_common import check_none, import_optional
+from .utils_math import aspheric_sag, evaluate, nearest, thick_lens_focal
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
 class Scalar_mask_XYZ(Scalar_field_XYZ):
@@ -476,9 +475,9 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
         R = "np.sqrt((Xrot - xc)**2 + (Yrot - yc)**2)"
         Fs = [
-            "Zrot > z1 + aspheric_sag({}, c1, Q1, a1)".format(R),
-            "Zrot < z2 + aspheric_sag({}, c2, Q2, a2)".format(R),
-            "{} < aperture_radius".format(R),
+            f"Zrot > z1 + aspheric_sag({R}, c1, Q1, a1)",
+            f"Zrot < z2 + aspheric_sag({R}, c2, Q2, a2)",
+            f"{R} < aperture_radius",
         ]
         # the values are variables of the conditions, not text inside them (B110)
         v_globals = dict(

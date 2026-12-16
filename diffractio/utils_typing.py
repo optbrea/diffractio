@@ -15,10 +15,10 @@
 # https://numpy.org/devdocs/reference/typing.html
 
 
-import numpy as np
 from typing import Any, List, Literal
-import numpy.typing as npt
 
+import numpy as np
+import numpy.typing as npt
 
 NDArray = npt.NDArray
 NDArrayInt = npt.NDArray[np.integer]

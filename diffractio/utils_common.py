@@ -15,18 +15,19 @@
 # flake8: noqa
 
 import copy
+import datetime
 import functools
 import importlib
-import datetime
 import os
 import sys
 import warnings
 from typing import get_args
+
 import numpy as np
 from scipy.constants import epsilon_0, mu_0
 from scipy.ndimage import center_of_mass
 
-from .config import bool_raise_exception, Options_add, Options_sub, Options_rmul, get_scalar_options, get_vector_options
+from .config import Options_add, Options_rmul, Options_sub, bool_raise_exception, get_scalar_options, get_vector_options
 
 
 def warn_user(message: str, category=UserWarning):
@@ -370,16 +371,16 @@ def add(self, other, kind: Options_add = "source"):
         sum of the two fields.
     """
 
-    from diffractio.scalar_sources_X import Scalar_source_X
-    from diffractio.scalar_sources_XY import Scalar_source_XY
+    from diffractio.scalar_fields_XY import Scalar_field_XY
+    from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
+    from diffractio.scalar_fields_XZ import Scalar_field_XZ
+    from diffractio.scalar_fields_Z import Scalar_field_Z
     from diffractio.scalar_masks_X import Scalar_mask_X
     from diffractio.scalar_masks_XY import Scalar_mask_XY
-    from diffractio.scalar_fields_XZ import Scalar_field_XZ
-    from diffractio.scalar_fields_XY import Scalar_field_XY
-    from diffractio.scalar_masks_XZ import Scalar_mask_XZ
-    from diffractio.scalar_fields_Z import Scalar_field_Z
-    from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
     from diffractio.scalar_masks_XYZ import Scalar_mask_XYZ
+    from diffractio.scalar_masks_XZ import Scalar_mask_XZ
+    from diffractio.scalar_sources_X import Scalar_source_X
+    from diffractio.scalar_sources_XY import Scalar_source_XY
 
     if isinstance(self, Scalar_mask_XY):
         t = Scalar_mask_XY(self.x, self.y, self.wavelength)
@@ -545,15 +546,15 @@ def sub(self, other, kind: Options_sub = "source"):
         Subtraction of the two fields.
     """
 
-    from diffractio.scalar_sources_X import Scalar_source_X
-    from diffractio.scalar_sources_XY import Scalar_source_XY
+    from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
+    from diffractio.scalar_fields_XZ import Scalar_field_XZ
+    from diffractio.scalar_fields_Z import Scalar_field_Z
     from diffractio.scalar_masks_X import Scalar_mask_X
     from diffractio.scalar_masks_XY import Scalar_mask_XY
-    from diffractio.scalar_fields_XZ import Scalar_field_XZ
-    from diffractio.scalar_masks_XZ import Scalar_mask_XZ
-    from diffractio.scalar_fields_Z import Scalar_field_Z
-    from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
     from diffractio.scalar_masks_XYZ import Scalar_mask_XYZ
+    from diffractio.scalar_masks_XZ import Scalar_mask_XZ
+    from diffractio.scalar_sources_X import Scalar_source_X
+    from diffractio.scalar_sources_XY import Scalar_source_XY
 
     if isinstance(self, Scalar_mask_XY):
         t = Scalar_mask_XY(self.x, self.y, self.wavelength)
@@ -674,16 +675,16 @@ def rmul(cls, number: float | complex | int, kind: Options_rmul = "intensity"):
         The field multiplied by the number.
     """
 
-    from diffractio.scalar_sources_X import Scalar_source_X
-    from diffractio.scalar_sources_XY import Scalar_source_XY
+    from diffractio.scalar_fields_XY import Scalar_field_XY
+    from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
+    from diffractio.scalar_fields_XZ import Scalar_field_XZ
+    from diffractio.scalar_fields_Z import Scalar_field_Z
     from diffractio.scalar_masks_X import Scalar_mask_X
     from diffractio.scalar_masks_XY import Scalar_mask_XY
-    from diffractio.scalar_fields_XZ import Scalar_field_XZ
-    from diffractio.scalar_fields_XY import Scalar_field_XY
-    from diffractio.scalar_masks_XZ import Scalar_mask_XZ
-    from diffractio.scalar_fields_Z import Scalar_field_Z
-    from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
     from diffractio.scalar_masks_XYZ import Scalar_mask_XYZ
+    from diffractio.scalar_masks_XZ import Scalar_mask_XZ
+    from diffractio.scalar_sources_X import Scalar_source_X
+    from diffractio.scalar_sources_XY import Scalar_source_XY
 
     if isinstance(cls, Scalar_mask_XY):
         t = Scalar_mask_XY(cls.x, cls.y, cls.wavelength)
@@ -742,11 +743,11 @@ def get_instance_size_MB(cls, verbose: bool = False) -> float:
 
     if verbose:
         if size < 1024:
-            print("size = {} bytes".format(size))
+            print(f"size = {size} bytes")
         elif size < 1024**2:
-            print("size = {:2.2f} Kbytes".format(size / 1024))
+            print(f"size = {size / 1024:2.2f} Kbytes")
         elif size < 1024**3:
-            print("size = {:2.2f} Mbytes".format(size / 1024**2))
+            print(f"size = {size / 1024**2:2.2f} Mbytes")
         elif size < 1024**4:
-            print("size = {:2.2f} Gbytes".format(size / 1024**3))
+            print(f"size = {size / 1024**3:2.2f} Gbytes")
     return size / 1024**2

@@ -217,9 +217,9 @@ def hankel1(x, xp=np):
     near field. For real x it is the same as scipy.special.hankel1(1, x) and 3 times faster in the CPU.
     """
     if xp is np:
-        import scipy.special as special
+        from scipy import special
     else:
-        import cupyx.scipy.special as special
+        from cupyx.scipy import special
     return special.j1(x) + 1j * special.y1(x)
 
 

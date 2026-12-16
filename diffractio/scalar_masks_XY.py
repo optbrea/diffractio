@@ -45,22 +45,28 @@ Main methods:
 
 import matplotlib.figure as mpfig
 import matplotlib.image as mpimg
-
+import matplotlib.path as mpath
 from PIL import Image
 from scipy.signal import fftconvolve
 from scipy.special import eval_hermite
-import matplotlib.path as mpath
 
-
-from .__init__ import degrees, np, plt, sp, um, mm
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_math import cart2pol, fft_convolution2d, gray_levels, laguerre_polynomial_nk, make_edge, nearest, nearest2
-from .utils_math import exp_i
-from .config import bool_raise_exception, Options_squares_nxm
-from .utils_common import check_none, import_optional
-from .utils_optics import roughness_1D, roughness_2D
+from .__init__ import degrees, mm, np, plt, sp, um
+from .config import Options_squares_nxm, bool_raise_exception
 from .scalar_fields_XY import Scalar_field_XY
 from .scalar_sources_XY import Scalar_source_XY
+from .utils_common import check_none, import_optional
+from .utils_math import (
+    cart2pol,
+    exp_i,
+    fft_convolution2d,
+    gray_levels,
+    laguerre_polynomial_nk,
+    make_edge,
+    nearest,
+    nearest2,
+)
+from .utils_optics import roughness_1D, roughness_2D
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
 class Scalar_mask_XY(Scalar_field_XY):
@@ -173,9 +179,9 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         if verbose is True:
             if area < 10000:
-                print("area: {:2.2f} um^2".format(area))
+                print(f"area: {area:2.2f} um^2")
             else:
-                print("area: {:2.2f} mm^2".format(area / mm**2))
+                print(f"area: {area / mm**2:2.2f} mm^2")
 
         return area
 

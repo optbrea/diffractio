@@ -28,13 +28,12 @@ Main methods:
 """
 # flake8: noqa
 
-from .__init__ import degrees, np, um
-from .__init__ import np, plt
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_common import check_none
-from .utils_optics import roughness_1D
+from .__init__ import degrees, np, plt, um
 from .config import bool_raise_exception
 from .scalar_fields_X import Scalar_field_X
+from .utils_common import check_none
+from .utils_optics import roughness_1D
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
 def gauss_beam_parameters(wavelength: float, w0: float, z0: float) -> tuple[float, float, float]:
@@ -264,8 +263,8 @@ class Scalar_source_X(Scalar_field_X):
             plt.hist((t_rough / (2 * np.pi)).flatten(), bins=100)
 
         if verbose:
-            print(r"Mean roughness    : {:.3f} loops".format(np.mean(t_rough / (2 * np.pi))))
-            print(r"Standard deviation: {:.3f} loops".format(np.std(t_rough / (2 * np.pi))))
+            print(rf"Mean roughness    : {np.mean(t_rough / (2 * np.pi)):.3f} loops")
+            print(rf"Standard deviation: {np.std(t_rough / (2 * np.pi)):.3f} loops")
 
     @check_none("x", raise_exception=bool_raise_exception)
     def plane_waves_dict(self, params: dict):

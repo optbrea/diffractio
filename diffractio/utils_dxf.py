@@ -19,18 +19,15 @@ from __future__ import annotations
 import os
 import sys
 
-from PIL import Image
-
 import ezdxf
-from ezdxf import recover
-from ezdxf import bbox
-from ezdxf.addons.drawing import RenderContext, Frontend
+from ezdxf import bbox, recover
+from ezdxf.addons.drawing import Frontend, RenderContext
 from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.layouts import Modelspace
+from PIL import Image
 
-
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from . import np, plt
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
 def set_pixel_size(fig: plt.Figure, size: tuple[int, int]):
@@ -90,8 +87,8 @@ def load_dxf(filename_dxf: str, num_pixels: tuple[int, int], verbose: bool = Fal
 
     try:
         doc, auditor = recover.readfile(filename_dxf)
-    except IOError:
-        print(f"Not a DXF file or a generic I/O error.")
+    except OSError:
+        print("Not a DXF file or a generic I/O error.")
         sys.exit(1)
     except ezdxf.DXFStructureError:
         print(f"{'Invalid or corrupted DXF file.'}")

@@ -57,34 +57,59 @@ from concurrent.futures import ThreadPoolExecutor
 import matplotlib.animation as anim
 from numpy import cos, sin
 
-from .__init__ import degrees, mm, np, plt, num_max_processors
-from .config import bool_raise_exception, CONF_DRAWING, Draw_pyvista_Options, video_isovalue_Options, get_scalar_options
-from .config import Draw_XZ_Options, Draw_XY_Options, Draw_XYZ_Options, Jupyter_backend_Options
-from .utils_save import load_into, save_object
-from .utils_common import (
-    get_date,
-    import_optional,
-    is_empty,
-    get_instance_size_MB,
-    check_none,
-    oversampling,
-    get_scalar,
-    add,
-    sub,
-    rmul,
-)
-from .utils_drawing import colorbar_option, normalize_draw, phase_colormap
-from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
-from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
-from .utils_math import cut_resample_arrays, evaluate
-from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
-from .utils_optics import FWHM2D, beam_width_2D, detect_surfaces, field_parameters, normalize_field
-from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
-from .utils_typing import NDArrayFloat
+from .__init__ import degrees, mm, np, num_max_processors, plt
 from .backend import get_backend
+from .config import (
+    CONF_DRAWING,
+    Draw_pyvista_Options,
+    Draw_XY_Options,
+    Draw_XYZ_Options,
+    Draw_XZ_Options,
+    Jupyter_backend_Options,
+    bool_raise_exception,
+    get_scalar_options,
+    video_isovalue_Options,
+)
 from .scalar_fields_X import RS_quality, WPM_step
 from .scalar_fields_XY import PWD_kernel, RS_planes, Scalar_field_XY
 from .scalar_fields_XZ import Scalar_field_XZ, step_by_step
+from .utils_common import (
+    add,
+    check_none,
+    get_date,
+    get_instance_size_MB,
+    get_scalar,
+    import_optional,
+    is_empty,
+    oversampling,
+    rmul,
+    sub,
+)
+from .utils_drawing import colorbar_option, normalize_draw, phase_colormap
+from .utils_math import (
+    WPM_POWER_TOLERANCE_SCALAR,
+    WPM_damping,
+    absorbing_edges_option,
+    cut_resample_arrays,
+    evaluate,
+    extend_field,
+    get_k,
+    nearest,
+    num_refractive_indexes,
+    outside_padding,
+    padded_coordinates,
+    planes_with_edges,
+    reduce_to_1,
+    uniform_step,
+    warn_RS_quality,
+    warn_WPM_cost,
+    warn_WPM_power,
+)
+from .utils_optics import FWHM2D, beam_width_2D, detect_surfaces, field_parameters, normalize_field
+from .utils_optics import encircled_energy as _encircled_energy
+from .utils_optics import radius_encircled_energy as _radius_encircled_energy
+from .utils_save import load_into, save_object
+from .utils_typing import NDArrayFloat
 
 
 class Scalar_field_XYZ:
@@ -179,33 +204,25 @@ class Scalar_field_XYZ:
         kappa_min = np.imag(self.n).min()
         kappa_max = np.imag(self.n).max()
         print(
-            "{}\n - x:  {},   y:  {},  z:  {},   u:  {}".format(
-                self.type, self.x.shape, self.y.shape, self.z.shape, self.u.shape
-            )
+            f"{self.type}\n - x:  {self.x.shape},   y:  {self.y.shape},  z:  {self.z.shape},   u:  {self.u.shape}"
         )
         print(
-            " - xmin:       {:2.2f} um,  xmax:      {:2.2f} um,  Dx:   {:2.2f} um".format(
-                self.x[0], self.x[-1], self.x[1] - self.x[0]
-            )
+            f" - xmin:       {self.x[0]:2.2f} um,  xmax:      {self.x[-1]:2.2f} um,  Dx:   {self.x[1] - self.x[0]:2.2f} um"
         )
         print(
-            " - ymin:       {:2.2f} um,  ymax:      {:2.2f} um,  Dy:   {:2.2f} um".format(
-                self.y[0], self.y[-1], self.y[1] - self.y[0]
-            )
+            f" - ymin:       {self.y[0]:2.2f} um,  ymax:      {self.y[-1]:2.2f} um,  Dy:   {self.y[1] - self.y[0]:2.2f} um"
         )
         print(
-            " - zmin:       {:2.2f} um,  zmax:      {:2.2f} um,  Dz:   {:2.2f} um".format(
-                self.z[0], self.z[-1], self.z[1] - self.z[0]
-            )
+            f" - zmin:       {self.z[0]:2.2f} um,  zmax:      {self.z[-1]:2.2f} um,  Dz:   {self.z[1] - self.z[0]:2.2f} um"
         )
-        print(" - n_min:       {:2.2f},     n_max:      {:2.2f}".format(n_min, n_max))
-        print(" - kappa_min:       {:2.2f},     kappa_max:      {:2.2f}".format(kappa_min, kappa_max))
-        print(" - Imin:       {:2.2f},     Imax:      {:2.2f}".format(Imin, Imax))
-        print(" - phase_min:  {:2.2f} deg, phase_max: {:2.2f} deg".format(phase_min, phase_max))
-        print(" - wavelength: {:2.2f} um".format(self.wavelength))
-        print(" - date:       {}".format(self.date))
+        print(f" - n_min:       {n_min:2.2f},     n_max:      {n_max:2.2f}")
+        print(f" - kappa_min:       {kappa_min:2.2f},     kappa_max:      {kappa_max:2.2f}")
+        print(f" - Imin:       {Imin:2.2f},     Imax:      {Imax:2.2f}")
+        print(f" - phase_min:  {phase_min:2.2f} deg, phase_max: {phase_max:2.2f} deg")
+        print(f" - wavelength: {self.wavelength:2.2f} um")
+        print(f" - date:       {self.date}")
         if self.info != "":
-            print(" - info:       {}".format(self.info))
+            print(f" - info:       {self.info}")
         return ""
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
@@ -630,7 +647,7 @@ class Scalar_field_XYZ:
         ix, iy, iz = np.unravel_index(intensity.argmax(), intensity.shape)
 
         if verbose is True:
-            print(("x = {:2.3f} um, y = {:2.3f} um, z = {:2.3f} um".format(self.x[ix], self.y[iy], self.z[iz])))
+            print(f"x = {self.x[ix]:2.3f} um, y = {self.y[iy]:2.3f} um, z = {self.z[iz]:2.3f} um")
 
         return self.x[ix], self.y[iy], self.z[iz]
 
@@ -776,7 +793,7 @@ class Scalar_field_XYZ:
             y=self.y,
             wavelength=self.wavelength,
             n_background=1,
-            info="from final_field at z0= {} um".format(self.z[-1]),
+            info=f"from final_field at z0= {self.z[-1]} um",
         )
         u_final.u = self.u[:, :, -1]
         return u_final
@@ -830,7 +847,7 @@ class Scalar_field_XYZ:
 
         time2 = time.time()
         if verbose:
-            print("time in RS= {}. num proc= {}".format(time2 - time1, num_processors))
+            print(f"time in RS= {time2 - time1}. num proc= {num_processors}")
         return time2 - time1
 
     def _RS_groups_of_planes(self, bk, num_planes: int | None, verbose: bool):
@@ -849,7 +866,7 @@ class Scalar_field_XYZ:
         qualities = [RS_quality(rho_max, z, wavelength, dx) for z in self.z]
         self.quality = min(qualities)
         if verbose is True:
-            print("RS quality (>1 good): from {:2.2f} to {:2.2f}".format(min(qualities), max(qualities)))
+            print(f"RS quality (>1 good): from {min(qualities):2.2f} to {max(qualities):2.2f}")
         warn_RS_quality(self.quality)
 
         def compute(group):
@@ -977,7 +994,7 @@ class Scalar_field_XYZ:
             result_next = PWD_kernel(result, n, k0, K_perp2, dz)
             self.u[:, :, i + 1] = result_next
             if verbose is True:
-                print("{}/{}".format(i, num_steps), end="\r")
+                print(f"{i}/{num_steps}", end="\r")
 
         if matrix is True:
             return self.u
@@ -1069,7 +1086,7 @@ class Scalar_field_XYZ:
         t2 = time.time()
 
         if verbose is True:
-            print("Time = {:2.2f} s, time/loop = {:2.4} ms".format(t2 - t1, (t2 - t1) / len(self.z) * 1000))
+            print(f"Time = {t2 - t1:2.2f} s, time/loop = {(t2 - t1) / len(self.z) * 1000:2.4} ms")
 
         if not has_sources:  # sources inside add power
             power = np.sum(np.abs(self.u) ** 2, axis=(0, 1))
@@ -1292,7 +1309,7 @@ class Scalar_field_XYZ:
             principal_axis_z[i] = principal_axis
 
             if verbose is True:
-                print("{:2.0f} ".format(i))
+                print(f"{i:2.0f} ")
 
         beam_width = np.sqrt(beam_width_x**2 + beam_width_y**2)
         if has_draw[0] is True:
@@ -1668,7 +1685,7 @@ class Scalar_field_XYZ:
             current_directory = os.getcwd()
             try:
                 os.makedirs(directory_name)
-                print("new directory: {}".format(directory_name))
+                print(f"new directory: {directory_name}")
             except OSError:
                 print("this directory is not new: overwrite.")
 
@@ -1682,17 +1699,15 @@ class Scalar_field_XYZ:
                     image.set_clim(vmax=intensity_global)
                 elif kind == "phase":
                     image.set_clim(-np.pi, np.pi)
-                text = "z = {:2.3f} mm".format(self.z[i_prog] / mm)
+                text = f"z = {self.z[i_prog] / mm:2.3f} mm"
                 plt.xlabel(r"x (microns)")
                 plt.ylabel(r"y (microns)")
                 plt.title(text)
                 plt.draw()
-                plt.savefig("{}_{:04.0f}.png".format(file, i_prog))
+                plt.savefig(f"{file}_{i_prog:04.0f}.png")
                 if verbose:
                     print(
-                        "{} de {}: z={}, max= {:2.2f} min={:2.2f}".format(
-                            i_prog, n_frames, self.z[i_prog] / mm, intensity.max(), intensity.min()
-                        ),
+                        f"{i_prog} de {n_frames}: z={self.z[i_prog] / mm}, max= {intensity.max():2.2f} min={intensity.min():2.2f}",
                         end="\r",
                     )
 
@@ -1708,7 +1723,7 @@ class Scalar_field_XYZ:
                         image.set_clim(vmax=intensity_global)
                     elif kind == "phase":
                         image.set_clim(-np.pi, np.pi)
-                    text = "z = {:2.3f} mm".format(self.z[i_prog] / mm)
+                    text = f"z = {self.z[i_prog] / mm:2.3f} mm"
                     plt.xlabel(r"x (microns)")
                     plt.ylabel(r"y (microns)")
                     plt.title(text)
@@ -1716,9 +1731,7 @@ class Scalar_field_XYZ:
                     writer.grab_frame(facecolor="k")
                     if verbose:
                         print(
-                            "{} de {}: z={}, max= {:2.2f} min={:2.2f}".format(
-                                i_prog, n_frames, self.z[i_prog] / mm, intensity.max(), intensity.min()
-                            ),
+                            f"{i_prog} de {n_frames}: z={self.z[i_prog] / mm}, max= {intensity.max():2.2f} min={intensity.min():2.2f}",
                             end="\r",
                         )
 

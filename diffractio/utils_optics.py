@@ -14,15 +14,13 @@
 
 """General purpose optics functions"""
 
+from scipy.interpolate import Akima1DInterpolator, CubicSpline, PchipInterpolator
 from scipy.signal import argrelextrema
-from scipy.interpolate import CubicSpline, PchipInterpolator, Akima1DInterpolator
-
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-
 
 from .__init__ import degrees, np, plt, um
 from .utils_common import import_optional
 from .utils_math import fft_convolution1d, fft_convolution2d, find_extrema, nearest
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
 def roughness_1D(x: NDArrayFloat, t: float, s: float, kind: str = "normal"):
@@ -202,14 +200,12 @@ def beam_width_2D(
     principal_axis = 0.5 * np.arctan2(2 * xy_mean, x2_mean - y2_mean)
 
     if verbose is True:
-        print("dx: {:4.2f} um".format(dx / um))
-        print("dy: {:4.2f} um".format(dy / um))
-        print("principal_axis: {:4.2f} degrees".format(principal_axis / degrees))
-        print("x_mean: {:4.2f} um, y_mean: {:4.2f} um".format(x_mean / um, y_mean / um))
+        print(f"dx: {dx / um:4.2f} um")
+        print(f"dy: {dy / um:4.2f} um")
+        print(f"principal_axis: {principal_axis / degrees:4.2f} degrees")
+        print(f"x_mean: {x_mean / um:4.2f} um, y_mean: {y_mean / um:4.2f} um")
         print(
-            "x2_mean: {:4.2f} um^2, y2_mean: {:4.2f} um^2, xy_mean: {:4.2f} um^2".format(
-                x2_mean / um**2, y2_mean / um**2, xy_mean / um**2
-            )
+            f"x2_mean: {x2_mean / um**2:4.2f} um^2, y2_mean: {y2_mean / um**2:4.2f} um^2, xy_mean: {xy_mean / um**2:4.2f} um^2"
         )
 
     if has_draw is True:
@@ -496,7 +492,7 @@ def get_MTF_frequency(freqs, MTF, level: float = 0.5, has_draw: bool = True, ver
     freq_MTF = freqs[nearest_idx]  # in cycles/mm
 
     if verbose:
-        print(r"frequency at MTF = {}: {:2.4f} cycles/mm".format(level, freq_MTF))
+        print(rf"frequency at MTF = {level}: {freq_MTF:2.4f} cycles/mm")
 
     if has_draw:
         plt.figure()
@@ -567,7 +563,7 @@ def MTF_ideal(
         print("kind = '1D' or '2D'")
 
     if verbose is True:
-        print("frequency cut = {:4.2f} lines/mm".format(freq_cut))
+        print(f"frequency cut = {freq_cut:4.2f} lines/mm")
 
     if has_draw is True:
         plt.figure()
@@ -576,7 +572,7 @@ def MTF_ideal(
         plt.ylabel("MTF", fontsize=18)
         plt.xlim(left=frequencies[0], right=frequencies[-1])
         plt.ylim(bottom=-0.01, top=1.01)
-        plt.title("$frec_c$ = {:2.1f} (lines/mm)".format(freq_cut), fontsize=18)
+        plt.title(f"$frec_c$ = {freq_cut:2.1f} (lines/mm)", fontsize=18)
         plt.grid()
 
     return MTF, freq_cut
@@ -631,10 +627,10 @@ def MTF_parameters(MTF: NDArrayFloat, MTF_ideal: NDArrayFloat, lines_mm: float =
 
     if verbose is True:
         print(" MTF Args:")
-        print("- Strehl_ratio      = {:2.2f}".format(strehl_ratio))
-        print("- MTF_ratio @ {:2.2f}  = {:2.2f}".format(lines_mm, mtf_50_ratio))
-        print("- freq @ {:2.2f}  real (lines/mm) = {:2.2f}".format(lines_mm, freq_50_real))
-        print("- freq @ {:2.2f}  ideal (lines/mm) = {:2.2f}".format(lines_mm, freq_50_ideal))
+        print(f"- Strehl_ratio      = {strehl_ratio:2.2f}")
+        print(f"- MTF_ratio @ {lines_mm:2.2f}  = {mtf_50_ratio:2.2f}")
+        print(f"- freq @ {lines_mm:2.2f}  real (lines/mm) = {freq_50_real:2.2f}")
+        print(f"- freq @ {lines_mm:2.2f}  ideal (lines/mm) = {freq_50_ideal:2.2f}")
 
     return strehl_ratio, mtf_50_ratio, freq_50_real, freq_50_ideal
 
@@ -1165,17 +1161,13 @@ def determine_extrema(
 
     if verbose:
         if is_angles:
-            print(
-                "Central maxima: {:2.2f}, angle: {} degrees".format(
-                    I_far[i_central_max], angles_x[i_central_max] / degrees
-                )
-            )
+            print(f"Central maxima: {I_far[i_central_max]:2.2f}, angle: {angles_x[i_central_max] / degrees} degrees")
             print("Angles minima:")
             print(angles_x[i_minima] / degrees)
             print("Angles maxima:")
             print(angles_x[i_maxima] / degrees)
         else:
-            print("Central maxima: {:2.2f}, position: {} ".format(I_far[i_central_max], angles_x[i_central_max]))
+            print(f"Central maxima: {I_far[i_central_max]:2.2f}, position: {angles_x[i_central_max]} ")
             print("Positions minima:")
             print(angles_x[i_minima] / um)
             print("Positions maxima:")

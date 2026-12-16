@@ -10,8 +10,7 @@ import warnings
 import numpy as np
 import pytest
 
-from diffractio import um
-from diffractio import Diffractio
+from diffractio import Diffractio, um
 from diffractio.utils_math import WPM_damping, warn_WPM_power
 
 wavelength = 0.6328 * um

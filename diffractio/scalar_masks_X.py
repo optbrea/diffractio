@@ -33,13 +33,12 @@ Main methods:
 
 from scipy.interpolate import interp1d
 
-
 from .__init__ import degrees, np, plt, um
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
+from .scalar_fields_X import Scalar_field_X
+from .utils_common import check_none, is_empty
 from .utils_math import cut_function, fft_convolution1d, gray_levels, nearest, nearest2
 from .utils_optics import roughness_1D
-from .utils_common import check_none, is_empty
-from .scalar_fields_X import Scalar_field_X
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
 class Scalar_mask_X(Scalar_field_X):
@@ -218,7 +217,7 @@ class Scalar_mask_X(Scalar_field_X):
             power (float): power of the super-Gaussian profile
         """
 
-        amplitude = np.exp(-(np.abs((self.x - x0)) ** power) / ((size / 2) ** power))
+        amplitude = np.exp(-(np.abs(self.x - x0) ** power) / ((size / 2) ** power))
 
         self.u = amplitude
 

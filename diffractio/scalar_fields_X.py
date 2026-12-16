@@ -49,37 +49,45 @@ import copy
 import multiprocessing
 import time
 
-
 from numpy import angle, concatenate, pi, shape, sqrt
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fftshift, ifft, ifftshift
 from scipy.interpolate import interp1d
 
 from .__init__ import degrees, mm, np, plt
-
 from .backend import fast_len, get_backend
 from .backend import hankel1 as hankel1_xp
-from .config import bool_raise_exception, Draw_X_Options, get_scalar_options
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_save import load_into, save_object
-from .utils_common import (
-    get_date,
-    check_none,
-    add,
-    rmul,
-    oversampling,
-    get_scalar,
-    get_instance_size_MB,
-    warn_user,
-)
+from .config import Draw_X_Options, bool_raise_exception, get_scalar_options
+from .utils_common import add, check_none, get_date, get_instance_size_MB, get_scalar, oversampling, rmul, warn_user
 from .utils_drawing import normalize_draw
-from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
-from .utils_math import fft_filter, get_edges, nearest, reduce_to_1, chirp_z_sum, get_k, nearest2, warn_WPM_cost, index_on_plane
-from .utils_math import cut_resample_arrays
-from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
+from .utils_math import (
+    WPM_POWER_TOLERANCE_SCALAR,
+    WPM_damping,
+    absorbing_edges_option,
+    chirp_z_sum,
+    cut_resample_arrays,
+    extend_field,
+    fft_filter,
+    get_edges,
+    get_k,
+    index_on_plane,
+    nearest,
+    nearest2,
+    outside_padding,
+    padded_coordinates,
+    planes_with_edges,
+    reduce_to_1,
+    uniform_step,
+    warn_RS_quality,
+    warn_WPM_cost,
+    warn_WPM_power,
+)
 from .utils_multiprocessing import execute_multiprocessing
 from .utils_optics import degree_of_paraxiality, field_parameters, normalize_field
-from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
+from .utils_optics import encircled_energy as _encircled_energy
+from .utils_optics import radius_encircled_energy as _radius_encircled_energy
+from .utils_save import load_into, save_object
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 num_max_processors = multiprocessing.cpu_count()
 
@@ -148,19 +156,17 @@ class Scalar_field_X:
         Imax = (np.abs(self.u) ** 2).max()
         phase_min = (np.angle(self.u)).min() / degrees
         phase_max = (np.angle(self.u)).max() / degrees
-        print("{}\n - x:  {},   u:  {}".format(self.type, self.x.shape, self.u.shape))
+        print(f"{self.type}\n - x:  {self.x.shape},   u:  {self.u.shape}")
         print(
-            " - xmin:       {:2.2f} um,  xmax:      {:2.2f} um,  Dx:   {:2.2f} um".format(
-                self.x[0], self.x[-1], self.x[1] - self.x[0]
-            )
+            f" - xmin:       {self.x[0]:2.2f} um,  xmax:      {self.x[-1]:2.2f} um,  Dx:   {self.x[1] - self.x[0]:2.2f} um"
         )
-        print(" - Imin:       {:2.2f},     Imax:      {:2.2f}".format(Imin, Imax))
-        print(" - phase_min:  {:2.2f} deg, phase_max: {:2.2f} deg".format(phase_min, phase_max))
+        print(f" - Imin:       {Imin:2.2f},     Imax:      {Imax:2.2f}")
+        print(f" - phase_min:  {phase_min:2.2f} deg, phase_max: {phase_max:2.2f} deg")
 
-        print(" - wavelength: {:2.2f} um".format(self.wavelength))
-        print(" - date:       {}".format(self.date))
+        print(f" - wavelength: {self.wavelength:2.2f} um")
+        print(f" - date:       {self.date}")
         if self.info != "":
-            print(" - info:       {}".format(self.info))
+            print(f" - info:       {self.info}")
         return ""
 
     @check_none("x", "u", raise_exception=bool_raise_exception)
@@ -719,8 +725,8 @@ class Scalar_field_X:
             z = None
         x_new = fft_axis(self.x, self.wavelength, z, shift)
         if verbose is True:
-            print("z={}".format(z))
-            print("x0={},x1={}".format(x_new[0], x_new[-1]))
+            print(f"z={z}")
+            print(f"x0={x_new[0]},x1={x_new[-1]}")
 
         if new_field is True:
             field_output = Scalar_field_X(self.x, self.wavelength)
@@ -779,7 +785,7 @@ class Scalar_field_X:
             z = None
         x_new = fft_axis(self.x, self.wavelength, z, shift=True)
         if verbose is True:
-            print("x0={},x1={}".format(x_new[0], x_new[-1]))
+            print(f"x0={x_new[0]},x1={x_new[-1]}")
 
         if new_field is True:
             field_output = Scalar_field_X(self.x, self.wavelength)
@@ -1375,11 +1381,11 @@ class Scalar_field_X:
                 field = field * filter_function
 
             if verbose is True:
-                print("{}/{}".format(j + 1, num_steps), sep="\r", end="\r")
+                print(f"{j + 1}/{num_steps}", end="\r")
 
         t2 = time.time()
         if verbose is True:
-            print("Time = {:2.2f} s, time/loop = {:2.4} ms".format(t2 - t1, (t2 - t1) / len(zs) * 1000))
+            print(f"Time = {t2 - t1:2.2f} s, time/loop = {(t2 - t1) / len(zs) * 1000:2.4} ms")
 
         warn_WPM_power(np.array([power]), power_0, WPM_POWER_TOLERANCE_SCALAR, "WPM")
 
@@ -1453,7 +1459,7 @@ class Scalar_field_X:
             plt.grid("on")
 
         if verbose:
-            print("z_obs = {:2.2f} mm".format(z_obs / mm))
+            print(f"z_obs = {z_obs / mm:2.2f} mm")
 
         return I_far
 
@@ -1575,9 +1581,9 @@ class Scalar_field_X:
 
         if verbose:
             if z_min > 1000:
-                print("z min = {:2.2f} mm".format(z_min / mm))
+                print(f"z min = {z_min / mm:2.2f} mm")
             else:
-                print("z min = {:2.2f} um".format(z_min))
+                print(f"z min = {z_min:2.2f} um")
 
         return z_min
 
@@ -2073,7 +2079,7 @@ def extended_source_multiprocessing(
         intensity = np.abs(u_s.u) ** 2
         time_proc = time2 - time1
         if verbose is True:
-            print("num_proc: {}, time={}".format(1, time_proc))
+            print(f"num_proc: {1}, time={time_proc}")
 
     return intensity, u_s, time_proc
 
@@ -2138,7 +2144,7 @@ def quality_factor(
     quality = dr_ideal / dr_real
 
     if verbose:
-        print("Quality factor = {:2.2f}".format(quality))
+        print(f"Quality factor = {quality:2.2f}")
 
     return quality
 
@@ -2166,6 +2172,6 @@ def get_RS_minimum_z(range_x: float, num_x: int, wavelength: float, n: float = 1
     )
 
     if verbose:
-        print("z min = {:2.2f}".format(zmin))
+        print(f"z min = {zmin:2.2f}")
 
     return zmin

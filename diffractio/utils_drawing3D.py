@@ -25,7 +25,13 @@ import pyvista as pv
 from PIL import Image
 from pyvista.core.utilities.helpers import wrap
 
-from .config import CONF_DRAWING, Draw_pyvista_Options, Draw_XYZ_Options, Jupyter_backend_Options, video_isovalue_Options
+from .config import (
+    CONF_DRAWING,
+    Draw_pyvista_Options,
+    Draw_XYZ_Options,
+    Jupyter_backend_Options,
+    video_isovalue_Options,
+)
 from .utils_drawing import log_scale, normalize_draw
 from .utils_typing import NDArray
 

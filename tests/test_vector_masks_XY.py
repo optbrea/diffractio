@@ -5,11 +5,12 @@ import datetime
 import os
 import sys
 
+from py_pol.jones_matrix import Jones_matrix
+
 from diffractio import degrees, mm, no_date, np, um
 from diffractio.scalar_masks_XY import Scalar_mask_XY
 from diffractio.utils_tests import save_figure_test
 from diffractio.vector_masks_XY import Vector_mask_XY
-from py_pol.jones_matrix import Jones_matrix
 
 path_base = "tests_results"
 path_class = "vector_masks_XY"
@@ -20,7 +21,7 @@ else:
     now = datetime.datetime.now()
     date = now.strftime("%Y-%m-%d_%H")
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)

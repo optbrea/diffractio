@@ -19,9 +19,7 @@ from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from multiprocessing import Pool
 
-
-
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
 class auxiliary_multiprocessing:
@@ -140,5 +138,5 @@ def execute_multiprocessing(__function_process__, dict_Parameters, num_processor
             ) from error
     t2 = time.time()
     if verbose is True:
-        print("num_proc: {}, time={}".format(num_processors, t2 - t1))
+        print(f"num_proc: {num_processors}, time={t2 - t1}")
     return data_pool, t2 - t1

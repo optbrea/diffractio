@@ -21,7 +21,7 @@ else:
 path_base = "tests_results"
 path_class = "scalar_masks_XYZ"
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)

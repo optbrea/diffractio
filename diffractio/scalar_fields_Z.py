@@ -39,24 +39,14 @@ import multiprocessing
 
 from numpy import angle, exp, pi, shape, zeros
 
-
 from .__init__ import degrees, mm, np, plt
-from .config import bool_raise_exception, Draw_Z_Options, get_scalar_options
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_save import load_into, save_object
-from .utils_common import (
-    add,
-    get_date,
-    check_none,
-    oversampling,
-    get_scalar,
-    rmul,
-)
-from .utils_common import get_instance_size_MB
+from .config import Draw_Z_Options, bool_raise_exception, get_scalar_options
+from .utils_common import add, check_none, get_date, get_instance_size_MB, get_scalar, oversampling, rmul
 from .utils_drawing import normalize_draw
 from .utils_math import cut_resample_arrays
-
-from .utils_optics import field_parameters, normalize_field, FWHM1D
+from .utils_optics import FWHM1D, field_parameters, normalize_field
+from .utils_save import load_into, save_object
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 num_max_processors = multiprocessing.cpu_count()
 
@@ -104,19 +94,17 @@ class Scalar_field_Z:
         Imax = (np.abs(self.u) ** 2).max()
         phase_min = (np.angle(self.u)).min() / degrees
         phase_max = (np.angle(self.u)).max() / degrees
-        print("{}\n - z:  {},   u:  {}".format(self.type, self.z.shape, self.u.shape))
+        print(f"{self.type}\n - z:  {self.z.shape},   u:  {self.u.shape}")
         print(
-            " - zmin:       {:2.2f} um,  zmax:      {:2.2f} um,  Dz:   {:2.2f} um".format(
-                self.z[0], self.z[-1], self.z[1] - self.z[0]
-            )
+            f" - zmin:       {self.z[0]:2.2f} um,  zmax:      {self.z[-1]:2.2f} um,  Dz:   {self.z[1] - self.z[0]:2.2f} um"
         )
-        print(" - Imin:       {:2.2f},     Imax:      {:2.2f}".format(Imin, Imax))
-        print(" - phase_min:  {:2.2f} deg, phase_max: {:2.2f} deg".format(phase_min, phase_max))
+        print(f" - Imin:       {Imin:2.2f},     Imax:      {Imax:2.2f}")
+        print(f" - phase_min:  {phase_min:2.2f} deg, phase_max: {phase_max:2.2f} deg")
 
-        print(" - wavelength: {:2.2f} um".format(self.wavelength))
-        print(" - date:       {}".format(self.date))
+        print(f" - wavelength: {self.wavelength:2.2f} um")
+        print(f" - date:       {self.date}")
         if self.info != "":
-            print(" - info:       {}".format(self.info))
+            print(f" - info:       {self.info}")
         return ""
 
     @check_none("z", "u", raise_exception=bool_raise_exception)

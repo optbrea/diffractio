@@ -50,43 +50,54 @@ import copy
 import time
 from typing import get_args
 
+from py_pol.jones_vector import Jones_vector
+from scipy.constants import c as speed_of_light
+from scipy.constants import epsilon_0, mu_0
+
 from .__init__ import degrees, mm, np, plt
+from .backend import get_backend
 from .config import (
-    bool_raise_exception,
     CONF_DRAWING,
-    Draw_Vector_XY_Options,
-    Draw_Vector_XZ_Options,
-    Draw_Vector_XYZ_Options,
     Draw_pyvista_Options,
+    Draw_Vector_XY_Options,
+    Draw_Vector_XYZ_Options,
+    Draw_Vector_XZ_Options,
     Jupyter_backend_Options,
+    bool_raise_exception,
     get_vector_options,
 )
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_save import load_into, save_object
-from .utils_common import (
-    get_date,
-    check_none,
-    get_vector,
-    vector_to_scalar_fields,
-    is_empty,
-    import_optional,
-)
-from .utils_common import get_instance_size_MB
-
-from .utils_drawing import normalize_draw, reduce_matrix_size
-from .backend import get_backend
-from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
-from .utils_math import get_k, nearest
-from .utils_math import WPM_damping
-from .utils_optics import normalize_field, fresnel_equations_kx
-from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
-
 from .scalar_fields_X import Scalar_field_X
 from .scalar_fields_XY import Scalar_field_XY
-from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_XYZ import Scalar_field_XYZ
+from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_masks_XY import Scalar_mask_XY
 from .scalar_masks_XYZ import Scalar_mask_XYZ
+from .utils_common import (
+    check_none,
+    get_date,
+    get_instance_size_MB,
+    get_vector,
+    import_optional,
+    is_empty,
+    vector_to_scalar_fields,
+)
+from .utils_drawing import normalize_draw, reduce_matrix_size
+from .utils_math import (
+    WPM_damping,
+    absorbing_edges_option,
+    extend_field,
+    get_k,
+    nearest,
+    outside_padding,
+    padded_coordinates,
+    planes_with_edges,
+    uniform_step,
+)
+from .utils_optics import encircled_energy as _encircled_energy
+from .utils_optics import fresnel_equations_kx, normalize_field
+from .utils_optics import radius_encircled_energy as _radius_encircled_energy
+from .utils_save import load_into, save_object
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 from .vector_fields_XY import Vector_field_XY
 from .vector_fields_XZ import (
     _gmres_of_reflections,
@@ -97,12 +108,6 @@ from .vector_fields_XZ import (
     wpm_planes,
 )
 from .vector_masks_XY import Vector_mask_XY
-
-from py_pol.jones_vector import Jones_vector
-
-from scipy.constants import epsilon_0, mu_0
-from scipy.constants import c as speed_of_light
-
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
@@ -171,32 +176,24 @@ class Vector_field_XYZ:
         Imax = intensity.max()
 
         print(
-            "{}\n - x:  {},   y:  {},  z:  {},   Ex:  {}".format(
-                self.type, self.x.shape, self.y.shape, self.z.shape, self.Ex.shape
-            )
+            f"{self.type}\n - x:  {self.x.shape},   y:  {self.y.shape},  z:  {self.z.shape},   Ex:  {self.Ex.shape}"
         )
 
         print(
-            " - xmin:       {:2.2f} um,  xmax:      {:2.2f} um,  Dx:   {:2.2f} um".format(
-                self.x[0], self.x[-1], self.x[1] - self.x[0]
-            )
+            f" - xmin:       {self.x[0]:2.2f} um,  xmax:      {self.x[-1]:2.2f} um,  Dx:   {self.x[1] - self.x[0]:2.2f} um"
         )
         print(
-            " - ymin:       {:2.2f} um,  ymay:      {:2.2f} um,  Dy:   {:2.2f} um".format(
-                self.y[0], self.y[-1], self.y[1] - self.y[0]
-            )
+            f" - ymin:       {self.y[0]:2.2f} um,  ymay:      {self.y[-1]:2.2f} um,  Dy:   {self.y[1] - self.y[0]:2.2f} um"
         )
         print(
-            " - zmin:       {:2.2f} um,  zmaz:      {:2.2f} um,  Dz:   {:2.2f} um".format(
-                self.z[0], self.z[-1], self.z[1] - self.z[0]
-            )
+            f" - zmin:       {self.z[0]:2.2f} um,  zmaz:      {self.z[-1]:2.2f} um,  Dz:   {self.z[1] - self.z[0]:2.2f} um"
         )
-        print(" - Imin:       {:2.2f},     Imax:      {:2.2f}".format(Imin, Imax))
+        print(f" - Imin:       {Imin:2.2f},     Imax:      {Imax:2.2f}")
 
-        print(" - wavelength: {:2.2f} um".format(self.wavelength))
-        print(" - date:       {}".format(self.date))
+        print(f" - wavelength: {self.wavelength:2.2f} um")
+        print(f" - date:       {self.date}")
         if self.info != "":
-            print(" - info:       {}".format(self.info))
+            print(f" - info:       {self.info}")
         return ""
 
     @check_none("x", "y", "z", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
@@ -563,7 +560,7 @@ class Vector_field_XYZ:
 
         t2 = time.time_ns()
         if verbose is True:
-            print("Time = {:2.2f} s, time/loop = {:2.4} ms".format((t2 - t1) / 1e9, (t2 - t1) / len(self.z) / 1e6))
+            print(f"Time = {(t2 - t1) / 1e9:2.2f} s, time/loop = {(t2 - t1) / len(self.z) / 1e6:2.4} ms")
 
         if not has_sources:  # sources inside add power
             _warn_WPM_flux((self.Ex, self.Ey), (self.Hx, self.Hy), self.n, 2, "FP_WPM")

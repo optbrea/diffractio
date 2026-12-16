@@ -21,8 +21,9 @@ def test_units_do_not_load_classes():
 
 
 def test_unknown_attribute():
-    import diffractio
     import pytest
+
+    import diffractio
 
     with pytest.raises(AttributeError):
         diffractio.does_not_exist

@@ -19,7 +19,7 @@ else:
 path_base = "tests_results"
 path_class = "scalar_masks_XY"
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)
@@ -28,7 +28,7 @@ if not os.path.exists(newpath):
 class Test_Scalar_masks_XY:
     def test_add(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -51,7 +51,7 @@ class Test_Scalar_masks_XY:
         save_figure_test(newpath, func_name, add_name="_1")
 
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -76,7 +76,7 @@ class Test_Scalar_masks_XY:
 
     def test_substract(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -101,7 +101,7 @@ class Test_Scalar_masks_XY:
 
     def test_binarize(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
         """
         tomamos una mascara de niveles(0,1) y la pasamos a ampitud-fase
         """
@@ -128,7 +128,7 @@ class Test_Scalar_masks_XY:
 
     def test_slit(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -146,7 +146,7 @@ class Test_Scalar_masks_XY:
 
     def test_sinusoidal_slit(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-500 * um, 500 * um, 512)
         y = np.linspace(-500 * um, 500 * um, 512)
@@ -162,7 +162,7 @@ class Test_Scalar_masks_XY:
 
     def test_slit_series(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 256
         length = 1000 * um
@@ -185,7 +185,7 @@ class Test_Scalar_masks_XY:
 
     def test_hiperellipse(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-100 * um, 100 * um, 512)
         y = np.linspace(-100 * um, 100 * um, 512)
@@ -202,7 +202,7 @@ class Test_Scalar_masks_XY:
 
     def test_crossed_slits(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-100 * um, 100 * um, 512)
         y = np.linspace(-100 * um, 100 * um, 512)
@@ -219,7 +219,7 @@ class Test_Scalar_masks_XY:
 
     def test_double_slit(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 25 * um
@@ -237,7 +237,7 @@ class Test_Scalar_masks_XY:
 
     def test_triangle(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-100 * um, 100 * um, 512)
         y = np.linspace(-100 * um, 100 * um, 512)
@@ -253,7 +253,7 @@ class Test_Scalar_masks_XY:
 
     def test_insert_array_masks(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-250 * um, 250 * um, 512)
         y = np.linspace(-250 * um, 250 * um, 512)
@@ -272,7 +272,7 @@ class Test_Scalar_masks_XY:
 
     def test_square(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -290,7 +290,7 @@ class Test_Scalar_masks_XY:
 
     def test_circle(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -308,7 +308,7 @@ class Test_Scalar_masks_XY:
 
     def test_super_gauss(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -326,7 +326,7 @@ class Test_Scalar_masks_XY:
 
     def test_square_circle(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -346,7 +346,7 @@ class Test_Scalar_masks_XY:
 
     def test_angular_aperture(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_pixels = 512
         length = 200 * um
@@ -365,7 +365,7 @@ class Test_Scalar_masks_XY:
 
     def test_ellipse(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -383,7 +383,7 @@ class Test_Scalar_masks_XY:
 
     def test_ring(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -401,7 +401,7 @@ class Test_Scalar_masks_XY:
 
     def test_rings(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         length = 60 * um
         num_data = 512
@@ -424,7 +424,7 @@ class Test_Scalar_masks_XY:
 
     def test_cross(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -442,7 +442,7 @@ class Test_Scalar_masks_XY:
 
     def test_two_levels(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -460,7 +460,7 @@ class Test_Scalar_masks_XY:
 
     def test_edge_series(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_pixels = 512
         length = 1000 * um
@@ -481,7 +481,7 @@ class Test_Scalar_masks_XY:
 
     def test_gray_scale(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -499,7 +499,7 @@ class Test_Scalar_masks_XY:
 
     def test_mask_phase_1(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -524,7 +524,7 @@ class Test_Scalar_masks_XY:
 
     def test_mask_phase_2(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         # lens con una surface plana y otra esferica
         num_data = 512
@@ -558,7 +558,7 @@ class Test_Scalar_masks_XY:
 
     def test_lens(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -583,7 +583,7 @@ class Test_Scalar_masks_XY:
 
     def test_lens_cylindrical(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 400 * um
@@ -600,7 +600,7 @@ class Test_Scalar_masks_XY:
 
     def test_lens_fresnel(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 500 * um
@@ -637,7 +637,7 @@ class Test_Scalar_masks_XY:
 
     def test_biprism_fresnel(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -654,7 +654,7 @@ class Test_Scalar_masks_XY:
 
     def test_axicon(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -672,7 +672,7 @@ class Test_Scalar_masks_XY:
 
     def test_laguerre_gauss_spiral(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -696,7 +696,7 @@ class Test_Scalar_masks_XY:
 
     def test_grating_forked(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -714,7 +714,7 @@ class Test_Scalar_masks_XY:
 
     def test_roughness(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -732,7 +732,7 @@ class Test_Scalar_masks_XY:
 
     def test_grating_sine(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-250 * um, 250 * um, 512)
         y = np.linspace(-250 * um, 250 * um, 512)
@@ -748,7 +748,7 @@ class Test_Scalar_masks_XY:
 
     def test_grating_Ronchi(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-250 * um, 250 * um, 512)
         y = np.linspace(-250 * um, 250 * um, 512)
@@ -763,7 +763,7 @@ class Test_Scalar_masks_XY:
 
     def test_grating_binary_amplitude(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-250 * um, 250 * um, 512)
         y = np.linspace(-250 * um, 250 * um, 512)
@@ -780,7 +780,7 @@ class Test_Scalar_masks_XY:
 
     def test_grating_binary_phase(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-250 * um, 250 * um, 512)
         y = np.linspace(-250 * um, 250 * um, 512)
@@ -795,7 +795,7 @@ class Test_Scalar_masks_XY:
 
     def test_grating_blazed(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-250 * um, 250 * um, 512)
         y = np.linspace(-250 * um, 250 * um, 512)
@@ -811,7 +811,7 @@ class Test_Scalar_masks_XY:
 
     def test_grating_2D(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-250 * um, 250 * um, 512)
         y = np.linspace(-250 * um, 250 * um, 512)
@@ -829,7 +829,7 @@ class Test_Scalar_masks_XY:
 
     def test_grating_chess(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-250 * um, 250 * um, 512)
         y = np.linspace(-250 * um, 250 * um, 512)
@@ -847,7 +847,7 @@ class Test_Scalar_masks_XY:
 
     def test_circle_rough(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -864,7 +864,7 @@ class Test_Scalar_masks_XY:
 
     def test_ring_rough(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x = np.linspace(-250 * um, 250 * um, 1024)
         y = np.linspace(-250 * um, 250 * um, 1024)
@@ -880,7 +880,7 @@ class Test_Scalar_masks_XY:
 
     def test_widen(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -906,7 +906,7 @@ class Test_Scalar_masks_XY:
 
     def test_compute_area(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         num_data = 512
         length = 250 * um
@@ -920,7 +920,7 @@ class Test_Scalar_masks_XY:
         t1.draw(title="test_ring")
 
         area = t1.area(percentage=0.001)
-        text1 = "The area is: {:2.4f} %".format(area * 100)
+        text1 = f"The area is: {area * 100:2.4f} %"
         plt.title(text1)
 
         t1.save_data(filename=filename + ".npz")

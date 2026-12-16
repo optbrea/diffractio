@@ -32,16 +32,17 @@ Main methods:
 
 import os
 from math import factorial
+
 from scipy.special import eval_hermite, j0, j1, jv
 
 from .__init__ import np, plt
-from .utils_typing import NDArray, NDArrayFloat
-from .utils_common import check_none
-from .utils_optics import roughness_2D
 from .config import bool_raise_exception
 from .scalar_fields_XY import Scalar_field_XY
 from .scalar_sources_X import gauss_beam_parameters
+from .utils_common import check_none
 from .utils_math import fZernike, laguerre_polynomial_nk
+from .utils_optics import roughness_2D
+from .utils_typing import NDArray, NDArrayFloat
 
 
 class Scalar_source_XY(Scalar_field_XY):
@@ -359,8 +360,8 @@ class Scalar_source_XY(Scalar_field_XY):
             plt.hist((t_rough / (2 * np.pi)).flatten(), bins=100)
 
         if verbose:
-            print(r"Mean roughness    : {:.3f} loops".format(np.mean(t_rough / (2 * np.pi))))
-            print(r"Standard deviation: {:.3f} loops".format(np.std(t_rough / (2 * np.pi))))
+            print(rf"Mean roughness    : {np.mean(t_rough / (2 * np.pi)):.3f} loops")
+            print(rf"Standard deviation: {np.std(t_rough / (2 * np.pi)):.3f} loops")
 
     @check_none("X", "Y", raise_exception=bool_raise_exception)
     def vortex_beam(self, A: float, r0: tuple[float, float], w0: tuple[float, float] | float, m: int):

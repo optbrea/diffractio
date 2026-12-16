@@ -52,47 +52,54 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 
-import matplotlib.animation as animation
-import matplotlib.cm as cm
+from matplotlib import animation, cm
 from numpy import concatenate, pi
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fftshift
 from scipy.ndimage import gaussian_filter1d, uniform_filter1d
 
-from .__init__ import np, plt
-from .__init__ import num_max_processors, degrees, mm, seconds, um
+from .__init__ import degrees, mm, np, num_max_processors, plt, seconds, um
+from .backend import get_backend
 from .config import (
-    bool_raise_exception,
-    Draw_X_Options,
-    Draw_XZ_Options,
+    CONF_DRAWING,
     Draw_interactive_Options,
     Draw_refractive_index_Options,
-    CONF_DRAWING,
+    Draw_X_Options,
+    Draw_XZ_Options,
+    bool_raise_exception,
     get_scalar_options,
 )
-from .utils_typing import NDArrayComplex, NDArrayFloat
-from .utils_save import load_into, save_object
-from .utils_common import (
-    add,
-    get_date,
-    check_none,
-    oversampling,
-    get_scalar,
-    rmul,
-    is_empty,
-)
-from .utils_common import get_instance_size_MB
-from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, prepare_drawing
-from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
-from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rotate_image, warn_WPM_cost
-from .utils_math import cut_resample_arrays, evaluate, spline_degree
-from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
-from .utils_optics import FWHM1D, beam_width_1D, detect_surfaces, field_parameters, normalize_field
-from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
-from .backend import get_backend
 from .scalar_fields_X import PWD_kernel, RS_planes, RS_quality, Scalar_field_X, WPM_step
 from .scalar_masks_X import Scalar_mask_X
 from .scalar_sources_X import Scalar_source_X
+from .utils_common import add, check_none, get_date, get_instance_size_MB, get_scalar, is_empty, oversampling, rmul
+from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, prepare_drawing
+from .utils_math import (
+    WPM_POWER_TOLERANCE_SCALAR,
+    WPM_damping,
+    absorbing_edges_option,
+    cut_resample_arrays,
+    evaluate,
+    extend_field,
+    get_k,
+    nearest,
+    num_refractive_indexes,
+    outside_padding,
+    padded_coordinates,
+    planes_with_edges,
+    reduce_to_1,
+    rotate_image,
+    spline_degree,
+    uniform_step,
+    warn_RS_quality,
+    warn_WPM_cost,
+    warn_WPM_power,
+)
+from .utils_optics import FWHM1D, beam_width_1D, detect_surfaces, field_parameters, normalize_field
+from .utils_optics import encircled_energy as _encircled_energy
+from .utils_optics import radius_encircled_energy as _radius_encircled_energy
+from .utils_save import load_into, save_object
+from .utils_typing import NDArrayComplex, NDArrayFloat
 
 percentage_intensity_config = CONF_DRAWING["percentage_intensity"]
 
@@ -173,26 +180,22 @@ class Scalar_field_XZ:
         n_max = np.abs(self.n).max()
         kappa_min = np.imag(self.n).min()
         kappa_max = np.imag(self.n).max()
-        print("{}\n - x:  {},   z:  {},   u:  {}".format(self.type, self.x.shape, self.z.shape, self.u.shape))
+        print(f"{self.type}\n - x:  {self.x.shape},   z:  {self.z.shape},   u:  {self.u.shape}")
         print(
-            " - xmin:       {:2.2f} um,  xmax:      {:2.2f} um,  Dx:   {:2.2f} um".format(
-                self.x[0], self.x[-1], self.x[1] - self.x[0]
-            )
+            f" - xmin:       {self.x[0]:2.2f} um,  xmax:      {self.x[-1]:2.2f} um,  Dx:   {self.x[1] - self.x[0]:2.2f} um"
         )
         print(
-            " - zmin:       {:2.2f} um,  zmax:      {:2.2f} um,  Dz:   {:2.2f} um".format(
-                self.z[0], self.z[-1], self.z[1] - self.z[0]
-            )
+            f" - zmin:       {self.z[0]:2.2f} um,  zmax:      {self.z[-1]:2.2f} um,  Dz:   {self.z[1] - self.z[0]:2.2f} um"
         )
-        print(" - nmin:       {:2.2f},     nmax:      {:2.2f}".format(n_min, n_max))
-        print(r" - kappa_min:       {:2.2f},     kappa_max:      {:2.2f}".format(kappa_min, kappa_max))
-        print(" - Imin:       {:2.2f},     Imax:      {:2.2f}".format(Imin, Imax))
-        print(" - phase_min:  {:2.2f} deg, phase_max: {:2.2f} deg".format(phase_min, phase_max))
+        print(f" - nmin:       {n_min:2.2f},     nmax:      {n_max:2.2f}")
+        print(rf" - kappa_min:       {kappa_min:2.2f},     kappa_max:      {kappa_max:2.2f}")
+        print(f" - Imin:       {Imin:2.2f},     Imax:      {Imax:2.2f}")
+        print(f" - phase_min:  {phase_min:2.2f} deg, phase_max: {phase_max:2.2f} deg")
 
-        print(" - wavelength: {:2.2f} um".format(self.wavelength))
-        print(" - date:       {}".format(self.date))
+        print(f" - wavelength: {self.wavelength:2.2f} um")
+        print(f" - date:       {self.date}")
         if self.info != "":
-            print(" - info:       {}".format(self.info))
+            print(f" - info:       {self.info}")
         return ""
 
     @check_none("x", "z", "u", raise_exception=bool_raise_exception)
@@ -687,7 +690,7 @@ class Scalar_field_XZ:
             x=self.x,
             wavelength=self.wavelength,
             n_background=self.n_background,
-            info="from final_field at z0= {} um".format(self.z[-1]),
+            info=f"from final_field at z0= {self.z[-1]} um",
         )
         u_final.u = self.u[-1, :]
         return u_final
@@ -871,7 +874,7 @@ class Scalar_field_XZ:
                 # each part starts at the last plane of the previous one
                 stop = min(start + division, num_z - 1)
                 if verbose is True:
-                    print("{}/{}".format(stop, num_z - 1), sep="\r", end="\r")
+                    print(f"{stop}/{num_z - 1}", end="\r")
 
                 sl = slice(start, stop + 1)
                 ui = Scalar_field_XZ(x=self.x, z=self.z[sl], wavelength=self.wavelength, n_background=self.n_background)
@@ -890,7 +893,7 @@ class Scalar_field_XZ:
 
         if verbose is True:
             t2 = time.time()
-            print("Time = {:2.2f} s, time/loop = {:2.4} ms".format(t2 - t1, (t2 - t1) / len(self.z) * 1000))
+            print(f"Time = {t2 - t1:2.2f} s, time/loop = {(t2 - t1) / len(self.z) * 1000:2.4} ms")
 
         if matrix is True:
             return self.u
@@ -1029,7 +1032,7 @@ class Scalar_field_XZ:
         time2 = time.time()
 
         if verbose is True:
-            print("time in RS= {}. num proc= {}".format(time2 - time1, num_processors), sep="\r", end="\r")
+            print(f"time in RS= {time2 - time1}. num proc= {num_processors}", end="\r")
 
         return self.u
 
@@ -1068,7 +1071,7 @@ class Scalar_field_XZ:
             result_next = PWD_kernel(result, n, k0, K_perp2, dz)
             self.u[i + 1, :] = result_next
             if verbose:
-                print("{}/{}".format(i, num_steps), sep="\r", end="\r")
+                print(f"{i}/{num_steps}", end="\r")
 
         if matrix is True:
             return self.u
@@ -1184,7 +1187,7 @@ class Scalar_field_XZ:
 
         t2 = time.time()
         if verbose is True:
-            print("Time = {:2.2f} s, time/loop = {:2.4} ms".format(t2 - t1, (t2 - t1) / len(self.z) * 1000))
+            print(f"Time = {t2 - t1:2.2f} s, time/loop = {(t2 - t1) / len(self.z) * 1000:2.4} ms")
             get_instance_size_MB(self, verbose)
 
         if not has_sources:  # sources inside add power
@@ -1223,7 +1226,7 @@ class Scalar_field_XZ:
         u_temp = Scalar_field_XZ(self.x, self.z, self.wavelength, self.n_background)
         for i, wavelength in enumerate(wavelengths):
             if verbose:
-                print("{}/{}".format(i, len(wavelengths)), end="\r")
+                print(f"{i}/{len(wavelengths)}", end="\r")
             u_temp.wavelength = wavelength
             self.u = np.zeros_like(self.X, dtype=complex)
             u_ini = initial_field(wavelength)
@@ -1320,9 +1323,9 @@ class Scalar_field_XZ:
         z_transitions, algorithm, refr_index_RS = self._detect_transitions_()
 
         if verbose:
-            print(("z_transitions={}".format(z_transitions)))
-            print(("algorithm={}".format(algorithm)))
-            print(("refr_index_RS={}".format(refr_index_RS)))
+            print(f"z_transitions={z_transitions}")
+            print(f"algorithm={algorithm}")
+            print(f"refr_index_RS={refr_index_RS}")
         transitions = (z_transitions, algorithm, refr_index_RS)
 
         fields_BPM = []
@@ -1333,7 +1336,7 @@ class Scalar_field_XZ:
             if algorithm[i_zone] == "RS":  # jump
                 distance = z_transitions[i_zone + 1] - z_transitions[i_zone]
                 if verbose:
-                    print(("i={}, distance = {:2.2f} um".format(i_zone, distance)))
+                    print(f"i={i_zone}, distance = {distance:2.2f} um")
                 u_current.RS(
                     z=distance, n=refr_index_RS[i_zone], kind="z", fast=self.fast, new_field=False, verbose=False
                 )
@@ -1708,7 +1711,7 @@ class Scalar_field_XZ:
         min_incr: float = 0.01,
         reduce_matrix: str = "standard",
         colorbar: bool | str | None = False,
-        colormap_kind: str | str = cm.Blues,
+        colormap_kind: str = cm.Blues,
         edge_matrix: NDArrayFloat | None = None,
         colorbar_kind: str | None = None,
     ):
@@ -1885,7 +1888,7 @@ class Scalar_field_XZ:
             plt.axis([self.z[0] / factor, self.z[-1] / factor, I_drawing.min(), I_drawing.max()])
 
             plt.xlabel(xlabel)
-            plt.ylabel(r"I(z, x = {:2.2f} $\mu$m)".format(x0))
+            plt.ylabel(rf"I(z, x = {x0:2.2f} $\mu$m)")
 
             if filename != "":
                 plt.savefig(filename, dpi=100, bbox_inches="tight", pad_inches=0.1)
@@ -1953,7 +1956,7 @@ class Scalar_field_XZ:
                 x=self.x,
                 wavelength=self.wavelength,
                 n_background=self.n_background,
-                info="transversal_profile_z={}".format(z0),
+                info=f"transversal_profile_z={z0}",
             )
             u_x.u = u
             return u_x
@@ -1989,7 +1992,7 @@ class Scalar_field_XZ:
 
         iz, ix = np.unravel_index(intensity.argmax(), intensity.shape)
         if verbose is True:
-            print(("x = {:2.3f} um, z = {:2.3f} um".format(self.x[ix], self.z[iz])))
+            print(f"x = {self.x[ix]:2.3f} um, z = {self.z[iz]:2.3f} um")
         return self.x[ix], self.z[iz]
 
     @check_none("x", "z", "u")
@@ -2044,7 +2047,7 @@ class Scalar_field_XZ:
             plt.legend()
 
         if verbose:
-            print("width = {} um".format(widths))
+            print(f"width = {widths} um")
 
         return widths, positions_center
 
@@ -2100,7 +2103,7 @@ class Scalar_field_XZ:
         def animate(i):
 
             hdl_line.set_data(self.x, I_drawing[i, :])
-            ax.set_title(r"$z = {:2.0f} \mu m$".format(self.z[i]))
+            ax.set_title(rf"$z = {self.z[i]:2.0f} \mu m$")
             return i
 
         ani = animation.FuncAnimation(

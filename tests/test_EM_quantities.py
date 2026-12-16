@@ -19,14 +19,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
-
-from diffractio import degrees, um
-from diffractio.diffractio import Diffractio
 from py_pol.jones_vector import Jones_vector  # type: ignore
-
 from scipy.constants import c as c_light
 from scipy.constants import epsilon_0 as eps0
 from scipy.constants import mu_0 as mu0
+
+from diffractio import degrees, um
+from diffractio.diffractio import Diffractio
 
 Z0 = np.sqrt(mu0 / eps0)  # ohms, impedance of free space
 

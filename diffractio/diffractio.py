@@ -22,33 +22,28 @@ from typing import Literal, overload
 
 import numpy as np
 
-from .utils_save import load_object
-from .config import Options_Diffractio_kind, Options_Diffractio_frame, Options_Diffractio_axes
-
 from diffractio.scalar_fields_X import Scalar_field_X
 from diffractio.scalar_fields_XY import Scalar_field_XY
 from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
 from diffractio.scalar_fields_XZ import Scalar_field_XZ
 from diffractio.scalar_fields_Z import Scalar_field_Z
-
 from diffractio.scalar_masks_X import Scalar_mask_X
 from diffractio.scalar_masks_XY import Scalar_mask_XY
 from diffractio.scalar_masks_XYZ import Scalar_mask_XYZ
 from diffractio.scalar_masks_XZ import Scalar_mask_XZ
-
 from diffractio.scalar_sources_X import Scalar_source_X
 from diffractio.scalar_sources_XY import Scalar_source_XY
-
+from diffractio.utils_typing import NDArrayFloat
 from diffractio.vector_fields_X import Vector_field_X
 from diffractio.vector_fields_XY import Vector_field_XY
 from diffractio.vector_fields_XYZ import Vector_field_XYZ
 from diffractio.vector_fields_XZ import Vector_field_XZ
 from diffractio.vector_fields_Z import Vector_field_Z
-
 from diffractio.vector_masks_XY import Vector_mask_XY
 from diffractio.vector_sources_XY import Vector_source_XY
 
-from diffractio.utils_typing import NDArrayFloat
+from .config import Options_Diffractio_axes, Options_Diffractio_frame, Options_Diffractio_kind
+from .utils_save import load_object
 
 # Classes created by Diffractio, indexed by (kind, frame, axes).
 # The axes are deduced from the coordinates given: x, y, z.
@@ -434,7 +429,7 @@ class Diffractio:
             if frames:
                 options = "available frames: " + ", ".join(frames)
             else:
-                options = "no {} object exists with these axes".format(kind)
+                options = f"no {kind} object exists with these axes"
             raise ValueError(f"there is no {kind} {frame} with axes {axes} ({options})")
 
         positions = [coordinates[name.lower()] for name in axes]

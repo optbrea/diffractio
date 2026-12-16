@@ -21,7 +21,7 @@ else:
     now = datetime.datetime.now()
     date = now.strftime("%Y-%m-%d_%H")
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)

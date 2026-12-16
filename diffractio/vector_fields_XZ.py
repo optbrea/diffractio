@@ -46,53 +46,73 @@ Functions of the module: ``FP_PWD_kernel_simple``, ``FP_WPM_schmidt_kernel``, ``
 ``BWPM_schmidt_kernel``, ``schmidt_kernel``, ``wpm_planes`` (also used by Vector_field_XYZ), ``draw2D_xz``.
 """
 
-from typing import get_args
-import copy
-import warnings
-from matplotlib import cm, rcParams
-import time
-from scipy.constants import epsilon_0, mu_0
-from scipy.constants import c as speed_of_light
-from scipy.integrate import trapezoid
 import cmath
+import copy
+import time
+import warnings
+from typing import get_args
 
+from matplotlib import cm, rcParams
+from numpy.lib.scimath import sqrt as csqrt
+from py_pol.jones_vector import Jones_vector
+from scipy.constants import c as speed_of_light
+from scipy.constants import epsilon_0, mu_0
+from scipy.integrate import trapezoid
 
 from .__init__ import degrees, eps, mm, np, plt
-from .config import (
-    Draw_refractive_index_Options,
-    bool_raise_exception,
-    CONF_DRAWING,
-    get_vector_options,
-    Draw_Vector_XZ_Options,
-)
-from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_save import load_into, save_object
-from .utils_common import (
-    get_date,
-    check_none,
-    get_vector,
-    vector_to_scalar_fields,
-    is_empty,
-)
-from .utils_common import get_instance_size_MB
-from .utils_drawing import UNITS, add_colorbar, colorbar_label, colorbar_option, colorbar_setting, draw2D, draw_edges, normalize_draw, normalize_draw_group, reduce_matrix_size
 from .backend import get_backend
-from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
-from .utils_math import get_k, nearest
-from .utils_math import cut_resample_arrays, spline_degree
-from .utils_math import WPM_POWER_TOLERANCE_VECTOR, WPM_damping, warn_WPM_power
-from .utils_optics import detect_surfaces, fresnel_equations_kx, normalize_field
-from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
+from .config import (
+    CONF_DRAWING,
+    Draw_refractive_index_Options,
+    Draw_Vector_XZ_Options,
+    bool_raise_exception,
+    get_vector_options,
+)
 from .scalar_fields_X import Scalar_field_X
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_masks_XZ import Scalar_mask_XZ
+from .utils_common import (
+    check_none,
+    get_date,
+    get_instance_size_MB,
+    get_vector,
+    get_vector_options,
+    is_empty,
+    vector_to_scalar_fields,
+)
+from .utils_drawing import (
+    UNITS,
+    add_colorbar,
+    colorbar_label,
+    colorbar_option,
+    colorbar_setting,
+    draw2D,
+    draw_edges,
+    normalize_draw,
+    normalize_draw_group,
+    reduce_matrix_size,
+)
+from .utils_math import (
+    WPM_POWER_TOLERANCE_VECTOR,
+    WPM_damping,
+    absorbing_edges_option,
+    cut_resample_arrays,
+    extend_field,
+    get_k,
+    nearest,
+    outside_padding,
+    padded_coordinates,
+    planes_with_edges,
+    spline_degree,
+    uniform_step,
+    warn_WPM_power,
+)
+from .utils_optics import detect_surfaces, fresnel_equations_kx, normalize_field
+from .utils_optics import encircled_energy as _encircled_energy
+from .utils_optics import radius_encircled_energy as _radius_encircled_energy
+from .utils_save import load_into, save_object
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 from .vector_fields_X import Vector_field_X
-
-from .utils_common import get_vector_options
-
-from py_pol.jones_vector import Jones_vector
-
-from numpy.lib.scimath import sqrt as csqrt
 
 percentage_intensity_config = CONF_DRAWING["percentage_intensity"]
 
@@ -156,25 +176,21 @@ class Vector_field_XZ:
         Imin = intensity.min()
         Imax = intensity.max()
 
-        print("{}\n - x:  {},   z:  {},   Ex:  {}".format(self.type, self.x.shape, self.z.shape, self.Ex.shape))
+        print(f"{self.type}\n - x:  {self.x.shape},   z:  {self.z.shape},   Ex:  {self.Ex.shape}")
 
         print(
-            " - xmin:       {:2.2f} um,  xmax:      {:2.2f} um,  Dx:   {:2.2f} um".format(
-                self.x[0], self.x[-1], self.x[1] - self.x[0]
-            )
+            f" - xmin:       {self.x[0]:2.2f} um,  xmax:      {self.x[-1]:2.2f} um,  Dx:   {self.x[1] - self.x[0]:2.2f} um"
         )
         print(
-            " - zmin:       {:2.2f} um,  zmax:      {:2.2f} um,  Dz:   {:2.2f} um".format(
-                self.z[0], self.z[-1], self.x[1] - self.z[0]
-            )
+            f" - zmin:       {self.z[0]:2.2f} um,  zmax:      {self.z[-1]:2.2f} um,  Dz:   {self.x[1] - self.z[0]:2.2f} um"
         )
-        print(" - Imin:       {:2.2f},     Imax:      {:2.2f}".format(Imin, Imax))
+        print(f" - Imin:       {Imin:2.2f},     Imax:      {Imax:2.2f}")
 
-        print(" - nmin:       {:2.2f},     nmax:      {:2.2f}".format(self.n.min(), self.n.max()))
+        print(f" - nmin:       {self.n.min():2.2f},     nmax:      {self.n.max():2.2f}")
 
-        print(" - wavelength: {:2.2f} um".format(self.wavelength))
-        print(" - date:       {}".format(self.date))
-        print(" - info:       {}".format(self.info))
+        print(f" - wavelength: {self.wavelength:2.2f} um")
+        print(f" - date:       {self.date}")
+        print(f" - info:       {self.info}")
 
         return ""
 
@@ -371,7 +387,7 @@ class Vector_field_XZ:
             x=self.x,
             wavelength=self.wavelength,
             n_background=self.n_background,
-            info="from final_field at z0= {} um".format(self.z[-1]),
+            info=f"from final_field at z0= {self.z[-1]} um",
         )
         EH_final.Ex = self.Ex[-1, :]
         EH_final.Ey = self.Ey[-1, :]
@@ -624,7 +640,7 @@ class Vector_field_XZ:
 
         t2 = time.time_ns()
         if verbose is True:
-            print("Time = {:2.2f} s, time/loop = {:2.4} ms".format((t2 - t1) / 1e9, (t2 - t1) / len(self.z) / 1e6))
+            print(f"Time = {(t2 - t1) / 1e9:2.2f} s, time/loop = {(t2 - t1) / len(self.z) / 1e6:2.4} ms")
 
         if not has_sources:  # sources inside add power
             _warn_WPM_flux((self.Ex, self.Ey), (self.Hx, self.Hy), self.n, 0, "FP_WPM")
@@ -2279,15 +2295,15 @@ class Vector_field_XZ:
         Dz = self.z[-1] - self.z[0]
         size_x = Dx / (num_ellipses[0])
         size_z = Dz / (num_ellipses[1])
-        x_centers = size_x / 2 + size_x * np.array(range(0, num_ellipses[0]))
-        z_centers = size_z / 2 + size_z * np.array(range(0, num_ellipses[1]))
+        x_centers = size_x / 2 + size_x * np.array(range(num_ellipses[0]))
+        z_centers = size_z / 2 + size_z * np.array(range(num_ellipses[1]))
 
         num_x, num_z = len(self.x), len(self.z)
         ix_centers = num_x / (num_ellipses[0])
         iz_centers = num_z / (num_ellipses[1])
 
-        ix_centers = (np.round(ix_centers / 2 + ix_centers * np.array(range(0, num_ellipses[0])))).astype("int")
-        iz_centers = (np.round(iz_centers / 2 + iz_centers * np.array(range(0, num_ellipses[1])))).astype("int")
+        ix_centers = (np.round(ix_centers / 2 + ix_centers * np.array(range(num_ellipses[0])))).astype("int")
+        iz_centers = (np.round(iz_centers / 2 + iz_centers * np.array(range(num_ellipses[1])))).astype("int")
 
         ix_centers = np.minimum(ix_centers, num_x - 1)
         iz_centers = np.minimum(iz_centers, num_z - 1)
@@ -2629,7 +2645,7 @@ class Vector_field_XZ:
         plt.title(title, fontsize=16)
 
         if has_max is True:
-            text_up = "{}".format(image.max())
+            text_up = f"{image.max()}"
             plt.text(
                 self.x.max(),
                 self.z.max(),
@@ -2638,7 +2654,7 @@ class Vector_field_XZ:
                 bbox=dict(edgecolor="white", facecolor="white", alpha=0.75),
             )
 
-            text_down = "{}".format(image.min())
+            text_down = f"{image.min()}"
             plt.text(
                 self.x.max(),
                 self.z.min(),
@@ -3050,7 +3066,7 @@ def draw2D_xz(
         image = image[:: reduce_matrix[0], :: reduce_matrix[1]]
 
     if verbose is True:
-        print(("image size {}".format(image.shape)))
+        print(f"image size {image.shape}")
 
     if ax is None:
         id_fig = plt.figure()

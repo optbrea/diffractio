@@ -31,7 +31,7 @@ else:
 path_base = "tests_results"
 path_class = "scalar_sources_X"
 
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
+newpath = f"{path_base}_{date}/{path_class}/"
 
 if not os.path.exists(newpath):
     os.makedirs(newpath, exist_ok=True)
@@ -55,7 +55,7 @@ class Test_Scalar_sources_X:
 
     def test_plane_wave(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-1000 * um, 1000 * um, 512)
         wavelength = 0.6328 * um
@@ -70,7 +70,7 @@ class Test_Scalar_sources_X:
 
     def test_gauss_beam(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-500 * um, 500 * um, 2048)
         wavelength = 0.5 * um
@@ -85,7 +85,7 @@ class Test_Scalar_sources_X:
 
     def test_spherical_wave_convergent(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-500 * um, 500 * um, 1024)
         wavelength = 0.6328 * um
@@ -101,7 +101,7 @@ class Test_Scalar_sources_X:
 
     def test_spherical_wave_divergent(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-500 * um, 500 * um, 1024)
         wavelength = 0.6328 * um
@@ -117,7 +117,7 @@ class Test_Scalar_sources_X:
 
     def test_plane_waves_several_inclined(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-500 * um, 500 * um, 1024)
         wavelength = 0.6328 * um
@@ -135,7 +135,7 @@ class Test_Scalar_sources_X:
 
     def test_gauss_beams_several_parallel(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-500 * um, 500 * um, 1024)
         wavelength = 0.6328 * um
@@ -152,7 +152,7 @@ class Test_Scalar_sources_X:
 
     def test_gauss_beams_several_inclined(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         x0 = np.linspace(-500 * um, 500 * um, 1024)
         wavelength = 0.6328 * um
@@ -167,7 +167,7 @@ class Test_Scalar_sources_X:
 
     def test_interferences(self):
         func_name = sys._getframe().f_code.co_name
-        filename = "{}{}".format(newpath, func_name)
+        filename = f"{newpath}{func_name}"
 
         length = 2 * mm
         x0 = np.linspace(-length / 2, length / 2, 1024)

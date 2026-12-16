@@ -24,7 +24,6 @@ import warnings
 from typing import get_args
 import numpy as np
 from scipy.constants import epsilon_0, mu_0
-from scipy.io import loadmat, savemat
 from scipy.ndimage import center_of_mass
 
 from .config import bool_raise_exception, Options_add, Options_sub, Options_rmul, get_scalar_options, get_vector_options
@@ -730,92 +729,6 @@ def get_date():
     now = datetime.datetime.now()
     date = now.strftime("%Y-%m-%d_%H_%M_%S")
     return date
-
-
-def save_data_common(cls, filename: str, add_name: str = "", description: str = "", verbose: bool = False) -> str:
-    """Common save data function to be used in all the modules.
-    The methods included are: npz, matlab
-
-    Args:
-        filename(str): filename
-        add_name = (str): suffix to the name, if 'date' includes a date
-        description(str): text to be stored in the dictionary to save.
-        verbose(bool): If verbose prints filename.
-
-    Returns:
-        (str): filename. If False, file could not be saved.
-    """
-
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H_%M_%S")
-
-    if add_name == "date":
-        add_name = "_" + date
-    extension = filename.split(".")[-1]
-    file = filename.split(".")[0]
-    final_filename = file + add_name + "." + extension
-
-    if verbose:
-        print(final_filename)
-
-    cls.__dict__["date"] = date
-    cls.__dict__["description"] = description
-
-    if extension == "npz":
-        np.savez_compressed(file=final_filename, dict=cls.__dict__)
-
-    elif extension == "mat":
-        savemat(final_filename, cls.__dict__)
-
-    return final_filename
-
-
-def load_data_common(cls, filename: str, verbose: bool = False):
-    """Common load data function to be used in all the modules.
-        The methods included are: npz, matlab
-
-    Args:
-        cls(class): class X, XY, XZ, XYZ, etc..
-        filename(str): filename
-        verbose(bool): If True prints data
-    """
-
-    def print_data_dict(dict0: dict):
-        for k, v in dict0.items():
-            print("{:12} = {}".format(k, v))
-        print("\nnumber of data = {}".format(len(dict0["x"])))
-
-    extension = filename.split(".")[-1]
-
-    try:
-        if extension in ("npy", "npz"):
-            npzfile = np.load(filename, allow_pickle=True)
-            dict0 = npzfile["dict"].tolist()
-
-        elif extension == "mat":
-            dict0 = loadmat(file_name=filename, mdict=cls.__dict__)
-
-        else:
-            print("extension not supported")
-
-        if verbose is True:
-            print(dict0.keys())
-
-        if dict0 is not None:
-            if isinstance(dict0, dict):
-                cls.__dict__ = dict0
-            else:
-                raise Exception("no dictionary in load_data")
-
-        return dict0
-
-    except IOError:
-        print("could not open {}".format(filename))
-        return None
-
-    # with h5py.File('file.h5', 'r', libver='latest') as f:
-    #     x_read = f['dict']['X'][:]  # [:] syntax extracts numpy array into memory
-    #     y_read = f['dict']['Y'][:]
 
 
 def get_instance_size_MB(cls, verbose: bool = False) -> float:

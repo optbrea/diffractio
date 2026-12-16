@@ -60,13 +60,12 @@ from numpy import cos, sin
 from .__init__ import degrees, mm, np, plt, num_max_processors
 from .config import bool_raise_exception, CONF_DRAWING, Draw_pyvista_Options, video_isovalue_Options, get_scalar_options
 from .config import Draw_XZ_Options, Draw_XY_Options, Draw_XYZ_Options, Jupyter_backend_Options
+from .utils_save import load_into, save_object
 from .utils_common import (
     get_date,
     import_optional,
     is_empty,
     get_instance_size_MB,
-    load_data_common,
-    save_data_common,
     check_none,
     oversampling,
     get_scalar,
@@ -512,43 +511,38 @@ class Scalar_field_XYZ:
 
         self.n = self.n_background * np.ones_like(self.X, dtype=complex)
 
-    def save_data(self, filename: str, add_name: str = "", description: str = "", verbose: bool = False):
-        """Common save data function to be used in all the modules.
-        The methods included are: npz, matlab
+    def save_data(self, filename: str, add_name: str = "", description: str = "", verbose: bool = False) -> str:
+        """Saves the Scalar_field_XYZ in a file .npz, .mat or .h5 (chosen by the extension).
+
+        The meshgrids and the drawing configuration are not saved (see utils_save). The object is not changed.
 
         Args:
-            filename (str): filename
-            add_name= (str): suffix to the name, if 'date' includes a date
-            description (str): text to be stored in the dictionary to save.
-            verbose (bool): If verbose prints filename.
+            filename (str): name of the file, with extension .npz, .mat or .h5 (.h5 needs h5py).
+            add_name (str): text added to the name, before the extension. If 'date', the date and hour.
+            description (str): text stored in the file. load_data returns it.
+            verbose (bool): if True, prints the name of the file.
 
         Returns:
-            (str): filename. If False, file could not be saved.
-        """
-        try:
-            final_filename = save_data_common(self, filename, add_name, description, verbose)
-            return final_filename
-        except:
-            return False
+            (str): name of the file written.
 
-    def load_data(self, filename: str, verbose: bool = False):
-        """Load data from a file to a Scalar_field_XZ.
-            The methods included are: npz, matlab
+        Example:
+            >>> u.save_data("field.h5", description="focus of the lens")
+        """
+        return save_object(self, filename, add_name, description, verbose)
+
+    def load_data(self, filename: str, verbose: bool = False) -> dict:
+        """Loads in this Scalar_field_XYZ a file written by save_data (.npz, .mat or .h5).
+
+        To load a file without creating the object first: Diffractio.load(filename).
 
         Args:
-            filename (str): filename
-            verbose (bool): shows data process by screen
+            filename (str): name of the file.
+            verbose (bool): if True, prints the class, the description and the attributes loaded.
+
+        Returns:
+            (dict): information of the file: "class", "description", "date" and "diffractio_version".
         """
-        dict0 = load_data_common(self, filename, verbose)
-
-        if verbose:
-            print(dict0.keys())
-
-        if dict0 is not None:
-            if isinstance(dict0, dict):
-                self.__dict__ = dict0
-            else:
-                raise Exception("no dictionary in load_data")
+        return load_into(self, filename, verbose)
 
     @check_none("u", raise_exception=bool_raise_exception)
     def encircled_energy(self, radii: NDArrayFloat | None = None, r0=None, power=None, shape: str = "circle"):
@@ -854,7 +848,8 @@ class Scalar_field_XYZ:
                 list(executor.map(self._RS_single_z, range(len(self.z))))
 
         time2 = time.time()
-        print(("time in RS= {}. num proc= {}".format(time2 - time1, num_processors)))
+        if verbose:
+            print("time in RS= {}. num proc= {}".format(time2 - time1, num_processors))
         return time2 - time1
 
     def _RS_groups_of_planes(self, bk, num_planes: int | None, verbose: bool):

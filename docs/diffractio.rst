@@ -172,6 +172,14 @@ diffractio.utils\_optics module
    :undoc-members:
    :show-inheritance:
 
+diffractio.utils\_save module
+-----------------------------
+
+.. automodule:: diffractio.utils_save
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 diffractio.utils\_tests module
 ------------------------------
 

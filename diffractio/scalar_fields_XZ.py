@@ -71,11 +71,10 @@ from .config import (
     get_scalar_options,
 )
 from .utils_typing import NDArrayComplex, NDArrayFloat
+from .utils_save import load_into, save_object
 from .utils_common import (
     add,
     get_date,
-    load_data_common,
-    save_data_common,
     check_none,
     oversampling,
     get_scalar,
@@ -545,40 +544,38 @@ class Scalar_field_XZ:
 
         return percentage_filtered, filtered_lines
 
-    def save_data(self, filename: str, add_name: str = "", description: str = "", verbose: bool = False):
-        """Common save data function to be used in all the modules.
-        The methods included are: npz, matlab
+    def save_data(self, filename: str, add_name: str = "", description: str = "", verbose: bool = False) -> str:
+        """Saves the Scalar_field_XZ in a file .npz, .mat or .h5 (chosen by the extension).
+
+        The meshgrids and the drawing configuration are not saved (see utils_save). The object is not changed.
 
         Args:
-            filename (str): filename
-            add_name= (str): suffix to the name, if 'date' includes a date
-            description (str): text to be stored in the dictionary to save.
-            verbose (bool): If verbose prints filename.
+            filename (str): name of the file, with extension .npz, .mat or .h5 (.h5 needs h5py).
+            add_name (str): text added to the name, before the extension. If 'date', the date and hour.
+            description (str): text stored in the file. load_data returns it.
+            verbose (bool): if True, prints the name of the file.
 
         Returns:
-            (str): filename. If False, file could not be saved.
-        """
-        try:
-            final_filename = save_data_common(self, filename, add_name, description, verbose)
-            return final_filename
-        except:
-            return False
+            (str): name of the file written.
 
-    def load_data(self, filename: str, verbose: bool = False):
-        """Load data from a file to a Scalar_field_XZ.
-            The methods included are: npz, matlab
+        Example:
+            >>> u.save_data("field.h5", description="focus of the lens")
+        """
+        return save_object(self, filename, add_name, description, verbose)
+
+    def load_data(self, filename: str, verbose: bool = False) -> dict:
+        """Loads in this Scalar_field_XZ a file written by save_data (.npz, .mat or .h5).
+
+        To load a file without creating the object first: Diffractio.load(filename).
 
         Args:
-            filename (str): filename
-            verbose (bool): shows data process by screen
-        """
-        dict0 = load_data_common(self, filename, verbose)
+            filename (str): name of the file.
+            verbose (bool): if True, prints the class, the description and the attributes loaded.
 
-        if dict0 is not None:
-            if isinstance(dict0, dict):
-                self.__dict__ = dict0
-            else:
-                raise Exception("no dictionary in load_data")
+        Returns:
+            (dict): information of the file: "class", "description", "date" and "diffractio_version".
+        """
+        return load_into(self, filename, verbose)
 
     @check_none("x", "z", "u")
     def oversampling(self, factor_rate: int | tuple = 2, new_field: bool = False):

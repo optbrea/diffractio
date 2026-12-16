@@ -66,10 +66,9 @@ from .config import (
     Draw_Vector_XZ_Options,
 )
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
+from .utils_save import load_into, save_object
 from .utils_common import (
     get_date,
-    load_data_common,
-    save_data_common,
     check_none,
     get_vector,
     vector_to_scalar_fields,
@@ -199,44 +198,38 @@ class Vector_field_XZ:
 
         return EM
 
-    def save_data(self, filename: str, add_name: str = "", description: str = "", verbose: bool = False):
-        """Common save data function to be used in all the modules.
-        The methods included are: npz, matlab
+    def save_data(self, filename: str, add_name: str = "", description: str = "", verbose: bool = False) -> str:
+        """Saves the Vector_field_XZ in a file .npz, .mat or .h5 (chosen by the extension).
 
+        The meshgrids and the drawing configuration are not saved (see utils_save). The object is not changed.
 
         Args:
-            filename (str): filename
-            add_name= (str): suffix to the name, if 'date' includes a date
-            description (str): text to be stored in the dictionary to save.
-            verbose (bool): If verbose prints filename.
+            filename (str): name of the file, with extension .npz, .mat or .h5 (.h5 needs h5py).
+            add_name (str): text added to the name, before the extension. If 'date', the date and hour.
+            description (str): text stored in the file. load_data returns it.
+            verbose (bool): if True, prints the name of the file.
 
         Returns:
-            (str): filename. If False, file could not be saved.
-        """
-        try:
-            final_filename = save_data_common(self, filename, add_name, description, verbose)
-            return final_filename
-        except:
-            return False
+            (str): name of the file written.
 
-    def load_data(self, filename: str, verbose: bool = False):
-        """Load data from a file to a Vector_field_X.
-            The methods included are: npz, matlab
+        Example:
+            >>> u.save_data("field.h5", description="focus of the lens")
+        """
+        return save_object(self, filename, add_name, description, verbose)
+
+    def load_data(self, filename: str, verbose: bool = False) -> dict:
+        """Loads in this Vector_field_XZ a file written by save_data (.npz, .mat or .h5).
+
+        To load a file without creating the object first: Diffractio.load(filename).
 
         Args:
-            filename (str): filename
-            verbose (bool): shows data process by screen
+            filename (str): name of the file.
+            verbose (bool): if True, prints the class, the description and the attributes loaded.
+
+        Returns:
+            (dict): information of the file: "class", "description", "date" and "diffractio_version".
         """
-        dict0 = load_data_common(self, filename)
-
-        if dict0 is not None:
-            if isinstance(dict0, dict):
-                self.__dict__ = dict0
-            else:
-                raise Exception("no dictionary in load_data")
-
-        if verbose is True:
-            print(dict0.keys())
+        return load_into(self, filename, verbose)
 
     @check_none("Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def clear_field(self):

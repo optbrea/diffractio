@@ -19,6 +19,7 @@ extras_require = {
     "3d": ["pyvista[jupyter]"],  # draw, save_html, video_isovalue, Scalar_mask_XYZ.stl
     "dxf": ["ezdxf"],  # Scalar_mask_XY.dxf, Scalar_mask_XZ.dxf
     "excel": ["pandas", "openpyxl"],  # utils_optics.refractive_index
+    "h5": ["h5py"],  # save_data and load_data in .h5 (HDF5) files
     "slm": ["opencv-python", "screeninfo"],  # Scalar_field_XY.send_image_screen
     "notebooks": ["ipykernel", "ipywidgets", "ipympl>=0.9.3", "PySide6"],  # %matplotlib widget / qt
 }

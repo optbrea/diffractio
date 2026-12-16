@@ -11,6 +11,7 @@ About functiong
    source/functioning/phase_intensity.ipynb
    source/functioning/add_fields.ipynb
    source/functioning/oversampling_xy.ipynb
+   source/functioning/save_load.ipynb
    source/functioning/surfaces.ipynb
    source/functioning/artifacts_bpm.ipynb
    source/functioning/artifacts_wpm_ez.ipynb

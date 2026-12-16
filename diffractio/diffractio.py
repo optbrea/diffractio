@@ -21,8 +21,8 @@ Init module to control the rest of the modules.
 from typing import Literal, overload
 
 import numpy as np
-from scipy.io import loadmat
 
+from .utils_save import load_object
 from .config import Options_Diffractio_kind, Options_Diffractio_frame, Options_Diffractio_axes
 
 from diffractio.scalar_fields_X import Scalar_field_X
@@ -443,34 +443,20 @@ class Diffractio:
 
     @staticmethod
     def load(filename: str, verbose: bool = False):
-        """Loads an object saved with save_data (.npz or .mat) with its own class.
+        """Loads an object saved with save_data (.npz, .mat or .h5) with its own class.
 
         Args:
             filename (str): file written by save_data.
-            verbose (bool): shows the data that are loaded.
+            verbose (bool): prints the class, the description and the attributes loaded.
 
         Returns:
             The object of the class it had when it was saved (for example Scalar_field_XZ).
 
         Raises:
+            FileNotFoundError: if the file does not exist.
             ValueError: if the file does not say which diffractio class it comes from.
 
         Example:
             >>> u = Diffractio.load("field.npz")
         """
-        extension = filename.split(".")[-1]
-        if extension in ("npy", "npz"):
-            data = np.load(filename, allow_pickle=True)["dict"].tolist()
-        elif extension == "mat":
-            data = loadmat(filename)
-        else:
-            raise ValueError(f"extension .{extension} not supported: use .npz or .mat")
-
-        name = str(np.squeeze(data.get("type", ""))) if isinstance(data, dict) else ""
-        classes = {cls.__name__: cls for cls in _CLASSES.values()}
-        if name not in classes:
-            raise ValueError(f"{filename} does not say which diffractio class it comes from (type={name!r})")
-
-        obj = classes[name]()
-        obj.load_data(filename, verbose=verbose)
-        return obj
+        return load_object(filename, verbose)

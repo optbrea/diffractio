@@ -71,3 +71,12 @@ def test_fine_sampling_does_not_warn(kind):
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         run(x, z_good)
+
+
+@pytest.mark.parametrize("kind", cases)
+def test_verbose_false_prints_nothing(kind, capsys):
+    """B144: Scalar_field_XYZ.RS printed 'time in RS= ...' also with verbose=False."""
+    run, _ = cases[kind]
+    x = np.linspace(-25 * um, 25 * um, 201) if kind in ("X", "XZ") else np.linspace(-8 * um, 8 * um, 65)
+    run(x, z_good)
+    assert capsys.readouterr().out == ""

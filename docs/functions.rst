@@ -9,6 +9,39 @@ Functions: 0, 1 internal
 
   Internal: __getattr__
 
+backend.py
+----------
+
+Class **Backend**: 13 methods, 2 internal
+
+  - asarray
+  - compute_in_groups
+  - fft
+  - fft2
+  - fftshift
+  - free_memory
+  - group_size
+  - ifft
+  - ifft2
+  - ifftshift
+  - memory_info
+  - synchronize
+  - to_numpy
+
+  Internal: __init__, __repr__
+
+Functions: 7, 3 internal
+
+  - fast_len
+  - get_backend
+  - get_default_device
+  - gpu_available
+  - hankel1
+  - set_default_device
+  - set_num_threads
+
+  Internal: _import_cupy, _load_cuda_libraries_from_pip, _name_and_number
+
 diffractio.py
 -------------
 
@@ -18,24 +51,51 @@ Class **Diffractio**: 1 methods, 20 internal
 
   Internal: __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__, __new__
 
+quarantine.py
+-------------
+
+Functions: 16, 1 internal
+
+  - benchmark_num_pixels
+  - change_image_size
+  - computer_parameters
+  - convert_amplitude2heigths
+  - date_in_name
+  - detect_intensity_range
+  - extract_image_from_video
+  - get_cut_frequency
+  - lines_mm_2_cycles_degree
+  - lorentz_spectrum
+  - make_video_from_file
+  - print_axis_info
+  - several_propagations
+  - size_from_diffraction_minima
+  - view_image
+  - width_percentage
+
+  Internal: _warn_quarantine
+
 scalar_fields_X.py
 ------------------
 
-Class **Scalar_field_X**: 35 methods, 7 internal
+Class **Scalar_field_X**: 39 methods, 7 internal
 
   - CZT
   - CZT_angular
   - CZT_points
   - MTF
   - RS
+  - RS_fft_size
   - WPM
   - add
   - average_intensity
   - clear_field
   - conjugate
   - cut_resample
+  - degree_of_paraxiality
   - draw
   - duplicate
+  - encircled_energy
   - fft
   - filter
   - get
@@ -52,6 +112,7 @@ Class **Scalar_field_X**: 35 methods, 7 internal
   - normalize
   - oversampling
   - pupil
+  - radius_encircled_energy
   - reduce_to_1
   - repeat_structure
   - rmul
@@ -61,13 +122,18 @@ Class **Scalar_field_X**: 35 methods, 7 internal
 
   Internal: _RS_, __add__, __init__, __mul__, __rmul__, __str__, __sub__
 
-Functions: 11, 0 internal
+Functions: 16, 1 internal
 
+  - CZT_error
+  - CZT_planes
   - PWD_kernel
+  - RS_planes
   - RS_quality
   - WPM_schmidt_kernel
+  - WPM_step
   - extended_polychromatic_source
   - extended_source_multiprocessing
+  - fft_axis
   - get_RS_minimum_z
   - kernelFresnel
   - kernelRS
@@ -75,10 +141,12 @@ Functions: 11, 0 internal
   - polychromatic_multiprocessing
   - quality_factor
 
+  Internal: _kernel_RS
+
 scalar_fields_XY.py
 -------------------
 
-Class **Scalar_field_XY**: 46 methods, 14 internal
+Class **Scalar_field_XY**: 50 methods, 14 internal
 
   - CZT
   - MTF
@@ -86,6 +154,7 @@ Class **Scalar_field_XY**: 46 methods, 14 internal
   - MTF_profiles
   - MTF_radial
   - RS
+  - RS_fft_shape
   - WPM
   - add
   - apodization
@@ -95,10 +164,12 @@ Class **Scalar_field_XY**: 46 methods, 14 internal
   - clear_field
   - conjugate
   - cut_resample
+  - degree_of_paraxiality
   - discretize
   - draw
   - draw_profile
   - duplicate
+  - encircled_energy
   - fft
   - get
   - get_RS_minimum_z
@@ -115,6 +186,7 @@ Class **Scalar_field_XY**: 46 methods, 14 internal
   - profile
   - profile_angle
   - pupil
+  - radius_encircled_energy
   - reduce_to_1
   - remove_phase
   - rmul
@@ -129,9 +201,12 @@ Class **Scalar_field_XY**: 46 methods, 14 internal
 
   Internal: _RS_, __add__, __draw_amplitude__, __draw_field__, __draw_intensity__, __draw_phase__, __draw_real_field__, __draw_refractive_index__, __init__, __mul__, __rmul__, __rotate__, __str__, __sub__
 
-Functions: 7, 1 internal
+Functions: 10, 2 internal
 
+  - CZT_error
+  - CZT_planes
   - PWD_kernel
+  - RS_planes
   - WPM_schmidt_kernel
   - get_RS_minimum_z
   - kernelFresnel
@@ -139,12 +214,12 @@ Functions: 7, 1 internal
   - kernelRSinverse
   - quality_factor
 
-  Internal: _bilinear_interpolate
+  Internal: _bilinear_interpolate, _kernel_RS
 
 scalar_fields_XYZ.py
 --------------------
 
-Class **Scalar_field_XYZ**: 39 methods, 9 internal
+Class **Scalar_field_XYZ**: 42 methods, 12 internal
 
   - BPM
   - PWD
@@ -160,10 +235,11 @@ Class **Scalar_field_XYZ**: 39 methods, 9 internal
   - cut_resample
   - draw
   - draw_XY
+  - draw_XYZ
   - draw_XZ
   - draw_YZ
-  - draw_proposal
   - duplicate
+  - encircled_energy
   - final_field
   - get
   - incident_field
@@ -171,6 +247,7 @@ Class **Scalar_field_XYZ**: 39 methods, 9 internal
   - load_data
   - normalize
   - oversampling
+  - radius_encircled_energy
   - reduce_to_1
   - rmul
   - save_data
@@ -184,14 +261,15 @@ Class **Scalar_field_XYZ**: 39 methods, 9 internal
   - to_Scalar_field_Z
   - video
   - video_isovalue
+  - video_slices
   - xy_2_xyz
 
-  Internal: _RS_single_z, __XYZ_rotate__, __XYZ_rotate_axis__, __XYZ_rotate_point__, __add__, __init__, __rmul__, __str__, __sub__
+  Internal: _RS_groups_of_planes, _RS_single_z, __XYZ_rotate__, __XYZ_rotate_axis__, __XYZ_rotate_point__, __add__, __init__, __rmul__, __str__, __sub__, _propagate_outside, _restart_from_sources
 
 scalar_fields_XZ.py
 -------------------
 
-Class **Scalar_field_XZ**: 42 methods, 12 internal
+Class **Scalar_field_XZ**: 44 methods, 14 internal
 
   - BPM
   - BPM_back_propagation
@@ -214,6 +292,7 @@ Class **Scalar_field_XZ**: 42 methods, 12 internal
   - draw_profiles_interactive
   - draw_refractive_index
   - duplicate
+  - encircled_energy
   - fast_propagation
   - final_field
   - get
@@ -225,6 +304,7 @@ Class **Scalar_field_XZ**: 42 methods, 12 internal
   - oversampling
   - profile_longitudinal
   - profile_transversal
+  - radius_encircled_energy
   - reduce_to_1
   - refractive_index_from_scalar_mask_XY
   - rmul
@@ -236,12 +316,13 @@ Class **Scalar_field_XZ**: 42 methods, 12 internal
   - surface_detection
   - video
 
-  Internal: _BPM_filters, _RS_single_z, __BPM__, __add__, __init__, __rmul__, __rotate__, __str__, __sub__, _detect_transitions_, _from_reversed, _reversed
+  Internal: _BPM_filters, __BPM__, __add__, __init__, __rmul__, __rotate__, __str__, __sub__, _borders_for_drawing, _detect_transitions_, _from_reversed, _propagate_outside, _restart_from_sources, _reversed
 
-Functions: 0, 1 internal
+Functions: 1, 3 internal
 
+  - step_by_step
 
-  Internal: __update__
+  Internal: __update__, _fingerprint, _polychromatic_intensity
 
 scalar_fields_Z.py
 ------------------
@@ -457,6 +538,11 @@ Class **Scalar_mask_XZ**: 35 methods, 1 internal
 
   Internal: __init__
 
+Functions: 0, 1 internal
+
+
+  Internal: _angle_and_rotation_point
+
 scalar_sources_X.py
 -------------------
 
@@ -474,6 +560,10 @@ Class **Scalar_source_X**: 10 methods, 1 internal
   - wavelets
 
   Internal: __init__
+
+Functions: 1, 0 internal
+
+  - gauss_beam_parameters
 
 scalar_sources_XY.py
 --------------------
@@ -501,88 +591,91 @@ Class **Scalar_source_XY**: 15 methods, 1 internal
 utils_common.py
 ---------------
 
-Functions: 19, 0 internal
+Functions: 13, 0 internal
 
   - add
   - check_none
-  - clear_all
-  - computer_parameters
-  - date_in_name
   - get_date
   - get_instance_size_MB
   - get_scalar
   - get_vector
   - import_optional
   - is_empty
-  - load_data_common
   - oversampling
-  - print_axis_info
   - rmul
-  - save_data_common
-  - several_propagations
   - sub
   - vector_to_scalar_fields
+  - warn_user
 
 utils_drawing.py
 ----------------
 
-Functions: 12, 0 internal
+Functions: 11, 0 internal
 
-  - change_image_size
-  - concatenate_drawings
+  - add_colorbar
+  - colorbar_label
   - draw2D
   - draw_edges
   - draw_several_fields
-  - extract_image_from_video
-  - make_video_from_file
+  - log_scale
   - normalize_draw
+  - normalize_draw_group
+  - phase_colormap
   - prepare_drawing
-  - prepare_video
   - reduce_matrix_size
-  - view_image
 
 utils_drawing3D.py
 ------------------
 
-Functions: 7, 5 internal
+Functions: 14, 10 internal
 
   - draw
+  - draw_ellipses
+  - draw_panels
+  - draw_vectors
   - load_stl
+  - panels_data
+  - polarization_ellipses
   - pyvista_grid
   - save_html
-  - show_stl
+  - vector_arrows
+  - vector_streamlines
   - video_isovalue
+  - video_slices
   - voxelize_volume_diffractio
 
-  Internal: _add_title_3d, _display_scale, _isovalue_gif, _mask_surface, _view_isometric
+  Internal: _add_title_3d, _default_planes, _display_scale, _isovalue_gif, _mask_surface, _save_and_show, _slice_center, _vector_grid, _video_positions, _view_isometric
 
 utils_dxf.py
 ------------
 
-Functions: 4, 0 internal
+Functions: 3, 0 internal
 
   - binarize
   - load_dxf
-  - set_pixel_density
   - set_pixel_size
 
 utils_math.py
 -------------
 
-Functions: 39, 1 internal
+Functions: 53, 2 internal
 
-  - Bluestein_dft_x
-  - Bluestein_dft_xy
+  - WPM_damping
+  - absorbing_edges_option
   - amplitude2phase
+  - aspheric_sag
   - binarize
   - cart2pol
+  - chirp_z_sum
   - curl
   - cut_function
+  - cut_resample_arrays
   - delta_kronecker
   - discretize
   - distance
   - divergence
   - dot_product
+  - extend_field
   - fZernike
   - fft_convolution1d
   - fft_convolution2d
@@ -597,6 +690,8 @@ Functions: 39, 1 internal
   - get_edges
   - get_k
   - get_phase
+  - gray_levels
+  - index_on_plane
   - laguerre_polynomial_nk
   - make_edge
   - nearest
@@ -604,36 +699,43 @@ Functions: 39, 1 internal
   - nextpow2
   - normalize
   - num_refractive_indexes
+  - outside_padding
+  - padded_coordinates
   - phase2amplitude
+  - planes_with_edges
   - pol2cart
   - reduce_to_1
   - rotate_image
+  - spline_degree
+  - thick_lens_focal
+  - uniform_step
   - vector_product
+  - warn_RS_quality
   - warn_WPM_cost
+  - warn_WPM_power
 
-  Internal: _stacklevel_outside_diffractio
+  Internal: _extend_last_axis, _stacklevel_outside_diffractio
 
 utils_multiprocessing.py
 ------------------------
 
-Class **auxiliar_multiprocessing**: 2 methods, 1 internal
+Class **auxiliary_multiprocessing**: 2 methods, 1 internal
 
   - execute_multiprocessing
   - method_single_proc
 
   Internal: __init__
 
-Functions: 2, 1 internal
+Functions: 1, 1 internal
 
   - execute_multiprocessing
-  - separate_from_iterable
 
   Internal: _get_context
 
 utils_optics.py
 ---------------
 
-Functions: 29, 0 internal
+Functions: 26, 2 internal
 
   - DOF
   - FWHM1D
@@ -642,40 +744,50 @@ Functions: 29, 0 internal
   - MTF_parameters
   - beam_width_1D
   - beam_width_2D
-  - convert_amplitude2heigths
   - convert_phase2heigths
-  - detect_intensity_range
+  - degree_of_paraxiality
+  - detect_surfaces
   - determine_extrema
+  - encircled_energy
   - envelopes
   - field_parameters
   - fresnel_equations
   - fresnel_equations_kx
   - gauss_spectrum
   - get_MTF_frequency
-  - get_cut_frequency
-  - lines_mm_2_cycles_degree
-  - lorentz_spectrum
   - normalize_field
+  - radius_encircled_energy
   - refractive_index
   - roughness_1D
   - roughness_2D
-  - size_from_diffraction_minima
   - transmitances_reflectances
   - transmitances_reflectances_kx
   - uniform_spectrum
-  - width_percentage
+
+  Internal: _cumulative_energy, _total_power
+
+utils_save.py
+-------------
+
+Functions: 5, 18 internal
+
+  - load_into
+  - load_object
+  - new_object
+  - read_file
+  - save_object
+
+  Internal: _check_extension, _decode_attributes, _decode_value, _diffractio_classes, _diffractio_version, _encode_object, _encode_value, _import_h5py, _is_gpu_array, _meshgrid_names, _print_info, _read_h5, _read_mat, _read_npz, _read_old_npz, _write_h5, _write_mat, _write_npz
 
 utils_tests.py
 --------------
 
-Functions: 7, 1 internal
+Functions: 5, 1 internal
 
-  - benchmark_num_pixels
   - benchmark_processors_n_pixels
   - comparison
   - ejecute_multiprocessing
   - run_benchmark
-  - save_data_test
   - save_figure_test
 
   Internal: _test_slit_RS_XY
@@ -683,17 +795,20 @@ Functions: 7, 1 internal
 vector_fields_X.py
 ------------------
 
-Class **Vector_field_X**: 11 methods, 10 internal
+Class **Vector_field_X**: 14 methods, 10 internal
 
   - VCZT
   - apply_mask
   - clear_field
+  - degree_of_paraxiality
   - draw
   - duplicate
+  - encircled_energy
   - get
   - intensity
   - load_data
   - normalize
+  - radius_encircled_energy
   - save_data
   - size
 
@@ -702,7 +817,7 @@ Class **Vector_field_X**: 11 methods, 10 internal
 vector_fields_XY.py
 -------------------
 
-Class **Vector_field_XY**: 19 methods, 15 internal
+Class **Vector_field_XY**: 22 methods, 15 internal
 
   - IVFFT
   - VCZT
@@ -711,13 +826,16 @@ Class **Vector_field_XY**: 19 methods, 15 internal
   - apply_mask
   - clear
   - cut_resample
+  - degree_of_paraxiality
   - draw
   - duplicate
+  - encircled_energy
   - get
   - intensity
   - load_data
   - normalize
   - pupil
+  - radius_encircled_energy
   - refractive_index_from_scalarXY
   - save_data
   - size
@@ -726,80 +844,94 @@ Class **Vector_field_XY**: 19 methods, 15 internal
 
   Internal: __add__, __draw1__, __draw_E2H2__, __draw_EH__, __draw_ellipses__, __draw_fields__, __draw_intensities__, __draw_intensities_rz__, __draw_intensity__, __draw_param_ellipse__, __draw_phases__, __draw_stokes__, __init__, __rotate__, __str__
 
-Functions: 1, 1 internal
+Functions: 1, 0 internal
 
   - draw2D_XY
-
-  Internal: _compute1Elipse__
 
 vector_fields_XYZ.py
 --------------------
 
-Class **Vector_field_XYZ**: 18 methods, 3 internal
+Class **Vector_field_XYZ**: 27 methods, 8 internal
 
+  - BWPM
   - FP_WPM
   - clear_field
+  - degree_of_paraxiality
+  - draw
   - draw_XY
   - draw_XZ
   - draw_YZ
+  - draw_ellipses
+  - draw_poynting
   - duplicate
+  - encircled_energy
   - get
   - incident_field
   - intensity
   - load_data
   - normalize
+  - radius_encircled_energy
   - refractive_index_from_scalarXYZ
   - save_data
+  - save_html
   - size
   - to_Vector_field_XY
   - to_Vector_field_XZ
   - to_Vector_field_YZ
   - to_Vector_field_Z
+  - video_slices
 
-  Internal: __add__, __init__, __str__
+  Internal: __add__, __init__, __str__, _edge_filters, _magnitude_as_scalar_field, _propagate_outside, _restart_from_sources, _wpm_pass
 
-Functions: 2, 1 internal
+Functions: 4, 3 internal
 
+  - BWPM_kernel_simple
+  - BWPM_schmidt_kernel
   - FP_PWD_kernel_simple
   - FP_WPM_schmidt_kernel
 
-  Internal: _compute1Elipse__
+  Internal: _BWPM_spectra, _FP_PWD_spectra, _propagate_in_layer
 
 vector_fields_XZ.py
 -------------------
 
-Class **Vector_field_XZ**: 19 methods, 23 internal
+Class **Vector_field_XZ**: 21 methods, 27 internal
 
   - BWPM
   - FP_WPM
   - apply_mask
-  - bwpm_kernel
   - check_energy
   - clear_field
   - cut_resample
+  - degree_of_paraxiality
   - draw
   - duplicate
+  - encircled_energy
   - final_field
   - get
   - incident_field
   - intensity
   - load_data
   - normalize
+  - radius_encircled_energy
   - refractive_index_from_scalarXZ
   - save_data
   - size
   - surface_detection
 
-  Internal: __add__, __draw1__, __draw_E2H2__, __draw_EH__, __draw_E__, __draw_all__, __draw_arrows__, __draw_directions__, __draw_ellipses__, __draw_energy_density__, __draw_fields__, __draw_intensities__, __draw_intensity__, __draw_irradiance__, __draw_param_ellipse__, __draw_phases__, __draw_poynting_total__, __draw_poynting_vector__, __draw_poynting_vector_averaged__, __draw_refractive_index__, __draw_stokes__, __init__, __str__
+  Internal: __add__, __draw1__, __draw_E2H2__, __draw_EH__, __draw_E__, __draw_all__, __draw_arrows__, __draw_directions__, __draw_ellipses__, __draw_energy_density__, __draw_fields__, __draw_intensities__, __draw_intensity__, __draw_irradiance__, __draw_param_ellipse__, __draw_phases__, __draw_poynting_total__, __draw_poynting_vector__, __draw_poynting_vector_averaged__, __draw_refractive_index__, __draw_stokes__, __init__, __str__, _edge_filters, _propagate_outside, _restart_from_sources, _wpm_pass
 
-Functions: 6, 0 internal
+Functions: 7, 7 internal
 
   - BWPM_kernel_simple
   - BWPM_schmidt_kernel
   - FP_PWD_kernel_simple
-  - FP_PWD_kernel_simple_proposal
   - FP_WPM_schmidt_kernel
   - draw2D_xz
+  - schmidt_kernel
+  - wpm_planes
+
+  Internal: _BWPM_spectra, _FP_PWD_spectra, _gmres_of_reflections, _poynting_flux, _propagate_in_layer, _series_of_reflections, _warn_WPM_flux
 
 vector_fields_Z.py
 ------------------
@@ -879,32 +1011,35 @@ Summary
 Module                     Classes   Methods  Functions
 ========================  ========  ========  =========
 __init__.py                      0         0          1
+backend.py                       1        15         10
 diffractio.py                    1        21          0
-scalar_fields_X.py               1        42         11
-scalar_fields_XY.py              1        60          8
-scalar_fields_XYZ.py             1        49          0
-scalar_fields_XZ.py              1        54          1
+quarantine.py                    0         0         17
+scalar_fields_X.py               1        46         17
+scalar_fields_XY.py              1        64         12
+scalar_fields_XYZ.py             1        54          0
+scalar_fields_XZ.py              1        58          4
 scalar_fields_Z.py               1        21          0
 scalar_masks_X.py                1        30          0
 scalar_masks_XY.py               1        84          0
 scalar_masks_XYZ.py              1        12          0
-scalar_masks_XZ.py               1        36          0
-scalar_sources_X.py              1        11          0
+scalar_masks_XZ.py               1        36          1
+scalar_sources_X.py              1        11          1
 scalar_sources_XY.py             1        16          0
-utils_common.py                  0         0         19
-utils_drawing.py                 0         0         12
-utils_drawing3D.py               0         0         12
-utils_dxf.py                     0         0          4
-utils_math.py                    0         0         40
-utils_multiprocessing.py         1         3          3
-utils_optics.py                  0         0         29
-utils_tests.py                   0         0          8
-vector_fields_X.py               1        21          0
-vector_fields_XY.py              1        34          2
-vector_fields_XYZ.py             1        21          3
-vector_fields_XZ.py              1        42          6
+utils_common.py                  0         0         13
+utils_drawing.py                 0         0         11
+utils_drawing3D.py               0         0         24
+utils_dxf.py                     0         0          3
+utils_math.py                    0         0         55
+utils_multiprocessing.py         1         3          2
+utils_optics.py                  0         0         28
+utils_save.py                    0         0         23
+utils_tests.py                   0         0          6
+vector_fields_X.py               1        24          0
+vector_fields_XY.py              1        37          1
+vector_fields_XYZ.py             1        35          7
+vector_fields_XZ.py              1        48         14
 vector_fields_Z.py               1        19          0
 vector_masks_XY.py               1        26          1
 vector_sources_XY.py             1        10          1
-**Total**                       20       612        161
+**Total**                       21       670        252
 ========================  ========  ========  =========

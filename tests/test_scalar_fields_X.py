@@ -110,7 +110,7 @@ class Test_Scalar_fields_X:
         t1.u = np.sin(2 * np.pi * x1 / 50)
         t1.draw()
 
-        t1.save_data(filename=filename)
+        t1.save_data(filename=filename + ".npz")
         save_figure_test(newpath, func_name, add_name="_1")
 
         t2 = t1.cut_resample(x_limits=(-250 * um, 250 * um), num_points=1024, new_field=True, interp_kind="quadratic")

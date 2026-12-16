@@ -304,7 +304,9 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
 * Documentation and tests:
 
-  - New notebook functioning/save_load.ipynb, common to all the frames: save_data, load_data and Diffractio.load in .npz, .mat and .h5, what is inside the files (they can be read without diffractio), reading only one plane of a large XYZ field from a .h5 file, vector fields and errors.
+  - The notebooks of 'About functioning' are in four folders: accuracy (quality factor, power, absorbing edges, artifacts, backpropagation), performance (multiprocessing, threads, GPU, WPM without storing), objects (adding fields, surfaces, rotations, oversampling, dxf) and data (saving and loading, phase drawings, developing new functions).
+
+  - New notebook functioning/data/save_load.ipynb, common to all the frames: save_data, load_data and Diffractio.load in .npz, .mat and .h5, what is inside the files (they can be read without diffractio), reading only one plane of a large XYZ field from a .h5 file, vector fields and errors.
 
   - Code in English: the variable ipasa (points inside the object of a mask) is now inside (outside where it meant the points outside), and the other Spanish names and comments are translated (draw_several_fields: num_rows, num_columns). Scalar_field_XY.discretize: argument phaseInicial renamed phase_initial; utils_multiprocessing.auxiliar_multiprocessing renamed auxiliary_multiprocessing. Removed _compute1Elipse__ of vector_fields_XY and vector_fields_XYZ, never called. Notebook WPM: introduction with the references and the characteristics of WPM.
 

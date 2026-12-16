@@ -1248,6 +1248,8 @@ class Scalar_field_XY:
         xp = bk.xp
         # kx**2 + ky**2 in the order of the FFT
         k_perp2 = bk.asarray(get_k(x_work, flavour="-")[None, :] ** 2 + get_k(y_work, flavour="-")[:, None] ** 2)
+        k_perp = bk.xp.sqrt(k_perp2)
+        cache = {}  # propagators of each refractive index, computed once
 
         has_filter = planes_with_edges(absorbing_edges, zs)
 
@@ -1352,8 +1354,8 @@ class Scalar_field_XY:
                 break
 
             n = bk.asarray(refractive_index)
-            damping = WPM_damping(xp.sqrt(k_perp2), n, k0, dz, kappa, xp)
-            field = WPM_step(field, n, k_perp2, k0, dz, damping, bk)
+            damping = WPM_damping(k_perp, n, k0, dz, kappa, xp)
+            field = WPM_step(field, n, k_perp2, k0, dz, damping, bk, cache=cache)
             if has_filter[j + 1]:
                 field = field * filter_function
 

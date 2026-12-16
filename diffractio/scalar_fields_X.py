@@ -1272,6 +1272,8 @@ class Scalar_field_X:
         bk = get_backend(device)
         xp = bk.xp
         k_perp2 = bk.asarray(get_k(x_work, flavour="-") ** 2)  # order of the FFT
+        k_perp = bk.xp.sqrt(k_perp2)
+        cache = {}  # propagators of each refractive index, computed once
 
         has_filter = planes_with_edges(absorbing_edges, zs)
 
@@ -1367,8 +1369,8 @@ class Scalar_field_X:
                 break
 
             n = bk.asarray(refractive_index)
-            damping = WPM_damping(xp.sqrt(k_perp2), n, k0, dz, kappa, xp)
-            field = WPM_step(field, n, k_perp2, k0, dz, damping, bk)
+            damping = WPM_damping(k_perp, n, k0, dz, kappa, xp)
+            field = WPM_step(field, n, k_perp2, k0, dz, damping, bk, cache=cache)
             if has_filter[j + 1]:
                 field = field * filter_function
 
@@ -1896,11 +1898,15 @@ def PWD_kernel(u: NDArrayComplex, n: NDArrayComplex, k0: float, k_perp2: NDArray
     return ifft(ifftshift(H * Ek))
 
 
-def WPM_step(field, n, k_perp2, k0: float, dz: float, damping, bk):
+WPM_CACHE_BYTES = 256 * 2**20  # memory for the propagators H kept by WPM_step (one per refractive index)
+
+
+def WPM_step(field, n, k_perp2, k0: float, dz: float, damping, bk, cache: dict | None = None, cache_bytes=None):
     """Internal: one step dz of WPM (Schmidt et al. 2016) for the field of a plane, 1D or 2D, in the device of bk.
 
     One FFT of the field, and one inverse FFT for each refractive index of the plane, kept at the pixels with
-    this index (as WPM_schmidt_kernel, in the order of the FFT, without shifts).
+    this index (as WPM_schmidt_kernel, in the order of the FFT, without shifts). A homogeneous plane (the most
+    usual) needs only one comparison.
 
     Args:
         field (array): field at the plane, in the device.
@@ -1910,18 +1916,54 @@ def WPM_step(field, n, k_perp2, k0: float, dz: float, damping, bk):
         dz (float): step.
         damping (array or float): from WPM_damping (kappa).
         bk (Backend): device.
+        cache (dict | None): propagators H of the previous steps, {refractive index: H}, for the same k_perp2, k0
+            and dz: give the same dict in all the steps of a propagation. None: H is computed at every step.
+        cache_bytes (int | None): memory of the cache; when it is full, H is computed for the new indexes.
+            None: WPM_CACHE_BYTES.
 
     Returns:
         array: field at the next plane, in the device.
     """
     xp = bk.xp
     fft, ifft = (bk.fft2, bk.ifft2) if field.ndim == 2 else (bk.fft, bk.ifft)
-    Ek = fft(field) * damping
-    result = xp.zeros_like(Ek)
-    for n_m in bk.to_numpy(xp.unique(n)):
+    if cache_bytes is None:
+        cache_bytes = WPM_CACHE_BYTES
+
+    def propagator(n_m):
+        if cache is not None and n_m in cache:
+            return cache[n_m]
         H = xp.exp(1j * dz * xp.sqrt((n_m * k0) ** 2 - k_perp2 + 0j))
-        result = xp.where(n == n_m, ifft(H * Ek), result)
-    return result
+        if cache is not None and (len(cache) + 1) * H.nbytes <= cache_bytes:
+            cache[n_m] = H
+        return H
+
+    Ek = fft(field) * damping
+    n = n.reshape(-1)
+    n_m = n[0]
+    inside = n == n_m
+    if bool(xp.all(inside)):
+        return ifft(propagator(complex(n_m)) * Ek)
+
+    # the indexes are taken one by one: the first pixel not done gives the next index (cheaper than xp.unique
+    # for the few indexes of usual planes, and the masks are needed anyway). A pixel with n = nan is equal to no
+    # index: it is 0, as before.
+    result = xp.zeros(n.shape, dtype=Ek.dtype)
+    done = xp.isnan(n)
+    shape = Ek.shape
+    if bool(xp.all(done)):
+        return result.reshape(shape)
+    if bool(done[0]):
+        first = int(xp.argmin(done))
+        n_m = n[first]
+        inside = n == n_m
+    while True:
+        result = xp.where(inside, ifft(propagator(complex(n_m)) * Ek).reshape(-1), result)
+        done |= inside
+        first = int(xp.argmin(done))
+        if done[first]:
+            return result.reshape(shape)
+        n_m = n[first]
+        inside = n == n_m
 
 
 def WPM_schmidt_kernel(u, n: NDArrayComplex, k0: float, k_perp2: NDArrayComplex, dz: float, damping=1.0):

@@ -1155,9 +1155,12 @@ class Scalar_field_XZ:
             bk = get_backend(device)
             k_perp2 = bk.asarray(get_k(x, flavour="-") ** 2)  # order of the FFT
 
+            k_perp = bk.xp.sqrt(k_perp2)
+            cache = {}  # propagators of each refractive index, computed once
+
             def step(field, n):
-                damping = WPM_damping(bk.xp.sqrt(k_perp2), n, k0, dz, kappa, bk.xp)
-                return WPM_step(field, n, k_perp2, k0, dz, damping, bk)
+                damping = WPM_damping(k_perp, n, k0, dz, kappa, bk.xp)
+                return WPM_step(field, n, k_perp2, k0, dz, damping, bk, cache=cache)
 
             step_by_step(self.u, self.n, step, filter_function, has_filter, bk, num_planes, verbose, "WPM")
 
@@ -2172,8 +2175,9 @@ def step_by_step(u, n, step, filter_edge, has_filter, bk, num_planes=None, verbo
         stop = min(start + num_planes, num_z)
         if verbose is True:
             print(f"{name}: {stop - 1}/{num_z - 1}", end="\r")
-        n_block = bk.asarray(n[start - 1 : stop - 1])
-        u_block = bk.asarray(u[start:stop], dtype=complex)  # the sources
+        # contiguous blocks: the planes of XYZ are views with strides (np.moveaxis), slower in every operation
+        n_block = bk.asarray(np.ascontiguousarray(n[start - 1 : stop - 1]))
+        u_block = bk.asarray(np.ascontiguousarray(u[start:stop], dtype=complex))  # the sources
         for i in range(stop - start):
             field = step(field, n_block[i])
             if has_filter[start + i]:

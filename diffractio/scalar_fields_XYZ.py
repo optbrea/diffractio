@@ -1073,9 +1073,12 @@ class Scalar_field_XYZ:
         # kx**2 + ky**2 in the order of the FFT
         k_perp2 = bk.asarray(get_k(self.x, flavour="-")[None, :] ** 2 + get_k(self.y, flavour="-")[:, None] ** 2)
 
+        k_perp = bk.xp.sqrt(k_perp2)
+        cache = {}  # propagators of each refractive index, computed once
+
         def step(field, n):
-            damping = WPM_damping(bk.xp.sqrt(k_perp2), n, k0, dz, kappa, bk.xp)
-            return WPM_step(field, n, k_perp2, k0, dz, damping, bk)
+            damping = WPM_damping(k_perp, n, k0, dz, kappa, bk.xp)
+            return WPM_step(field, n, k_perp2, k0, dz, damping, bk, cache=cache)
 
         # planes z along the first axis: views of u and n
         u_planes, n_planes = np.moveaxis(self.u, -1, 0), np.moveaxis(self.n, -1, 0)

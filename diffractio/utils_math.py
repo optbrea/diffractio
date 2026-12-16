@@ -1137,8 +1137,13 @@ def num_refractive_indexes(n: NDArrayComplex, axis: int = -1) -> NDArray:
     """
     n = np.asarray(n)
     planes = np.moveaxis(n, axis, 0).reshape(n.shape[axis], -1)
-    planes = np.sort(planes, axis=1)
-    return 1 + (planes[:, 1:] != planes[:, :-1]).sum(axis=1)
+    counts = np.ones(planes.shape[0], dtype=int)
+    # only the planes that are not homogeneous are sorted
+    mixed = ~np.all(planes == planes[:, :1], axis=1)
+    if mixed.any():
+        sorted_planes = np.sort(planes[mixed], axis=1)
+        counts[mixed] = 1 + (sorted_planes[:, 1:] != sorted_planes[:, :-1]).sum(axis=1)
+    return counts
 
 
 def index_on_plane(value, shape: tuple[int, ...], name: str = "fn") -> NDArray:

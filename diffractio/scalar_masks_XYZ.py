@@ -36,7 +36,7 @@ from .__init__ import degrees, np, um, plt
 from .config import bool_raise_exception
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from .utils_common import check_none, import_optional
-from .utils_math import aspheric_sag, nearest, thick_lens_focal
+from .utils_math import aspheric_sag, evaluate, nearest, thick_lens_focal
 
 from .scalar_fields_XYZ import Scalar_field_XYZ
 from .scalar_masks_XY import Scalar_mask_XY
@@ -87,10 +87,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
         v_locals = {"self": self, "np": np, "degrees": degrees, "um": um, "Xrot": Xrot, "Yrot": Yrot, "Zrot": Zrot}
 
-        F = []
-        for i, fi in enumerate(fs):
-            Fi = eval(fi, v_globals, v_locals)
-            F.append(Fi)
+        F = [evaluate(fi, v_locals, v_globals) for fi in fs]
 
         inside = np.ones_like(self.X, dtype=bool)
         for i, Fi in enumerate(F):
@@ -142,10 +139,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             "z0": z0,
         }
 
-        conditions = []
-        for fi in Fs:
-            result_condition = eval(fi, v_globals, v_locals)
-            conditions.append(result_condition)
+        conditions = [evaluate(fi, v_locals, v_globals) for fi in Fs]
 
         inside = conditions[0]
         for cond in conditions:
@@ -330,7 +324,12 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
 
-        inside = (Xrot - x0) ** 2 / radiusx**2 + (Yrot - y0) ** 2 / radiusy**2 + (Zrot - z0) ** 2 / radiusz**2 < 1
+        variables = dict(Xrot=Xrot, Yrot=Yrot, Zrot=Zrot, x0=x0, y0=y0, z0=z0)
+        variables.update(radiusx=radiusx, radiusy=radiusy, radiusz=radiusz)
+        inside = evaluate(
+            "(Xrot - x0) ** 2 / radiusx**2 + (Yrot - y0) ** 2 / radiusy**2 + (Zrot - z0) ** 2 / radiusz**2 < 1",
+            variables,
+        )
 
         self.n[inside] = refractive_index
 
@@ -373,13 +372,12 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
 
-        inside_x1 = Xrot >= x0 - size_x / 2
-        inside_x2 = Xrot <= x0 + size_x / 2
-        inside_y1 = Yrot >= y0 - size_y / 2
-        inside_y2 = Yrot <= y0 + size_y / 2
-        inside_z1 = Zrot >= z0 - size_z / 2
-        inside_z2 = Zrot <= z0 + size_z / 2
-        inside = inside_x1 * inside_x2 * inside_y1 * inside_y2 * inside_z1 * inside_z2
+        limits = dict(x1=x0 - size_x / 2, x2=x0 + size_x / 2, y1=y0 - size_y / 2, y2=y0 + size_y / 2)
+        limits.update(z1=z0 - size_z / 2, z2=z0 + size_z / 2)
+        inside = evaluate(
+            "(Xrot >= x1) & (Xrot <= x2) & (Yrot >= y1) & (Yrot <= y2) & (Zrot >= z1) & (Zrot <= z2)",
+            dict(Xrot=Xrot, Yrot=Yrot, Zrot=Zrot, **limits),
+        )
         self.n[inside] = refractive_index
 
         return inside
@@ -420,10 +418,11 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         else:
             Xrot, Yrot, Zrot = self.X, self.Y, self.Z
 
-        inside_r = (Xrot - x0) ** 2 / radiusx**2 + (Yrot - y0) ** 2 / radiusy**2 <= 1
-        inside_z1 = Zrot >= z0 - length / 2
-        inside_z2 = Zrot <= z0 + length / 2
-        inside = inside_r * inside_z1 * inside_z2
+        z1, z2 = z0 - length / 2, z0 + length / 2
+        inside = evaluate(
+            "((Xrot - x0) ** 2 / radiusx**2 + (Yrot - y0) ** 2 / radiusy**2 <= 1) & (Zrot >= z1) & (Zrot <= z2)",
+            dict(Xrot=Xrot, Yrot=Yrot, Zrot=Zrot, x0=x0, y0=y0, radiusx=radiusx, radiusy=radiusy, z1=z1, z2=z2),
+        )
 
         self.n[inside] = refractive_index
 

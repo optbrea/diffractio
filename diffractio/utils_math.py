@@ -1125,6 +1125,92 @@ WPM_WARNING_SECONDS = 30.0
 WPM_WARNING_INDEXES = 16
 
 
+NUMEXPR_MIN_SIZE = 2**16  # smaller arrays are computed with NumPy: numexpr is slower for them
+
+# names of the functions of numexpr, for the expressions evaluated with NumPy
+_NUMPY_FUNCTIONS = {
+    name: getattr(np, name)
+    for name in (
+        "sqrt",
+        "exp",
+        "log",
+        "log10",
+        "sin",
+        "cos",
+        "tan",
+        "arcsin",
+        "arccos",
+        "arctan",
+        "arctan2",
+        "sinh",
+        "cosh",
+        "tanh",
+        "real",
+        "imag",
+        "conj",
+        "abs",
+        "where",
+    )
+}
+
+
+def evaluate(expression: str, variables: dict, global_variables: dict | None = None):
+    """Value of an expression with arrays, computed with numexpr if they are large NumPy arrays (all the threads,
+    no intermediate arrays: 3 to 10 times faster for arrays of millions of points), and with NumPy otherwise
+    (small arrays, CuPy arrays, or expressions that numexpr cannot compute, such as calls of np.* or of functions).
+
+    Args:
+        expression (str): expression with the syntax of numexpr (sqrt, exp, real, conj, where...), which is also
+            valid Python with those names taken from NumPy; it may use np.* or functions, but then it is
+            computed with NumPy.
+        variables (dict): names of the expression.
+        global_variables (dict | None): other names (as functions or modules), for the evaluation with NumPy.
+
+    Returns:
+        array or number: value of the expression.
+    """
+    names = {**(global_variables or {}), **variables}
+    arrays = [
+        value
+        for value in names.values()
+        if hasattr(value, "shape") and hasattr(value, "dtype") and not isinstance(value, np.generic)
+    ]
+    if arrays and all(isinstance(a, np.ndarray) for a in arrays) and max(a.size for a in arrays) >= NUMEXPR_MIN_SIZE:
+        import numexpr  # imported here: import diffractio stays fast
+
+        try:
+            return numexpr.evaluate(expression, local_dict=names)
+        except (KeyError, NameError, SyntaxError, TypeError, ValueError, NotImplementedError, AttributeError):
+            pass  # not an expression of numexpr: computed with NumPy
+    return eval(expression, {**_NUMPY_FUNCTIONS, **(global_variables or {})}, dict(variables))
+
+
+def exp_i(phase):
+    """exp(1j * phase), with numexpr for large NumPy arrays (see evaluate): the complex exponential is the slowest
+    part of most phase masks.
+
+    Args:
+        phase (array or number): phase (real or complex).
+
+    Returns:
+        array or number: exp(1j * phase).
+    """
+    if isinstance(phase, np.ndarray) and phase.size >= NUMEXPR_MIN_SIZE:
+        return evaluate("exp(1j * phase)", dict(phase=phase))
+    xp = np if isinstance(phase, (np.ndarray, int, float, complex, np.number)) else _array_module(phase)
+    return xp.exp(1j * phase)
+
+
+def _array_module(array):
+    """numpy or cupy, the module of the array."""
+    module = type(array).__module__.split(".")[0]
+    if module == "cupy":
+        import cupy
+
+        return cupy
+    return np
+
+
 def num_refractive_indexes(n: NDArrayComplex, axis: int = -1) -> NDArray:
     """Number of different refractive indexes in each plane of n perpendicular to axis.
 

@@ -85,7 +85,7 @@ from .utils_common import get_instance_size_MB
 from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, prepare_drawing
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, rotate_image, warn_WPM_cost
-from .utils_math import cut_resample_arrays, spline_degree
+from .utils_math import cut_resample_arrays, evaluate, spline_degree
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import FWHM1D, beam_width_1D, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
@@ -300,8 +300,9 @@ class Scalar_field_XZ:
 
         # a positive angle rotates the objects counterclockwise around +y (from +z towards +x), as XY around +z
         # and XYZ around +y (right-hand rule). The coordinates are rotated by -angle. B63
-        Xrot = x0 + (self.X - x0) * np.cos(angle) - (self.Z - z0) * np.sin(angle)
-        Zrot = z0 + (self.X - x0) * np.sin(angle) + (self.Z - z0) * np.cos(angle)
+        variables = dict(X=self.X, Z=self.Z, x0=x0, z0=z0, c=np.cos(angle), s=np.sin(angle))
+        Xrot = evaluate("x0 + (X - x0) * c - (Z - z0) * s", variables)
+        Zrot = evaluate("z0 + (X - x0) * s + (Z - z0) * c", variables)
         return Xrot, Zrot
 
     def size(self, verbose: bool = False):

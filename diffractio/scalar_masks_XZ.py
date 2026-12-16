@@ -49,7 +49,7 @@ from diffractio.scalar_masks_XY import Scalar_mask_XY
 from .__init__ import degrees, np, plt, sp, um
 from .config import bool_raise_exception
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
-from .utils_math import aspheric_sag, nearest, nearest2, thick_lens_focal
+from .utils_math import aspheric_sag, evaluate, nearest, nearest2, thick_lens_focal
 from .utils_optics import refractive_index, roughness_1D
 from .utils_common import check_none, import_optional
 from .scalar_fields_XZ import Scalar_field_XZ
@@ -169,7 +169,6 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             verbose (bool): shows data if true
         """
         v_globals = {} if v_globals is None else dict(v_globals)
-        import numexpr as ne
 
         # rotation of the coordinates
         Xrot, Zrot = self.__rotate__(angle, rotation_point)
@@ -179,14 +178,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         v_locals["Xrot"] = Xrot
         v_locals["Zrot"] = Zrot
 
-        conditions = []
-        for fi in Fs:
-            try:
-                result_condition = ne.evaluate(fi, v_globals, v_locals)
-            except:
-                result_condition = eval(fi, v_globals, v_locals)
-
-            conditions.append(result_condition)
+        # numexpr for large grids, eval for the conditions that numexpr cannot compute (see utils_math.evaluate)
+        conditions = [evaluate(fi, v_locals, v_globals) for fi in Fs]
 
         # points inside all the surfaces
         inside = conditions[0]

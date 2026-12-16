@@ -194,9 +194,9 @@ def benchmark_threads(
     results = {}
 
     if verbose:
-        print(f"{os.cpu_count()} processors, size = {size}, minimum of {repeats} runs")
+        print(f"{os.cpu_count()} processors, size = {size}, minimum of {repeats} runs", flush=True)
         header = f"{'case':22s}" + "".join(f"{f'{n} threads':>13s}" for n in num_threads)
-        print(header + f"{'speedup':>10s}")
+        print(header + f"{'speedup':>10s}", flush=True)
 
     try:
         with warnings.catch_warnings():
@@ -217,7 +217,7 @@ def benchmark_threads(
                 if verbose:
                     speedup = times[num_threads[0]] / times[num_threads[-1]]
                     line = f"{case:22s}" + "".join(f"{times[n]:12.3f}s" for n in num_threads)
-                    print(line + f"{speedup:9.2f}x")
+                    print(line + f"{speedup:9.2f}x", flush=True)
     finally:
         backend.set_num_threads(threads_before)
 

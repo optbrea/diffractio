@@ -82,7 +82,7 @@ from .utils_common import (
 from .utils_drawing import colorbar_option, draw2D, normalize_draw, phase_colormap, prepare_drawing, reduce_matrix_size
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_edges, get_k, nearest, nearest2, reduce_to_1, rotate_image, chirp_z_sum, warn_WPM_cost, index_on_plane
-from .utils_math import cut_resample_arrays, spline_degree
+from .utils_math import cut_resample_arrays, evaluate, spline_degree
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import beam_width_2D, degree_of_paraxiality, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
@@ -306,8 +306,9 @@ class Scalar_field_XY:
         else:
             x0, y0 = position
 
-        Xrot = (self.X - x0) * np.cos(angle) + (self.Y - y0) * np.sin(angle)
-        Yrot = -(self.X - x0) * np.sin(angle) + (self.Y - y0) * np.cos(angle)
+        variables = dict(X=self.X, Y=self.Y, x0=x0, y0=y0, c=np.cos(angle), s=np.sin(angle))
+        Xrot = evaluate("(X - x0) * c + (Y - y0) * s", variables)
+        Yrot = evaluate("-(X - x0) * s + (Y - y0) * c", variables)
         return Xrot, Yrot
 
     def size(self, verbose: bool = False):

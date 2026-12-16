@@ -76,7 +76,7 @@ from .utils_common import (
 from .utils_drawing import colorbar_option, normalize_draw, phase_colormap
 from .utils_math import absorbing_edges_option, extend_field, outside_padding, padded_coordinates, planes_with_edges, uniform_step
 from .utils_math import get_k, nearest, num_refractive_indexes, reduce_to_1, warn_WPM_cost
-from .utils_math import cut_resample_arrays
+from .utils_math import cut_resample_arrays, evaluate
 from .utils_math import WPM_POWER_TOLERANCE_SCALAR, WPM_damping, warn_RS_quality, warn_WPM_power
 from .utils_optics import FWHM2D, beam_width_2D, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy, radius_encircled_energy as _radius_encircled_energy
@@ -345,20 +345,13 @@ class Scalar_field_XYZ:
         cs = cos(theta)
         ss = sin(theta)
 
-        Xrot = (
-            (self.X - x0) * (cp * cf - sp * cs * sf)
-            + (self.Y - y0) * (cp * sf + sp * cs * cf)
-            + (self.Z - z0) * (sp * ss)
+        rows = (
+            (cp * cf - sp * cs * sf, cp * sf + sp * cs * cf, sp * ss),
+            (-sp * cf - cp * cs * sf, -sp * sf + cp * cs * cf, cp * ss),
+            (ss * sf, -ss * cf, cs),
         )
-        Yrot = (
-            (self.X - x0) * (-sp * cf - cp * cs * sf)
-            + (self.Y - y0) * (-sp * sf + cp * cs * cf)
-            + (self.Z - z0) * (cp * ss)
-        )
-        Zrot = (self.X - x0) * (ss * sf) + (self.Y - y0) * (-ss * cf) + (self.Z - z0) * (cs)
-
         # absolute coordinates: the masks compare them with their position r0
-        return Xrot + x0, Yrot + y0, Zrot + z0
+        return _rotated_coordinates(self.X, self.Y, self.Z, rows, point)
 
     @check_none("X", "Y", "Z", "u", raise_exception=bool_raise_exception)
     def __XYZ_rotate_axis__(self, angle: float, point: tuple[float, float, float], axis: tuple[float, float, float]):
@@ -382,24 +375,13 @@ class Scalar_field_XYZ:
         ct = cos(angle)
         st = -sin(angle)
 
-        Xrot = (
-            (self.X - x0) * (u**2 + (v**2 + w**2) * ct)
-            + (self.Y - y0) * (u * v * (1 - ct) - w * st)
-            + (self.Z - z0) * (u * w * (1 - ct) + v * st)
+        rows = (
+            (u**2 + (v**2 + w**2) * ct, u * v * (1 - ct) - w * st, u * w * (1 - ct) + v * st),
+            (u * v * (1 - ct) + w * st, v**2 + (u**2 + w**2) * ct, v * w * (1 - ct) - u * st),
+            (u * w * (1 - ct) - v * st, v * w * (1 - ct) + u * st, w**2 + (u**2 + v**2) * ct),
         )
-        Yrot = (
-            (self.X - x0) * (u * v * (1 - ct) + w * st)
-            + (self.Y - y0) * (v**2 + (u**2 + w**2) * ct)
-            + (self.Z - z0) * (v * w * (1 - ct) - u * st)
-        )
-        Zrot = (
-            (self.X - x0) * (u * w * (1 - ct) - v * st)
-            + (self.Y - y0) * (v * w * (1 - ct) + u * st)
-            + (self.Z - z0) * (w**2 + (u**2 + v**2) * ct)
-        )
-
         # absolute coordinates: the masks compare them with their position r0
-        return Xrot + x0, Yrot + y0, Zrot + z0
+        return _rotated_coordinates(self.X, self.Y, self.Z, rows, point)
 
     @check_none("X", "Y", "Z", "u", raise_exception=bool_raise_exception)
     def __XYZ_rotate__(self, rotation: dict):
@@ -1741,3 +1723,15 @@ class Scalar_field_XYZ:
                         )
 
         plt.close()
+
+
+def _rotated_coordinates(X, Y, Z, rows, point):
+    """Internal: coordinates (X - x0) a + (Y - y0) b + (Z - z0) c + x0 (and y, z) for the rows (a, b, c) of a rotation
+    matrix around point (with numexpr for large grids, see utils_math.evaluate)."""
+    x0, y0, z0 = point
+    variables = dict(X=X, Y=Y, Z=Z, x0=x0, y0=y0, z0=z0)
+    expression = "(X - x0) * a + (Y - y0) * b + (Z - z0) * c + offset"
+    return tuple(
+        evaluate(expression, {**variables, "a": a, "b": b, "c": c, "offset": offset})
+        for (a, b, c), offset in zip(rows, point)
+    )

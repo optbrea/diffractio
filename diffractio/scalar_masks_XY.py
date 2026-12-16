@@ -55,6 +55,7 @@ import matplotlib.path as mpath
 from .__init__ import degrees, np, plt, sp, um, mm
 from .utils_typing import npt, Any, NDArray, NDArrayFloat, NDArrayComplex
 from .utils_math import cart2pol, fft_convolution2d, gray_levels, laguerre_polynomial_nk, make_edge, nearest, nearest2
+from .utils_math import exp_i
 from .config import bool_raise_exception, Options_squares_nxm
 from .utils_common import check_none, import_optional
 from .utils_optics import roughness_1D, roughness_2D
@@ -127,9 +128,9 @@ class Scalar_mask_XY(Scalar_field_XY):
         phase = np.angle(self.u)
 
         if q == 0:
-            self.u = np.exp(1.0j * phase)
+            self.u = exp_i(phase)
         if q == 1:
-            self.u = np.exp(1.0j * (phase_min + (phase_max - phase_min) * amplitude))
+            self.u = exp_i(phase_min + (phase_max - phase_min) * amplitude)
 
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def area(self, percentage: float, verbose: bool = False):
@@ -193,7 +194,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         amplitude = np.abs(self.u)
         phase = np.angle(self.u)
 
-        new_amplitude = (1 - amplitude) * np.exp(1.0j * phase)
+        new_amplitude = (1 - amplitude) * exp_i(phase)
 
         if new_field is False:
             self.u = new_amplitude
@@ -217,7 +218,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         amplitude = np.abs(self.u)
         phase = np.angle(self.u)
 
-        new_amplitude = amplitude * np.exp(-1.0j * phase)
+        new_amplitude = amplitude * exp_i(-phase)
 
         if new_field is False:
             self.u = new_amplitude
@@ -368,7 +369,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         F2 = eval(f2, v_globals, v_locals)
         F1 = eval(f1, v_globals, v_locals)
-        self.u = t * np.exp(1.0j * k * (index - 1) * (F2 - F1))
+        self.u = t * exp_i(k * (index - 1) * (F2 - F1))
         self.u[t == 0] = 0
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
@@ -735,7 +736,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             A = np.abs(u)
             phase = np.angle(u)
             A[A > 1] = 1
-            u = A * np.exp(1j * phase)
+            u = A * exp_i(phase)
             # u[u > 1] = 1
         self.u = u.transpose()
         return num_points
@@ -1550,7 +1551,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         x0, y0 = r0
         Xrot, Yrot = self.__rotate__(angle, (x0, y0))
 
-        self.u = np.exp(1j * k * (Xrot) * np.sin(angle_wedge))
+        self.u = exp_i(k * (Xrot) * np.sin(angle_wedge))
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def lens(self, r0: tuple[float, float], focal: float | NDArrayFloat, radius: float = 0, angle: float = 0 * degrees):
@@ -1587,7 +1588,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         else:
             t = 1
 
-        self.u = t * np.exp(-1.0j * (k * ((Xrot**2 / (2 * f1)) + Yrot**2 / (2 * f2)) + np.pi))
+        self.u = t * exp_i(-(k * ((Xrot**2 / (2 * f1)) + Yrot**2 / (2 * f2)) + np.pi))
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def lens_spherical(self, r0: tuple[float, float], focal: float, refractive_index: float = 1.5, radius: float = 0.0):
@@ -1627,7 +1628,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         h = np.sqrt(R**2 - (Xrot**2 + Yrot**2)) - R
 
         h[R**2 - (Xrot**2 + Yrot**2) < 0] = 0
-        self.u = t * np.exp(1j * k * (refractive_index - 1) * h)
+        self.u = t * exp_i(k * (refractive_index - 1) * h)
         self.u[t == 0] = 0
 
         return h
@@ -1678,7 +1679,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         else:
             t = 1
 
-        self.u = t3 * np.exp(1j * 2 * np.pi * (n1 - n0) * t / self.wavelength)
+        self.u = t3 * exp_i(2 * np.pi * (n1 - n0) * t / self.wavelength)
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def lens_cylindrical(
@@ -1717,7 +1718,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             h[R**2 - (Xrot**2) < 0] = 0
             phase = k * (refractive_index - 1) * h
 
-        self.u = t * np.exp(1j * phase)
+        self.u = t * exp_i(phase)
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def fresnel_lens(
@@ -1774,7 +1775,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         if kind == "phase":
             t2.u[t2.u > 0] = 1
             t2.u[t2.u <= 0] = 0
-            t2.u = np.exp(1j * t2.u * phase)
+            t2.u = exp_i(t2.u * phase)
 
         self.u = t2.u * t1
 
@@ -1811,13 +1812,13 @@ class Scalar_mask_XY(Scalar_field_XY):
         if off_axis_angle == 0 * degrees:
             t_off_axis = 1
         else:
-            t_off_axis = np.exp(-1j * k * self.X * np.sin(off_axis_angle))
+            t_off_axis = exp_i(-(k * self.X * np.sin(off_axis_angle)))
 
         if reflective is True:
             self.u = u_mask * np.exp(-2j * k * r * np.tan(angle)) * t_off_axis
 
         else:
-            self.u = u_mask * np.exp(-1j * k * (refractive_index - 1) * r * np.tan(angle)) * t_off_axis
+            self.u = u_mask * exp_i(-(k * (refractive_index - 1) * r * np.tan(angle))) * t_off_axis
 
     @check_none("X", "Y", raise_exception=bool_raise_exception)
     def axicon_binary(self, r0: tuple[float, float], period: float, radius: float = 0.0):
@@ -1884,7 +1885,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         inside = np.abs(self.X - x0) < width
         u[inside] = 1
 
-        self.u = u * np.exp(1.0j * k * (n - 1) * h)
+        self.u = u * exp_i(k * (n - 1) * h)
 
     @check_none("X", "Y", raise_exception=bool_raise_exception)
     def radial_grating(
@@ -2206,7 +2207,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         mask[intensity > 0] = 1
 
         if kind == "phase":
-            mask = np.exp(1.0j * np.pi * mask)
+            mask = exp_i(np.pi * mask)
 
         self.u = t1.u * mask
 
@@ -2233,7 +2234,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         THETA = np.arctan2(Xrot, Yrot)
 
-        self.u = np.exp(1.0j * alpha * np.cos(l * THETA - 2 * np.pi / period * (Xrot)))
+        self.u = exp_i(alpha * np.cos(l * THETA - 2 * np.pi / period * (Xrot)))
 
         phase = np.angle(self.u)
 
@@ -2243,7 +2244,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         if kind == "amplitude":
             self.u = phase
         elif kind == "phase":
-            self.u = np.exp(1.0j * np.pi * phase)
+            self.u = exp_i(np.pi * phase)
 
     def sine_grating(
         self, x0: float, period: float, amp_min: float = 0, amp_max: float = 1, angle: float = 0 * degrees
@@ -2361,7 +2362,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         t = Scalar_mask_XY(self.x, self.y, self.wavelength)
         t.ronchi_grating(x0=x0, period=period, fill_factor=fill_factor, angle=angle)
         amplitude = a_min + (a_max - a_min) * t.u
-        self.u = amplitude * np.exp(1j * phase * t.u)
+        self.u = amplitude * exp_i(phase * t.u)
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def blazed_grating(self, period: float, phase_max: float, x0: float, angle: float = 0 * degrees):
@@ -2387,7 +2388,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         # normalization between 0 and 2pi
         phase = np.remainder(phase, phase_max)
-        self.u = np.exp(1j * phase)
+        self.u = exp_i(phase)
 
     def fourier_grating(
         self, x0: float, period: float, fourier: np.ndarray = None, orders: list = None, values: list = None
@@ -2417,7 +2418,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         t = np.zeros_like(self.x, dtype=complex)
 
         for n, a in fourier:
-            t += a * np.exp(1j * 2 * np.pi * n * self.x / period)
+            t += a * exp_i(2 * np.pi * n * self.x / period)
 
         Txy = np.tile(t, (len(self.y), 1))  # Replicate the x axis transmittance in every point of the y axis.
 
@@ -2461,7 +2462,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         t2_grating = t1 * t2
 
         self.u = a_min + (a_max - a_min) * t2_grating.u
-        self.u = self.u * np.exp(1j * phase * t2_grating.u)
+        self.u = self.u * exp_i(phase * t2_grating.u)
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def grating_2D_chess(
@@ -2503,7 +2504,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         t2_grating.u = np.logical_xor(t1.u, t2.u)
 
         self.u = a_min + (a_max - a_min) * t2_grating.u
-        self.u = self.u * np.exp(1j * phase * t2_grating.u)
+        self.u = self.u * exp_i(phase * t2_grating.u)
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def squares_nxm(
@@ -2567,7 +2568,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         h_corr = roughness_2D(self.x, self.y, t, s)
 
         k = 2 * np.pi / self.wavelength
-        self.u = np.exp(1.0j * k * (refractive_index - 1) * h_corr)
+        self.u = exp_i(k * (refractive_index - 1) * h_corr)
         return h_corr
 
     def circle_rough(self, r0: tuple[float, float], radius: float, angle: float, sigma: float):
@@ -2763,7 +2764,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         phase = k * (Xrot**2 / (2 * f1) + Yrot**2 / (2 * f2))
 
-        self.u = np.exp(1j * phase)
+        self.u = exp_i(phase)
 
     def sinusoidal_slit(
         self, size: float, x0: float, amplitude: float, phase: float, period: float, angle: float = 0 * degrees
@@ -2868,7 +2869,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         E = eval_hermite(n, r2 * X / wx) * eval_hermite(m, r2 * Y / wy)
         phase = np.pi * (E > 0)
 
-        self.u = np.exp(1j * phase)
+        self.u = exp_i(phase)
 
     @check_none("X", "Y", raise_exception=bool_raise_exception)
     def laguerre_gauss_binary(self, r0: tuple[float, float], w0: tuple[float], n: float, l: float):
@@ -2893,4 +2894,4 @@ class Scalar_mask_XY(Scalar_field_XY):
         E = laguerre_polynomial_nk(2 * Ro2 / w0**2, n, l)
         phase = np.pi * (E > 0)
 
-        self.u = np.exp(1j * (phase + l * Th))
+        self.u = exp_i(phase + l * Th)

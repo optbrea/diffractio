@@ -85,8 +85,6 @@ from .backend import get_backend
 from .scalar_fields_X import RS_quality, WPM_step
 from .scalar_fields_XY import PWD_kernel, RS_planes, Scalar_field_XY
 from .scalar_fields_XZ import Scalar_field_XZ, step_by_step
-from .vector_fields_XZ import Vector_field_XZ
-from .vector_fields_XY import Vector_field_XY
 
 
 class Scalar_field_XYZ:

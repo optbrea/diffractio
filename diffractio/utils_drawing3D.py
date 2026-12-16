@@ -62,6 +62,58 @@ def load_stl(filename: str, has_draw: bool = False, verbose: bool = False) -> pv
     return mesh
 
 
+CAD_EXTENSIONS = (".step", ".stp", ".brep")  # read with build123d; the other files with pyvista
+
+
+def read_cad(filename: str):
+    """Reads a solid or a mesh from a file.
+
+    .step, .stp and .brep files (exact solids of CAD programs) are read with build123d (pip install
+    'diffractio[cad]'); .stl, .obj, .ply, .vtk and the other formats of pyvista are read as meshes.
+
+    Args:
+        filename (str): name of the file.
+
+    Returns:
+        build123d.Shape (for .step, .stp, .brep) or pyvista.DataSet (the other files).
+    """
+    from .utils_common import import_optional
+
+    extension = os.path.splitext(str(filename))[1].lower()
+    if extension in CAD_EXTENSIONS:
+        build123d = import_optional("build123d", "cad")
+        if extension == ".brep":
+            return build123d.import_brep(str(filename))
+        return build123d.import_step(str(filename))
+    return load_stl(str(filename))
+
+
+def shape_to_mesh(shape, tolerance: float, angular_tolerance: float = 0.1) -> pv.PolyData:
+    """Closed triangulated surface of a build123d solid, as a pyvista mesh (in memory, without files).
+
+    Args:
+        shape (build123d.Shape): solid, for example lens = Sphere(100) & Cylinder(40, 30).
+        tolerance (float): largest distance between the triangles and the exact surface, in the units of the solid.
+        angular_tolerance (float): largest angle between the normals of neighbouring triangles, in radians.
+
+    Returns:
+        pyvista.PolyData: the triangulated surface.
+
+    Note:
+        Open Cascade keeps the triangulation of a solid: a later call with a coarser tolerance gives the
+        same, finer triangles.
+    """
+    vertices, triangles = shape.tessellate(tolerance, angular_tolerance)
+    points = np.array([(v.X, v.Y, v.Z) for v in vertices], dtype=float)
+    triangles = np.asarray(triangles, dtype=int).reshape(-1, 3)
+    faces = np.column_stack((np.full(len(triangles), 3), triangles)).ravel()
+    # each face of the solid is triangulated apart: the points repeated at the seams are merged. After boolean
+    # operations they may differ by rounding errors, so a tiny tolerance is used (fraction of the size of the solid)
+    mesh = pv.PolyData(points, faces).clean(tolerance=1e-9, absolute=False)
+    # a triangle with two merged points (at a pole of a sphere) becomes a line: only the triangles are kept
+    return pv.PolyData(mesh.points, mesh.faces)
+
+
 def pyvista_grid(self, data: NDArray) -> pv.ImageData:
     """Grid of pyvista with the coordinates of a XYZ field.
 
@@ -215,7 +267,8 @@ def inside_mesh(self, mesh, check_surface: bool = True) -> NDArray:
         # we have a point cloud or an empty mesh
         raise ValueError("Input mesh must have faces for voxelization.")
     if not surface.is_all_triangles:
-        # reduce chance for artifacts, see gh-1743
+        # reduce chance for artifacts, see gh-1743; the data of the cells would not be valid after triangulating
+        surface.clear_data()
         surface.triangulate(inplace=True)
 
     # grid with the coordinates of the field: pyvista runs x first, then y, then z

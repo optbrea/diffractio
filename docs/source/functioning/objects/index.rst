@@ -11,3 +11,4 @@ Building masks and fields
    oversampling_xy.ipynb
    dxf_XY.ipynb
    dxf_XZ.ipynb
+   masks_from_cad.ipynb

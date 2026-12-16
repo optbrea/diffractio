@@ -29,6 +29,7 @@ Main methods:
 
 # flake8: noqa
 
+import os
 import warnings
 
 from .__init__ import degrees, np, um, plt
@@ -557,9 +558,9 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         )
 
     @check_none("x", "y", "z", raise_exception=bool_raise_exception)
-    def stl(
+    def cad(
         self,
-        filename: str,
+        shape,
         refractive_index: complex | float,
         scale: float = 1.0,
         r0: tuple[float, float, float] | None = None,
@@ -567,24 +568,31 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         Dx: float | tuple[float, float] | None = None,
         Dy: float | tuple[float, float] | None = None,
         Dz: float | tuple[float, float] | None = None,
+        tolerance: float | None = None,
         has_draw: bool = False,
         verbose: bool = False,
     ):
-        """Inserts an object defined by a closed surface (mesh) in a file, for example a .stl file made with a CAD
-        program. The points of the grid inside the surface get refractive_index; the other points keep their value,
-        so the objects inserted before are kept.
+        """Inserts an object made with a CAD program or with build123d. The points of the grid inside the object
+        get refractive_index; the other points keep their value, so the objects inserted before are kept.
 
-        The mesh is transformed in this order: its coordinates are multiplied by scale, it is moved so that its
-        centre (centre of its bounding box) is at r0, and it is rotated.
+        The object can be:
+
+        * a solid of build123d (pip install 'diffractio[cad]'), for example Sphere(100) & Cylinder(40, 30);
+        * a file .step, .stp or .brep (exact solids of CAD programs, read with build123d);
+        * a file .stl, .obj, .ply, .vtk... (closed surface made of triangles, read with pyvista);
+        * a mesh of pyvista (closed surface).
+
+        A solid is triangulated (its surface is approximated by triangles) and the points of the grid inside the
+        triangulated surface are found with VTK. The object is transformed in this order: its coordinates are
+        multiplied by scale, it is moved so that its centre (centre of its bounding box) is at r0, and it is rotated.
 
         Args:
-            filename (str): file with a closed surface: .stl, and also .obj, .ply, .vtk and the other formats that
-                pyvista reads.
+            shape (build123d.Shape, str or pyvista.DataSet): the object, or the name of its file.
             refractive_index (float, complex): refractive index inside the object.
-            scale (float): the coordinates of the file are multiplied by scale. Defaults to 1 (the file is in um).
-                CAD programs usually write the files in mm: scale=mm.
-            r0 (float, float, float) | None: position of the centre of the object. Defaults to None (the
-                positions of the file).
+            scale (float): the coordinates of the object are multiplied by scale. Defaults to 1 (the object is in
+                um). CAD programs usually work in mm: scale=mm.
+            r0 (float, float, float) | None: position of the centre of the object. Defaults to None (the positions
+                of the object).
             rotation (dict | None): as in the other XYZ masks, an active rotation of the object:
                 kind 'axis': angle (float, right-hand rule) and axis (tuple[float, float, float]);
                 kind 'point': angle (psi, phi, theta) (Euler z-x-z, __XYZ_rotate_point__).
@@ -592,20 +600,37 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             Dx, Dy, Dz (float, (float, float) or None): if not None, the frame along x, y or z is changed to the size
                 of the object plus these margins (one number, or (before, after)), with the same number of points.
                 Then the field and the refractive index are set again: the objects inserted before are removed.
+            tolerance (float | None): for a solid, largest distance between the triangles and its exact surface, in
+                um. Defaults to None: 1/10 of the smallest step of the grid.
             has_draw (bool): if True, draws the mesh (after scale, r0 and rotation).
             verbose (bool): if True, prints the bounds, the volume and the centre of the mesh.
 
         Returns:
             inside (np.array of bool): points of the grid inside the object, with the shape of self.n.
-            mesh (pyvista.DataSet): the mesh after scale, r0 and rotation.
+            mesh (pyvista.DataSet): the triangulated surface after scale, r0 and rotation.
 
         Example:
-            >>> inside, mesh = u.stl("part.stl", refractive_index=1.5, scale=mm, r0=(0, 0, 50 * um))
+            >>> from build123d import Cylinder, Pos, Sphere
+            >>> lens = Pos(0, 0, 110) * Sphere(100) & Pos(0, 0, -65) * Sphere(100) & Pos(0, 0, 22) * Cylinder(40, 50)
+            >>> inside, mesh = u.cad(lens, refractive_index=1.5)
+            >>> inside, mesh = u.cad("part.step", refractive_index=1.5, scale=mm, r0=(0, 0, 50 * um))
         """
-        import_optional("pyvista", "3d")
-        from .utils_drawing3D import inside_mesh, load_stl
+        from .utils_drawing3D import inside_mesh, read_cad, shape_to_mesh
 
-        mesh = load_stl(filename).copy()
+        name = shape if isinstance(shape, (str, os.PathLike)) else type(shape).__name__
+        if isinstance(shape, (str, os.PathLike)):
+            shape = read_cad(shape)
+
+        pv = import_optional("pyvista", "3d")
+        if isinstance(shape, pv.DataSet):  # mesh of pyvista (it also has a method tessellate)
+            mesh = shape.copy()
+        elif hasattr(shape, "tessellate"):  # solid of build123d
+            if tolerance is None:
+                tolerance = min(self.x[1] - self.x[0], self.y[1] - self.y[0], self.z[1] - self.z[0]) / 10
+            mesh = shape_to_mesh(shape, tolerance / scale)
+        else:
+            raise TypeError(f"cad needs a solid of build123d, a mesh of pyvista or a file, not {type(shape).__name__}")
+
         points = np.asarray(mesh.points, dtype=float) * scale
 
         # centre of the bounding box of the object
@@ -640,7 +665,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
         if has_draw:
             mesh.plot()
         if verbose:
-            print(filename)
+            print(name)
             print("bounds (x0, x1, y0, y1, z0, z1):", mesh.bounds)
             print("volume:", mesh.volume)
             print("center:", mesh.center)
@@ -652,13 +677,38 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
         if not inside.any():
             warnings.warn(
-                f"stl: no point of the grid is inside the object of {filename!r}, with bounds {mesh.bounds}. "
-                "Check scale (a file in mm needs scale=mm), r0 and the size of the frame.",
+                f"cad: no point of the grid is inside the object ({name}), with bounds {mesh.bounds}. "
+                "Check scale (an object in mm needs scale=mm), r0 and the size of the frame.",
                 UserWarning,
                 stacklevel=3,
             )
 
         return inside, mesh
+
+    def stl(
+        self,
+        filename: str,
+        refractive_index: complex | float,
+        scale: float = 1.0,
+        r0: tuple[float, float, float] | None = None,
+        rotation: dict | None = None,
+        Dx: float | tuple[float, float] | None = None,
+        Dy: float | tuple[float, float] | None = None,
+        Dz: float | tuple[float, float] | None = None,
+        has_draw: bool = False,
+        verbose: bool = False,
+    ):
+        """Inserts an object defined by a closed surface in a file (.stl, .obj, .ply, .vtk...).
+        The same as cad(filename, ...): see cad for the parameters.
+
+        Returns:
+            inside (np.array of bool): points of the grid inside the object, with the shape of self.n.
+            mesh (pyvista.DataSet): the mesh after scale, r0 and rotation.
+
+        Example:
+            >>> inside, mesh = u.stl("part.stl", refractive_index=1.5, scale=mm, r0=(0, 0, 50 * um))
+        """
+        return self.cad(filename, refractive_index, scale, r0, rotation, Dx, Dy, Dz, None, has_draw, verbose)
 
 
 def _rotation_matrix(rotation: dict) -> NDArrayFloat:

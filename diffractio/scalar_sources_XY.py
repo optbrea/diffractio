@@ -583,11 +583,8 @@ class Scalar_source_XY(Scalar_field_XY):
         self.u = (
             A
             * jbessel
-            * np.exp(1j * beta * z0)
-            * np.exp(
-                1.0j * k * (self.X * np.sin(theta) * np.cos(phi) + self.Y * np.sin(theta) * np.sin(phi))
-                + z0 * np.cos(theta)
-            )
+            * np.exp(1j * beta * z0)  # z0 only shifts the phase: beta = k cos(alpha), propagation constant
+            * np.exp(1.0j * k * (self.X * np.sin(theta) * np.cos(phi) + self.Y * np.sin(theta) * np.sin(phi)))
         )
 
     @check_none("X", "Y", "u", raise_exception=bool_raise_exception)

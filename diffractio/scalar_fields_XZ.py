@@ -1312,8 +1312,8 @@ class Scalar_field_XZ:
         elif spectrum in ("", None, [], 0):
             spectrum = np.ones_like(wavelengths)
 
-        u_final = Scalar_field_XZ(self.x, self.z, self.wavelength)
-        I_final, _ = _polychromatic_intensity(initial_field, wavelengths, spectrum, "WPM", num_processors)
+        # the field of the last wavelength keeps the refractive index (for draw_borders), as in BPM_polychromatic
+        I_final, u_final = _polychromatic_intensity(initial_field, wavelengths, spectrum, "WPM", num_processors)
         u_final.u = np.sqrt(I_final)
         self.u = u_final.u
         return u_final

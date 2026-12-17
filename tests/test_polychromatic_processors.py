@@ -41,3 +41,14 @@ def test_threads_and_same_result(method):
         if num_processors > 1:
             assert len(threads) > 1, "num_processors is ignored"
     np.testing.assert_allclose(results[3], results[1], rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize("method", ["BPM_polychromatic", "WPM_polychromatic"])
+def test_result_keeps_refractive_index(method):
+    """WPM_polychromatic returned a new field with n = 1 everywhere, so draw(draw_borders=True) drew no borders.
+    The result keeps the refractive index of the structure (of the last wavelength), as BPM_polychromatic."""
+    u = Scalar_mask_XZ(x, z, wavelengths[0])
+    out = getattr(u, method)(make_initial_field(set()), wavelengths, spectrum, num_processors=1)
+    reference = make_initial_field(set())(wavelengths[-1])
+    np.testing.assert_array_equal(out.n, reference.n)
+    assert out.wavelength == wavelengths[-1]

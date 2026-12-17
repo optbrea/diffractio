@@ -344,13 +344,20 @@ class Scalar_mask_X(Scalar_field_X):
         self.u = u * np.exp(1.0j * k * (n - self.n_background) * h)
         return h
 
-    def lens(self, x0: float, focal: float, radius: float = 0):
-        """Paraxial lens.
+    def lens(self, x0: float, focal: float, radius: float = 0, kind: str = "paraxial"):
+        """Thin lens: paraxial or without aberrations (hyperbolic).
 
         Args:
             x0 (float): center of lens
             focal (float): focal length of lens, measured in the medium n_background
+            radius (float): half width of the aperture. If 0, no aperture.
+            kind (str): 'paraxial' (default), phase -k r**2 / (2 f), exact only near the axis (with exact
+                propagation and a large numerical aperture it has spherical aberration), or 'hyperbolic', phase
+                -k (sqrt(r**2 + f**2) - f): a lens without aberrations, that sends a plane wave to the focus for any
+                aperture. They are the same for small apertures.
         """
+        if kind not in ("paraxial", "hyperbolic"):
+            raise ValueError(f"kind must be 'paraxial' or 'hyperbolic', not {kind!r}")
 
         k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
@@ -363,7 +370,11 @@ class Scalar_mask_X(Scalar_field_X):
             ix = (self.x < x0 + radius) & (self.x > x0 - radius)
             t[ix] = 1
 
-        h = (self.x - x0) ** 2 / (2 * focal)
+        if kind == "paraxial":
+            h = (self.x - x0) ** 2 / (2 * focal)
+        else:
+            # optical path from each point to the focus, minus the one from the center (f < 0: diverging)
+            h = np.sign(focal) * (np.sqrt((self.x - x0) ** 2 + focal**2) - np.abs(focal))
         self.u = t * np.exp(-1.0j * (k * h + np.pi))
 
         h = h - h.min()

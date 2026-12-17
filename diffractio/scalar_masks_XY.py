@@ -1550,8 +1550,15 @@ class Scalar_mask_XY(Scalar_field_XY):
         self.u = exp_i(k * (Xrot) * np.sin(angle_wedge))
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
-    def lens(self, r0: tuple[float, float], focal: float | NDArrayFloat, radius: float = 0, angle: float = 0 * degrees):
-        """Transparent lens
+    def lens(
+        self,
+        r0: tuple[float, float],
+        focal: float | NDArrayFloat,
+        radius: float = 0,
+        angle: float = 0 * degrees,
+        kind: str = "paraxial",
+    ):
+        """Thin lens: paraxial or without aberrations (hyperbolic).
 
         Args:
             r0 (float, float): (x0,y0) - center of lens
@@ -1559,18 +1566,25 @@ class Scalar_mask_XY(Scalar_field_XY):
             radius (float, float) or (float): radius of lens mask.
                 If radius = 0, no mask is applied
             angle (float): angle of axis in radians
+            kind (str): 'paraxial' (default), phase -k r**2 / (2 f), exact only near the axis (with exact
+                propagation and a large numerical aperture it has spherical aberration), or 'hyperbolic', phase
+                -k (sqrt(r**2 + f**2) - f): a lens without aberrations, that sends a plane wave to the focus for any
+                aperture. They are the same for small apertures.
+                With two different focal lengths, 'hyperbolic' is the sum of two cylindrical lenses without
+                aberrations, along x and y.
 
         Example:
             lens(r0=(0*um, 0*um),focal=(5*mm, 10*mm), radius=100*um, angle: 0.)
         """
 
+        if kind not in ("paraxial", "hyperbolic"):
+            raise ValueError(f"kind must be 'paraxial' or 'hyperbolic', not {kind!r}")
         if isinstance(radius, (float, int, complex)):
             radius = (radius, radius)
         if isinstance(focal, (float, int, complex)):
             focal = (focal, focal)
 
         k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
-        # the sum of both gives the cross
 
         x0, y0 = r0
         f1, f2 = focal
@@ -1584,7 +1598,16 @@ class Scalar_mask_XY(Scalar_field_XY):
         else:
             t = 1
 
-        self.u = t * exp_i(-(k * ((Xrot**2 / (2 * f1)) + Yrot**2 / (2 * f2)) + np.pi))
+        if kind == "paraxial":
+            h = Xrot**2 / (2 * f1) + Yrot**2 / (2 * f2)
+        elif f1 == f2:
+            # optical path from each point to the focus, minus the one from the center (f < 0: diverging)
+            h = np.sign(f1) * (np.sqrt(Xrot**2 + Yrot**2 + f1**2) - np.abs(f1))
+        else:
+            h = np.sign(f1) * (np.sqrt(Xrot**2 + f1**2) - np.abs(f1)) + np.sign(f2) * (
+                np.sqrt(Yrot**2 + f2**2) - np.abs(f2)
+            )
+        self.u = t * exp_i(-(k * h + np.pi))
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def lens_spherical(self, r0: tuple[float, float], focal: float, refractive_index: float = 1.5, radius: float = 0.0):

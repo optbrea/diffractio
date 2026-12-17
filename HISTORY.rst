@@ -8,6 +8,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
 * Improvements:
 
+  - lens of Scalar_mask_X and Scalar_mask_XY with kind='paraxial' (default, phase -k r**2 / (2 f)) or 'hyperbolic' (phase -k (sqrt(r**2 + f**2) - f)): a lens without aberrations, that focuses at f with exact propagation (RS, CZT, VRS) and any numerical aperture; the paraxial phase has spherical aberration at large apertures (numerical aperture 0.45: the focus moves more than 2 %). tests/test_lens_hyperbolic.py.
+
   - Unified API: Diffractio('scalar' | 'vector', 'source' | 'mask' | 'field', x=..., y=..., z=..., wavelength=...). The frame is deduced from the axes given. Invalid combinations or typos raise ValueError instead of returning an empty object.
 
   - Documentation notebooks create objects with Diffractio(...) instead of importing each class (Scalar_mask_XY, Vector_source_XY, ...).
@@ -297,9 +299,9 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
 * Changes in behaviour:
 
-  - Scalar_mask_XYZ.stl returns (inside, mesh), as the other masks return the points inside (before, (voi, mesh, bounds)). With Dx, Dy or Dz the frame changes and the field and the refractive index are set again. utils_drawing3D.voxelize_volume_diffractio keeps the objects inserted before.
-
   - fft and ifft of Scalar_field_X and Scalar_field_XY with a focal z are normalized: the output is the field at the focal plane of the lens (Fraunhofer), 1 / sqrt(i wavelength z) sum u dx in X and 1 / (i wavelength z) sum u dx dy in XY, so the values do not depend on the grid (the peak of a circle is the one of Airy), the power is kept and two fft give the image -i u(-x). Before, the sum of the FFT without the factor. Without z (and with z = 0 in XY), the discrete Fourier transform, as before. The axes and the factor use the wavelength in the medium n_background. tests/test_fft_normalization.py.
+
+  - Scalar_mask_XYZ.stl returns (inside, mesh), as the other masks return the points inside (before, (voi, mesh, bounds)). With Dx, Dy or Dz the frame changes and the field and the refractive index are set again. utils_drawing3D.voxelize_volume_diffractio keeps the objects inserted before.
 
   - save_data raises ValueError for an extension other than .npz, .mat or .h5, and the errors of writing (OSError) instead of returning False; load_data raises FileNotFoundError or ValueError instead of printing a message, and returns the information of the file ('class', 'description', 'date', 'diffractio_version'). load_data keeps the attributes of the object that are not in the file instead of replacing all of them.
 

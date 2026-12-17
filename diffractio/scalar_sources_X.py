@@ -91,7 +91,7 @@ class Scalar_source_X(Scalar_field_X):
             z0 (float): constant value for phase shift
         """
         # wave vector
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
         self.u = A * np.exp(1.0j * k * (self.x * np.sin(theta) + z0 * np.cos(theta)))
 
     @check_none("x", raise_exception=bool_raise_exception)
@@ -109,8 +109,8 @@ class Scalar_source_X(Scalar_field_X):
             A (float): maximum amplitude at the waist
             theta (float): angle in radians
         """
-        k = 2 * np.pi / self.wavelength
-        w, inv_R, psi = gauss_beam_parameters(self.wavelength, w0, z0)
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
+        w, inv_R, psi = gauss_beam_parameters(self.wavelength / self.n_background, w0, z0)
 
         amplitude = A * np.sqrt(w0 / w) * np.exp(-((self.x - x0) ** 2) / (w**2))
         phase1 = np.exp(1j * k * ((self.x - x0) * np.sin(theta)))  # rotation
@@ -130,8 +130,8 @@ class Scalar_source_X(Scalar_field_X):
             A (float): maximum amplitude
             theta (float): angle in radians
         """
-        k = 2 * np.pi / self.wavelength
-        w, inv_R, psi = gauss_beam_parameters(self.wavelength, w0, z0)
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
+        w, inv_R, psi = gauss_beam_parameters(self.wavelength / self.n_background, w0, z0)
 
         amplitude = A * np.sqrt(w0 / w) * np.exp(-(np.abs(self.x - x0) ** power) / (np.abs(w) ** power))
         phase1 = np.exp(1j * k * ((self.x - x0) * np.sin(theta)))  # rotation
@@ -151,7 +151,7 @@ class Scalar_source_X(Scalar_field_X):
             z0 (float): z position of source
             normalize (bool): If True, maximum of the amplitude is 1
         """
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         Rz = np.sqrt((self.x - x0) ** 2 + z0**2)
 
@@ -247,7 +247,7 @@ class Scalar_source_X(Scalar_field_X):
             J.A. Ogilvy "Theory of wave scattering from random rough surfaces" Adam Hilger (1991) p.224.
         """
 
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         t_rough = roughness_1D(x=self.x, t=lc, s=s)
 
@@ -277,7 +277,7 @@ class Scalar_source_X(Scalar_field_X):
                 z0 (float): constant value for phase shift
         """
         # wave vector
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         self.u = np.zeros_like(self.x, dtype=complex)
         for p in params:

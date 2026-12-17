@@ -212,3 +212,93 @@ def test_focus_X_in_medium(lens):
     zs = np.linspace(0.5 * focal, 2 * focal, 601)
     intensity = np.abs(t.CZT(z=zs, xout=0.0).u) ** 2
     assert zs[np.argmax(intensity)] == pytest.approx(focal, rel=0.02)
+
+
+# Sources: defined in the medium (B164, second part). A source in a medium n is the source in vacuum with the
+# wavelength in the medium, wavelength / n: the angles are measured in the medium and the Rayleigh distance is
+# pi w0**2 n / wavelength.
+
+sources_X = {
+    "plane_wave": dict(A=1, theta=2 * degrees, z0=10 * um),
+    "gauss_beam": dict(x0=5 * um, w0=10 * um, z0=300 * um, theta=1 * degrees),
+    "super_gauss_beam": dict(x0=0, w0=20 * um, z0=-200 * um, power=4),
+    "spherical_wave": dict(A=1, x0=0, z0=-500 * um),
+}
+
+sources_XY = {
+    "plane_wave": dict(A=1, theta=2 * degrees, phi=30 * degrees),
+    "gauss_beam": dict(r0=(0, 0), w0=(10 * um, 15 * um), z0=(300 * um, 100 * um), theta=1 * degrees),
+    "spherical_wave": dict(r0=(0, 0), z0=-500 * um),
+    "hermite_gauss_beam": dict(r0=(0, 0), A=1, w0=10 * um, n=1, m=2, z=0, z0=200 * um),
+    "laguerre_beam": dict(r0=(0, 0), A=1, w0=10 * um, n=1, l=1, z=0, z0=200 * um),
+    "bessel_beam": dict(A=1, r0=(0, 0), alpha=1 * degrees, n=0, z0=50 * um),
+}
+
+
+@pytest.mark.parametrize("name", sources_X)
+def test_sources_X_in_medium(name):
+    x = np.linspace(-60 * um, 60 * um, 512)
+    u_medium = Diffractio("scalar", "source", x=x, wavelength=wavelength, n_background=n_b)
+    u_vacuum = Diffractio("scalar", "source", x=x, wavelength=wavelength / n_b)
+    getattr(u_medium, name)(**sources_X[name])
+    getattr(u_vacuum, name)(**sources_X[name])
+    assert np.allclose(u_medium.u, u_vacuum.u, rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize("name", sources_XY)
+def test_sources_XY_in_medium(name):
+    x = np.linspace(-60 * um, 60 * um, 128)
+    u_medium = Diffractio("scalar", "source", x=x, y=x, wavelength=wavelength, n_background=n_b)
+    u_vacuum = Diffractio("scalar", "source", x=x, y=x, wavelength=wavelength / n_b)
+    getattr(u_medium, name)(**sources_XY[name])
+    getattr(u_vacuum, name)(**sources_XY[name])
+    assert np.allclose(u_medium.u, u_vacuum.u, rtol=1e-12, atol=1e-12)
+
+
+def test_plane_wave_X_angle_in_medium():
+    x = np.linspace(-50 * um, 50 * um, 401)
+    u = Diffractio("scalar", "source", x=x, wavelength=wavelength, n_background=n_b)
+    u.plane_wave(theta=2 * degrees)
+    assert slope(x, np.angle(u.u)) == pytest.approx(k0 * n_b * np.sin(2 * degrees), rel=1e-6)
+
+
+def test_gauss_beam_X_waist_in_medium():
+    """A Gaussian beam with its waist at z0 = 1 mm in water has its waist there (CZT along z, in the medium)."""
+    x = np.linspace(-150 * um, 150 * um, 2048)
+    u = Diffractio("scalar", "source", x=x, wavelength=wavelength, n_background=n_b)
+    u.gauss_beam(x0=0, w0=8 * um, z0=1 * mm)
+    zs = np.linspace(0.5 * mm, 1.5 * mm, 201)
+    intensity = np.abs(u.CZT(z=zs, xout=0.0).u) ** 2
+    assert zs[np.argmax(intensity)] == pytest.approx(1 * mm, abs=10 * um)
+
+
+# Vector XY fields: VRS and VCZT propagate in n_background
+
+
+def vector_square(n_background: float):
+    x = np.linspace(-60 * um, 60 * um, 128)
+    E = Diffractio("vector", "source", x=x, y=x, wavelength=wavelength, n_background=n_background)
+    square = square_XY(1).u
+    E.Ex = square
+    E.Ey = 0.5j * square
+    E.Ez = np.zeros_like(square)
+    return E
+
+
+def test_VRS_XY_propagates_in_n_background():
+    E_medium = vector_square(n_b).VRS(z=1 * mm)
+    E_explicit = vector_square(1).VRS(z=1 * mm, n=n_b)
+    for component in ("Ex", "Ey", "Ez"):
+        assert np.allclose(getattr(E_medium, component), getattr(E_explicit, component), rtol=0, atol=1e-12)
+    assert E_medium.n_background == n_b
+
+
+def test_VCZT_XY_propagates_in_n_background():
+    xout = np.linspace(-50 * um, 50 * um, 64)
+    E_medium = vector_square(n_b).VCZT(z=500 * um, xout=xout, yout=xout)
+    vacuum = vector_square(1)
+    vacuum.wavelength = wavelength / n_b
+    E_vacuum = vacuum.VCZT(z=500 * um, xout=xout, yout=xout)
+    for component in ("Ex", "Ey", "Ez"):
+        assert np.allclose(getattr(E_medium, component), getattr(E_vacuum, component), rtol=0, atol=1e-12)
+    assert E_medium.n_background == n_b

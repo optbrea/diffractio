@@ -87,7 +87,7 @@ class Scalar_source_XY(Scalar_field_XY):
             phi (float): angle in radians
             z0 (float): constant value for phase shift
         """
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
         self.u = A * np.exp(
             1.0j
             * k
@@ -169,10 +169,10 @@ class Scalar_source_XY(Scalar_field_XY):
         x0, y0 = r0
         z0x, z0y = z0
         powx, powy = power
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
-        wx, inv_R_x, psi_x = gauss_beam_parameters(self.wavelength, w0x, z0x)
-        wy, inv_R_y, psi_y = gauss_beam_parameters(self.wavelength, w0y, z0y)
+        wx, inv_R_x, psi_x = gauss_beam_parameters(self.wavelength / self.n_background, w0x, z0x)
+        wy, inv_R_y, psi_y = gauss_beam_parameters(self.wavelength / self.n_background, w0y, z0y)
 
         X = self.X - x0
         Y = self.Y - y0
@@ -223,7 +223,7 @@ class Scalar_source_XY(Scalar_field_XY):
             normalize (bool): If True, maximum of the amplitude is 1
         """
 
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
         x0, y0 = r0
         if isinstance(z0, (int, float, np.number)):
             z0 = (z0, z0)
@@ -341,7 +341,7 @@ class Scalar_source_XY(Scalar_field_XY):
             J.A. Ogilvy "Theory of wave scattering from random rough surfaces" Adam Hilger (1991) p.224.
         """
 
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         t_rough = roughness_2D(x=self.x, y=self.y, t=lc, s=s)
 
@@ -431,7 +431,7 @@ class Scalar_source_XY(Scalar_field_XY):
         else:
             z0x, z0y = z0
 
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         # Calculate propagation
         zx = z - z0x
@@ -493,7 +493,7 @@ class Scalar_source_XY(Scalar_field_XY):
         # Parameters
         r2 = np.sqrt(2)
         z = z - z0
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         # Calculate propagation
         zR = k * w0**2 / 2
@@ -568,7 +568,7 @@ class Scalar_source_XY(Scalar_field_XY):
             F. Courvoisier, et al. "Surface nanoprocessing with nondiffracting femtosecond Bessel beams" Optics Letters Vol. 34, No. 20 3163 (2009)
         """
 
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
         x0, y0 = r0
         R = np.sqrt((self.X - x0) ** 2 + (self.Y - y0) ** 2)
         beta = k * np.cos(alpha)
@@ -599,7 +599,7 @@ class Scalar_source_XY(Scalar_field_XY):
                 z0 (float): constant value for phase shift
         """
         # wave vector
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         self.u = np.zeros_like(self.u, dtype=complex)
         for p in params:

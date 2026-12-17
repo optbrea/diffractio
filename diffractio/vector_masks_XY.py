@@ -107,7 +107,7 @@ class Vector_mask_XY(Vector_field_XY):
         """
 
         if other.type in ("Vector_mask_XY"):
-            m3 = Vector_mask_XY(self.x, self.y, self.wavelength)
+            m3 = Vector_mask_XY(self.x, self.y, self.wavelength, self.n_background)
 
             m3.M00 = other.M00 + self.M00
             m3.M01 = other.M01 + self.M01
@@ -132,7 +132,7 @@ class Vector_mask_XY(Vector_field_XY):
         other_type = getattr(other, "type", None)
 
         if isinstance(other, number_types):
-            m3 = Vector_mask_XY(self.x, self.y, self.wavelength)
+            m3 = Vector_mask_XY(self.x, self.y, self.wavelength, self.n_background)
             m3.M00 = self.M00 * other
             m3.M01 = self.M01 * other
             m3.M10 = self.M10 * other
@@ -142,7 +142,7 @@ class Vector_mask_XY(Vector_field_XY):
             return self.__rmul__(other)
 
         elif other_type == "Vector_mask_XY":
-            m3 = Vector_mask_XY(self.x, self.y, self.wavelength)
+            m3 = Vector_mask_XY(self.x, self.y, self.wavelength, self.n_background)
 
             m3.M00 = other.M00 * self.M00 + other.M01 * self.M10
             m3.M01 = other.M00 * self.M01 + other.M01 * self.M11
@@ -169,14 +169,14 @@ class Vector_mask_XY(Vector_field_XY):
         other_type = getattr(other, "type", None)
 
         if isinstance(other, number_types):
-            m3 = Vector_mask_XY(self.x, self.y, self.wavelength)
+            m3 = Vector_mask_XY(self.x, self.y, self.wavelength, self.n_background)
             m3.M00 = self.M00 * other
             m3.M01 = self.M01 * other
             m3.M10 = self.M10 * other
             m3.M11 = self.M11 * other
 
         elif other_type in ("Vector_source_XY", "Vector_field_XY"):
-            m3 = Vector_source_XY(self.x, self.y, self.wavelength)
+            m3 = Vector_source_XY(self.x, self.y, self.wavelength, self.n_background)
             m3.Ex = self.M00 * other.Ex + self.M01 * other.Ey
             m3.Ey = self.M10 * other.Ex + self.M11 * other.Ey
 
@@ -212,7 +212,7 @@ class Vector_mask_XY(Vector_field_XY):
             x_center, y_center = (x_min + x_max) / 2, (y_min + y_max) / 2
             r0 = (x_center, y_center)
 
-        u_pupil = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        u_pupil = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         u_pupil.circle(r0=r0, radius=radius)
 
         self.M00 = self.M00 * u_pupil.u

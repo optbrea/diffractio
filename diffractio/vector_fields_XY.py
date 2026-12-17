@@ -165,7 +165,7 @@ class Vector_field_XY:
             Vector_field_XY: `E3 = E1 + E2`
         """
 
-        EM = Vector_field_XY(self.x, self.y, self.wavelength)
+        EM = Vector_field_XY(self.x, self.y, self.wavelength, self.n_background)
 
         EM.Ex = self.Ex + other.Ex
         EM.Ey = self.Ey + other.Ey
@@ -557,7 +557,7 @@ class Vector_field_XY:
         sin_theta_max = radius / np.sqrt(radius**2 + focal**2)
         # NA = n * sin_theta_max
 
-        circle_mask = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        circle_mask = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         circle_mask.circle(r0=(0 * um, 0 * um), radius=radius)
 
         # angles of the ray that leaves each point of the lens
@@ -617,7 +617,7 @@ class Vector_field_XY:
         ky = fft_axis(self.y, self.wavelength, focal, shift)
 
         if new_field is True:
-            field_output = Vector_source_XY(self.x, self.y, self.wavelength)
+            field_output = Vector_source_XY(self.x, self.y, self.wavelength, self.n_background)
             field_output.x = kx
             field_output.y = ky
 
@@ -685,7 +685,7 @@ class Vector_field_XY:
 
         # amplitude of the lens, as in VFFT
         sin_theta_max = radius / np.sqrt(radius**2 + focal**2)
-        circle_mask = Scalar_mask_XY(x_lens, y_lens, self.wavelength)
+        circle_mask = Scalar_mask_XY(x_lens, y_lens, self.wavelength, self.n_background)
         circle_mask.circle(r0=(0 * um, 0 * um), radius=radius)
         inside = bk.asarray(np.abs(circle_mask.u) > 0)
         X = bk.asarray(X)
@@ -727,7 +727,7 @@ class Vector_field_XY:
             return np.stack((Esx, Esy, Esz), axis=2)
 
         if new_field is True:
-            field_output = Vector_source_XY(x_lens, y_lens, self.wavelength)
+            field_output = Vector_source_XY(x_lens, y_lens, self.wavelength, self.n_background)
             field_output.Ex = Esx
             field_output.Ey = Esy
             field_output.Ez = Esz
@@ -744,7 +744,7 @@ class Vector_field_XY:
     def VRS(
         self,
         z: float,
-        n: float = 1.0,
+        n: float | None = None,
         new_field: bool = True,
         verbose: bool = False,
         amplification: tuple[int, int] = (1, 1),
@@ -763,7 +763,7 @@ class Vector_field_XY:
         Args:
             z (float): distance to observation plane.
                 if z<0 inverse propagation is executed
-            n (float): refractive index
+            n (float | None): refractive index of the medium. If None, self.n_background.
             new_field (bool): if False the computation goes to self. If True a new instance is produced
                 (and self is not changed).
             verbose (bool): if True it writes the quality of the sampling to shell.
@@ -781,9 +781,11 @@ class Vector_field_XY:
             http://stacks.iop.org/1612-202X/10/i=6/a=065004?key=crossref.890761f053b56d7a9eeb8fc6da4d9b4e
         """
 
-        e0x = Scalar_field_XY(self.x, self.y, self.wavelength)
+        if n is None:
+            n = self.n_background
+        e0x = Scalar_field_XY(self.x, self.y, self.wavelength, n)
         e0x.u = self.Ex
-        e0y = Scalar_field_XY(self.x, self.y, self.wavelength)
+        e0y = Scalar_field_XY(self.x, self.y, self.wavelength, n)
         e0y.u = self.Ey
 
         options = dict(z=z, n=n, new_field=True, verbose=verbose, amplification=amplification, device=device)
@@ -794,7 +796,7 @@ class Vector_field_XY:
         Ez = -(Ez_x.u + Ez_y.u)
 
         if new_field is True:
-            EM = Vector_field_XY(Ex.x, Ex.y, self.wavelength)
+            EM = Vector_field_XY(Ex.x, Ex.y, self.wavelength, n)
             EM.Ex = Ex.u
             EM.Ey = Ey.u
             EM.Ez = Ez
@@ -853,7 +855,8 @@ class Vector_field_XY:
 
         def czt(u, check_u=False):
             # shape (num_z, num_y, num_x); check_u: warning if z is too short for CZT (only for Ex and Ey)
-            return CZT_planes(u, self.x, self.y, self.wavelength, zs, xs, ys, bk, check_u)
+            # the light propagates in the medium n_background (see Scalar_field_XY.CZT)
+            return CZT_planes(u, self.x, self.y, self.wavelength / self.n_background, zs, xs, ys, bk, check_u)
 
         X_out, Y_out, Z = xs[None, None, :], ys[None, :, None], zs[:, None, None]
         Ex = czt(self.Ex, check)
@@ -869,36 +872,36 @@ class Vector_field_XY:
             if num_y == 1:
                 from diffractio.vector_fields_X import Vector_field_X
 
-                E_out = Vector_field_X(xs, self.wavelength)
+                E_out = Vector_field_X(xs, self.wavelength, self.n_background)
                 E_out.Ex, E_out.Ey, E_out.Ez = Ex[0, 0, :], Ey[0, 0, :], Ez[0, 0, :]
                 return E_out
             if num_x == 1:
                 from diffractio.vector_fields_X import Vector_field_X
 
-                E_out = Vector_field_X(ys, self.wavelength)
+                E_out = Vector_field_X(ys, self.wavelength, self.n_background)
                 E_out.Ex, E_out.Ey, E_out.Ez = Ex[0, :, 0], Ey[0, :, 0], Ez[0, :, 0]
                 return E_out
-            E_out = Vector_field_XY(xs, ys, self.wavelength)
+            E_out = Vector_field_XY(xs, ys, self.wavelength, self.n_background)
             E_out.Ex, E_out.Ey, E_out.Ez = Ex[0], Ey[0], Ez[0]
             return E_out
 
         if num_x == 1 and num_y == 1:
             from diffractio.vector_fields_Z import Vector_field_Z
 
-            E_out = Vector_field_Z(zs, self.wavelength)
+            E_out = Vector_field_Z(zs, self.wavelength, self.n_background)
             E_out.Ex, E_out.Ey, E_out.Ez = Ex[:, 0, 0], Ey[:, 0, 0], Ez[:, 0, 0]
             return E_out
         if num_y == 1 or num_x == 1:
             from diffractio.vector_fields_XZ import Vector_field_XZ
 
             line = (slice(None), 0, slice(None)) if num_y == 1 else (slice(None), slice(None), 0)
-            E_out = Vector_field_XZ(xs if num_y == 1 else ys, zs, self.wavelength)
+            E_out = Vector_field_XZ(xs if num_y == 1 else ys, zs, self.wavelength, self.n_background)
             E_out.Ex, E_out.Ey, E_out.Ez = Ex[line], Ey[line], Ez[line]
             return E_out
 
         from diffractio.vector_fields_XYZ import Vector_field_XYZ
 
-        E_out = Vector_field_XYZ(xs, ys, zs, self.wavelength)
+        E_out = Vector_field_XYZ(xs, ys, zs, self.wavelength, self.n_background)
         # shape (num_y, num_x, num_z)
         E_out.Ex, E_out.Ey, E_out.Ez = np.moveaxis(Ex, 0, -1), np.moveaxis(Ey, 0, -1), np.moveaxis(Ez, 0, -1)
         return E_out

@@ -1226,6 +1226,9 @@ def _array_module(array):
     return np
 
 
+FEW_INDEXES = 8  # num_refractive_indexes: values removed one by one before np.unique
+
+
 def num_refractive_indexes(n: NDArrayComplex, axis: int = -1) -> NDArray:
     """Number of different refractive indexes in each plane of n perpendicular to axis.
 
@@ -1237,13 +1240,18 @@ def num_refractive_indexes(n: NDArrayComplex, axis: int = -1) -> NDArray:
         np.array: number of different values of n at each position along axis.
     """
     n = np.asarray(n)
-    planes = np.moveaxis(n, axis, 0).reshape(n.shape[axis], -1)
+    planes = np.moveaxis(n, axis, 0)
     counts = np.ones(planes.shape[0], dtype=int)
-    # only the planes that are not homogeneous are sorted
-    mixed = ~np.all(planes == planes[:, :1], axis=1)
-    if mixed.any():
-        sorted_planes = np.sort(planes[mixed], axis=1)
-        counts[mixed] = 1 + (sorted_planes[:, 1:] != sorted_planes[:, :-1]).sum(axis=1)
+    # a plane has usually few indexes: the values equal to the first one are removed, then those equal to the
+    # next one... (a few linear passes, much faster than sorting complex numbers); after FEW_INDEXES values,
+    # the rest is counted with np.unique
+    for j in range(planes.shape[0]):
+        rest = planes[j].ravel()
+        count = 0
+        while rest.size and count < FEW_INDEXES:
+            rest = rest[rest != rest[0]]
+            count += 1
+        counts[j] = count + (np.unique(rest).size if rest.size else 0)
     return counts
 
 
@@ -1409,7 +1417,7 @@ def warn_WPM_sampling(
     staircase = np.zeros_like(changed)
     staircase[:-1] |= changed[:-1] & _neighbours(new_next)
     staircase[1:] |= changed[1:] & _neighbours(new_previous)
-    delta_n = float(jumps[staircase].max()) if staircase.any() else 0.0
+    delta_n = float(np.where(staircase, jumps, 0).max()) if staircase.size else 0.0
 
     dz_max = wavelength / (WPM_SAMPLING_DZ_FRACTION * delta_n) if delta_n > 0 else np.inf
     if dz > 1.01 * dz_max:  # 1 %: a dz from np.linspace is not exact
@@ -1421,8 +1429,10 @@ def warn_WPM_sampling(
         )
     if verbose:
         if delta_n > 0:
-            print(f"{method}: dz = {dz:.3g} um, delta_n = {delta_n:.3g} at inclined or curved surfaces, "
-                  f"recommended dz <= {dz_max:.3g} um")
+            print(
+                f"{method}: dz = {dz:.3g} um, delta_n = {delta_n:.3g} at inclined or curved surfaces, "
+                f"recommended dz <= {dz_max:.3g} um"
+            )
         else:
             print(f"{method}: dz = {dz:.3g} um, no inclined or curved surfaces")
     return {"delta_n": delta_n, "dz_max": dz_max}

@@ -21,13 +21,11 @@ Done:
 In progress:
 
 - Tests for every module.
-- Code structure: subpackages and pyproject.toml.
 
 Ideas for later versions
 ----------------------------------------
-- SI units (um = 1e-6). Diffractio keeps micrometers (um = 1) until version 2.0 is finished.
-- Vector masks in XYZ (extrude_mask_XY, extrude_mask_XZ, mask_from_function).
-- Back propagation with FP_WPM in vector XZ and vector XYZ.
+- Code structure: subpackages and pyproject.toml.
+- SI units (um = 1e-6). Diffractio keeps micrometers (um = 1).
 - Nonlinear optics.
 
 Bugs and requests: https://github.com/optbrea/diffractio/issues

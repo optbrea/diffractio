@@ -17,6 +17,9 @@ Summary of the main changes of each version. All the details are in HISTORY.rst.
 * Faster propagation: parallel Rayleigh-Sommerfeld with threads (up to 13x), and WPM with many
   refractive indexes (up to 4.8x in XYZ).
 
+* GPU (CuPy): FFT, RS, CZT, BPM, WPM, VRS, VCZT, VFFT, FP_WPM and BWPM with ``device='gpu'``, with
+  the same results as the CPU.
+
 * Vector propagation: bidirectional BWPM in XZ and XYZ, with multiple reflections; FP_WPM revised;
   electromagnetic quantities (Poynting vector, energy density, irradiance) in SI units.
 
@@ -28,13 +31,18 @@ Summary of the main changes of each version. All the details are in HISTORY.rst.
   from a notebook (``jupyter_backend='window'``).
 
 * New masks and sources: super-Gaussian beams, partially coherent fields, new XZ masks
-  (polygon, blazed and multilevel gratings...).
+  (polygon, blazed and multilevel gratings...), aberration-free (hyperbolic) lenses, and XYZ masks
+  from CAD solids and STEP files (``Scalar_mask_XYZ.cad``, extra ``cad``).
+
+* Warnings when the sampling is too coarse (RS, WPM) or the power is not conserved, and videos in
+  WebM, which play in browsers, readthedocs and VS Code.
 
 * Many bugs fixed in RS, BPM, WPM, FP_WPM, CZT, oversampling and rotations of XYZ masks, found with
   new tests against analytical solutions.
 
 * New documentation: advanced examples, interactive drawings, and reproductions of published
-  articles (Mie scattering, catadioptric system with BWPM).
+  articles, scalar (axicon with a round tip) and vector (Mie scattering, catadioptric system with
+  BWPM, microlenses of CMOS pixels).
 
 
 1.1.0 (2025-08-07)

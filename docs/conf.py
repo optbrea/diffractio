@@ -68,7 +68,7 @@ author = "Luis Miguel Sanchez Brea"
 #
 # The short X.Y version.
 # version = diffractio.__version__
-version = "1.0.0"
+version = "2.0.0"
 # The full version, including alpha/beta/rc tags.
 # release = diffractio.__version__
 release = version

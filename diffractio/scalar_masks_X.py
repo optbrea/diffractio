@@ -114,7 +114,7 @@ class Scalar_mask_X(Scalar_field_X):
             f2 (str, float or array): second surface
             v_globals (dict): variable definitions
             x0 (float): center of mask
-            radius (float): radius of the mask
+            radius (float): half width of the aperture, centered at x0 (0: no aperture)
         """
         v_globals = {} if v_globals is None else dict(v_globals)
 
@@ -122,7 +122,7 @@ class Scalar_mask_X(Scalar_field_X):
 
         if radius > 0:
             amplitude = Scalar_mask_X(self.x, self.wavelength)
-            amplitude.slit(x0, radius)
+            amplitude.slit(x0, 2 * radius)  # radius is the half width (B165)
             t = amplitude.u
         else:
             t = 1
@@ -150,16 +150,15 @@ class Scalar_mask_X(Scalar_field_X):
             array1 (numpy.array): array of data (x,z) for the first surface
             array2 (numpy.array): array of data (x,z) for the second surface
             interp_kind (str):  'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic'
-            mask (bool): True if a mask is defined to block areas
             x0 (float): center of mask
-            radius (float): radius of the mask
+            radius (float): half width of the aperture, centered at x0 (0: no aperture)
         """
 
         k = 2 * np.pi / self.wavelength
 
         if radius > 0:
             amplitude = Scalar_mask_X(self.x, self.wavelength)
-            amplitude.slit(x0, radius)
+            amplitude.slit(x0, 2 * radius)  # radius is the half width (B165)
             t = amplitude.u
         else:
             t = 1

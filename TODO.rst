@@ -14,13 +14,14 @@ Done:
 - BWPM in vector XZ and XYZ, with multiple reflections.
 - Tutorials for vector XZ and vector XYZ.
 - Tests of the algorithms against analytical solutions and published results.
+- Performance: GPU (CuPy) for FFT, RS, CZT, BPM, WPM, VRS, VCZT, FP_WPM and BWPM (device=).
+- 3D visualization of vector XYZ fields with PyVista.
+- Videos in WebM, which play in browsers, readthedocs and VS Code.
 
 In progress:
 
 - Tests for every module.
 - Code structure: subpackages and pyproject.toml.
-- Performance: GPU.
-- 3D visualization of vector XYZ fields with PyVista.
 
 Ideas for later versions
 ----------------------------------------

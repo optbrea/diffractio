@@ -18,7 +18,7 @@ from scipy.interpolate import Akima1DInterpolator, CubicSpline, PchipInterpolato
 from scipy.signal import argrelextrema
 
 from .__init__ import degrees, np, plt, um
-from .utils_common import import_optional
+from .utils_common import import_optional, warn_user
 from .utils_math import fft_convolution1d, fft_convolution2d, find_extrema, nearest
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
@@ -1493,6 +1493,56 @@ def radius_encircled_energy(
     radii = np.interp(fractions, fraction[increasing], distances[increasing])
     radii = np.where(np.asarray(fractions) > min(fraction[-1], reached), np.nan, radii)
     return float(radii) if np.ndim(radii) == 0 else radii
+
+
+def thin_mask_index(
+    t: NDArrayComplex, wavelength: float, n_background: float, thickness: float, kappa_opaque: float = 1e4
+) -> tuple[NDArrayFloat, NDArrayFloat, NDArrayFloat]:
+    """Refractive index of a layer of given thickness whose transmittance is that of a thin mask t.
+
+    exp(i 2 pi (n - n_background) thickness / wavelength) = t, but for a constant phase:
+    Re(n) = n_background + wavelength phase / (2 pi thickness), with phase = angle(t) - min(angle(t)) in
+    [0, 2 pi], so that Re(n) >= n_background (B156), and exp(-2 pi kappa thickness / wavelength) = ``|t|``,
+    with kappa >= 0 (a passive mask).
+
+    Args:
+        t (numpy.array): transmittance of the mask (X or XY).
+        wavelength (float): wavelength.
+        n_background (float): refractive index of the background.
+        thickness (float): thickness of the layer.
+        kappa_opaque (float): kappa where ``|t|`` = 0.
+
+    Returns:
+        n_real (numpy.array): real part of the refractive index.
+        kappa (numpy.array): imaginary part of the refractive index.
+        phase (numpy.array): phase of the layer, in [0, 2 pi].
+    """
+    # a passive mask: |t| > 1 (e.g. 1 + 2e-16 by rounding in a lens) would be a gain, kappa < 0, and the
+    # waves evanescent in the layer would grow in WPM (B137)
+    amplitude = np.minimum(np.abs(t), 1.0)
+    transparent = amplitude > 0
+
+    # the phase starts at 0 where the light passes: with np.angle, in (-pi, pi], n < n_background (B156)
+    phase = np.zeros(amplitude.shape)
+    if transparent.any():
+        phase[transparent] = np.angle(t[transparent])
+        phase[transparent] -= phase[transparent].min()
+
+    n_real = n_background + wavelength * phase / (2 * np.pi * thickness)
+
+    # exp(-2 pi kappa thickness / wavelength) = amplitude; large kappa (opaque) where the amplitude is 0
+    kappa = np.full(amplitude.shape, float(kappa_opaque))
+    kappa[transparent] = -wavelength * np.log(amplitude[transparent]) / (2 * np.pi * thickness)
+
+    delta_n = n_real.max() - n_background
+    if delta_n > 1:
+        warn_user(
+            f"thin mask: a layer of thickness {thickness:.4g} needs Re(n) - n_background up to {delta_n:.3g} for "
+            f"the phase of the mask, which no material has (in WPM it works as an ideal thin mask). For a "
+            f"physical layer use h >= {wavelength * phase.max() / (2 * np.pi):.3g} (the wavelength for 2 pi)."
+        )
+
+    return n_real, kappa, phase
 
 
 def detect_surfaces(n: NDArray, axes: tuple, mode: int = 1, min_incr: float = 0.01):

@@ -51,7 +51,7 @@ from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_masks_X import Scalar_mask_X
 from .utils_common import check_none, import_optional
 from .utils_math import aspheric_sag, evaluate, nearest, nearest2, thick_lens_focal
-from .utils_optics import refractive_index, roughness_1D
+from .utils_optics import refractive_index, roughness_1D, thin_mask_index
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
@@ -104,33 +104,27 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         self.type = "Scalar_mask_XZ"
 
     def add_thin_mask(self, t, z0: float | None = None, h: float = 0.0, has_draw: bool = False):
-        """Incident field for the experiment. It takes a Scalar_source_X field
+        """Places a thin mask t as a layer of refractive index n = n_background + delta_n + i kappa.
+
+        The layer has num_layers = int(h / dz) + 1 planes, of thickness hj = num_layers dz, and its transmittance
+        is t but for a constant phase: delta_n = wavelength phase / (2 pi hj), with the phase of t shifted to start
+        at 0 (delta_n >= 0), and exp(-2 pi kappa hj / wavelength) = ``|t|`` (utils_optics.thin_mask_index).
+        With h = 0 the layer is one plane, and a phase up to 2 pi needs delta_n up to wavelength / dz, which no
+        material has (a warning is given): in WPM it works as an ideal thin mask. For a physical layer use h of at
+        least one wavelength for a phase of 2 pi.
 
         Args:
-            t (Scalar_source_X): field produced by Scalar_source_X (or a X field)
-            z0 (float): position of the incident field. if None, '', [], is at the beginning
-            h (float): thickness of the mask. If h=0, then the mask is a thin mask.
+            t (Scalar_mask_X): transmittance of the mask.
+            z0 (float): position of the first plane of the layer. If None, at the beginning.
+            h (float): thickness of the mask. If h=0, the mask is one plane.
             has_draw (bool): if True, it draws the real and imaginary part of the refractive index.
         """
 
-        # a passive mask: |t| > 1 (e.g. 1 + 2e-16 by rounding in a lens) would be a gain, kappa < 0, and the
-        # waves evanescent in the layer would grow in WPM (B137)
-        amplitude = np.minimum(np.abs(t.u), 1.0)
-
-        phase = np.angle(t.u)
-
         dz = self.z[1] - self.z[0]
         num_layers = int(h / dz) + 1
-
         hj = dz * num_layers
 
-        n_real = self.n_background + self.wavelength * phase / (2 * np.pi * hj)
-
-        # exp(-2 pi kappa hj / wavelength) = amplitude; large kappa (opaque) where the amplitude is 0
-        transparent = amplitude > 0
-        kappa = np.full(amplitude.shape, 10000.0)
-        kappa[transparent] = -self.wavelength * np.log(amplitude[transparent]) / (2 * np.pi * hj)
-
+        n_real, kappa, phase = thin_mask_index(t.u, self.wavelength, self.n_background, hj, kappa_opaque=10000.0)
         n_complex = n_real + 1j * kappa
 
         if has_draw:

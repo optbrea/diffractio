@@ -105,3 +105,47 @@ def test_lens_without_gain():
         u.WPM(absorbing_edges=600 * um, verbose=False)
     power = (np.abs(u.u) ** 2).sum(axis=1)
     assert power.max() <= power[0] * (1 + 1e-6)
+
+
+def lens(shape, focal=50 * um):
+    """Transmittance of a lens (X or XY), with its phase wrapped in (-pi, pi]."""
+    t = transmittance(shape, 1.0)
+    X = x if len(shape) == 1 else np.meshgrid(x, y)[0]
+    t.u = np.exp(-1j * np.pi * X**2 / (wavelength * focal))
+    return t
+
+
+@pytest.mark.parametrize("frame", ["XZ", "XYZ"])
+def test_phase_index_not_below_background(frame):
+    """B156: the phase of the mask (np.angle, in (-pi, pi]) gave n < n_background in XZ (0.86 for a lens in
+    3 um); XYZ already subtracted its minimum. Now both: n_background <= Re(n) <= n_background + lambda / h, and
+    the transmittance of the layer is that of the mask but for a constant phase."""
+    u = mask_XZ() if frame == "XZ" else mask_XYZ()
+    shape = (len(x),) if frame == "XZ" else (len(y), len(x))
+    t = lens(shape)
+    u.add_thin_mask(t, z0=8 * um, h=h)
+
+    inside, _ = layers(u, 8 * um)
+    assert inside.real.min() >= 1 - 1e-12
+    assert inside.real.max() <= 1 + wavelength / hj + 1e-12
+    t_layer = np.exp(2j * np.pi * (inside[0].real - 1) * hj / wavelength)
+    ratio = t_layer / t.u
+    np.testing.assert_allclose(ratio, ratio.flat[0], atol=1e-10)
+    np.testing.assert_allclose(np.abs(ratio), 1, atol=1e-10)
+
+
+@pytest.mark.parametrize("frame", ["XZ", "XYZ"])
+def test_unphysical_index_warns(frame):
+    """B156: with h = 0 the mask is one plane of thickness dz, and its phase needs Re(n) - n_background up to
+    lambda / dz (12 for the lens of the notebook masks_xz_procedures): a warning says so. With h of some
+    wavelengths there is no warning, and neither for an amplitude mask (no phase)."""
+    shape = (len(x),) if frame == "XZ" else (len(y), len(x))
+    new = mask_XZ if frame == "XZ" else mask_XYZ
+
+    with pytest.warns(UserWarning, match="thin mask"):
+        new().add_thin_mask(lens(shape), z0=8 * um, h=0)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        new().add_thin_mask(lens(shape), z0=8 * um, h=h)
+        new().add_thin_mask(transmittance(shape, 0.5), z0=8 * um, h=0)

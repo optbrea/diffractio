@@ -376,10 +376,10 @@ class Scalar_mask_X(Scalar_field_X):
         When the refractive index decreases, the radius of curvature decreases and less paraxial.
 
         Args:
-            r0 (float, float): (x0,y0) - center of lens
-            radius (float, float) or (float): radius of lens mask
-            focal (float, float) or (float): focal length of lens
-            refractive index (float): refractive index of the lens
+            x0 (float): center of lens
+            radius (float): radius of lens mask (0: no aperture)
+            focal (float): focal length of lens (negative for a diverging lens)
+            refractive_index (float): refractive index of the lens
 
         """
 
@@ -394,10 +394,11 @@ class Scalar_mask_X(Scalar_field_X):
             ix = (self.x < x0 + radius) & (self.x > x0 - radius)
             t[ix] = 1
 
-        # f < 0 (R < 0): the surface curves the other way (B159)
-        h = np.sign(R) * (np.sqrt(R**2 - self.x**2) - np.abs(R))
+        # centered at x0 (B163); f < 0 (R < 0): the surface curves the other way (B159)
+        r2 = (self.x - x0) ** 2
+        h = np.sign(R) * (np.sqrt(R**2 - r2) - np.abs(R))
 
-        h[(R**2 - self.x**2) < 0] = 0
+        h[(R**2 - r2) < 0] = 0
         self.u = t * np.exp(1j * k * (refractive_index - 1) * h)
         self.u[t == 0] = 0
 

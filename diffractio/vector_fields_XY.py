@@ -598,7 +598,10 @@ class Vector_field_XY:
         del M00, M01, M02, M10, M11, M12, M20, M21, M22, Eix, Eiy, Eiz
 
         # field at the focal plane: FFT of each component, one after the other
-        factor = -(1j * sin_theta_max**2 / (focal * self.wavelength))
+        # Debye integral in the coordinates of the lens: E_f = -i / (wavelength f) sum E_0 exp(-i k x x_f / f) dx dy
+        dx = self.x[1] - self.x[0]
+        dy = self.y[1] - self.y[0]
+        factor = -1j * dx * dy / (self.wavelength * focal)
         Es = []
         for i, E0 in enumerate((E0x, E0y, E0z)):
             Ep = bk.fft2(bk.ifftshift(amplitude * E0))  # centred transform, as Scalar_field_XY.fft
@@ -700,7 +703,8 @@ class Vector_field_XY:
         del X, Y, theta, phi, apodization_factor, G
 
         # field just after the lens: centred inverse FFT of each component, divided by the amplitude
-        factor = -(1j * sin_theta_max**2 / (focal * self.wavelength))
+        # factor of VFFT, with the steps at the lens
+        factor = -1j * (x_lens[1] - x_lens[0]) * (y_lens[1] - y_lens[0]) / (self.wavelength * focal)
         E0 = []
         for E in (self.Ex, self.Ey, self.Ez):
             Ep = bk.fftshift(bk.ifft2(bk.ifftshift(bk.asarray(E)))) / factor

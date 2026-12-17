@@ -2572,7 +2572,7 @@ class Scalar_field_XY:
         elif kind == "refractive_index":
             id_fig, IDax, IDimage = self.__draw_refractive_index__(title, cut_value, **kwargs)
         else:
-            print("Accepted values:", Draw_XY_Options)
+            raise ValueError(f"draw: kind must be 'intensity', 'amplitude', 'phase', 'field', 'real_field' or 'refractive_index', not {kind!r}")
 
         if orientation is not None and kind != "field":  # 'field' draws its own colorbars
             plt.colorbar(orientation=orientation, shrink=0.5)

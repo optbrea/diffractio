@@ -431,8 +431,7 @@ class Scalar_field_Z:
         """
 
         if self.z is None:
-            print("could not draw file: self.z=None")
-            return
+            raise ValueError("draw: self.z is None")
         if z_scale == "mm":
             z_drawing = self.z / mm
             zlabel = r"$z\,(mm)$"

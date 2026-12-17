@@ -17,7 +17,6 @@
 from __future__ import annotations
 
 import os
-import sys
 
 import ezdxf
 from ezdxf import bbox, recover
@@ -87,12 +86,10 @@ def load_dxf(filename_dxf: str, num_pixels: tuple[int, int], verbose: bool = Fal
 
     try:
         doc, auditor = recover.readfile(filename_dxf)
-    except OSError:
-        print("Not a DXF file or a generic I/O error.")
-        sys.exit(1)
-    except ezdxf.DXFStructureError:
-        print(f"{'Invalid or corrupted DXF file.'}")
-        sys.exit(2)
+    except OSError as error:
+        raise OSError(f"load_dxf: {filename_dxf} is not a DXF file or it cannot be read") from error
+    except ezdxf.DXFStructureError as error:
+        raise ValueError(f"load_dxf: {filename_dxf} is an invalid or corrupted DXF file") from error
 
     if filename_png == "":
         filename_png2 = "temp.png"

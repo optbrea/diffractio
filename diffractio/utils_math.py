@@ -135,7 +135,7 @@ def find_local_extrema(kind: str, y: NDArrayFloat, x: NDArrayFloat, pixels_inter
         y_dilate = rank_filter(y, -1, size=3)
         Trues = y_dilate == y
     else:
-        print("bad parameter in find_local_extrema: only 'maxima or 'minima'")
+        raise ValueError(f"find_local_extrema: kind must be 'maxima' or 'minima', not {kind!r}")
 
     i_pos_integer = np.where(Trues == True)[0]
     i_pos_integer = i_pos_integer[0:-1]
@@ -184,10 +184,8 @@ def distance(p1: NDArray | float, p2: NDArray | float, verbose: bool = False):
     if isinstance(p2, (int, float)):
         d = np.abs(p2 - p1)
     else:
-        try:
-            d = np.sqrt(np.sum(np.abs(p2 - p1) ** 2, axis=1))
-        except:
-            d = np.sqrt(np.sum(np.abs(p2 - p1) ** 2, axis=0))
+        difference = np.abs(np.asarray(p2) - np.asarray(p1))
+        d = np.sqrt(np.sum(difference**2, axis=1 if difference.ndim > 1 else 0))
 
     if verbose:
         print(f"distance between p1 and p2: {d}")

@@ -273,8 +273,7 @@ class Vector_field_Z:
                 id_fig = self.__draw_param_ellipse__(logarithm, normalize, cut_value, **kwargs)
 
             else:
-                print("not good kind parameter in vector_fields_X.draw()")
-                id_fig = None
+                raise ValueError(f"draw: kind must be 'intensity', 'intensities', 'phases', 'fields', 'stokes' or 'param_ellipses', not {kind!r}")
 
             if filename != "":
                 plt.savefig(filename, dpi=100, bbox_inches="tight", pad_inches=0.1)

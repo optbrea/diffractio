@@ -560,7 +560,7 @@ def MTF_ideal(
         # isH1 = MTF > 1
         # MTF[isH1] = 2 - MTF[isH1]
     else:
-        print("kind = '1D' or '2D'")
+        raise ValueError(f"MTF_ideal: kind must be '1D' or '2D', not {kind!r}")
 
     if verbose is True:
         print(f"frequency cut = {freq_cut:4.2f} lines/mm")

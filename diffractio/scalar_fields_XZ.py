@@ -1648,8 +1648,7 @@ class Scalar_field_XZ:
         elif kind == "real":
             I_drawing = np.real(self.u)
         else:
-            print("bad kind parameter")
-            return
+            raise ValueError(f"draw: kind must be 'amplitude', 'intensity', 'phase' or 'real', not {kind!r}")
 
         h1 = plt.imshow(
             I_drawing.transpose(),

@@ -889,17 +889,13 @@ class Vector_field_XYZ:
         field_output.Ex = np.squeeze(self.Ex[iy, :, :]).transpose()
         field_output.Ey = np.squeeze(self.Ey[iy, :, :]).transpose()
         field_output.Ez = np.squeeze(self.Ez[iy, :, :]).transpose()
-        try:
+        if self.Hx is not None:
             field_output.Hx = np.squeeze(self.Hx[iy, :, :]).transpose()
             field_output.Hy = np.squeeze(self.Hy[iy, :, :]).transpose()
             field_output.Hz = np.squeeze(self.Hz[iy, :, :]).transpose()
-        except:
-            pass
 
-        try:
+        if self.n is not None:
             field_output.n = np.squeeze(self.n[iy, :, :]).transpose()
-        except:
-            pass
 
         return field_output
 
@@ -924,17 +920,13 @@ class Vector_field_XYZ:
         field_output.Ex = np.squeeze(self.Ex[:, ix, :]).transpose()
         field_output.Ey = np.squeeze(self.Ey[:, ix, :]).transpose()
         field_output.Ez = np.squeeze(self.Ez[:, ix, :]).transpose()
-        try:
+        if self.Hx is not None:
             field_output.Hx = np.squeeze(self.Hx[:, ix, :]).transpose()
             field_output.Hy = np.squeeze(self.Hy[:, ix, :]).transpose()
             field_output.Hz = np.squeeze(self.Hz[:, ix, :]).transpose()
-        except:
-            pass
 
-        try:
+        if self.n is not None:
             field_output.n = np.squeeze(self.n[:, ix, :]).transpose()
-        except:
-            pass
 
         return field_output
 

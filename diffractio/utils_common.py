@@ -382,6 +382,7 @@ def add(self, other, kind: Options_add = "source"):
         sum of the two fields.
     """
 
+    from diffractio.scalar_fields_X import Scalar_field_X
     from diffractio.scalar_fields_XY import Scalar_field_XY
     from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
     from diffractio.scalar_fields_XZ import Scalar_field_XZ
@@ -413,10 +414,14 @@ def add(self, other, kind: Options_add = "source"):
         t = Scalar_mask_XYZ(self.x, self.y, self.z, self.wavelength)
     elif isinstance(self, Scalar_field_XY):
         t = Scalar_field_XY(self.x, self.y, self.wavelength)
+    elif isinstance(self, Scalar_field_X):
+        t = Scalar_field_X(self.x, self.wavelength)
+    else:
+        raise TypeError(f"add: fields of class {type(self).__name__} are not supported")
 
     if kind == "source":
         if isinstance(other, tuple):
-            t.u = self.u
+            t.u = self.u.copy()
             for o in other:
                 t.u += o.u
         else:
@@ -448,7 +453,7 @@ def add(self, other, kind: Options_add = "source"):
         f1 = np.angle(self.u)
 
         if isinstance(other, tuple):
-            t.u = self.u
+            t.u = self.u.copy()
             for o in other:
                 t2 = np.abs(o.u)
                 f2 = np.angle(o.u)
@@ -464,13 +469,12 @@ def add(self, other, kind: Options_add = "source"):
 
     elif kind == "no_overlap":
         if isinstance(other, tuple):
-            t.u = self.u
+            t.u = self.u.copy()
             for i, o in enumerate(other):
                 i_pos1 = np.abs(t.u) > 0
                 i_pos2 = np.abs(o.u) > 0
-                print((i_pos1 * i_pos2).sum())
                 if (i_pos1 & i_pos2).any():
-                    raise ValueError("The field {i} overlap with a previous one")
+                    raise ValueError(f"The field {i} overlaps with a previous one")
                 t.u += o.u
         else:
             t1 = np.abs(self.u)
@@ -482,7 +486,7 @@ def add(self, other, kind: Options_add = "source"):
 
     elif kind == "refractive_index":
         if isinstance(other, tuple):
-            t.n = self.n
+            t.n = self.n.copy()
             for o in other:
                 t.n += o.n - o.n_background
         else:
@@ -517,7 +521,8 @@ def add(self, other, kind: Options_add = "source"):
                 t.u[i_closer_self*overlap] = t.u[i_closer_self*overlap]
                 t.u[i_closer_other*overlap] = o.u[i_closer_other*overlap]"""
         else:  # only for 1D
-            print("not valid for 2D")
+            if np.ndim(self.u) != 1:
+                raise ValueError("add: kind='distances' is only valid for 1D fields")
             t.u = self.u + other.u
             com3 = center_of_mass(np.abs(self.u) > 0)
             com4 = center_of_mass(np.abs(other.u) > 0)
@@ -590,7 +595,7 @@ def sub(self, other, kind: Options_sub = "source"):
 
     if kind == "source":
         if isinstance(other, tuple):
-            t.u = self.u
+            t.u = self.u.copy()
             for o in other:
                 t.u -= o.u
         else:
@@ -600,7 +605,7 @@ def sub(self, other, kind: Options_sub = "source"):
         t1 = np.abs(self.u)
         f1 = np.angle(self.u)
         if isinstance(other, tuple):
-            t.u = self.u
+            t.u = self.u.copy()
             for o in other:
                 t2 = np.abs(o.u)
                 f2 = np.angle(o.u)
@@ -622,7 +627,7 @@ def sub(self, other, kind: Options_sub = "source"):
         f1 = np.angle(self.u)
 
         if isinstance(other, tuple):
-            t.u = self.u
+            t.u = self.u.copy()
             for o in other:
                 t2 = np.abs(o.u)
                 f2 = np.angle(o.u)
@@ -638,7 +643,7 @@ def sub(self, other, kind: Options_sub = "source"):
 
     elif kind == "no_overlap":
         if isinstance(other, tuple):
-            t.u = self.u
+            t.u = self.u.copy()
             for i, o in enumerate(other):
                 i_pos1 = np.abs(t.u) > 0
                 i_pos2 = np.abs(o.u) > 0
@@ -655,7 +660,7 @@ def sub(self, other, kind: Options_sub = "source"):
 
     elif kind == "refractive_index":
         if isinstance(other, tuple):
-            t.n = self.n
+            t.n = self.n.copy()
             for o in other:
                 t.n -= o.n - o.n_background
         else:

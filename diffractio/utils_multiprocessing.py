@@ -47,14 +47,11 @@ class auxiliary_multiprocessing:
         # Start multiprocessing if more than one core is required
         if Ncores > 1:
             pool = Pool(Ncores)
-            print("Starting multiprocessing")
             result = pool.map(self.method_single_proc, var_iterable)
-            print("Multiprocessing finished")
             pool.close()
             pool.join()
         # When only one core is asked, don't go to multiprocessing
         else:
-            print("Starting process in only 1 core")
             result = [function(elem, dict_constants) for elem in var_iterable]
 
         # save the result

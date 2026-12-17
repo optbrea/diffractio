@@ -519,8 +519,7 @@ def prepare_drawing(u, kind: str = "intensity", logarithm: float | bool = False,
         I_drawing = phase
         # plt.title('phase')
     else:
-        print("bad kind parameter")
-        return None
+        raise ValueError(f"prepare_drawing: kind must be 'intensity', 'amplitude' or 'phase', not {kind!r}")
     return I_drawing
 
 

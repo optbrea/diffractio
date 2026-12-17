@@ -35,7 +35,7 @@ from scipy.interpolate import interp1d
 
 from .__init__ import degrees, np, plt, um
 from .scalar_fields_X import Scalar_field_X
-from .utils_common import check_none, is_empty
+from .utils_common import check_none, is_empty, warn_user
 from .utils_math import cut_function, fft_convolution1d, gray_levels, nearest, nearest2, surface_from_function
 from .utils_optics import roughness_1D
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
@@ -786,7 +786,7 @@ class Scalar_mask_X(Scalar_field_X):
         else:
             size = self.x[-1] - self.x[0]
             mask.u = np.ones_like(self.x)
-            print("possible error in chriped_grating_q: length > x[-1]-x[0]")
+            warn_user(f"chirped grating: length = {length} is larger than the window ({size}); the grating fills the window")
             x0 = self.x[0] - delta_x
 
         pa = (p1 - p0) / size
@@ -806,13 +806,12 @@ class Scalar_mask_X(Scalar_field_X):
             self.u = t
         elif kind == "phase":
             self.u = np.exp(1.0j * phase_max * t)
-            print(np.angle(self.u))
         elif kind == "amplitude_binary":
             self.u = t_binary
         elif kind == "phase_binary":
             self.u = np.exp(1.0j * phase_max * t_binary)
         else:
-            print("kind of chirped_grating_q not well defined")
+            raise ValueError(f"chirped grating: kind must be 'amplitude', 'phase', 'amplitude_binary' or 'phase_binary', not {kind!r}")
 
         amplitude = self.u * mask.u
         phase = np.angle(self.u) * (1 - mask.u)
@@ -879,7 +878,7 @@ class Scalar_mask_X(Scalar_field_X):
         else:
             size = self.x[-1] - self.x[0]
             mask.u = np.ones_like(self.x)
-            print("possible error in chriped_grating_q: length > x[-1]-x[0]")
+            warn_user(f"chirped grating: length = {length} is larger than the window ({size}); the grating fills the window")
             x0 = self.x[0] - delta_x
 
         q0 = 2 * np.pi / p0
@@ -902,13 +901,12 @@ class Scalar_mask_X(Scalar_field_X):
             self.u = t
         elif kind == "phase":
             self.u = np.exp(1.0j * phase_max * t)
-            print(np.angle(self.u))
         elif kind == "amplitude_binary":
             self.u = t_binary
         elif kind == "phase_binary":
             self.u = np.exp(1.0j * phase_max * t_binary)
         else:
-            print("kind of chirped_grating_q not well defined")
+            raise ValueError(f"chirped grating: kind must be 'amplitude', 'phase', 'amplitude_binary' or 'phase_binary', not {kind!r}")
 
         amplitude = self.u * mask.u
         phase = np.angle(self.u) * (1 - mask.u)

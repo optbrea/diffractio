@@ -1637,8 +1637,7 @@ class Scalar_field_X:
         """
 
         if self.x is None:
-            print("could not draw file: self.x=None")
-            return
+            raise ValueError("draw: self.x is None")
 
         amplitude, intensity, phase = field_parameters(self.u)
         phase[intensity < 0.001 * intensity.max()] = 0

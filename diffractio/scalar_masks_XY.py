@@ -593,24 +593,12 @@ class Scalar_mask_XY(Scalar_field_XY):
             >>> t.draw()
         """
 
-        num_x, num_y = self.u.shape
+        # points of the grid inside the polygon, with their positions and the exact vertices
+        path = mpath.Path(np.asarray(vertices, dtype=float))
+        points = np.column_stack((self.X.ravel(), self.Y.ravel()))
+        in_polygon = path.contains_points(points).reshape(self.X.shape)
 
-        verticesx, _, _ = nearest2(self.y, vertices[:, 1])
-        verticesy, _, _ = nearest2(self.x, vertices[:, 0])
-
-        i_vertices = np.column_stack((verticesx, verticesy))
-
-        # Create the coordinates of the matrix
-        coordinates = np.column_stack((np.repeat(np.arange(num_x), num_y), np.tile(np.arange(num_y), num_x)))
-
-        # Create the Path object of the polygon
-        path = mpath.Path(i_vertices)
-
-        # check whether each point of the grid is inside the polygon
-        in_polygon = path.contains_points(coordinates)
-
-        # Check if each point in the array is inside the polygon
-        self.u[in_polygon.reshape((num_x, num_y))] = 1
+        self.u[in_polygon] = 1
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def regular_polygon(self, num_vertices: int, radius: float, angle: float = 0 * degrees):

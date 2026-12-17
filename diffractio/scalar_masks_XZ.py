@@ -1492,29 +1492,17 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         Draws a polygon with the vertices given in a Nx2 numpy array.
 
         Args:
-            vertices (np.array): mask refractive indexNx2 array with the z,x positions of the vertices.
+            vertices (np.array): Nx2 array with the z,x positions of the vertices.
             refractive_index (complex) : refractive index of the material
 
         """
 
-        num_z, num_x = self.n.shape
+        # points of the grid inside the polygon, with their positions and the exact vertices
+        path = mpath.Path(np.asarray(vertices, dtype=float))
+        points = np.column_stack((self.Z.ravel(), self.X.ravel()))
+        in_polygon = path.contains_points(points).reshape(self.Z.shape)
 
-        verticesz, _, _ = nearest2(self.x, vertices[:, 1])
-        verticesx, _, _ = nearest2(self.z, vertices[:, 0])
-
-        i_vertices = np.column_stack((verticesx, verticesz))
-
-        # Create the coordinates of the matrix
-        coordinates = np.column_stack((np.repeat(np.arange(num_z), num_x), np.tile(np.arange(num_x), num_z)))
-
-        # Create the Path object of the polygon
-        path = mpath.Path(i_vertices)
-
-        # Verifies if each matrix's point is inside the polygon
-        in_polygon = path.contains_points(coordinates)
-
-        # Determines whether each matrix point lies within the polygon
-        self.n[in_polygon.reshape((num_z, num_x))] = refractive_index
+        self.n[in_polygon] = refractive_index
 
     def square_circle(
         self,

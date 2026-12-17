@@ -1426,15 +1426,17 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         angle: float = 0 * degrees,
         rotation_point: tuple[float, float] | None = None,
     ):
-        """Similar to wedge but the use is different. Also the angle is usually different. One of the sides is parallel to x=x0.
+        """Triangular prism. Without rotation, its base lies on the line x = x0, from z0 to z0 + length, and its apex,
+        with angle angle_prism, is at x = x0 + length / (2 tan(angle_prism / 2)), z = z0 + length / 2.
 
         Args:
-            r0 (float, float): (x0,z0) Location of the square, for example (0*um, 20*um)
-            length (float): length of the long part (z direction)
-            refractive_index (float, str): refractive index , for example: 1.5 + 1.0j
-            angle_prism (float), angle of the prism in radians
-            angle (float): angle of rotation of the semi-plane, in radians
-            rotation_point (float, float). Rotation point
+            r0 (float, float): (x0, z0), first end of the base, for example (0*um, 20*um)
+            length (float): length of the base
+            refractive_index (float, str): refractive index, for example: 1.5 + 1.0j
+            angle_prism (float): angle of the apex, in radians
+            angle (float): rotation angle, counterclockwise around +y (from +z towards +x). With -90 degrees the base
+                is on z = z0, from x0 to x0 - length, and the apex points to +z.
+            rotation_point (float, float) | None: centre of the rotation. Defaults to None (r0).
         """
 
         x0, z0 = r0

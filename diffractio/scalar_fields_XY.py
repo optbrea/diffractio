@@ -879,7 +879,10 @@ class Scalar_field_XY:
 
         Args:
             z (float): focal of the lens (output in positions). If None, the output is in directions, sin(theta).
-                If 0, the coordinates are not changed.
+                If 0, the coordinates are not changed. With a focal z the output is the field at the focal plane
+                (Fraunhofer, normalized, so it does not depend on the grid and the power is kept):
+                u_f = 1 / (i wavelength z) sum u exp(-i k (x x_f + y y_f) / z) dx dy, with the wavelength in the
+                medium n_background. With None or 0, the discrete Fourier transform.
             shift (bool): if True, fftshift is performed (zero frequency at the centre). If False, the values and
                 the coordinates are in the order of numpy.fft (zero frequency at index 0, not sorted).
             remove0 (bool): if True, the zero frequency is removed
@@ -901,14 +904,22 @@ class Scalar_field_XY:
             ttf1 = bk.fftshift(ttf1)
         ttf1 = bk.to_numpy(ttf1)
 
+        wavelength = self.wavelength / self.n_background  # wavelength in the medium
+        if z is not None and z != 0:
+            # field at the focal plane of a lens of focal z (Fraunhofer):
+            # u_f = 1 / (i wavelength z) sum u dx dy
+            dx = self.x[1] - self.x[0]
+            dy = self.y[1] - self.y[0]
+            ttf1 = ttf1 * dx * dy / (1j * wavelength * z)
+
         if matrix is True:
             return ttf1
 
         if z is not None and z == 0:
             x_new, y_new = self.x, self.y
         else:
-            x_new = fft_axis(self.x, self.wavelength, z, shift)
-            y_new = fft_axis(self.y, self.wavelength, z, shift)
+            x_new = fft_axis(self.x, wavelength, z, shift)
+            y_new = fft_axis(self.y, wavelength, z, shift)
 
         if new_field is True:
             field_output = Scalar_field_XY(x_new, y_new, self.wavelength, self.n_background)
@@ -938,7 +949,8 @@ class Scalar_field_XY:
 
         Args:
             z (float): focal of the lens, as in fft. If None, the input is in directions, sin(theta).
-                If 0, the coordinates are not changed.
+                If 0, the coordinates are not changed. With a focal z the output is divided by the factor of fft,
+                so fft and then ifft give the same field.
             shift (bool): if True, the input is centred (as fft with shift=True); if False, in the order of numpy.fft.
             remove0 (bool): if True, the value at the origin of the output is removed
             matrix (bool):  if True only matrix is returned. If False, returns Scalar_field_XY
@@ -960,14 +972,20 @@ class Scalar_field_XY:
 
         ttf1 = bk.to_numpy(bk.fftshift(ttf1))
 
-        if matrix is True:
-            return ttf1
-
+        wavelength = self.wavelength / self.n_background  # wavelength in the medium
         if z is not None and z == 0:
             x_new, y_new = self.x, self.y
         else:
-            x_new = fft_axis(self.x, self.wavelength, z, shift=True)
-            y_new = fft_axis(self.y, self.wavelength, z, shift=True)
+            x_new = fft_axis(self.x, wavelength, z, shift=True)
+            y_new = fft_axis(self.y, wavelength, z, shift=True)
+        if z is not None and z != 0:
+            # inverse of fft: divided by the factor of fft, with the steps at the lens
+            dx = x_new[1] - x_new[0]
+            dy = y_new[1] - y_new[0]
+            ttf1 = ttf1 * (1j * wavelength * z) / (dx * dy)
+
+        if matrix is True:
+            return ttf1
 
         if new_field is True:
             field_output = Scalar_field_XY(x_new, y_new, self.wavelength, self.n_background)

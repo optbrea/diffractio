@@ -68,14 +68,15 @@ def test_X_round_trip(x):
 
 
 def test_X_two_fft_invert(x):
-    """Two fft (4f system): the image is u(-x), around the pixel N//2."""
+    """Two fft (4f system): the image is -i u(-x), around the pixel N//2 (fft with z is normalized: each one
+    multiplies by dx / sqrt(i wavelength f), and dx dx_f N = wavelength f)."""
     u = Diffractio("scalar", "source", x=x, wavelength=wavelength)
     u.gauss_beam(x0=30 * um, w0=20 * um, z0=0)
     image = u.fft(z=10 * mm, new_field=True).fft(z=10 * mm, new_field=True)
     # u(-x) around the pixel i0 = N//2: index i goes to 2 i0 - i (modulo N)
     i0 = len(x) // 2
     flipped = u.u[(2 * i0 - np.arange(len(x))) % len(x)]
-    np.testing.assert_allclose(image.u / len(x), flipped, atol=1e-12)
+    np.testing.assert_allclose(image.u, -1j * flipped, atol=1e-12)
     np.testing.assert_allclose(image.x, x, atol=1e-9)
 
 

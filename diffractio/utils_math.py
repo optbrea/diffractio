@@ -1362,6 +1362,74 @@ def warn_WPM_power(power: NDArray, reference: float, tolerance: float, method: s
     return growth
 
 
+WPM_SAMPLING_DZ_FRACTION = 10  # warning if dz > wavelength / (WPM_SAMPLING_DZ_FRACTION * delta_n)
+
+
+def _neighbours(mask: NDArray) -> NDArray:
+    """Points with a lateral neighbour in mask (all the axes but the first one), without wrapping the edges."""
+    grown = np.zeros_like(mask)
+    for axis in range(1, mask.ndim):
+        size = mask.shape[axis]
+        before = [slice(None)] * mask.ndim
+        after = [slice(None)] * mask.ndim
+        before[axis], after[axis] = slice(0, size - 1), slice(1, size)
+        grown[tuple(before)] |= mask[tuple(after)]
+        grown[tuple(after)] |= mask[tuple(before)]
+    return grown
+
+
+def warn_WPM_sampling(
+    n: NDArray, wavelength: float, dz: float, axis_z: int, method: str, verbose: bool = False
+) -> dict:
+    """Warns when the step dz is too large for WPM (Brenner and Singer 1993, Eq. 11).
+
+    WPM takes the refractive index constant in each step dz: an inclined or curved surface becomes a staircase
+    of steps dz, and the phase of each step is wrong when dz is not small compared with wavelength / delta_n.
+    In a staircase the edge of the jump moves laterally from one plane to the next: a point that jumps between
+    the planes j and j+1 has a lateral neighbour that jumps between j+1 and j+2. delta_n is the largest jump of
+    the real part of the refractive index at these points. Surfaces perpendicular to z (slabs, walls along z,
+    thin masks of one plane) and structures that do not change along z have no staircase. With verbose, the
+    sampling is printed also when dz is fine.
+
+    Args:
+        n (np.array): refractive index.
+        wavelength (float): wavelength in vacuum.
+        dz (float): step in z.
+        axis_z (int): axis of n along z.
+        method (str): name of the method, for the message.
+        verbose (bool): if True, prints dz, delta_n and the recommended dz.
+
+    Returns:
+        dict: delta_n and the recommended dz, wavelength / (WPM_SAMPLING_DZ_FRACTION delta_n) (inf without
+        inclined or curved surfaces).
+    """
+    n_real = np.moveaxis(np.real(np.asarray(n)), axis_z, 0)
+    jumps = np.abs(np.diff(n_real, axis=0))  # (transitions between planes, lateral axes)
+    changed = jumps > 1e-9
+    new_next = changed[1:] & ~changed[:-1]  # jump in the next transition and not in this one
+    new_previous = changed[:-1] & ~changed[1:]
+    staircase = np.zeros_like(changed)
+    staircase[:-1] |= changed[:-1] & _neighbours(new_next)
+    staircase[1:] |= changed[1:] & _neighbours(new_previous)
+    delta_n = float(jumps[staircase].max()) if staircase.any() else 0.0
+
+    dz_max = wavelength / (WPM_SAMPLING_DZ_FRACTION * delta_n) if delta_n > 0 else np.inf
+    if dz > 1.01 * dz_max:  # 1 %: a dz from np.linspace is not exact
+        warnings.warn(
+            f"{method}: dz = {dz:.3g} um is too large for the inclined or curved surfaces (jump of the refractive "
+            f"index {delta_n:.3g}): WPM needs dz << wavelength / delta_n and the result may be wrong. "
+            f"Use dz <= {dz_max:.3g} um (wavelength / ({WPM_SAMPLING_DZ_FRACTION} delta_n)).",
+            stacklevel=_stacklevel_outside_diffractio(),
+        )
+    if verbose:
+        if delta_n > 0:
+            print(f"{method}: dz = {dz:.3g} um, delta_n = {delta_n:.3g} at inclined or curved surfaces, "
+                  f"recommended dz <= {dz_max:.3g} um")
+        else:
+            print(f"{method}: dz = {dz:.3g} um, no inclined or curved surfaces")
+    return {"delta_n": delta_n, "dz_max": dz_max}
+
+
 def gray_levels(num_points: int, num_levels: int, level_min: float, level_max: float, kind: str) -> NDArray:
     """Profile of num_levels strips of the same width (they differ at most in one point), with levels equispaced
     between level_min and level_max, for the gray_scale masks.

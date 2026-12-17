@@ -106,6 +106,7 @@ from .utils_math import (
     spline_degree,
     uniform_step,
     warn_WPM_power,
+    warn_WPM_sampling,
 )
 from .utils_optics import detect_surfaces, fresnel_equations_kx, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy
@@ -617,6 +618,8 @@ class Vector_field_XZ:
             return self._propagate_outside(
                 "FP_WPM", matrix, pow_edge=pow_edge, verbose=verbose, kappa=kappa, device=device, num_planes=num_planes
             )
+        dz = uniform_step(self.z, "FP_WPM")
+        warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=0, method="FP_WPM", verbose=verbose)
         t1 = time.time_ns()
         self._restart_from_sources()
         self.Ex[0, :] = self.Ex0
@@ -786,6 +789,8 @@ class Vector_field_XZ:
             )
         if solver not in ("series", "gmres"):
             raise ValueError("solver must be 'series' or 'gmres'")
+        dz = uniform_step(self.z, "BWPM")
+        warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=0, method="BWPM", verbose=verbose)
 
         t1 = time.time_ns()
         has_filter, filter_function = self._edge_filters(absorbing_edges, pow_edge)

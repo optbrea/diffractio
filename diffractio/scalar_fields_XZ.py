@@ -94,6 +94,7 @@ from .utils_math import (
     warn_RS_quality,
     warn_WPM_cost,
     warn_WPM_power,
+    warn_WPM_sampling,
 )
 from .utils_optics import FWHM1D, beam_width_1D, detect_surfaces, field_parameters, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy
@@ -1136,6 +1137,7 @@ class Scalar_field_XZ:
         x = self.x
         z = self.z
         dz = uniform_step(z, "WPM")
+        warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=0, method="WPM", verbose=verbose)
 
         self._restart_from_sources()
         self.u[0, :] = self.u0.u

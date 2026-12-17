@@ -58,7 +58,17 @@ from .__init__ import degrees, mm, np, plt
 from .backend import fast_len, get_backend
 from .backend import hankel1 as hankel1_xp
 from .config import Draw_X_Options, bool_raise_exception, get_scalar_options
-from .utils_common import add, check_none, get_date, get_instance_size_MB, get_scalar, oversampling, rmul, warn_user
+from .utils_common import (
+    add,
+    check_none,
+    get_date,
+    get_instance_size_MB,
+    get_scalar,
+    oversampling,
+    print_progress,
+    rmul,
+    warn_user,
+)
 from .utils_drawing import normalize_draw
 from .utils_math import (
     WPM_POWER_TOLERANCE_SCALAR,
@@ -1405,7 +1415,7 @@ class Scalar_field_X:
                 field = field * filter_function
 
             if verbose is True:
-                print(f"{j + 1}/{num_steps}", end="\r")
+                print_progress(j + 1, num_steps - 1)
 
         t2 = time.time()
         if verbose is True:

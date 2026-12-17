@@ -72,7 +72,17 @@ from .config import (
 from .scalar_fields_X import PWD_kernel, RS_planes, RS_quality, Scalar_field_X, WPM_step
 from .scalar_masks_X import Scalar_mask_X
 from .scalar_sources_X import Scalar_source_X
-from .utils_common import add, check_none, get_date, get_instance_size_MB, get_scalar, is_empty, oversampling, rmul
+from .utils_common import (
+    add,
+    check_none,
+    get_date,
+    get_instance_size_MB,
+    get_scalar,
+    is_empty,
+    oversampling,
+    print_progress,
+    rmul,
+)
 from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, prepare_drawing
 from .utils_math import (
     WPM_POWER_TOLERANCE_SCALAR,
@@ -875,7 +885,7 @@ class Scalar_field_XZ:
                 # each part starts at the last plane of the previous one
                 stop = min(start + division, num_z - 1)
                 if verbose is True:
-                    print(f"{stop}/{num_z - 1}", end="\r")
+                    print_progress(stop, num_z - 1)
 
                 sl = slice(start, stop + 1)
                 ui = Scalar_field_XZ(x=self.x, z=self.z[sl], wavelength=self.wavelength, n_background=self.n_background)
@@ -1033,7 +1043,7 @@ class Scalar_field_XZ:
         time2 = time.time()
 
         if verbose is True:
-            print(f"time in RS= {time2 - time1}. num proc= {num_processors}", end="\r")
+            print(f"time in RS= {time2 - time1}. num proc= {num_processors}")
 
         return self.u
 
@@ -1072,7 +1082,7 @@ class Scalar_field_XZ:
             result_next = PWD_kernel(result, n, k0, K_perp2, dz)
             self.u[i + 1, :] = result_next
             if verbose:
-                print(f"{i}/{num_steps}", end="\r")
+                print_progress(i + 1, num_steps - 1)
 
         if matrix is True:
             return self.u
@@ -1228,7 +1238,7 @@ class Scalar_field_XZ:
         u_temp = Scalar_field_XZ(self.x, self.z, self.wavelength, self.n_background)
         for i, wavelength in enumerate(wavelengths):
             if verbose:
-                print(f"{i}/{len(wavelengths)}", end="\r")
+                print_progress(i + 1, len(wavelengths))
             u_temp.wavelength = wavelength
             self.u = np.zeros_like(self.X, dtype=complex)
             u_ini = initial_field(wavelength)
@@ -2180,7 +2190,7 @@ def step_by_step(u, n, step, filter_edge, has_filter, bk, num_planes=None, verbo
     for start in range(1, num_z, num_planes):
         stop = min(start + num_planes, num_z)
         if verbose is True:
-            print(f"{name}: {stop - 1}/{num_z - 1}", end="\r")
+            print_progress(stop - 1, num_z - 1, f"{name}: ")
         # contiguous blocks: the planes of XYZ are views with strides (np.moveaxis), slower in every operation
         n_block = bk.asarray(np.ascontiguousarray(n[start - 1 : stop - 1]))
         u_block = bk.asarray(np.ascontiguousarray(u[start:stop], dtype=complex))  # the sources

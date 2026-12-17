@@ -82,6 +82,7 @@ from .utils_common import (
     import_optional,
     is_empty,
     oversampling,
+    print_progress,
     rmul,
     warn_user,
 )
@@ -1402,7 +1403,7 @@ class Scalar_field_XY:
                 field = field * filter_function
 
             if verbose is True:
-                print(f"{j + 1}/{num_steps}", end="\r")
+                print_progress(j + 1, num_steps - 1)
 
         t2 = time.time()
 

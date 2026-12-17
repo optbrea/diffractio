@@ -452,6 +452,10 @@ def draw(
     else:
         raise ValueError(f"kind must be 'intensity', 'amplitude', 'phase' or 'refractive_index', not {kind!r}")
 
+    # 3D planes without light: the color is the value. The refractive index is shaded by the light (B158): the
+    # background n = 1 is white in its colormap and could not be seen against the window; with light it is gray.
+    plane_lighting = kind == "refractive_index"
+
     # text and grid in black over light backgrounds, in white over dark ones
     text_color = "black" if np.mean(pv.Color(background_color).float_rgb) > 0.5 else "white"
 
@@ -492,7 +496,7 @@ def draw(
             cmap=cmap,
             clim=clim,
             nan_color=nan_color,
-            lighting=False,  # the color is the value, not shaded by the light
+            lighting=plane_lighting,
             scalar_bar_args=SCALAR_BAR,
         )
         add_borders(pl)
@@ -522,7 +526,12 @@ def draw(
             if normal is None:
                 for plane in planes_3D.values():
                     pl.add_mesh(
-                        plane, cmap=cmap, clim=clim, nan_color=nan_color, lighting=False, scalar_bar_args=SCALAR_BAR
+                        plane,
+                        cmap=cmap,
+                        clim=clim,
+                        nan_color=nan_color,
+                        lighting=plane_lighting,
+                        scalar_bar_args=SCALAR_BAR,
                     )
                 add_borders(pl)
                 set_view(pl, camera, bounds)
@@ -586,7 +595,9 @@ def draw(
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         pl.add_mesh(grid.outline(), color=text_color)
         plane = grid.slice(normal=normal, origin=center)
-        pl.add_mesh(plane, cmap=cmap, clim=clim, nan_color=nan_color, lighting=False, scalar_bar_args=SLIDER_SCALAR_BAR)
+        pl.add_mesh(
+            plane, cmap=cmap, clim=clim, nan_color=nan_color, lighting=plane_lighting, scalar_bar_args=SLIDER_SCALAR_BAR
+        )
         add_borders(pl)
 
         def move_plane(value):

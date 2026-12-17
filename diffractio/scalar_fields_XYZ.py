@@ -82,6 +82,7 @@ from .utils_common import (
     import_optional,
     is_empty,
     oversampling,
+    print_progress,
     rmul,
     sub,
 )
@@ -995,7 +996,7 @@ class Scalar_field_XYZ:
             result_next = PWD_kernel(result, n, k0, K_perp2, dz)
             self.u[:, :, i + 1] = result_next
             if verbose is True:
-                print(f"{i}/{num_steps}", end="\r")
+                print_progress(i + 1, num_steps - 1)
 
         if matrix is True:
             return self.u

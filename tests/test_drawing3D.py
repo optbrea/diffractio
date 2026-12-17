@@ -687,3 +687,36 @@ print(grid.outline().n_points)
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=120)
     assert result.returncode == 0, result.stderr[-2000:]
     assert result.stdout.strip() == "8"
+
+
+def _plane_lighting(pl) -> list[bool]:
+    """Lighting of the actors with scalars (the planes), not of the outlines and borders."""
+    return [
+        actor.prop.lighting
+        for renderer in pl.renderers
+        for actor in renderer.actors.values()
+        if getattr(actor, "mapper", None) is not None
+        and actor.mapper.scalar_visibility
+        and actor.mapper.dataset is not None
+    ]
+
+
+@pytest.mark.parametrize("drawing", ["slices", "projections", "slider"])
+def test_refractive_index_planes_with_light(drawing, monkeypatch):
+    """B158: the planes are drawn without light, so that the color is the value (1f6fde9). With the colormap of
+    the refractive index the background (n = 1) is white, as the background of the window: the planes could not
+    be seen. The 3D planes of the refractive index are shaded by the light (gray, as before); those of the
+    fields are not, and neither the flat panels of 'projections'."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    u = sphere_mask()
+    pl = u.draw(kind="refractive_index", drawing=drawing, show=False)
+    lighting = _plane_lighting(pl)
+    assert any(lighting)
+    if drawing == "projections":
+        assert lighting.count(True) == 3  # the 3 planes of the 3D panel, not the 3 flat panels
+    pl.close()
+
+    u.u = np.exp(-((u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2) / (5 * um) ** 2).astype(complex)
+    pl = u.draw(kind="intensity", drawing=drawing, show=False)
+    assert not any(_plane_lighting(pl))
+    pl.close()

@@ -41,6 +41,17 @@ def warn_user(message: str, category=UserWarning):
     warnings.warn(message, category, stacklevel=level)
 
 
+def print_progress(step: int, total: int, name: str = ""):
+    """Prints step/total over the same line (carriage return), and a new line at the last step.
+
+    Args:
+        step (int): steps done, from 1 to total.
+        total (int): number of steps.
+        name (str): text before the counter.
+    """
+    print(f"{name}{step}/{total}", end="\n" if step >= total else "\r")
+
+
 def import_optional(module: str, extra: str):
     """Imports an optional package when a function needs it, not when diffractio is imported.
 

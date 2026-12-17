@@ -8,5 +8,5 @@ pytest-xdist
 coverage
 ruff
 tox
-bumpversion
+bump2version
 twine

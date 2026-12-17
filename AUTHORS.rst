@@ -27,6 +27,10 @@ Contributors
 
 * Francisco José Torcal-Milla
 
+* Pablo Rodríguez González (parallelization)
+
+* Fernando Sáenz Pérez (parallelization)
+
 
 .. _`Universidad Complutense de Madrid`: https://www.ucm.es/
 .. _`Faculty of Physical Sciences`: https://fisicas.ucm.es/

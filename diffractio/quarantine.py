@@ -30,7 +30,6 @@ import time
 import warnings
 
 import matplotlib.image as mpimg
-import psutil
 
 from .__init__ import degrees, np, plt, um
 from .utils_math import nearest
@@ -92,6 +91,11 @@ def computer_parameters(verbose: bool = False) -> tuple[int, float, float, float
     """
 
     _warn_quarantine("computer_parameters")
+    try:
+        import psutil  # not a dependency of diffractio: only this function uses it
+    except ImportError as error:
+        raise ImportError("computer_parameters needs psutil: pip install psutil") from error
+
     freq_max = psutil.cpu_freq()
     info_memory = psutil.virtual_memory()[0] / 1024**3
     memory_available = psutil.virtual_memory().available * 100 / psutil.virtual_memory().total

@@ -1,10 +1,10 @@
 # Core dependencies of diffractio: enough for scalar and vector fields, masks and propagation.
 # Optional groups are in setup.py (extras_require), e.g. pip install "diffractio[all]".
-numpy
-scipy
-matplotlib
+# minimum versions: diffractio 2.0 is tested only with NumPy 2; SciPy and matplotlib compatible with NumPy 2
+numpy>=2.0
+scipy>=1.13
+matplotlib>=3.8
 # numexpr 2.10 gives wrong results with NumPy 2.4 when arrays of different shapes are combined (RS)
 numexpr>=2.11
 Pillow
-psutil
-py_pol
+py_pol>=1.3

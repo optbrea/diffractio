@@ -9,6 +9,8 @@ build:
   os: ubuntu-22.04
   tools:
     python: "3.10"
+  apt_packages:
+    - pandoc  # nbsphinx converts the markdown cells of the notebooks with pandoc
     # You can also specify other tool versions:
     # nodejs: "20"
     # rust: "1.70"

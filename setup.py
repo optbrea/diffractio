@@ -25,18 +25,17 @@ extras_require = {
     "notebooks": ["ipykernel", "ipywidgets", "ipympl>=0.9.3", "PySide6"],  # %matplotlib widget / qt
 }
 extras_require["all"] = sorted({package for group in extras_require.values() for package in group})
-
-setup_requirements = ["pytest-runner"]
-
-test_requirements = ["pytest"]
+# GPU (device="gpu"): CuPy for CUDA 12, not in "all" (it needs an NVIDIA card). For other versions of CUDA,
+# install the package of CuPy for that version (https://docs.cupy.dev/en/stable/install.html).
+extras_require["gpu"] = ["cupy-cuda12x"]
 
 setup(
     author="Luis Miguel Sanchez Brea",
     author_email="optbrea@ucm.es",
     classifiers=[
-        "Development Status :: 4 - Beta",
+        "Development Status :: 5 - Production/Stable",
         "Intended Audience :: Science/Research",
-        "License :: OSI Approved :: GPLv3 License",
+        "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
         "Natural Language :: English",
         "Programming Language :: Python :: 3",
         "Programming Language :: Python :: 3.10",
@@ -56,9 +55,6 @@ setup(
     keywords=["diffractio", "optics", "diffraction", "interference", "BPM", "WPM", "CZT", "RS", "VRS", "VCZT", "FPWPM"],
     name="diffractio",
     packages=find_packages(include=["diffractio"]),
-    setup_requires=setup_requirements,
-    test_suite="tests",
-    tests_require=test_requirements,
     url="https://github.com/optbrea/diffractio",
     version="2.0.0",
     zip_safe=False,

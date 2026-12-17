@@ -40,7 +40,7 @@ teaching optics.
 * Package: https://pypi.org/project/diffractio/
 * Free software: GPLv3 license
 
-.. image:: https://raw.githubusercontent.com/optbrea/diffractio/v2/docs/images/readme_3D_slices.gif
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme_3D_slices.gif
    :width: 480
    :alt: Light focused by a glass sphere, computed with WPM in 3D
 
@@ -209,11 +209,11 @@ Scalar propagation algorithms
   to 85 degrees and without the limit of small index variations of BPM. Lenses, prisms, gratings
   and waveguides can be simulated.
 
-.. image:: https://raw.githubusercontent.com/optbrea/diffractio/v2/docs/images/readme_rotating_star_mono.gif
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme_rotating_star_mono.gif
    :width: 400
    :alt: Red Gaussian beam through a rotating star of glass with a hole, computed with WPM
 
-.. image:: https://raw.githubusercontent.com/optbrea/diffractio/v2/docs/images/readme_rotating_star_rgb.gif
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme_rotating_star_rgb.gif
    :width: 400
    :alt: Red, green and blue Gaussian beams through a rotating star of glass with a hole, computed with WPM
 
@@ -276,7 +276,7 @@ Analysis and visualization
 * Fields, masks and sources are saved to files and loaded again.
 * Vector fields can be converted to py_pol objects.
 
-.. image:: https://raw.githubusercontent.com/optbrea/diffractio/v2/docs/images/readme_3D_projections.png
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme_3D_projections.png
    :width: 600
    :alt: Projections XY, ZY, ZX and 3D of the focus of a glass sphere, with sliders
 

@@ -1,14 +1,6 @@
-# Defining the exact version will make sure things don't break
-# sphinx==5.3.0
-# sphinx_rtd_theme==1.1.1
-# readthedocs-sphinx-search==0.1.1
-
-# Defining the exact version will make sure things don't break
-
-
-
-sphinx>=1.4
-ipykernel
-nbsphinx
+# Documentation: Sphinx with notebooks (nbsphinx needs the program pandoc)
+sphinx>=7
 sphinx_rtd_theme
+nbsphinx
+ipykernel
 readthedocs-sphinx-search

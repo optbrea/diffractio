@@ -206,7 +206,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         if new_field is False:
             self.u = new_amplitude
         else:
-            new = Scalar_mask_XY(self.x, self.y, self.wavelength)
+            new = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
             new.u = new_amplitude
             return new
 
@@ -230,7 +230,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         if new_field is False:
             self.u = new_amplitude
         else:
-            new = Scalar_mask_XY(self.x, self.y, self.wavelength)
+            new = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
             new.u = new_amplitude
             return new
 
@@ -256,7 +256,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             covolved_image[covolved_image <= binarize] = 0
 
         if new_field is True:
-            new = Scalar_field_XY(self.x, self.y, self.wavelength)
+            new = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
             new.u = covolved_image
             return new
         else:
@@ -273,7 +273,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             mask (str or Scalar_mask_XY): mask for the convolution
         """
 
-        filter = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        filter = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         if mask == "square":
             filter.square(r0=(0 * um, 0 * um), size=2 * radius, angle=0 * degrees)
         elif mask == "circle":
@@ -366,7 +366,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         k = 2 * np.pi / self.wavelength
 
         if radius[0] > 0:
-            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength)
+            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
             amplitude.circle(r0, radius, 0 * degrees)
             t = amplitude.u
         else:
@@ -377,7 +377,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         # surfaces as expressions, numbers or arrays, with the shape of X (B161)
         F2 = surface_from_function(f2, v_locals, v_globals, self.X.shape)
         F1 = surface_from_function(f1, v_locals, v_globals, self.X.shape)
-        self.u = t * exp_i(k * (index - 1) * (F2 - F1))
+        self.u = t * exp_i(k * (index - self.n_background) * (F2 - F1))
         self.u[t == 0] = 0
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
@@ -530,7 +530,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             y_new = y_new - y_new[0] + position[1]
 
         if new_field is True:
-            t_new = Scalar_mask_XY(x=x_new, y=y_new, wavelength=wavelength)
+            t_new = Scalar_mask_XY(x=x_new, y=y_new, wavelength=wavelength, n_background=self.n_background)
             t_new.u = u_new
             return t_new
         else:
@@ -555,7 +555,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             masks_to_positions(np.array([[0,100,100],[0,-100,100]]),new_field=True)
         """
 
-        lens_array = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        lens_array = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         lens_array.dots(r0=pos)
 
         f1 = self.u
@@ -570,7 +570,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             covolved_image[covolved_image <= binarize] = 0
 
         if new_field is True:
-            new = Scalar_field_XY(self.x, self.y, self.wavelength)
+            new = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
             new.u = covolved_image
             return new
         else:
@@ -1008,9 +1008,9 @@ class Scalar_mask_XY(Scalar_field_XY):
                         period2=20, a_coef1=np.array([[0,1],[100,50]]) )
         """
 
-        t1 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength)
+        t1 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength, n_background=self.n_background)
         edge1 = t1.edge_rough(x_edge=x0 - width / 2, s=s, t=t, angle=angle, invert=True)
-        t2 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength)
+        t2 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength, n_background=self.n_background)
         edge2 = t2.edge_rough(x_edge=x0 + width / 2, s=s, t=t, angle=angle, invert=False)
 
         self.u = t1.u - t2.u
@@ -1051,11 +1051,11 @@ class Scalar_mask_XY(Scalar_field_XY):
         """
         dy1, dy2 = Dy
 
-        t1 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength)
+        t1 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength, n_background=self.n_background)
         t1.edge_series(
             r0=(x0 - width / 2, dy1), period=period1, a_coef=a_coef1, b_coef=b_coef1, angle=angle, invert=True
         )
-        t2 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength)
+        t2 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength, n_background=self.n_background)
         t2.edge_series(
             r0=(x0 + width / 2, dy2), period=period2, a_coef=a_coef2, b_coef=b_coef2, angle=angle, invert=False
         )
@@ -1073,8 +1073,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             angle (float): angle of rotation in radians
         """
 
-        slit1 = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        slit2 = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        slit1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        slit2 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
 
         # the two slits
         slit1.slit(x0=x0 - separation / 2, size=size, angle=angle)
@@ -1098,10 +1098,10 @@ class Scalar_mask_XY(Scalar_field_XY):
             edge1, edge2, edge3, edge4
         """
 
-        t1 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength)
+        t1 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength, n_background=self.n_background)
         edge1, edge2 = t1.slit_rough(x0=x0 - separation / 2, width=width, s=s, t=t, angle=angle)
 
-        t2 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength)
+        t2 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength, n_background=self.n_background)
         edge3, edge4 = t2.slit_rough(x0=x0 + separation / 2, width=width, s=s, t=t, angle=angle)
 
         self.u = t1.u + t2.u
@@ -1229,8 +1229,8 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         self.type = "Scalar_mask_XY"
         angles = np.linspace(0, 180 * degrees, num_arms + 1)
-        rectangle = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        mask = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        rectangle = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        mask = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
 
         if length == 0:
             length = np.sqrt((self.x[-1] - self.x[0]) ** 2 + (self.y[-1] - self.y[0]) ** 2)
@@ -1241,7 +1241,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         # Add the central circle if radius is greater than 0
         if radius > 0:
-            circle = Scalar_mask_XY(self.x, self.y, self.wavelength)
+            circle = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
             circle.circle(r0=r0, radius=radius)
             mask = mask + circle
 
@@ -1422,7 +1422,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             M. Fernandez Guasti, M. De la Cruz Heredia "diffraction pattern of a circle/square aperture" J.Mod.Opt. 40(6) 1073-1080 (1993)
 
         """
-        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         t1.square(r0=r0, size=(2 * R1, 2 * R2), angle=angle)
         x0, y0 = r0
 
@@ -1489,8 +1489,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             angle (float): angle of rotation in radians
         """
 
-        ring1 = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        ring2 = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        ring1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        ring2 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         ring1.circle(r0, radius1, angle)
         ring2.circle(r0, radius2, angle)
 
@@ -1513,7 +1513,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         radius = outer_radius.max()
 
         u = np.zeros_like(self.X)
-        ring = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        ring = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
 
         num_rings = len(inner_radius)
 
@@ -1533,8 +1533,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             angle (float): angle of rotation in radians
         """
 
-        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        t2 = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        t2 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
 
         t1.square(r0, size, angle)
 
@@ -1555,7 +1555,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         """
 
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
         x0, y0 = r0
         Xrot, Yrot = self.__rotate__(angle, (x0, y0))
 
@@ -1567,7 +1567,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         Args:
             r0 (float, float): (x0,y0) - center of lens
-            focal (float, float) or (float): focal length of lens
+            focal (float, float) or (float): focal length of lens, measured in the medium n_background
             radius (float, float) or (float): radius of lens mask.
                 If radius = 0, no mask is applied
             angle (float): angle of axis in radians
@@ -1581,7 +1581,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         if isinstance(focal, (float, int, complex)):
             focal = (focal, focal)
 
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
         # the sum of both gives the cross
 
         x0, y0 = r0
@@ -1590,7 +1590,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         Xrot, Yrot = self.__rotate__(angle, (x0, y0))
 
         if radius[0] > 0:
-            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength)
+            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
             amplitude.circle(r0, radius, angle)
             t = amplitude.u
         else:
@@ -1606,7 +1606,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         Args:
             r0 (float, float): (x0,y0) - center of lens
-            focal (float): focal length of lens
+            focal (float): focal length of lens, measured in the medium n_background
             refractive_index (float): refractive index
             radius (float): radius of lens mask
 
@@ -1622,12 +1622,14 @@ class Scalar_mask_XY(Scalar_field_XY):
         x0, y0 = r0
         angle = 0.0
 
-        R = (refractive_index - 1) * focal
+        # plano-convex lens in the medium n_background: power (n - n_background) / R and focal length,
+        # measured in the medium, n_background / power
+        R = (refractive_index - self.n_background) * focal / self.n_background
 
         Xrot, Yrot = self.__rotate__(angle, (x0, y0))
 
         if radius[0] > 0:
-            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength)
+            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
             amplitude.circle(r0, radius, angle)
             t = amplitude.u
         else:
@@ -1637,7 +1639,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         h = np.sign(R) * (np.sqrt(R**2 - (Xrot**2 + Yrot**2)) - np.abs(R))
 
         h[R**2 - (Xrot**2 + Yrot**2) < 0] = 0
-        self.u = t * exp_i(k * (refractive_index - 1) * h)
+        self.u = t * exp_i(k * (refractive_index - self.n_background) * h)
         self.u[t == 0] = 0
 
         return h
@@ -1682,7 +1684,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         t3 = t1 + t2
 
         if radius > 0:
-            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength)
+            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
             amplitude.circle(r0, radius, 0)
             t = amplitude.u
         else:
@@ -1698,7 +1700,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         Args:
             x0 (float): center of lens
-            focal (float): focal length of lens
+            focal (float): focal length of lens, measured in the medium n_background
             refractive_index (float): refractive index
             radius (float): radius of lens mask
 
@@ -1713,20 +1715,22 @@ class Scalar_mask_XY(Scalar_field_XY):
         Xrot, Yrot = self.__rotate__(angle, r0)
 
         if radius > 0:
-            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength)
+            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
             amplitude.circle(r0, radius, angle)
             t = amplitude.u
         else:
             t = 1
 
         if refractive_index in (None, 0):
-            phase = -k * Xrot**2 / (2 * focal)
+            phase = -k * self.n_background * Xrot**2 / (2 * focal)
         else:
-            R = (refractive_index - 1) * focal
+            # plano-convex lens in the medium n_background: power (n - n_background) / R and focal length,
+            # measured in the medium, n_background / power
+            R = (refractive_index - self.n_background) * focal / self.n_background
             # f < 0 (R < 0): the surface curves the other way (B159)
             h = np.sign(R) * (np.sqrt(R**2 - Xrot**2) - np.abs(R))
             h[R**2 - (Xrot**2) < 0] = 0
-            phase = k * (refractive_index - 1) * h
+            phase = k * (refractive_index - self.n_background) * h
 
         self.u = t * exp_i(phase)
 
@@ -1745,7 +1749,7 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         Args:
             r0 (float, float): (x0,y0) - center of lens
-            focal (float, float) or (float): focal length of lens
+            focal (float, float) or (float): focal length of lens, measured in the medium n_background
             radius (float, float) or (float): radius of lens mask
             levels (float, float): levels (1,0) or other of the lens
             kind (str):  'amplitude' or 'phase'
@@ -1761,20 +1765,20 @@ class Scalar_mask_XY(Scalar_field_XY):
         if isinstance(focal, (float, int, complex)):
             focal = (focal, focal)
 
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         f1, f2 = focal
 
         Xrot, Yrot = self.__rotate__(angle, r0)
 
         if radius[0] > 0:
-            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength)
+            amplitude = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
             amplitude.circle(r0, radius, angle)
             t1 = amplitude.u
         else:
             t1 = 1
 
-        t2 = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        t2 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         # t2.u = np.cos(k * ((Xrot**2 / (2 * f1)) + Yrot**2 / (2 * f2)))
         t2.u = np.sin(k * ((Xrot**2 / (2 * f1)) + Yrot**2 / (2 * f2)))
 
@@ -1810,7 +1814,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             reflective (bool): True if the axicon works in reflective mode.
         """
 
-        k = 2 * np.pi / self.wavelength
+        k0 = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
         x0, y0 = r0
 
         r = np.sqrt((self.X - x0) ** 2 + (self.Y - y0) ** 2)
@@ -1828,7 +1833,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             self.u = u_mask * np.exp(-2j * k * r * np.tan(angle)) * t_off_axis
 
         else:
-            self.u = u_mask * exp_i(-(k * (refractive_index - 1) * r * np.tan(angle))) * t_off_axis
+            self.u = u_mask * exp_i(-(k0 * (refractive_index - self.n_background) * r * np.tan(angle))) * t_off_axis
 
     @check_none("X", "Y", raise_exception=bool_raise_exception)
     def axicon_binary(self, r0: tuple[float, float], period: float, radius: float = 0.0):
@@ -1895,7 +1900,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         inside = np.abs(self.X - x0) < width
         u[inside] = 1
 
-        self.u = u * exp_i(k * (n - 1) * h)
+        self.u = u * exp_i(k * (n - self.n_background) * h)
 
     @check_none("X", "Y", raise_exception=bool_raise_exception)
     def radial_grating(
@@ -2122,11 +2127,11 @@ class Scalar_mask_XY(Scalar_field_XY):
         if len(size) == 1:
             size = (size[0], size[0])
 
-        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        th1 = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        th2 = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        th3 = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        th4 = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        th1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        th2 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        th3 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        th4 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
 
         t1.square(r0, size, angle)
 
@@ -2201,13 +2206,13 @@ class Scalar_mask_XY(Scalar_field_XY):
                 r0=(0*um, 0*um), kind='amplitude', l=1, w0=625*um, z=0.01*um)
         """
 
-        u_ilum = Scalar_source_XY(x=self.x, y=self.y, wavelength=self.wavelength)
+        u_ilum = Scalar_source_XY(x=self.x, y=self.y, wavelength=self.wavelength, n_background=self.n_background)
 
         u_ilum.laguerre_beam(A=1, n=n, l=l, r0=r0, w0=w0, z=z, z0=0)
 
         length = (self.x.max() - self.x[0]) / 2
 
-        t1 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength)
+        t1 = Scalar_mask_XY(x=self.x, y=self.y, wavelength=self.wavelength, n_background=self.n_background)
         t1.circle(r0=r0, radius=(length, length), angle=0 * degrees)
 
         intensity = np.angle(u_ilum.u)
@@ -2333,7 +2338,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         Example:
             ronchi_grating(x0=0*um, period=40*um, fill_factor=0.5,  angle=0)
         """
-        t = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        t = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         y0 = np.cos(np.pi * fill_factor)
 
         t.sine_grating(period=period, amp_min=-1, amp_max=1, x0=x0, angle=angle)
@@ -2369,7 +2374,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             binary_grating( x0=0, period=40*um, fill_factor=0.5,
                            a_min=0, a_max=1, phase=0*degrees, angle=0*degrees)
         """
-        t = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        t = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         t.ronchi_grating(x0=x0, period=period, fill_factor=fill_factor, angle=angle)
         amplitude = a_min + (a_max - a_min) * t.u
         self.u = amplitude * exp_i(phase * t.u)
@@ -2463,8 +2468,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         if isinstance(period, (float, int)):
             period = period, period
 
-        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        t2 = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        t2 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
 
         t1.binary_grating(r0[0] + period[0] / 8, period[0], fill_factor, 0, 1, 0, angle)
         t2.binary_grating(r0[1] + period[1] / 4, period[1], fill_factor, 0, 1, 0, angle + 90 * degrees)
@@ -2504,8 +2509,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         if isinstance(period, (float, int)):
             period = period, period
 
-        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        t2 = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        t2 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
 
         t1.binary_grating(r0[0], period[0], fill_factor, 0, 1, 0, angle)
         t2.binary_grating(r0[1], period[1], fill_factor, 0, 1, 0, angle + 90 * degrees)
@@ -2544,7 +2549,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         pos_x = np.linspace(self.x[0] + size_x / 2, self.x[-1] - size_x / 2, num_rows)
         pos_y = np.linspace(self.y[0] + size_y / 2, self.y[-1] - size_y / 2, num_columns)
 
-        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        t1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
 
         levels = range(num_rows * num_columns)
         k = 0
@@ -2578,7 +2583,11 @@ class Scalar_mask_XY(Scalar_field_XY):
         h_corr = roughness_2D(self.x, self.y, t, s)
 
         k = 2 * np.pi / self.wavelength
-        self.u = exp_i(k * (refractive_index - 1) * h_corr)
+        if refractive_index == -1:
+            # reflection in the medium: optical path -2 n_background h
+            self.u = exp_i(-2 * k * self.n_background * h_corr)
+        else:
+            self.u = exp_i(k * (refractive_index - self.n_background) * h_corr)
         return h_corr
 
     def circle_rough(self, r0: tuple[float, float], radius: float, angle: float, sigma: float):
@@ -2613,8 +2622,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             sigma  (float): std of roughness
         """
 
-        ring1 = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        ring2 = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        ring1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        ring2 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         ring1.circle_rough(r0, radius1, angle, sigma)
         ring2.circle_rough(r0, radius2, angle, sigma)
 
@@ -2632,8 +2641,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             angle (float): when radius are not equal, axis of ellipse
             sigma  (float): std of roughness
         """
-        lens = Scalar_mask_XY(self.x, self.y, self.wavelength)
-        ring = Scalar_mask_XY(self.x, self.y, self.wavelength)
+        lens = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
+        ring = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
 
         R0 = np.sqrt(self.wavelength * focal)
         num_rings = int(round((radius / R0) ** 2))
@@ -2768,7 +2777,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             angle (float): angle
         """
 
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         Xrot, Yrot = self.__rotate__(angle)
 

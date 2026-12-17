@@ -91,7 +91,7 @@ class Scalar_mask_X(Scalar_field_X):
             covolved_image[covolved_image <= binarize] = 0
 
         if new_field is True:
-            new = Scalar_field_X(self.x, self.wavelength)
+            new = Scalar_field_X(self.x, self.wavelength, self.n_background)
             new.u = covolved_image
             return new
         else:
@@ -106,7 +106,7 @@ class Scalar_mask_X(Scalar_field_X):
         x0: float = 0 * um,
         radius: float = 0 * um,
     ):
-        r"""Phase mask defined between two surfaces :math:`f_1` and :math:`f_2`: :math:`h(x,y)=f_2(x,y)-f_1(x,y)`, :math:`t(x)=mask(x)e^{i\,k\,(n-1)(f_{2}-f_{1})}`
+        r"""Phase mask defined between two surfaces :math:`f_1` and :math:`f_2`: :math:`h(x,y)=f_2(x,y)-f_1(x,y)`, :math:`t(x)=mask(x)e^{i\,k\,(n-n_{background})(f_{2}-f_{1})}`
 
         Args:
             index (float): refractive index of the mask
@@ -121,7 +121,7 @@ class Scalar_mask_X(Scalar_field_X):
         k = 2 * np.pi / self.wavelength
 
         if radius > 0:
-            amplitude = Scalar_mask_X(self.x, self.wavelength)
+            amplitude = Scalar_mask_X(self.x, self.wavelength, self.n_background)
             amplitude.slit(x0, 2 * radius)  # radius is the half width (B165)
             t = amplitude.u
         else:
@@ -131,7 +131,7 @@ class Scalar_mask_X(Scalar_field_X):
         # surfaces as expressions, numbers or arrays, with the shape of x (B161)
         F2 = surface_from_function(f2, v_locals, v_globals, self.x.shape)
         F1 = surface_from_function(f1, v_locals, v_globals, self.x.shape)
-        self.u = t * np.exp(1.0j * k * (index - 1) * (F2 - F1))
+        self.u = t * np.exp(1.0j * k * (index - self.n_background) * (F2 - F1))
         self.u[t == 0] = 0
 
     def mask_from_array(
@@ -143,7 +143,7 @@ class Scalar_mask_X(Scalar_field_X):
         radius: float = 0 * um,
         x0: float = 0 * um,
     ):
-        r"""Phase mask defined between two surfaces defined by arrays: array1 and array2, :math:`t(x)=mask(x)e^{i\,k\,(n-1)(array2(x,z)-array1(x,z))}`
+        r"""Phase mask defined between two surfaces defined by arrays: array1 and array2, :math:`t(x)=mask(x)e^{i\,k\,(n-n_{background})(array2(x,z)-array1(x,z))}`
 
         Args:
             index (float): refractive index of the mask
@@ -157,7 +157,7 @@ class Scalar_mask_X(Scalar_field_X):
         k = 2 * np.pi / self.wavelength
 
         if radius > 0:
-            amplitude = Scalar_mask_X(self.x, self.wavelength)
+            amplitude = Scalar_mask_X(self.x, self.wavelength, self.n_background)
             amplitude.slit(x0, 2 * radius)  # radius is the half width (B165)
             t = amplitude.u
         else:
@@ -171,7 +171,7 @@ class Scalar_mask_X(Scalar_field_X):
         F1 = f1_interp(self.x)
         F2 = f2_interp(self.x)
 
-        self.u = t * np.exp(1.0j * k * (index - 1) * (F2 - F1))
+        self.u = t * np.exp(1.0j * k * (index - self.n_background) * (F2 - F1))
         self.u[t == 0] = 0
 
     def dots(self, x0: float | NDArrayFloat):
@@ -229,8 +229,8 @@ class Scalar_mask_X(Scalar_field_X):
             separation (float): separation between slit centers
         """
 
-        slit1 = Scalar_mask_X(self.x, self.wavelength)
-        slit2 = Scalar_mask_X(self.x, self.wavelength)
+        slit1 = Scalar_mask_X(self.x, self.wavelength, self.n_background)
+        slit2 = Scalar_mask_X(self.x, self.wavelength, self.n_background)
 
         # the two slits
         slit1.slit(x0=x0 - separation / 2, size=size)
@@ -272,7 +272,7 @@ class Scalar_mask_X(Scalar_field_X):
         k = 2 * np.pi / self.wavelength
 
         h = (self.x - x0) * np.tan(angle)
-        self.u = np.exp(1j * k * (n - 1) * h)
+        self.u = np.exp(1j * k * (n - self.n_background) * h)
 
         h = h - h.min()
         return h
@@ -286,7 +286,7 @@ class Scalar_mask_X(Scalar_field_X):
             radius (float): radius of the fresnel biprism, if mask is True
         """
 
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         # distance from generatriz to cone axis
         xp = self.x > x0
@@ -341,7 +341,7 @@ class Scalar_mask_X(Scalar_field_X):
         inside = np.abs(self.x - x0) < width
         u[inside] = 1
 
-        self.u = u * np.exp(1.0j * k * (n - 1) * h)
+        self.u = u * np.exp(1.0j * k * (n - self.n_background) * h)
         return h
 
     def lens(self, x0: float, focal: float, radius: float = 0):
@@ -349,10 +349,10 @@ class Scalar_mask_X(Scalar_field_X):
 
         Args:
             x0 (float): center of lens
-            focal (float): focal length of lens
+            focal (float): focal length of lens, measured in the medium n_background
         """
 
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         # amplitude and phase
         if radius == 0:
@@ -377,14 +377,16 @@ class Scalar_mask_X(Scalar_field_X):
         Args:
             x0 (float): center of lens
             radius (float): radius of lens mask (0: no aperture)
-            focal (float): focal length of lens (negative for a diverging lens)
+            focal (float): focal length of lens, measured in the medium n_background (negative for a diverging lens)
             refractive_index (float): refractive index of the lens
 
         """
 
         k = 2 * np.pi / self.wavelength
 
-        R = (refractive_index - self.n_background) * focal
+        # plano-convex lens in the medium n_background: power (n - n_background) / R and focal length,
+        # measured in the medium, n_background / power
+        R = (refractive_index - self.n_background) * focal / self.n_background
 
         if radius == 0:
             t = 1
@@ -398,7 +400,7 @@ class Scalar_mask_X(Scalar_field_X):
         h = np.sign(R) * (np.sqrt(R**2 - r2) - np.abs(R))
 
         h[(R**2 - r2) < 0] = 0
-        self.u = t * np.exp(1j * k * (refractive_index - 1) * h)
+        self.u = t * np.exp(1j * k * (refractive_index - self.n_background) * h)
         self.u[t == 0] = 0
 
         return h
@@ -460,7 +462,7 @@ class Scalar_mask_X(Scalar_field_X):
 
         Args:
             x0 (float): center of lens
-            focal (float): focal length of lens
+            focal (float): focal length of lens, measured in the medium n_background
             kind (str): 'amplitude' or phase
             binary (bool): binary or profile
             phase (float): if kind=='phase' -> maximum phase
@@ -471,7 +473,7 @@ class Scalar_mask_X(Scalar_field_X):
             h (np.array): heights [0,1] of lens.
         """
         # wave vector
-        k = 2 * np.pi / self.wavelength
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
 
         # amplitude and phase
         if radius > 0:
@@ -521,7 +523,8 @@ class Scalar_mask_X(Scalar_field_X):
         """
 
         h_corr = roughness_1D(self.x, t, s)
-        k = 2 * np.pi / self.wavelength
+        # reflection in the medium: optical path 2 n_background h
+        k = 2 * np.pi * self.n_background / self.wavelength  # wavenumber in the medium
         u = np.exp(-1.0j * k * 2 * h_corr)
         u = u[0 : len(self.x)]
         h_corr = h_corr[0 : len(self.x)]
@@ -550,10 +553,10 @@ class Scalar_mask_X(Scalar_field_X):
         sizes[sizes < 0] = size
         positions = self.x[0] + total_length * np.random.rand(num_particles)
 
-        dust = Scalar_mask_X(self.x, self.wavelength, "dust")
+        dust = Scalar_mask_X(self.x, self.wavelength, self.n_background, "dust")
         dust.u = np.ones_like(self.x)
 
-        tmp = Scalar_mask_X(self.x, self.wavelength, "dust")
+        tmp = Scalar_mask_X(self.x, self.wavelength, self.n_background, "dust")
 
         for i in range(num_particles):
             tmp.slit(x0=positions[i], size=sizes[i])
@@ -660,7 +663,7 @@ class Scalar_mask_X(Scalar_field_X):
             fill_factor (float): (0,1) - fill factor of grating
         """
 
-        t = Scalar_mask_X(self.x, self.wavelength)
+        t = Scalar_mask_X(self.x, self.wavelength, self.n_background)
         y0 = np.cos(np.pi * fill_factor)
         t.sine_grating(period=period, amp_min=-1, amp_max=1, x0=x0)
         t.u[t.u > y0] = 1
@@ -680,7 +683,7 @@ class Scalar_mask_X(Scalar_field_X):
             phase (float): phase shift (radians)
         """
 
-        t = Scalar_mask_X(self.x, self.wavelength)
+        t = Scalar_mask_X(self.x, self.wavelength, self.n_background)
         t.ronchi_grating(period=period, x0=x0, fill_factor=fill_factor)
         self.u = a_min + (a_max - a_min) * t.u
         self.u = self.u * np.exp(1j * phase * t.u)
@@ -742,7 +745,7 @@ class Scalar_mask_X(Scalar_field_X):
             numpy.array: px
         """
 
-        mask = Scalar_mask_X(self.x, self.wavelength)
+        mask = Scalar_mask_X(self.x, self.wavelength, self.n_background)
 
         if length == 0 or length == self.x[-1] - self.x[0]:
             size = self.x[-1] - self.x[0]
@@ -752,7 +755,7 @@ class Scalar_mask_X(Scalar_field_X):
             size = length
             x0 = self.x[0] - delta_x
             x1 = np.linspace(0, length, len(self.x))
-            red1 = Scalar_mask_X(x1, self.wavelength)
+            red1 = Scalar_mask_X(x1, self.wavelength, self.n_background)
             conds = {
                 "kind": kind,
                 "p0": p0,
@@ -836,7 +839,7 @@ class Scalar_mask_X(Scalar_field_X):
             numpy.array: qx
         """
 
-        mask = Scalar_mask_X(self.x, self.wavelength)
+        mask = Scalar_mask_X(self.x, self.wavelength, self.n_background)
 
         if length == 0 or length == self.x[-1] - self.x[0]:
             size = self.x[-1] - self.x[0]
@@ -846,7 +849,7 @@ class Scalar_mask_X(Scalar_field_X):
             size = length
             x0 = self.x[0] - delta_x
             x1 = np.linspace(0, length, len(self.x))
-            red1 = Scalar_mask_X(x1, self.wavelength)
+            red1 = Scalar_mask_X(x1, self.wavelength, self.n_background)
             conds = {
                 "kind": kind,
                 "p0": p0,
@@ -1019,8 +1022,8 @@ class Scalar_mask_X(Scalar_field_X):
             code = np.vstack((i0_zeros, i0_ones, code, i0_ones)).reshape((-1,), order="F")
             bit_width = bit_width / 2
 
-        t = Scalar_mask_X(self.x, self.wavelength)
-        t2 = Scalar_mask_X(self.x, self.wavelength)
+        t = Scalar_mask_X(self.x, self.wavelength, self.n_background)
+        t2 = Scalar_mask_X(self.x, self.wavelength, self.n_background)
         t.u = np.zeros(self.x.shape)
 
         for i0j, j in zip(code, list(range(len(code)))):

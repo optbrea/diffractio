@@ -243,7 +243,7 @@ class Scalar_field_XY:
         Returns:
             Scalar_field_X: `u3 = u1 - u2`
         """
-        u3 = Scalar_field_XY(self.x, self.y, self.wavelength)
+        u3 = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
         u3.u = self.u - other.u
         return u3
 
@@ -257,7 +257,7 @@ class Scalar_field_XY:
         Returns:
             Scalar_field_X: :math:`u_1(x)= u_0(x)*t(x)`
         """
-        new_field = Scalar_field_XY(self.x, self.y, self.wavelength)
+        new_field = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
         new_field.u = self.u * other.u
         new_field.type = self.type
 
@@ -357,7 +357,7 @@ class Scalar_field_XY:
 
     def duplicate(self, clear: bool = False):
         """Duplicates the instance"""
-        # new_field = Scalar_field_XY(self.x, self.y, self.wavelength)
+        # new_field = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
         # new_field.u = self.u
         # tipo = type(self)
         # new_field = tipo(self)
@@ -393,7 +393,7 @@ class Scalar_field_XY:
         u_rotate = u_real_rotate + 1j * u_imag_rotate
 
         if new_field is True:
-            u_new = Scalar_field_XY(self.x, self.y, self.wavelength)
+            u_new = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
             u_new.u = u_rotate
             return u_new
         else:
@@ -851,7 +851,7 @@ class Scalar_field_XY:
             y_new = ky * z  # exit distances at a observation plane z
 
         if new_field is True:
-            field_output = Scalar_field_XY(x_new, y_new, self.wavelength)
+            field_output = Scalar_field_XY(x_new, y_new, self.wavelength, self.n_background)
             field_output.u = ttf1
             return field_output
         else:
@@ -911,7 +911,7 @@ class Scalar_field_XY:
             y_new = fft_axis(self.y, self.wavelength, z, shift)
 
         if new_field is True:
-            field_output = Scalar_field_XY(x_new, y_new, self.wavelength)
+            field_output = Scalar_field_XY(x_new, y_new, self.wavelength, self.n_background)
             field_output.u = ttf1
             return field_output
         else:
@@ -970,7 +970,7 @@ class Scalar_field_XY:
             y_new = fft_axis(self.y, self.wavelength, z, shift=True)
 
         if new_field is True:
-            field_output = Scalar_field_XY(x_new, y_new, self.wavelength)
+            field_output = Scalar_field_XY(x_new, y_new, self.wavelength, self.n_background)
             field_output.u = ttf1
             return field_output
         else:
@@ -1058,7 +1058,7 @@ class Scalar_field_XY:
             return u_out
 
         if new_field is True:
-            field_output = Scalar_field_XY(xout, yout, self.wavelength)
+            field_output = Scalar_field_XY(xout, yout, self.wavelength, n)
             field_output.u = u_out
             field_output.quality = self.quality
             return field_output
@@ -1077,7 +1077,7 @@ class Scalar_field_XY:
         self,
         z: float,
         amplification: tuple[int, int] = (1, 1),
-        n: float = 1.0,
+        n: float | None = None,
         new_field: bool = True,
         matrix: bool = False,
         xout: float | None = None,
@@ -1095,7 +1095,7 @@ class Scalar_field_XY:
         Args:
             z (float): distance to observation plane. if z<0 inverse propagation is executed
             amplification (int, int): number of windows in x and y direction
-            n (float): refractive index
+            n (float | None): refractive index of the medium. If None, self.n_background.
             new_field (bool): if False the computation goes to self.u, if True a new instance is produced.
             matrix(Bool): if True returns a matrix, else a Scalar_field_XY
             xout (float): first (left) position of the output window in x. If None, the output
@@ -1118,6 +1118,8 @@ class Scalar_field_XY:
             F. Shen and A. Wang, "Fast-Fourier-transform based numerical integration method for the Rayleigh-Sommerfeld diffraction formula," Appl. Opt., vol. 45, no. 6, pp. 1102-1110, 2006.
         """
 
+        if n is None:
+            n = self.n_background
         amplification_x, amplification_y = amplification
         num_pixels_x = len(self.x)
         num_pixels_y = len(self.y)
@@ -1164,7 +1166,7 @@ class Scalar_field_XY:
             return u_field
 
         if new_field is True:
-            field_output = Scalar_field_XY(x=x0, y=y0, wavelength=self.wavelength)
+            field_output = Scalar_field_XY(x=x0, y=y0, wavelength=self.wavelength, n_background=n)
             field_output.u = u_field
             field_output.quality = qualities
             return field_output
@@ -1264,7 +1266,7 @@ class Scalar_field_XY:
         dy = y[1] - y[0]
         dz = uniform_step(zs, "WPM")
 
-        u_iter = Scalar_field_XY(self.x, self.y, self.wavelength)
+        u_iter = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
 
         bk = get_backend(device)
         xp = bk.xp
@@ -1448,7 +1450,10 @@ class Scalar_field_XY:
         ys = np.atleast_1d(np.asarray(yout, dtype=float))
         num_z, num_x, num_y = len(zs), len(xs), len(ys)
 
-        u_zs = CZT_planes(self.u, self.x, self.y, self.wavelength, zs, xs, ys, get_backend(device), check)
+        # the light propagates in the medium n_background: the RS kernel in a medium n is the kernel in vacuum
+        # with the wavelength in the medium, wavelength / n
+        wavelength_medium = self.wavelength / self.n_background
+        u_zs = CZT_planes(self.u, self.x, self.y, wavelength_medium, zs, xs, ys, get_backend(device), check)
 
         if verbose:
             print(f"CZT: num x, num y, num z = {num_x}, {num_y}, {num_z}, time = {time.time() - time1:2.4f} s")
@@ -1457,33 +1462,33 @@ class Scalar_field_XY:
             if num_x == 1 and num_y == 1:
                 return u_zs[0, 0, 0]
             if num_y == 1:
-                u_out = Scalar_field_X(xs, self.wavelength)
+                u_out = Scalar_field_X(xs, self.wavelength, self.n_background)
                 u_out.u = u_zs[0, 0, :]
                 return u_out
             if num_x == 1:
-                u_out = Scalar_field_X(ys, self.wavelength)
+                u_out = Scalar_field_X(ys, self.wavelength, self.n_background)
                 u_out.u = u_zs[0, :, 0]
                 return u_out
-            u_out = Scalar_field_XY(xs, ys, self.wavelength)
+            u_out = Scalar_field_XY(xs, ys, self.wavelength, self.n_background)
             u_out.u = u_zs[0]
             return u_out
 
         if num_x == 1 and num_y == 1:
-            u_out = Scalar_field_Z(zs, self.wavelength)
+            u_out = Scalar_field_Z(zs, self.wavelength, self.n_background)
             u_out.u = u_zs[:, 0, 0]
             return u_out
         if num_y == 1:
-            u_out = Scalar_field_XZ(xs, zs, self.wavelength)
+            u_out = Scalar_field_XZ(xs, zs, self.wavelength, self.n_background)
             u_out.u = u_zs[:, 0, :]
             return u_out
         if num_x == 1:
-            u_out = Scalar_field_XZ(ys, zs, self.wavelength)
+            u_out = Scalar_field_XZ(ys, zs, self.wavelength, self.n_background)
             u_out.u = u_zs[:, :, 0]
             return u_out
 
         from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
 
-        u_out = Scalar_field_XYZ(xs, ys, zs, self.wavelength)
+        u_out = Scalar_field_XYZ(xs, ys, zs, self.wavelength, self.n_background)
         u_out.u = np.moveaxis(u_zs, 0, -1)  # shape (num_y, num_x, num_z)
         return u_out
 
@@ -2188,7 +2193,7 @@ class Scalar_field_XY:
             return amplitude
 
         if new_field is True:
-            u_out = Scalar_field_XY(self.x, self.y, self.wavelength)
+            u_out = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
             u_out.u = amplitude
             return u_out
 
@@ -2213,7 +2218,7 @@ class Scalar_field_XY:
             return phase
 
         if new_field is True:
-            u_out = Scalar_field_XY(self.x, self.y, self.wavelength)
+            u_out = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
             u_out.u = phase
             return u_out
 
@@ -2246,7 +2251,7 @@ class Scalar_field_XY:
             return only_amplitude
 
         if new_field is True:
-            u_out = Scalar_field_XY(self.x, self.y, self.wavelength)
+            u_out = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
             u_out.u = only_amplitude
             return u_out
 
@@ -2318,7 +2323,7 @@ class Scalar_field_XY:
             return u_binarized
 
         if new_field is True:
-            cn = Scalar_field_XY(self.x, self.y, self.wavelength)
+            cn = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
             cn.u = u_binarized
             return cn
 
@@ -2398,7 +2403,7 @@ class Scalar_field_XY:
             return
 
         if new_field is True:
-            cn = Scalar_field_XY(self.x, self.y, self.wavelength)
+            cn = Scalar_field_XY(self.x, self.y, self.wavelength, self.n_background)
             cn.u = u_binarized
             return cn
 
@@ -2445,17 +2450,20 @@ class Scalar_field_XY:
         return self.borders
 
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
-    def get_RS_minimum_z(self, n: float = 1.0, quality: float = 1.0, verbose=True):
+    def get_RS_minimum_z(self, n: float | None = None, quality: float = 1.0, verbose=True):
         """Determines the minimum available distance for RS algorithm. If higher or lower quality parameters is required you can add as a parameter
 
         Args:
-            n (float): refractive index of the surrounding medium.
+            n (float | None): refractive index of the surrounding medium. If None, self.n_background.
             quality (int, optional): quality. Defaults to 1.
             verbose (bool, optional): prints info. Defaults to True.
 
         Returns:
             z_min (float): z_min for quality_factor>quality
         """
+
+        if n is None:
+            n = self.n_background
 
         range_x = self.x[-1] - self.x[0]
         range_y = self.y[-1] - self.y[0]

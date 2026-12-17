@@ -143,10 +143,14 @@ class Scalar_source_X(Scalar_field_X):
 
     @check_none("x", raise_exception=bool_raise_exception)
     def spherical_wave(self, A: float, x0: float, z0: float, normalize: bool = False):
-        """Spherical wave. self.u = amplitude * A * np.exp(-1.j * np.sign(z0) * k * Rz) / Rz
+        """Wave of a point source at (x0, z0): A exp(-i sign(z0) k R) / sqrt(R), with R = sqrt((x - x0)^2 + z0^2).
+
+        In one dimension a point source is a line source (infinite in y): the wave is cylindrical,
+        proportional to H0(k R) ~ exp(i k R) / sqrt(R), as RS of a source of one pixel. It is each axis of the
+        astigmatic Scalar_source_XY.spherical_wave.
 
         Args:
-            A (float): maximum amplitude
+            A (float): amplitude of the source (the amplitude at x = x0 is A / sqrt(``|z0|``))
             x0 (float): x position of source
             z0 (float): z position of source
             normalize (bool): If True, maximum of the amplitude is 1
@@ -155,7 +159,8 @@ class Scalar_source_X(Scalar_field_X):
 
         Rz = np.sqrt((self.x - x0) ** 2 + z0**2)
 
-        self.u = A * np.exp(-1.0j * np.sign(z0) * k * Rz) / Rz
+        # cylindrical wave: the amplitude falls as 1/sqrt(R) (1/R in three dimensions)
+        self.u = A * np.exp(-1.0j * np.sign(z0) * k * Rz) / np.sqrt(Rz)
 
         if normalize is True:
             self.u = self.u / (np.abs(self.u).max() + 1.012034e-12)

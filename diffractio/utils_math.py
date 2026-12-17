@@ -1185,6 +1185,23 @@ def evaluate(expression: str, variables: dict, global_variables: dict | None = N
     return eval(expression, {**_NUMPY_FUNCTIONS, **(global_variables or {})}, dict(variables))
 
 
+def surface_from_function(f, variables: dict, global_variables: dict | None, shape: tuple) -> NDArray:
+    """Heights of a surface given as an expression, a number or an array, with the shape of the field (B161).
+
+    Args:
+        f (str, number or array): expression evaluated with eval (for example 'np.sqrt(R**2 - self.x**2)'),
+            or the values of the surface.
+        variables (dict): names of the expression (self, np...).
+        global_variables (dict | None): other names defined by the user.
+        shape (tuple): shape of the field.
+
+    Returns:
+        array: the surface, broadcast to shape (a constant surface gives an array of that constant).
+    """
+    value = eval(f, dict(global_variables or {}), dict(variables)) if isinstance(f, str) else f
+    return np.broadcast_to(np.asarray(value), shape)
+
+
 def exp_i(phase):
     """exp(1j * phase), with numexpr for large NumPy arrays (see evaluate): the complex exponential is the slowest
     part of most phase masks.

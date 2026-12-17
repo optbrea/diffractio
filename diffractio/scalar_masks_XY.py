@@ -64,6 +64,7 @@ from .utils_math import (
     make_edge,
     nearest,
     nearest2,
+    surface_from_function,
 )
 from .utils_optics import roughness_1D, roughness_2D
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
@@ -351,8 +352,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         Args:
             r0 (float, float): center of cross
             index (float): refractive index
-            f1 (str): function for first surface
-            f2 (str): function for second surface
+            f1 (str, float or array): first surface: expression with self, np, sp and degrees, number or array
+            f2 (str, float or array): second surface
             radius (float, float) or (float): size of mask
             v_globals (dict): dictionary with globals
             mask (bool): If True applies mask
@@ -371,10 +372,11 @@ class Scalar_mask_XY(Scalar_field_XY):
         else:
             t = 1
 
-        v_locals = {"self": self, "sp": sp, "degrees": degrees}
+        v_locals = {"self": self, "np": np, "sp": sp, "degrees": degrees}
 
-        F2 = eval(f2, v_globals, v_locals)
-        F1 = eval(f1, v_globals, v_locals)
+        # surfaces as expressions, numbers or arrays, with the shape of X (B161)
+        F2 = surface_from_function(f2, v_locals, v_globals, self.X.shape)
+        F1 = surface_from_function(f1, v_locals, v_globals, self.X.shape)
         self.u = t * exp_i(k * (index - 1) * (F2 - F1))
         self.u[t == 0] = 0
 

@@ -36,7 +36,7 @@ from scipy.interpolate import interp1d
 from .__init__ import degrees, np, plt, um
 from .scalar_fields_X import Scalar_field_X
 from .utils_common import check_none, is_empty
-from .utils_math import cut_function, fft_convolution1d, gray_levels, nearest, nearest2
+from .utils_math import cut_function, fft_convolution1d, gray_levels, nearest, nearest2, surface_from_function
 from .utils_optics import roughness_1D
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
@@ -110,10 +110,9 @@ class Scalar_mask_X(Scalar_field_X):
 
         Args:
             index (float): refractive index of the mask
-            f1 (str): first surface
-            f2 (str): second surface
+            f1 (str, float or array): first surface: expression with self, np and degrees, number or array
+            f2 (str, float or array): second surface
             v_globals (dict): variable definitions
-            mask (bool): True if a mask is defined to block areas
             x0 (float): center of mask
             radius (float): radius of the mask
         """
@@ -129,8 +128,9 @@ class Scalar_mask_X(Scalar_field_X):
             t = 1
         v_locals = {"self": self, "np": np, "degrees": degrees}
 
-        F2 = eval(f2, v_globals, v_locals)
-        F1 = eval(f1, v_globals, v_locals)
+        # surfaces as expressions, numbers or arrays, with the shape of x (B161)
+        F2 = surface_from_function(f2, v_locals, v_globals, self.x.shape)
+        F1 = surface_from_function(f1, v_locals, v_globals, self.x.shape)
         self.u = t * np.exp(1.0j * k * (index - 1) * (F2 - F1))
         self.u[t == 0] = 0
 

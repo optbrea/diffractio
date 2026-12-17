@@ -1631,7 +1631,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         else:
             t = 1
 
-        h = np.sqrt(R**2 - (Xrot**2 + Yrot**2)) - R
+        # f < 0 (R < 0): the surface curves the other way (B159)
+        h = np.sign(R) * (np.sqrt(R**2 - (Xrot**2 + Yrot**2)) - np.abs(R))
 
         h[R**2 - (Xrot**2 + Yrot**2) < 0] = 0
         self.u = t * exp_i(k * (refractive_index - 1) * h)
@@ -1720,7 +1721,8 @@ class Scalar_mask_XY(Scalar_field_XY):
             phase = -k * Xrot**2 / (2 * focal)
         else:
             R = (refractive_index - 1) * focal
-            h = np.sqrt(R**2 - Xrot**2) - R
+            # f < 0 (R < 0): the surface curves the other way (B159)
+            h = np.sign(R) * (np.sqrt(R**2 - Xrot**2) - np.abs(R))
             h[R**2 - (Xrot**2) < 0] = 0
             phase = k * (refractive_index - 1) * h
 

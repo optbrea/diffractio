@@ -394,7 +394,8 @@ class Scalar_mask_X(Scalar_field_X):
             ix = (self.x < x0 + radius) & (self.x > x0 - radius)
             t[ix] = 1
 
-        h = np.sqrt(R**2 - self.x**2) - R
+        # f < 0 (R < 0): the surface curves the other way (B159)
+        h = np.sign(R) * (np.sqrt(R**2 - self.x**2) - np.abs(R))
 
         h[(R**2 - self.x**2) < 0] = 0
         self.u = t * np.exp(1j * k * (refractive_index - 1) * h)

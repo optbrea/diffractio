@@ -61,7 +61,7 @@ from scipy.fftpack import fft2, fftshift, ifft2, ifftshift
 from scipy.signal import czt
 
 from .__init__ import degrees, mm, np, plt, seconds, um
-from .backend import fast_len, get_backend
+from .backend import complex_dtype, fast_len, get_backend
 from .config import (
     CONF_DRAWING,
     Draw_XY_Options,
@@ -1077,12 +1077,13 @@ class Scalar_field_XY:
 
         bk = get_backend(device)
         if U_fft is None:
-            U_fft = bk.fft2(bk.asarray(self.u), s=self.RS_fft_shape())
+            U_fft = bk.fft2(bk.complex(self.u), s=self.RS_fft_shape())
         u_out = RS_planes(U_fft, xext, yext, [z], self.wavelength, n, kind, bk)[0]
         u_out = bk.to_numpy(u_out)
 
-        if out_matrix is True:
+        if out_matrix is True:  # RS puts it in its complex128 matrix (one conversion)
             return u_out
+        u_out = u_out.astype(complex, copy=False)  # stored in complex128, also in single precision
 
         if new_field is True:
             field_output = Scalar_field_XY(xout, yout, self.wavelength, n)
@@ -1165,7 +1166,7 @@ class Scalar_field_XY:
 
         # the FFT of the field is the same for all the windows: computed once
         bk = get_backend(device)
-        U_fft = bk.fft2(bk.asarray(self.u), s=self.RS_fft_shape())
+        U_fft = bk.fft2(bk.complex(self.u), s=self.RS_fft_shape())
 
         u_field = np.zeros((num_total_y, num_total_x), dtype=complex)
         qualities = np.zeros((amplification_y, amplification_x))
@@ -2911,8 +2912,10 @@ def RS_planes(U_fft, xext: NDArrayFloat, yext: NDArrayFloat, zs, wavelength: flo
     shape = U_fft.shape
 
     # a row of x, a column of y and a stack of z: the kernel is built by broadcasting, without meshgrid
-    X = bk.asarray(xext)[None, None, :]
-    Y = bk.asarray(yext)[None, :, None]
+    # in single precision (backend.precision) the coordinates and the kernel are float32 and complex64;
+    # z stays in float64 (one number per plane), for the phase k z
+    X = bk.real(xext)[None, None, :]
+    Y = bk.real(yext)[None, :, None]
     Z = bk.asarray(np.asarray(zs, dtype=float))[:, None, None]
     if zs[0] > 0:
         kernel = kernelRS(X, Y, wavelength, Z, n, kind=kind, xp=xp)
@@ -2920,13 +2923,13 @@ def RS_planes(U_fft, xext: NDArrayFloat, yext: NDArrayFloat, zs, wavelength: flo
         kernel = kernelRSinverse(X, Y, wavelength, Z, n, kind=kind, xp=xp)
 
     # padded with zeros, and the FFTs computed on the same array: fewer large arrays at the same time
-    H = xp.zeros((len(zs), *shape), dtype=complex)
+    H = xp.zeros((len(zs), *shape), dtype=complex_dtype())
     H[:, : 2 * ny - 1, : 2 * nx - 1] = kernel
     del kernel
     H = bk.fft2(H, overwrite_x=True)
     H *= U_fft
     H = bk.ifft2(H, overwrite_x=True)
-    return H[:, ny - 1 : 2 * ny - 1, nx - 1 : 2 * nx - 1] * (dx * dy)
+    return H[:, ny - 1 : 2 * ny - 1, nx - 1 : 2 * nx - 1] * float(dx * dy)
 
 
 def kernelRS(X: NDArrayFloat, Y: NDArrayFloat, wavelength: float, z: float, n: float = 1.0, kind: str = "z", xp=np):
@@ -3057,6 +3060,9 @@ def _kernel_RS(X, Y, wavelength: float, z, n: float, kind: str, xp, sign: int):
     A = {"z": "z", "x": "X", "y": "Y", "0": "R"}[kind]
     formula = f"c * exp(ik * R) * {A} / R**2 * (1 / R - ik)"
 
+    if X.dtype == np.float32:  # single precision (backend.precision)
+        return _kernel_RS_single(X, Y, k, z, kind, xp, sign)
+
     if xp is np:
         import numexpr  # imported here: import diffractio stays fast
 
@@ -3077,6 +3083,47 @@ def _kernel_RS(X, Y, wavelength: float, z, n: float, kind: str, xp, sign: int):
     H /= R  # exp(ik R) A (1 - ik R) / R**3 = exp(ik R) A / R**2 (1 / R - ik)
     H *= c
     return H
+
+
+def _kernel_RS_single(X, Y, k: float, z, kind: str, xp, sign: int):
+    """Internal: kernel of RS (see _kernel_RS) in single precision: float32 X and Y, complex64 result.
+
+    k R reaches 1e5 rad, and float32 rounds such an argument of exp by ~0.01 rad. The large phase is computed
+    in double precision, one number per plane: R = |z| + D with D = (X**2 + Y**2) / (R + |z|) (without
+    cancellation), and exp(i k R) = exp(i k |z|) exp(i k D), where k D is small enough for float32.
+    In the GPU, one fused kernel (no intermediate arrays); in the CPU, numexpr in double precision.
+    """
+    if xp is np:
+        X64, Y64 = X.astype(np.float64), Y.astype(np.float64)
+        return _kernel_RS(X64, Y64, 2 * np.pi / k, z, 1.0, kind, xp, sign).astype(np.complex64)
+    z = xp.asarray(z, dtype=np.float64)
+    phase_z = xp.exp(sign * 1j * k * xp.abs(z)).astype(np.complex64)  # exp(i k |z|), in double precision
+    code = {"z": 0, "x": 1, "y": 2, "0": 3}[kind]
+    return _rs_single_gpu_kernel(xp)(X, Y, z.astype(np.float32), phase_z, np.float32(k), np.float32(sign), code)
+
+
+_RS_SINGLE_KERNEL = None
+
+
+def _rs_single_gpu_kernel(cp):
+    """Internal: CuPy ElementwiseKernel of _kernel_RS_single (compiled the first time)."""
+    global _RS_SINGLE_KERNEL
+    if _RS_SINGLE_KERNEL is None:
+        _RS_SINGLE_KERNEL = cp.ElementwiseKernel(
+            "float32 X, float32 Y, float32 z, complex64 phase_z, float32 k, float32 s, int32 code",
+            "complex64 H",
+            """
+            float rho2 = X * X + Y * Y;
+            float az = fabsf(z);
+            float R = sqrtf(rho2 + az * az);
+            float ph = s * k * (rho2 / (R + az));
+            complex<float> e = complex<float>(cosf(ph), sinf(ph)) * phase_z;
+            float A = code == 0 ? z : (code == 1 ? X : (code == 2 ? Y : R));
+            H = e * complex<float>(1.0f / R, -s * k) * (A / (R * R) * 0.15915494309189535f);
+            """,
+            "diffractio_kernel_RS_single",
+        )
+    return _RS_SINGLE_KERNEL
 
 
 def kernelFresnel(X: NDArrayFloat, Y: NDArrayFloat, wavelength: float, z: float, n: float = 1.0):

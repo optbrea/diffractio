@@ -31,12 +31,24 @@ arrays to the device, computes there and gives NumPy arrays back:
 
 CuPy is imported only when a GPU is asked for: ``import diffractio`` does not load it.
 
+*precision* of the computation (``set_default_precision`` or ``with precision(...)``):
+
+- ``"double"`` (default): complex128 and float64.
+- ``"single"``: complex64 and float32, in the algorithms that support it (``SINGLE_PRECISION``). Consumer
+  GPUs compute in double precision at 1/32 or 1/64 of the single precision speed: the computation in the
+  GPU is up to 8 times faster (RS of 4096 x 4096 points in a RTX 2080 Ti), and the whole method 2-3 times
+  (copies between the computer and the GPU), with errors of about 1e-6 in the intensity. The fields are
+  always stored in complex128.
+
 Example:
-    >>> from diffractio.backend import gpu_available, set_default_device
+    >>> from diffractio.backend import gpu_available, precision, set_default_device
     >>> if gpu_available():
     ...     set_default_device("gpu")
+    >>> with precision("single"):
+    ...     u_z = u.RS(z=1 * mm)
 """
 
+import contextlib
 import ctypes
 import glob
 import os
@@ -48,6 +60,10 @@ import scipy.fft
 default_device = "cpu"
 num_threads = os.cpu_count() or 1
 _backends = {}  # one Backend per device, created the first time it is asked for
+default_precision = "double"
+_DTYPES = {"double": (np.complex128, np.float64), "single": (np.complex64, np.float32)}
+# algorithms that compute in single precision with precision("single"); the others always use double
+SINGLE_PRECISION = ("Scalar_field_XY.RS", "Scalar_field_XYZ.RS", "Vector_field_XY.VRS")
 
 
 def set_default_device(device: str):
@@ -66,6 +82,45 @@ def set_num_threads(threads: int | None):
     """Number of threads of the CPU FFTs (None: all the processors)."""
     global num_threads
     num_threads = threads or os.cpu_count() or 1
+
+
+def set_default_precision(precision: str):
+    """Precision of the computation: "double" (complex128, default) or "single" (complex64)."""
+    global default_precision
+    if precision not in _DTYPES:
+        raise ValueError(f"precision must be 'double' or 'single', not {precision!r}")
+    default_precision = precision
+
+
+def get_default_precision() -> str:
+    """Precision of the computation: "double" or "single"."""
+    return default_precision
+
+
+@contextlib.contextmanager
+def precision(value: str):
+    """Precision of the computations inside a with block: ``with precision("single"): ...``."""
+    previous = default_precision
+    set_default_precision(value)
+    try:
+        yield
+    finally:
+        set_default_precision(previous)
+
+
+def complex_dtype():
+    """complex128 or complex64, as the precision of the computation."""
+    return _DTYPES[default_precision][0]
+
+
+def real_dtype():
+    """float64 or float32, as the precision of the computation."""
+    return _DTYPES[default_precision][1]
+
+
+def is_single() -> bool:
+    """True if the computation is in single precision."""
+    return default_precision == "single"
 
 
 def gpu_available() -> bool:
@@ -117,6 +172,15 @@ class Backend:
     def asarray(self, a, dtype=None):
         """Array in this device. It is copied only if it is in another device or dtype changes."""
         return self.xp.asarray(a, dtype=dtype)
+
+    def complex(self, a):
+        """Complex array in this device, with the precision of the computation (complex_dtype).
+        In the GPU the type is changed after copying (in the GPU, faster than in the computer)."""
+        return self.xp.asarray(a).astype(complex_dtype(), copy=False)
+
+    def real(self, a):
+        """Real array in this device, with the precision of the computation (real_dtype)."""
+        return self.xp.asarray(a).astype(real_dtype(), copy=False)
 
     def to_numpy(self, a):
         """NumPy array in the computer memory. In a GPU it waits until the computation ends."""

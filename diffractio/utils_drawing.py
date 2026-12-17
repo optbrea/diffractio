@@ -17,6 +17,7 @@
 # flake8: noqa
 
 
+import os
 import warnings
 from contextlib import contextmanager
 
@@ -31,6 +32,40 @@ from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 percentage_intensity = CONF_DRAWING["percentage_intensity"]
 MAX_DECADES = 20  # largest logarithm (decades) in log_scale
+
+# codec and options of ffmpeg for each kind of video. Even sizes: yuv420p needs them.
+# .webm (VP9): browsers, readthedocs and VS Code. .mp4 (H.264): browsers and readthedocs, but not VS Code.
+# .avi: the default codec of ffmpeg (does not play in browsers).
+VIDEO_FORMATS = {
+    ".webm": ("libvpx-vp9", ["-pix_fmt", "yuv420p", "-b:v", "0", "-crf", "34", "-row-mt", "1", "-cpu-used", "4"]),
+    ".mp4": ("libx264", ["-pix_fmt", "yuv420p"]),
+    ".avi": ("mpeg4", []),
+}
+EVEN_SIZE = ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
+
+
+def video_writer(filename: str, fps: float):
+    """Writer of matplotlib for a video, chosen by the extension of filename.
+
+    Args:
+        filename (str): .webm (VP9, plays in browsers, readthedocs and VS Code), .mp4 (H.264 with yuv420p: browsers
+            and readthedocs, not VS Code), .avi or .gif (Pillow, without ffmpeg).
+        fps (float): frames per second.
+
+    Returns:
+        matplotlib.animation.AbstractMovieWriter: writer for animation.save or writer.saving.
+    """
+    from matplotlib import animation
+
+    extension = os.path.splitext(filename)[1].lower()
+    if extension == ".gif":
+        return animation.PillowWriter(fps=fps)
+    if extension not in VIDEO_FORMATS:
+        raise ValueError(f"video: the file must be .webm, .mp4, .avi or .gif, not {extension!r}")
+    if not animation.FFMpegWriter.isAvailable():
+        raise RuntimeError(f"video: a {extension} file needs the program ffmpeg; save a .gif instead")
+    codec, options = VIDEO_FORMATS[extension]
+    return animation.FFMpegWriter(fps=fps, codec=codec, extra_args=options + EVEN_SIZE)
 
 # labels of the axes of the drawings: positions in um
 X_LABEL = r"x ($\mu$m)"

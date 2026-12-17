@@ -70,7 +70,7 @@ from .config import (
     get_scalar_options,
     options_pupil,
 )
-from .scalar_fields_X import RS_quality, Scalar_field_X, WPM_step, fft_axis
+from .scalar_fields_X import RS_minimum_z, RS_quality, Scalar_field_X, WPM_step, fft_axis
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
 from .utils_common import (
@@ -86,7 +86,15 @@ from .utils_common import (
     rmul,
     warn_user,
 )
-from .utils_drawing import colorbar_option, draw2D, normalize_draw, phase_colormap, prepare_drawing, reduce_matrix_size
+from .utils_drawing import (
+    colorbar_option,
+    draw2D,
+    normalize_draw,
+    phase_colormap,
+    prepare_drawing,
+    reduce_matrix_size,
+    video_writer,
+)
 from .utils_math import (
     WPM_POWER_TOLERANCE_SCALAR,
     WPM_damping,
@@ -2470,39 +2478,24 @@ class Scalar_field_XY:
 
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def get_RS_minimum_z(self, n: float | None = None, quality: float = 1.0, verbose=True):
-        """Determines the minimum available distance for RS algorithm. If higher or lower quality parameters is required you can add as a parameter
+        """Smallest distance z at which RS has the sampling quality given (see RS_quality): RS warns at smaller z.
 
         Args:
             n (float | None): refractive index of the surrounding medium. If None, self.n_background.
-            quality (int, optional): quality. Defaults to 1.
+            quality (float, optional): quality. Defaults to 1.
             verbose (bool, optional): prints info. Defaults to True.
 
         Returns:
-            z_min (float): z_min for quality_factor>quality
+            z_min (float): smallest z with quality >= quality (0 if any z).
         """
 
         if n is None:
             n = self.n_background
 
-        range_x = self.x[-1] - self.x[0]
-        range_y = self.y[-1] - self.y[0]
-        num_x = len(self.x)
-        num_y = len(self.y)
-
-        dx = range_x / num_x
-        dy = range_y / num_y
-        dr_real = np.sqrt(dx**2 + dy**2)
-        rmax = np.sqrt(range_x**2 + range_y**2)
-
-        factor = (
-            ((quality * dr_real + rmax) ** 2 - (self.wavelength / n) ** 2 - rmax**2) / 2 * n / self.wavelength
-        ) ** 2 - rmax**2
-
-        if factor > 0:
-            z_min = np.sqrt(factor)
-            z_min = z_min / 2
-        else:
-            z_min = 0
+        # the output window is the input window, as in RS
+        rho_max = np.hypot(self.x[-1] - self.x[0], self.y[-1] - self.y[0])
+        dx = max(self.x[1] - self.x[0], self.y[1] - self.y[0])
+        z_min = RS_minimum_z(rho_max, self.wavelength / n, dx, quality)
 
         if verbose:
             if z_min > 1000:
@@ -2866,6 +2859,7 @@ class Scalar_field_XY:
 
         Args:
             kind(str): 'intensity', 'phase', 'amplitude'
+            filename (str): .webm (plays also in VS Code), .mp4, .avi or .gif (see utils_drawing.video_writer)
         """
 
         fig = plt.figure()
@@ -2886,9 +2880,9 @@ class Scalar_field_XY:
 
         ani = animation.FuncAnimation(fig, animate, list(range(0, len(zs), frames_reduction)), interval=25, blit=False)
 
-        fps = int(len(zs) / (time_video * frames_reduction))
+        fps = max(1, int(len(zs) / (time_video * frames_reduction)))
 
-        ani.save(filename, fps=fps, dpi=dpi)
+        ani.save(filename, writer=video_writer(filename, fps), dpi=dpi)
 
 
 def RS_planes(U_fft, xext: NDArrayFloat, yext: NDArrayFloat, zs, wavelength: float, n: float, kind: str, bk):
@@ -3207,35 +3201,23 @@ def get_RS_minimum_z(
     quality: float = 1,
     verbose: bool = True,
 ):
-    """_summary_
+    """Smallest distance z at which RS has the sampling quality given (see RS_quality).
 
     Args:
-        range_x (float): range_x
-        range_y (float): range_y
-        num_x (int): num_x
-        num_y (int): num_y
-        z (float): z
+        range_x (float): size of the window in x, x[-1] - x[0]
+        range_y (float): size of the window in y, y[-1] - y[0]
+        num_x (int): number of points in x
+        num_y (int): number of points in y
         wavelength (float): wavelength
         n (float): refractive index
-        quality (int, optional): quality. Defaults to 1.
+        quality (float, optional): quality. Defaults to 1.
         verbose (bool, optional): prints info. Defaults to True.
 
     Returns:
-        z_min (float): z_min for quality_factor>quality
+        float: z_min (0 if any z)
     """
-
-    dx = range_x / num_x
-    dy = range_y / num_y
-    dr_real = np.sqrt(dx**2 + dy**2)
-    rmax = np.sqrt(range_x**2 + range_y**2)
-
-    factor = (((quality * dr_real + rmax) ** 2 - (wavelength / n) ** 2 - rmax**2) / 2 * n / wavelength) ** 2 - rmax**2
-
-    if factor > 0:
-        zmin = np.sqrt(factor)
-        zmin = zmin / 2
-    else:
-        zmin = 0
+    dx = max(range_x / (num_x - 1), range_y / (num_y - 1))
+    zmin = RS_minimum_z(np.hypot(range_x, range_y), wavelength / n, dx, quality)
 
     if verbose:
         print(f"z min = {zmin:2.2f}")
@@ -3253,31 +3235,23 @@ def quality_factor(
     n: float = 1.0,
     verbose: bool = False,
 ):
-    """Determine the quality factor for RS algorithm
+    """Quality of the sampling of RS at distance z (RS_quality: > 1 good).
 
     Args:
-        range_x (float): range_x
-        range_y (float): range_y
-        num_x (int): num_x
-        num_y (int): num_y
-        z (float): z
+        range_x (float): size of the window in x, x[-1] - x[0]
+        range_y (float): size of the window in y, y[-1] - y[0]
+        num_x (int): number of points in x
+        num_y (int): number of points in y
+        z (float): observation distance
         wavelength (float): wavelength
         n (float): refractive index
-        verbose (bool, optional): prints info. Defaults to True.
-
+        verbose (bool, optional): prints info. Defaults to False.
 
     Returns:
-        _type_: _description_
+        float: quality
     """
-
-    dx = range_x / num_x
-    dy = range_y / num_y
-    dr_real = np.sqrt(dx**2 + dy**2)
-    rmax = np.sqrt(range_x**2 + range_y**2)
-
-    dr_ideal = np.sqrt((wavelength / n) ** 2 + rmax**2 + 2 * (wavelength / n) * np.sqrt(rmax**2 + z**2)) - rmax
-    quality = dr_ideal / dr_real
-    quality = quality * 2
+    dx = max(range_x / (num_x - 1), range_y / (num_y - 1))
+    quality = RS_quality(np.hypot(range_x, range_y), z, wavelength / n, dx)
 
     if verbose:
         print(f"Quality factor = {quality:2.2f}")

@@ -54,7 +54,6 @@ import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 
-import matplotlib.animation as anim
 from numpy import cos, sin
 
 from .__init__ import degrees, mm, np, num_max_processors, plt
@@ -86,7 +85,7 @@ from .utils_common import (
     rmul,
     sub,
 )
-from .utils_drawing import colorbar_option, normalize_draw, phase_colormap
+from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, video_writer
 from .utils_math import (
     WPM_POWER_TOLERANCE_SCALAR,
     WPM_damping,
@@ -1564,13 +1563,13 @@ class Scalar_field_XYZ:
         logarithm: float = 0.0,
         **kwargs,
     ) -> str:
-        """Saves a gif (or mp4) with the planes of 'slices' or 'projections' moving through the field.
+        """Saves a gif (or webm, mp4) with the planes of 'slices' or 'projections' moving through the field.
 
         The plane normal to the axis normal goes from one side of the field to the other (and back,
         if back_and_forth); the other two planes stay at slice_center. The camera does not move.
 
         Args:
-            filename (str): name of the file, .gif or .mp4 (needs the program ffmpeg).
+            filename (str): name of the file, .gif, .webm or .mp4 (these two need the program ffmpeg).
             kind (str): "intensity", "amplitude", "phase" or "refractive_index".
             drawing (str): 'slices' or 'projections'.
             normal (str): 'x', 'y' or 'z': axis along which the plane moves.
@@ -1612,7 +1611,8 @@ class Scalar_field_XYZ:
         """Makes a video in the range given by self.z.
 
         Args:
-            filename (str): filename (.mp4 plays in browsers, notebooks and readthedocs; .avi does not)
+            filename (str): .webm (plays in browsers, readthedocs and VS Code), .mp4 (not in VS Code), .avi, .gif
+                or .png (one image per plane, in directory_name); see utils_drawing.video_writer
             kind (str): type of drawing:  'intensity', 'phase'.
             fps (int): frames per second
             frame (bool): figure with or without axis.
@@ -1650,16 +1650,8 @@ class Scalar_field_XYZ:
             return "no correct kind in video"
 
         file, extension = os.path.splitext(filename)
-        if extension == ".avi":
-            Writer = anim.writers["ffmpeg"]
-            writer = Writer(fps=fps)  # codec='ffv1'
-        elif extension == ".mp4":
-            Writer = anim.writers["ffmpeg"]
-            # h264 with yuv420p (matplotlib default): the format that browsers play
-            writer = Writer(fps=fps, codec="h264")
-        else:
-            print("file needs to be .avi or .mp4")
-            print("No writer is available. is .png? Then correct.")
+        if extension != ".png":  # .png: one image per plane z
+            writer = video_writer(filename, fps)
         xmin, xmax, ymin, ymax = self.x[0], self.x[-1], self.y[0], self.y[-1]
 
         if frame is True:
@@ -1716,7 +1708,7 @@ class Scalar_field_XYZ:
 
             os.chdir(current_directory)
 
-        elif extension == ".avi" or extension == ".mp4":
+        else:
             with writer.saving(fig, filename, dpi):
                 for i_prog in range(n_frames):
                     frame = self.to_Scalar_field_XY(iz0=i_prog, z0=None, is_class=True, matrix=False)

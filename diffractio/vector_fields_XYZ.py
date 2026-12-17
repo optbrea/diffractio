@@ -1366,14 +1366,14 @@ class Vector_field_XYZ:
         logarithm: float = 0.0,
         **kwargs,
     ) -> str:
-        """Saves a gif (or mp4) with the planes of 'slices' or 'projections' of a magnitude moving
+        """Saves a gif (or webm, mp4) with the planes of 'slices' or 'projections' of a magnitude moving
         through the field.
 
         The plane normal to the axis normal goes from one side of the field to the other (and back,
         if back_and_forth); the other two planes stay at slice_center. The camera does not move.
 
         Args:
-            filename (str): name of the file, .gif or .mp4 (needs the program ffmpeg).
+            filename (str): name of the file, .gif, .webm or .mp4 (these two need the program ffmpeg).
             kind (str): magnitude, as in draw: 'intensity', 'intensity_x', 'intensity_y', 'intensity_z',
                 'energy_density', 'irradiance' or 'refractive_index'. Defaults to 'intensity'.
             drawing (str): 'slices' or 'projections'.

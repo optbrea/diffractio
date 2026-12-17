@@ -1589,36 +1589,23 @@ class Scalar_field_X:
         return pos_transitions, type_transitions, raising, falling
 
     @check_none("x", raise_exception=bool_raise_exception)
-    def get_RS_minimum_z(self, n: float | None = None, quality: int = 1, verbose: bool = True):
-        """Determines the minimum available distance for RS algorithm. If higher or lower quality parameters is required you can add as a parameter
+    def get_RS_minimum_z(self, n: float | None = None, quality: float = 1.0, verbose: bool = True):
+        """Smallest distance z at which RS has the sampling quality given (see RS_quality): RS warns at smaller z.
 
         Args:
             n (float | None): refractive index of the surrounding medium. If None, self.n_background.
-            quality (int, optional): quality. Defaults to 1.
+            quality (float, optional): quality. Defaults to 1.
             verbose (bool, optional): prints info. Defaults to True.
 
         Returns:
-            z_min (float): z_min for quality_factor>quality
+            z_min (float): smallest z with quality >= quality (0 if any z).
         """
 
         if n is None:
             n = self.n_background
 
-        range_x = self.x[-1] - self.x[0]
-        num_x = len(self.x)
-
-        dx = range_x / num_x
-        dr_real = dx
-        rmax = range_x
-
-        factor = (
-            ((quality * dr_real + rmax) ** 2 - (self.wavelength / n) ** 2 - rmax**2) / 2 * n / self.wavelength
-        ) ** 2 - rmax**2
-
-        if factor > 0:
-            z_min = np.sqrt(factor)
-        else:
-            z_min = 0
+        # the output window is the input window, as in RS: rho_max = x[-1] - x[0]
+        z_min = RS_minimum_z(self.x[-1] - self.x[0], self.wavelength / n, self.x[1] - self.x[0], quality)
 
         if verbose:
             if z_min > 1000:
@@ -1731,6 +1718,25 @@ def RS_quality(rho_max: float, z: float, wavelength: float, dx: float) -> float:
     """
     d_rho = sqrt(wavelength**2 + rho_max**2 + 2 * wavelength * sqrt(rho_max**2 + z**2)) - rho_max
     return float(d_rho / (2 * dx))
+
+
+def RS_minimum_z(rho_max: float, wavelength: float, dx: float, quality: float = 1.0) -> float:
+    """Smallest distance z with RS_quality(rho_max, z, wavelength, dx) >= quality (its inverse).
+
+    Args:
+        rho_max (float): largest distance between an input and an output point
+        wavelength (float): wavelength in the medium (wavelength / n)
+        dx (float): sampling step (the largest one in 2D)
+        quality (float): required quality. Defaults to 1.
+
+    Returns:
+        float: z_min, 0 if the quality is reached at any distance.
+    """
+    # Delta rho = 2 quality dx  ->  sqrt(rho_max^2 + z^2) = ((2 quality dx + rho_max)^2 - rho_max^2 - wavelength^2) / (2 wavelength)
+    r = ((2 * quality * dx + rho_max) ** 2 - rho_max**2 - wavelength**2) / (2 * wavelength)
+    if r <= rho_max:
+        return 0.0
+    return float(np.sqrt(r**2 - rho_max**2))
 
 
 def RS_planes(U_fft, xext: NDArrayFloat, zs, wavelength: float, n: float, kind: str, fast: bool, bk):
@@ -2163,27 +2169,20 @@ def extended_polychromatic_source(
     return intensity, u_s, time_proc
 
 
-def quality_factor(
-    range_x: NDArrayFloat, num_x: int, z: float, wavelength: float, n: float = 1.0, verbose: bool = False
-):
-    """Determine the quality factor for RS algorithm
+def quality_factor(range_x: float, num_x: int, z: float, wavelength: float, n: float = 1.0, verbose: bool = False):
+    """Quality of the sampling of RS at distance z (RS_quality: > 1 good).
 
     Args:
-        x (np.array): x array with positions
+        range_x (float): size of the window, x[-1] - x[0]
+        num_x (int): number of points
         z (float): observation distance
-        wavelength (float): wavelength)
+        wavelength (float): wavelength
         n (float): refractive index
 
     Returns:
-        _type_: _description_
+        float: quality
     """
-
-    dx = range_x / num_x
-    dr_real = dx
-    rmax = range_x
-
-    dr_ideal = np.sqrt((wavelength / n) ** 2 + rmax**2 + 2 * (wavelength / n) * np.sqrt(rmax**2 + z**2)) - rmax
-    quality = dr_ideal / dr_real
+    quality = RS_quality(range_x, z, wavelength / n, range_x / (num_x - 1))
 
     if verbose:
         print(f"Quality factor = {quality:2.2f}")
@@ -2192,26 +2191,20 @@ def quality_factor(
 
 
 def get_RS_minimum_z(range_x: float, num_x: int, wavelength: float, n: float = 1.0, quality=1.0, verbose: bool = True):
-    """_summary_
+    """Smallest distance z at which RS has the sampling quality given (see RS_quality).
 
     Args:
-        range_x (float): range_x
-        num_x (int): num_x
-        z (float): z
+        range_x (float): size of the window, x[-1] - x[0]
+        num_x (int): number of points
         wavelength (float): wavelength
-        quality (int, optional): quality. Defaults to 1.
+        n (float): refractive index
+        quality (float, optional): quality. Defaults to 1.
         verbose (bool, optional): prints info. Defaults to True.
 
     Returns:
-        _type_: _description_
+        float: z_min (0 if any z)
     """
-
-    dr_real = range_x / num_x
-    rmax = range_x
-
-    zmin = np.sqrt(
-        (((quality * dr_real + rmax) ** 2 - (wavelength / n) ** 2 - rmax**2) / 2 * n / wavelength) ** 2 - rmax**2
-    )
+    zmin = RS_minimum_z(range_x, wavelength / n, range_x / (num_x - 1), quality)
 
     if verbose:
         print(f"z min = {zmin:2.2f}")

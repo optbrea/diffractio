@@ -32,7 +32,7 @@ from .config import (
     Jupyter_backend_Options,
     video_isovalue_Options,
 )
-from .utils_drawing import log_scale, normalize_draw
+from .utils_drawing import EVEN_SIZE, VIDEO_FORMATS, log_scale, normalize_draw
 from .utils_typing import NDArray
 
 # A C++ object handed to python before its VTK module is imported binds its class name to a base
@@ -1337,13 +1337,14 @@ def video_slices(
     logarithm: float = 0.0,
     **kwargs,
 ) -> str:
-    """Saves a gif (or mp4) with the planes of 'slices' or 'projections' moving through the field.
+    """Saves a gif (or webm, mp4) with the planes of 'slices' or 'projections' moving through the field.
 
     The plane normal to the axis normal goes from one side of the field to the other (and back, if
     back_and_forth); the other two planes stay at slice_center. The camera does not move.
 
     Args:
-        filename (str): name of the file, .gif or .mp4 (needs the program ffmpeg). The directories
+        filename (str): name of the file, .gif, .webm or .mp4 (these two need the program ffmpeg; .webm plays
+            also in VS Code, .mp4 does not). The directories
             are created if they do not exist.
         kind (str): "intensity", "amplitude", "phase" or "refractive_index".
         drawing (str): 'slices' or 'projections'.
@@ -1372,10 +1373,10 @@ def video_slices(
 
     path = os.path.abspath(os.path.expanduser(filename))
     extension = os.path.splitext(path)[1].lower()
-    if extension not in (".gif", ".mp4"):
-        raise ValueError(f"video_slices: filename must be .gif or .mp4, not {extension!r}")
-    if extension == ".mp4" and shutil.which("ffmpeg") is None:
-        raise RuntimeError("video_slices: an mp4 needs the program ffmpeg; save a .gif instead")
+    if extension not in (".gif", ".webm", ".mp4"):
+        raise ValueError(f"video_slices: filename must be .gif, .webm or .mp4, not {extension!r}")
+    if extension != ".gif" and shutil.which("ffmpeg") is None:
+        raise RuntimeError(f"video_slices: a {extension} file needs the program ffmpeg; save a .gif instead")
     os.makedirs(os.path.dirname(path), exist_ok=True)
 
     data = np.abs(self.n) if kind == "refractive_index" else self.intensity()  # for slice_center="max"
@@ -1404,9 +1405,10 @@ def video_slices(
         with tempfile.TemporaryDirectory() as folder:
             for i, image in enumerate(images):
                 Image.fromarray(image).save(os.path.join(folder, f"f{i:05d}.png"))
-            # H.264 with yuv420p, which browsers play; both sizes must be even
+            # VP9 (.webm) or H.264 (.mp4) with yuv420p (utils_drawing.VIDEO_FORMATS); both sizes must be even
+            codec, options = VIDEO_FORMATS[extension]
             command = ["ffmpeg", "-v", "error", "-y", "-framerate", str(fps), "-i", os.path.join(folder, "f%05d.png")]
-            command += ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", path]
+            command += EVEN_SIZE + ["-c:v", codec] + options + [path]
             subprocess.run(command, check=True)
     return path
 

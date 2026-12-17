@@ -83,7 +83,7 @@ from .utils_common import (
     print_progress,
     rmul,
 )
-from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, prepare_drawing
+from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, prepare_drawing, video_writer
 from .utils_math import (
     WPM_POWER_TOLERANCE_SCALAR,
     WPM_damping,
@@ -2086,7 +2086,7 @@ class Scalar_field_XZ:
             normalize (bool):
             time_video (float):
             frames_reduction (int):
-            filename (str):
+            filename (str): .webm (plays also in VS Code), .mp4, .avi or .gif (see utils_drawing.video_writer)
             dpi (int):
         """
 
@@ -2122,9 +2122,9 @@ class Scalar_field_XZ:
             fig, animate, list(range(imin, imax, frames_reduction)), interval=25, blit=False, init_func=init
         )
 
-        fps = int(len(self.z) / (time_video * frames_reduction))
+        fps = max(1, int(len(self.z) / (time_video * frames_reduction)))
 
-        ani.save(filename, fps=fps, dpi=dpi)
+        ani.save(filename, writer=video_writer(filename, fps), dpi=dpi)
         plt.close()
 
     @check_none("x", "z", "u")

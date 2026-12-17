@@ -12,7 +12,7 @@ advanced_scalar/lens_astigmatic.ipynb                            17          38
 advanced_scalar/lenses.ipynb                                     48         200
 advanced_scalar/spatial_filtering.ipynb                          18         189
 advanced_vector/SLM.ipynb                                        22          66
-advanced_vector/VRS_paper.ipynb                                  25         139
+articles_vector/VRS_paper.ipynb                                  25         139
 articles_vector/bwpm_catadioptric_system.ipynb                    7          92
 articles_vector/diffraction_scattering_shadows.ipynb             16         251
 articles_vector/microlens_cmos_pixels.ipynb                       9         200
@@ -20,12 +20,14 @@ examples_scalar/angular_far_field.ipynb                           7          25
 examples_scalar/arago_point.ipynb                                24          49
 examples_scalar/babinet_principle.ipynb                          10         195
 examples_scalar/blazed_grating.ipynb                             27         132
+examples_scalar/cascaded_apertures.ipynb                          6          60
 examples_scalar/coherence.ipynb                                  13         239
 examples_scalar/diffraction_objects.ipynb                        21         303
 examples_scalar/diffraction_slit.ipynb                           20          60
 examples_scalar/double_grating.ipynb                             13          53
 examples_scalar/encircled_energy.ipynb                            6          69
 examples_scalar/far_near_field.ipynb                              9          31
+examples_scalar/fizeau_interferometer.ipynb                       7          81
 examples_scalar/focal_shift.ipynb                                16          40
 examples_scalar/fresnel_biprism.ipynb                            18          49
 examples_scalar/fresnel_lens.ipynb                               18          56
@@ -48,6 +50,7 @@ examples_vector/elliptical_rod_3D.ipynb                           9         100
 examples_vector/fpz_lens.ipynb                                    8          36
 examples_vector/gauss_beam.ipynb                                 15          37
 examples_vector/half_plane_metallic.ipynb                         5          44
+examples_vector/high_na_focusing.ipynb                           10         116
 examples_vector/lens.ipynb                                       28          93
 examples_vector/malus_law.ipynb                                   8          54
 examples_vector/multiple_reflections.ipynb                       19         154
@@ -127,5 +130,5 @@ tutorial_vector/vector_XY/tutorial_xy.ipynb                      38          79
 tutorial_vector/vector_XYZ/drawing_xyz.ipynb                     21          79
 tutorial_vector/vector_XYZ/tutorial_xyz.ipynb                    10          35
 tutorial_vector/vector_XZ/tutorial_xz.ipynb                      27          69
-**Total**                                                      2005       12049
+**Total**                                                      2028       12306
 =======================================================  ==========  ==========

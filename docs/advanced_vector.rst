@@ -6,5 +6,4 @@ Advanced examples for vector propagation
    :glob:
 
 
-   source/advanced_vector/VRS_paper.ipynb
    source/advanced_vector/SLM.ipynb

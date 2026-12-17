@@ -10,8 +10,9 @@ advanced_scalar/ifta_CZT.ipynb                                   36         213
 advanced_scalar/image_formation.ipynb                            11          37
 advanced_scalar/lens_astigmatic.ipynb                            17          38
 advanced_scalar/lenses.ipynb                                     48         200
-advanced_scalar/spatial_filtering.ipynb                          18         189
+advanced_scalar/spatial_filtering.ipynb                          18         188
 advanced_vector/SLM.ipynb                                        22          66
+articles_scalar/axicon_round_tip.ipynb                            5          50
 articles_vector/VRS_paper.ipynb                                  25         139
 articles_vector/bwpm_catadioptric_system.ipynb                    7          92
 articles_vector/diffraction_scattering_shadows.ipynb             16         251
@@ -92,7 +93,7 @@ tutorial_scalar/algorithms/CZT.ipynb                             38         121
 tutorial_scalar/algorithms/FFT.ipynb                             10          51
 tutorial_scalar/algorithms/PWD.ipynb                             20          34
 tutorial_scalar/algorithms/RS.ipynb                              11          82
-tutorial_scalar/algorithms/WPM.ipynb                             11          35
+tutorial_scalar/algorithms/WPM.ipynb                             14          56
 tutorial_scalar/comparison/CZT_vs_RS.ipynb                       13          63
 tutorial_scalar/comparison/RS_vs_WPM.ipynb                        6          23
 tutorial_scalar/comparison/WPM_vs_BPM.ipynb                      29          86
@@ -100,9 +101,9 @@ tutorial_scalar/drawing/creating_video.ipynb                     14          48
 tutorial_scalar/drawing/logarithm.ipynb                          12          37
 tutorial_scalar/drawing/profile.ipynb                             5          19
 tutorial_scalar/other/fresnel_equations.ipynb                    13          42
-tutorial_scalar/scalar_X/masks_x.ipynb                           30         210
+tutorial_scalar/scalar_X/masks_x.ipynb                           31         226
 tutorial_scalar/scalar_X/sources_x.ipynb                         12          83
-tutorial_scalar/scalar_X/tutorial_x.ipynb                        27         135
+tutorial_scalar/scalar_X/tutorial_x.ipynb                        28         148
 tutorial_scalar/scalar_XY/masks_xy.ipynb                         55         464
 tutorial_scalar/scalar_XY/masks_xy_procedures.ipynb              22         156
 tutorial_scalar/scalar_XY/sources_xy.ipynb                       19         228
@@ -130,5 +131,5 @@ tutorial_vector/vector_XY/tutorial_xy.ipynb                      38          79
 tutorial_vector/vector_XYZ/drawing_xyz.ipynb                     21          79
 tutorial_vector/vector_XYZ/tutorial_xyz.ipynb                    10          35
 tutorial_vector/vector_XZ/tutorial_xz.ipynb                      27          69
-**Total**                                                      2028       12306
+**Total**                                                      2038       12405
 =======================================================  ==========  ==========

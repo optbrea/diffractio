@@ -937,9 +937,9 @@ class Vector_field_XZ:
         It uses utils_optics.detect_surfaces. The points are stored in self.borders.
 
         Args:
-            mode (int): 1 - numpy.diff: a point at each step of |n|, along each axis, at the midpoint
-                between the two pixels. 0 - numpy.gradient: pixels where |gradient of |n|| > min_incr.
-            min_incr (float): minimum change of |n| between neighbour pixels.
+            mode (int): 1 - numpy.diff: a point at each step of ``|n|``, along each axis, at the midpoint
+                between the two pixels. 0 - numpy.gradient: pixels where ``|gradient of |n||`` > min_incr.
+            min_incr (float): minimum change of ``|n|`` between neighbour pixels.
             has_draw (bool): If True, it draws the points.
 
         Returns:
@@ -2426,10 +2426,10 @@ class Vector_field_XZ:
         proportional: bool = False,
         **kwargs,
     ):
-        """Draws the time averaged Poynting vector <S> as arrows over the irradiance |<S>| (B87).
+        """Draws the time averaged Poynting vector <S> as arrows over the irradiance ``|<S>|`` (B87).
 
-        By default all the arrows have the same length (direction of <S>) and the background gives |<S>|.
-        With proportional=True their length is |<S>| relative to its maximum. In both cases they do not
+        By default all the arrows have the same length (direction of <S>) and the background gives ``|<S>|``.
+        With proportional=True their length is ``|<S>|`` relative to its maximum. In both cases they do not
         depend on the units of the fields.
 
         Args:
@@ -2442,10 +2442,10 @@ class Vector_field_XZ:
             color_arrows (str): color of the arrows (color and ms are those of the borders)
             num_arrows (int or (int, int)): approximate number of arrows along z and x
             sep_z, sep_x (int): if given, one arrow every sep_z (sep_x) pixels along z (x), instead of num_arrows
-            percentage_intensity (float): arrows are not drawn where |<S>| is below this fraction of its maximum
-            size_arrow (float): length of the arrows (of the maximum |<S>| if proportional), in units of the
+            percentage_intensity (float): arrows are not drawn where ``|<S>|`` is below this fraction of its maximum
+            size_arrow (float): length of the arrows (of the maximum ``|<S>|`` if proportional), in units of the
                 separation between arrows
-            proportional (bool): If True, the length of the arrows is proportional to |<S>|
+            proportional (bool): If True, the length of the arrows is proportional to ``|<S>|``
 
         Returns:
             fig, ax, the Quiver of the arrows
@@ -3103,8 +3103,8 @@ def _warn_WPM_flux(E, H, n, z_axis: int, method: str, reference=None, check_ener
 
     - Flux of the Poynting vector at the homogeneous planes (also their neighbours): it cannot be larger than
       the incident one. In the planes with several refractive indexes H is not accurate enough for this.
-    - If check_energy, sum Re(n) |E_perp|^2 at every plane, with a large tolerance (x2): it detects the growth
-      inside structures that reach the end of the window. Not for BWPM, since |E|^2 grows in a resonator.
+    - If check_energy, sum Re(n) ``|E_perp|^2`` at every plane, with a large tolerance (x2): it detects the growth
+      inside structures that reach the end of the window. Not for BWPM, since ``|E|^2`` grows in a resonator.
 
     Args:
         E, H: (Ex, Ey, ...), (Hx, Hy, ...) arrays with z at z_axis.

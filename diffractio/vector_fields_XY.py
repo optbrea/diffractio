@@ -753,8 +753,10 @@ class Vector_field_XY:
         """Fast-Fourier-Transform  method for numerical integration of diffraction Vector Rayleigh-Sommerfeld formula.
 
         Ye et al. 2013, with G = exp(ikR)/R and R the distance from each input point to each output point:
+
             Ex = RS of Ex0 with the kernel dG/dz (kind='z'), and the same for Ey,
             Ez = -(RS of Ex0 with the kernel dG/dx (kind='x') + RS of Ey0 with dG/dy (kind='y')).
+
         The kernels dG/dx and dG/dy are proportional to (x - x')/R and (y - y')/R: the direction from
         each input point to each output point. The propagated field is transverse (div E = 0).
 
@@ -822,13 +824,13 @@ class Vector_field_XY:
             yout (float or np.array): y array with positions of the output plane (equispaced)
             verbose (bool): If True it prints the time.
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
-            check (bool): If True, the result is compared (Ex and Ey) with the direct sum of RS at a few output points (in the plane with the smallest |z|) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
+            check (bool): If True, the result is compared (Ex and Ey) with the direct sum of RS at a few output points (in the plane with the smallest ``|z|``) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
 
         Returns:
             One z: (Ex, Ey, Ez) complex numbers at one point, Vector_field_X for a line in x or in y,
-                Vector_field_XY for a plane.
+            Vector_field_XY for a plane.
             Several z: Vector_field_Z at one point, Vector_field_XZ for a line in x or in y,
-                Vector_field_XYZ for a plane.
+            Vector_field_XYZ for a plane.
             Only E is computed: H of the fields returned is None.
 
         References:
@@ -977,9 +979,9 @@ class Vector_field_XY:
         It uses utils_optics.detect_surfaces. The points are stored in self.borders.
 
         Args:
-            mode (int): 1 - numpy.diff: a point at each step of |n|, along each axis, at the midpoint
-                between the two pixels. 0 - numpy.gradient: pixels where |gradient of |n|| > min_incr.
-            min_incr (float): minimum change of |n| between neighbour pixels.
+            mode (int): 1 - numpy.diff: a point at each step of ``|n|``, along each axis, at the midpoint
+                between the two pixels. 0 - numpy.gradient: pixels where ``|gradient of |n||`` > min_incr.
+            min_incr (float): minimum change of ``|n|`` between neighbour pixels.
             has_draw (bool): If True, it draws the points.
 
         Returns:

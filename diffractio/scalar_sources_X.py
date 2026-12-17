@@ -120,7 +120,7 @@ class Scalar_source_X(Scalar_field_X):
 
     @check_none("x", raise_exception=bool_raise_exception)
     def super_gauss_beam(self, x0: float, w0: float, z0: float, power: float = 2.0, A: float = 1, theta: float = 0.0):
-        """Super-Gaussian beam, exp(-(|x - x0| / w)^power), with the width, curvature and phases of gauss_beam.
+        """Super-Gaussian beam, exp(-(``|x - x0|`` / w)^power), with the width, curvature and phases of gauss_beam.
 
         Args:
             x0 (float): x position of center

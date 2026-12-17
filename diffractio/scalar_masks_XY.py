@@ -582,13 +582,13 @@ class Scalar_mask_XY(Scalar_field_XY):
             vertices (np.array): Nx2 array with the x,y positions of the vertices.
 
         Example:
-            x0 = np.linspace(-3*mm, 3*mm, 512)
-            y0 = np.linspace(-3*mm, 3*mm, 512)
-            wavelength = 0.6328 *um
-            vertices = np.array([(0*mm, 0*mm), (2*mm, 0*mm), (2*mm, 1*mm),(0*mm, 1*mm)])
-            t = Scalar_mask_XY(x0, y0, wavelength)
-            t.polygon(vertices)
-            t.draw()
+            >>> x0 = np.linspace(-3*mm, 3*mm, 512)
+            >>> y0 = np.linspace(-3*mm, 3*mm, 512)
+            >>> wavelength = 0.6328 *um
+            >>> vertices = np.array([(0*mm, 0*mm), (2*mm, 0*mm), (2*mm, 1*mm),(0*mm, 1*mm)])
+            >>> t = Scalar_mask_XY(x0, y0, wavelength)
+            >>> t.polygon(vertices)
+            >>> t.draw()
         """
 
         num_x, num_y = self.u.shape
@@ -1143,7 +1143,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             num_levels (int): number of levels (strips), at most the number of points in x.
             level_min (float): first level.
             level_max (float): last level.
-            kind (str): 'amplitude': the levels are |t|; 'intensity': the levels are |t|^2.
+            kind (str): 'amplitude': the levels are ``|t|``; 'intensity': the levels are ``|t|^2``.
         """
         profile = gray_levels(len(self.x), num_levels, level_min, level_max, kind)
         self.u = np.tile(profile, (len(self.y), 1))
@@ -1795,15 +1795,15 @@ class Scalar_mask_XY(Scalar_field_XY):
         off_axis_angle: float = 0 * degrees,
         reflective: bool = False,
     ):
-        """Axicon,
+        """Axicon.
 
-            Args:
-        r0 (float, float): (x0,y0) - center of lens
-        refractive_index (float): refractive index
-        angle (float): angle of the axicon
-        radius (float): radius of lens mask
-        off_axis_angle (float) angle when it works off-axis
-        reflective (bool): True if the axicon works in reflective mode.
+        Args:
+            r0 (float, float): (x0,y0) - center of lens
+            refractive_index (float): refractive index
+            angle (float): angle of the axicon
+            radius (float): radius of lens mask
+            off_axis_angle (float): angle when it works off-axis
+            reflective (bool): True if the axicon works in reflective mode.
         """
 
         k = 2 * np.pi / self.wavelength

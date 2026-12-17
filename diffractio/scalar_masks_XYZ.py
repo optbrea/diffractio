@@ -711,7 +711,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
 def _rotation_matrix(rotation: dict) -> NDArrayFloat:
     """Matrix of the active rotation of a XYZ object, with the conventions of Scalar_field_XYZ.__XYZ_rotate__:
-    kind 'axis', scipy Rotation.from_rotvec(angle * axis / |axis|); kind 'point', angles (psi, phi, theta) and
+    kind 'axis', scipy Rotation.from_rotvec(angle * axis / ``|axis|``); kind 'point', angles (psi, phi, theta) and
     scipy Rotation.from_euler('ZXZ', [phi, theta, psi])."""
     from scipy.spatial.transform import Rotation
 

@@ -1100,15 +1100,16 @@ class Vector_field_XYZ:
 
         Args:
             kind (str, optional): magnitude to draw:
-                'intensity': |Ex|^2 + |Ey|^2 + |Ez|^2,
-                'intensity_x', 'intensity_y', 'intensity_z': |Ex|^2, |Ey|^2, |Ez|^2,
-                'intensities': |Ex|^2, |Ey|^2 and |Ez|^2 in three panels, with their common maximum (a weak
+                'intensity': ``|Ex|^2`` + ``|Ey|^2`` + ``|Ez|^2``,
+                'intensity_x', 'intensity_y', 'intensity_z': ``|Ex|^2``, ``|Ey|^2``, ``|Ez|^2``,
+                'intensities': ``|Ex|^2``, ``|Ey|^2`` and ``|Ez|^2`` in three panels, with their common maximum (a weak
                 component is drawn weak) and the cameras linked; only drawing 'slices' or 'volume',
                 'stokes': Stokes parameters of the transverse field (Ex, Ey), S0, S1, S2 and S3, in four panels,
                 divided by the maximum of S0 (S1, S2, S3 with sign, colormap cmap_signed, 'seismic'); only drawing
                 'slices' or 'volume',
-                'energy_density': time average of the energy density, 1/4 (eps0 Re(n^2) |E|^2 + mu0 |H|^2) (needs H),
-                'irradiance': modulus of the time average of the Poynting vector, |1/2 Re(E x H*)| (needs H),
+                'energy_density': time average of the energy density, 1/4 (eps0 Re(n^2) ``|E|^2`` + mu0 ``|H|^2``)
+                (needs H),
+                'irradiance': modulus of the time average of the Poynting vector, ``|1/2 Re(E x H*)|`` (needs H),
                 'refractive_index': n.
                 Defaults to 'intensity'.
             drawing (str, optional): 'volume', 'clip', 'slices', 'projections', 'slider', 'isovalue'.
@@ -1179,16 +1180,17 @@ class Vector_field_XYZ:
         **kwargs,
     ):
         """3D drawing with pyvista of the time averaged Poynting vector <S> = 1/2 Re(E x H*) (needs H), with arrows
-        or streamlines colored by |<S>| / max, as the arrows of Vector_field_XZ.draw.
+        or streamlines colored by ``|<S>|`` / max, as the arrows of Vector_field_XZ.draw.
 
         Args:
-            drawing (str, optional): 'arrows': one arrow every some pixels, where |<S>| is above percentage_intensity
-                of its maximum in the plane z, of the same length (proportional=False) or proportional to |<S>|;
+            drawing (str, optional): 'arrows': one arrow every some pixels, where ``|<S>|`` is above
+                percentage_intensity
+                of its maximum in the plane z, of the same length (proportional=False) or proportional to ``|<S>|``;
                 'streamlines': lines of the energy flow, tangent to <S>, from the plane z = seed_z (the first one).
                 Defaults to 'arrows'.
             has_grid (bool, optional): add grid. Defaults to False.
             filename (str, optional): saves images: html, png or svg. Defaults to ''.
-            logarithm (float): decades of the logarithmic scale of the color |<S>|. Defaults to 0.
+            logarithm (float): decades of the logarithmic scale of the color ``|<S>|``. Defaults to 0.
             jupyter_backend (str, optional): as in draw. Defaults to None.
             **kwargs: num_arrows (approximate number along x, y, z, (8, 8, 16)), size_arrow (0.8, in units of the
                 separation), proportional (False); num_streamlines (100), seed_z (None), tube_radius (0.003 of the
@@ -1230,13 +1232,14 @@ class Vector_field_XYZ:
         Vector_field_XY.draw('ellipses').
 
         At each point E(t) = Re(E exp(-i w t)) draws an ellipse, out of the plane XY when Ez is not 0 (transverse=True:
-        only Ex, Ey). The ellipses are drawn one every some pixels where |E|^2 is above percentage_intensity of its
+        only Ex, Ey). The ellipses are drawn one every some pixels where ``|E|^2`` is above percentage_intensity of its
         maximum in the plane, all of the same size, with a cone for the sense of rotation (none for linear
         polarization).
 
         Args:
             z0s (list | None, optional): positions z of the planes. None: 5 planes equally spaced. Defaults to None.
-            color (str, optional): 'intensity': |E|^2 / max (also in logarithmic scale); 'handedness': S3 / |E|^2,
+            color (str, optional): 'intensity': ``|E|^2`` / max (also in logarithmic scale); 'handedness': S3 /
+                ``|E|^2``,
                 between -1 and 1 (the sign of S3 of draw(kind='stokes'): < 0, (Ex, Ey) rotates counterclockwise seen
                 from +z; 0: linear). Defaults to 'intensity'.
             has_grid (bool, optional): add grid. Defaults to False.
@@ -1279,7 +1282,7 @@ class Vector_field_XYZ:
     def _magnitude_as_scalar_field(self, kind: Draw_Vector_XYZ_Options):
         """Scalar field XYZ to draw a magnitude of the vector field with the 3D drawings of Scalar_field_XYZ.
 
-        The scalar field has |u|^2 = magnitude, so that the 3D drawings of the intensity of Scalar_field_XYZ
+        The scalar field has ``|u|^2`` = magnitude, so that the 3D drawings of the intensity of Scalar_field_XYZ
         (normalization, logarithm, colormap) are used as they are. It also has n, for draw_borders.
 
         Args:

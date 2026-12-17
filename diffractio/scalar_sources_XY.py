@@ -108,8 +108,9 @@ class Scalar_source_XY(Scalar_field_XY):
     ):
         """Gaussian beam with its waist w0 at z = z0 (z0 > 0: converging beam at z = 0).
 
-        u = A sqrt(w0x / wx) sqrt(w0y / wy) exp(-x'^2 / wx^2 - y'^2 / wy^2)
+            u = A sqrt(w0x / wx) sqrt(w0y / wy) exp(-x'^2 / wx^2 - y'^2 / wy^2)
             exp(i [-k (z0x + z0y) / 2 + k x''^2 / (2 R_x) + k y''^2 / (2 R_y) + (psi_x + psi_y) / 2]),
+
         with x', y' the coordinates from r0 rotated alpha, x'', y'' the coordinates from r0 rotated beta, and the
         widths, radii of curvature and Gouy phases of scalar_sources_X.gauss_beam_parameters. With w0x = w0y and
         z0x = z0y it is the standard Gaussian beam, A (w0 / w) exp(-r^2 / w^2) exp(i [-k z0 + k r^2 / (2 R) + psi]).
@@ -140,7 +141,7 @@ class Scalar_source_XY(Scalar_field_XY):
         theta: float = 0.0,
         phi: float = 0.0,
     ):
-        """Super-Gaussian beam, exp(-|x'/wx|^power_x - |y'/wy|^power_y), with the widths, curvatures and phases
+        """Super-Gaussian beam, exp(-``|x'/wx|^power_x`` - ``|y'/wy|^power_y``), with the widths, curvatures and phases
         of gauss_beam (power = 2 is gauss_beam).
 
         Args:
@@ -208,7 +209,7 @@ class Scalar_source_XY(Scalar_field_XY):
         with R = sqrt((x - x0)^2 + (y - y0)^2 + z0^2), as in Scalar_source_X.spherical_wave.
 
         With z0 = (z0x, z0y) and z0x != z0y the wave is astigmatic: curvature 1/z0x along x and 1/z0y
-        along y, A exp(-i k [sign(z0x) (R_x - |z0x|) + sign(z0y) (R_y - |z0y|)
+        along y, A exp(-i k [sign(z0x) (R_x - ``|z0x|``) + sign(z0y) (R_y - ``|z0y|``)
         + (z0x + z0y) / 2]) / sqrt(R_x R_y), with R_x = sqrt((x - x0)^2 + z0x^2),
         R_y = sqrt((y - y0)^2 + z0y^2). It is the paraxial point source when z0x = z0y. z0x = 0 (or z0y = 0)
         means no curvature along x (or y).

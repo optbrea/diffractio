@@ -687,7 +687,7 @@ def _save_and_show(pl, filename: str, show: bool, jupyter_backend, colorbar: boo
 
 
 def panels_data(components: list, logarithm: float = 0.0) -> list:
-    """Components drawn together in panels (|Ex|^2, |Ey|^2, |Ez|^2; S0, S1, S2, S3), divided by their common
+    """Components drawn together in panels (``|Ex|^2``, ``|Ey|^2``, ``|Ez|^2``; S0, S1, S2, S3), divided by their common
     maximum modulus, or in logarithmic scale with it as reference and the sign kept: a weak component is drawn
     weak.
 
@@ -723,8 +723,8 @@ def draw_panels(
 
     Args:
         self: field XYZ with the coordinates x, y, z (and n and n_background for draw_borders).
-        components (list): real arrays with the shape of the field (len(y), len(x), len(z)), as |Ex|^2, |Ey|^2,
-            |Ez|^2 or S0, S1, S2, S3. They are divided by their common maximum modulus (see panels_data).
+        components (list): real arrays with the shape of the field (len(y), len(x), len(z)), as ``|Ex|^2``, ``|Ey|^2``,
+            ``|Ez|^2`` or S0, S1, S2, S3. They are divided by their common maximum modulus (see panels_data).
         titles (list): title of each panel.
         drawing (str): 'slices' (three orthogonal planes through slice_center) or 'volume'.
         has_grid (bool): add grid.
@@ -805,7 +805,7 @@ def draw_panels(
 
 
 def _vector_grid(self, vectors) -> pv.ImageData:
-    """Grid of pyvista with the vector field (vx, vy, vz) in 'vectors' and |v| / max|v| in 'magnitude'."""
+    """Grid of pyvista with the vector field (vx, vy, vz) in 'vectors' and ``|v|`` / ``max|v|`` in 'magnitude'."""
     vx, vy, vz = (np.asarray(v, dtype=float) for v in vectors)
     magnitude = np.sqrt(vx**2 + vy**2 + vz**2)
     maximum = magnitude.max()
@@ -827,9 +827,9 @@ def vector_arrows(
 ) -> pv.PolyData:
     """Arrows of a vector field of a XYZ field (as the Poynting vector), as in the arrows of Vector_field_XZ.
 
-    One arrow every step pixels along x, y, z (through the central pixel), only where |v| >= percentage_intensity
+    One arrow every step pixels along x, y, z (through the central pixel), only where ``|v|`` >= percentage_intensity
     of its maximum in the plane z (a focused beam has arrows also far from the focus). By default all
-    the arrows have the same length, size_arrow times their separation (the color gives |v|); with proportional=True
+    the arrows have the same length, size_arrow times their separation (the color gives ``|v|``); with proportional=True
     the longest one has this length.
 
     The points and the arrows are in the coordinates of the drawing, scaled by scale: the direction of an arrow is
@@ -840,14 +840,14 @@ def vector_arrows(
         self: field XYZ with the coordinates x, y, z.
         vectors (tuple): (vx, vy, vz), arrays with the shape (len(y), len(x), len(z)).
         num_arrows (int or (int, int, int)): approximate number of arrows along x, y and z.
-        percentage_intensity (float): no arrows where |v| is below this fraction of its maximum in the plane z.
+        percentage_intensity (float): no arrows where ``|v|`` is below this fraction of its maximum in the plane z.
         size_arrow (float): length of the arrows, in units of their separation.
-        proportional (bool): if True, the length is proportional to |v|.
+        proportional (bool): if True, the length is proportional to ``|v|``.
         scale ((float, float, float)): scale of x, y, z in the drawing.
 
     Returns:
         pv.PolyData: points (centres of the arrows), 'vectors' (arrows in the drawing, with their length),
-            'length' and 'magnitude' (|v| / max|v|).
+            'length' and 'magnitude' (``|v|`` / ``max|v|``).
     """
     if np.isscalar(num_arrows):
         num_arrows = (num_arrows,) * 3
@@ -889,7 +889,7 @@ def vector_streamlines(
     self, vectors, num_streamlines: int = 100, seed_z: float | None = None, percentage_intensity: float = 0.05
 ) -> pv.PolyData:
     """Streamlines of a vector field of a XYZ field (as the Poynting vector): lines tangent to the vector, which
-    start at the plane z = seed_z, where |v| >= percentage_intensity of its maximum in this plane, and follow the
+    start at the plane z = seed_z, where ``|v|`` >= percentage_intensity of its maximum in this plane, and follow the
     vector forward.
 
     Args:
@@ -897,10 +897,10 @@ def vector_streamlines(
         vectors (tuple): (vx, vy, vz), arrays with the shape (len(y), len(x), len(z)).
         num_streamlines (int): approximate number of lines.
         seed_z (float | None): position z of the starting points. None: the first plane.
-        percentage_intensity (float): the lines start where |v| is above this fraction of its maximum in the plane.
+        percentage_intensity (float): the lines start where ``|v|`` is above this fraction of its maximum in the plane.
 
     Returns:
-        pv.PolyData: lines in the coordinates of the field, with 'magnitude' (|v| / max|v|).
+        pv.PolyData: lines in the coordinates of the field, with 'magnitude' (``|v|`` / ``max|v|``).
     """
     grid = _vector_grid(self, vectors)
     iz = 0 if seed_z is None else int(np.argmin(np.abs(self.z - seed_z)))
@@ -940,7 +940,7 @@ def draw_vectors(
     jupyter_backend: Jupyter_backend_Options | None = None,
     **kwargs,
 ):
-    """Draws a vector field of a XYZ field (as the Poynting vector) with arrows or streamlines, colored by |v|.
+    """Draws a vector field of a XYZ field (as the Poynting vector) with arrows or streamlines, colored by ``|v|``.
 
     The drawing is made in the scaled coordinates (scale), so the arrows and the tubes are not deformed; the grid
     gives the real coordinates.
@@ -951,7 +951,7 @@ def draw_vectors(
         drawing (str): 'arrows' (see vector_arrows) or 'streamlines' (see vector_streamlines).
         has_grid (bool): add grid.
         filename (str): saves the drawing: html, png or svg.
-        logarithm (float): decades of the logarithmic scale of the color |v| (see utils_drawing.log_scale).
+        logarithm (float): decades of the logarithmic scale of the color ``|v|`` (see utils_drawing.log_scale).
         jupyter_backend (str): as in draw.
         **kwargs: num_arrows, size_arrow, proportional (arrows); num_streamlines, seed_z, tube_radius (fraction of the
             diagonal of the drawing, 0.003) (streamlines); percentage_intensity (0.05); cmap ('plasma'),
@@ -1044,7 +1044,7 @@ def polarization_ellipses(
 
     At each point the field E(t) = Re(E exp(-i w t)) draws an ellipse: in the plane XY with (Ex, Ey) and in 3D when
     Ez is not 0. The ellipses are drawn one every some pixels along x and y (through the central pixel), only where
-    |E|^2 >= percentage_intensity of its maximum in the plane z. All of them have the same size (the color gives the
+    ``|E|^2`` >= percentage_intensity of its maximum in the plane z. All of them have the same size (the color gives the
     intensity), as the ellipses of Vector_field_XY.draw('ellipses'). The centres are in the coordinates of the
     drawing (scaled by scale), and the ellipses keep their shape: they are not deformed by the scale.
 
@@ -1055,7 +1055,7 @@ def polarization_ellipses(
             spaced.
         num_ellipses (int or (int, int)): approximate number of ellipses along x and y.
         size_ellipse (float): largest semi-axis of the ellipses, in units of half their separation.
-        percentage_intensity (float): no ellipses where |E|^2 is below this fraction of its maximum in the plane.
+        percentage_intensity (float): no ellipses where ``|E|^2`` is below this fraction of its maximum in the plane.
         num_points (int): points of each ellipse.
         transverse (bool): if True, only (Ex, Ey): the ellipses are in the planes z.
         scale ((float, float, float)): scale of x, y, z in the drawing.
@@ -1064,10 +1064,11 @@ def polarization_ellipses(
 
     Returns:
         (pv.PolyData, pv.PolyData): the ellipses, closed lines (num_points points each, in order), with the point
-            arrays 'intensity' (|E|^2 / max|E|^2) and 'handedness' (S3 / |E|^2, between -1 and 1, with the sign of S3
+            arrays 'intensity' (``|E|^2`` / ``max|E|^2``) and 'handedness' (S3 / ``|E|^2``, between -1 and 1, with the
+            sign of S3
             of 'stokes': < 0, (Ex, Ey) rotates counterclockwise seen from +z, against the propagation; 0: linear
             transverse polarization); and the cones of the sense of rotation: points E(0) with 'vectors'
-            along dE/dt(0) = Im(E), the same arrays and 'ellipticity' (2 |Re(E) x Im(E)| / |E|^2, 0 for linear
+            along dE/dt(0) = Im(E), the same arrays and 'ellipticity' (2 ``|Re(E) x Im(E)|`` / ``|E|^2``, 0 for linear
             polarization, 1 for circular). field_data of the ellipses: 'z_planes' (positions of the
             planes in the drawing) and 'semi_axis'.
     """
@@ -1154,8 +1155,8 @@ def draw_ellipses(
         self: field XYZ with the coordinates x, y, z (and n and n_background for draw_borders).
         fields (tuple): (Ex, Ey, Ez).
         z0s (list | None): positions z of the planes. None: 5 planes equally spaced.
-        color (str): 'intensity': |E|^2 / max (cmap 'plasma', logarithm); 'handedness': S3 / |E|^2, -1 to 1 (cmap
-            'coolwarm', 0 for linear polarization).
+        color (str): 'intensity': ``|E|^2`` / max (cmap 'plasma', logarithm); 'handedness': S3 / ``|E|^2``, -1 to 1
+            (cmap 'coolwarm', 0 for linear polarization).
         has_grid (bool): add grid.
         filename (str): saves the drawing: html, png or svg.
         logarithm (float): decades of the logarithmic scale of the intensity (color='intensity').

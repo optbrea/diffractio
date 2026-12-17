@@ -327,7 +327,7 @@ class Vector_field_X:
             xout (float or np.array): x array with positions of the output plane (equispaced)
             verbose (bool): If True it prints the time.
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
-            check (bool): If True, the result is compared (Ex and Ey) with the direct sum of RS at a few output points (in the plane with the smallest |z|) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
+            check (bool): If True, the result is compared (Ex and Ey) with the direct sum of RS at a few output points (in the plane with the smallest ``|z|``) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
 
         Returns:
             One z, one x: (Ex, Ey, Ez), complex numbers.

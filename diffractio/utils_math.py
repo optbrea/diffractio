@@ -535,7 +535,7 @@ def amplitude2phase(u: NDArrayComplex):
 def phase2amplitude(u: NDArrayComplex):
     """Passes the phase of a complex field to amplitude: the result is the phase, in radians (-pi, pi].
 
-    It is not the inverse of amplitude2phase, which uses 2 pi |A|.
+    It is not the inverse of amplitude2phase, which uses 2 pi ``|A|``.
 
     Args:
         u (numpy.np.array, dtype=complex): complex field
@@ -1354,7 +1354,7 @@ def gray_levels(num_points: int, num_levels: int, level_min: float, level_max: f
         num_levels (int): number of strips (1 <= num_levels <= num_points).
         level_min (float): first level.
         level_max (float): last level.
-        kind (str): 'amplitude' (equispaced levels of |t|) or 'intensity' (equispaced levels of |t|^2).
+        kind (str): 'amplitude' (equispaced levels of ``|t|``) or 'intensity' (equispaced levels of ``|t|^2``).
 
     Returns:
         np.array: complex profile.

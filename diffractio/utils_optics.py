@@ -1505,12 +1505,12 @@ def detect_surfaces(n: NDArray, axes: tuple, mode: int = 1, min_incr: float = 0.
         n (np.array): refractive index, 2D or 3D.
         axes (tuple of np.array): coordinates of each axis of n, in the order of the array:
             (z, x) in XZ, (y, x) in XY, (y, x, z) in XYZ.
-        mode (int): 1 - numpy.diff: along each axis, a point at each step of |n| larger than
+        mode (int): 1 - numpy.diff: along each axis, a point at each step of ``|n|`` larger than
                 min_incr, placed at the midpoint between the two pixels (one point per step, in
                 any direction, without a shift of half a pixel).
-            0 - numpy.gradient: the pixels where the sum of |gradient of |n|| along the axes is larger
+            0 - numpy.gradient: the pixels where the sum of ``|gradient of |n||`` along the axes is larger
                 than min_incr (central differences: two pixels at each step, with half the step).
-        min_incr (float): minimum change of |n| between neighbour pixels.
+        min_incr (float): minimum change of ``|n|`` between neighbour pixels.
 
     Returns:
         (tuple of np.array): coordinates of the points, one array for each axis, in the order of axes.

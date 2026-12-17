@@ -373,7 +373,7 @@ class Scalar_field_XYZ:
     @check_none("X", "Y", "Z", "u", raise_exception=bool_raise_exception)
     def __XYZ_rotate_axis__(self, angle: float, point: tuple[float, float, float], axis: tuple[float, float, float]):
         """Coordinates of the object rotated angle around an axis (right-hand rule, active rotation): the same
-        as scipy.spatial.transform.Rotation.from_rotvec(angle * axis / |axis|).
+        as scipy.spatial.transform.Rotation.from_rotvec(angle * axis / ``|axis|``).
 
         Args:
             angle (float): angle of rotation in radians
@@ -1032,7 +1032,7 @@ class Scalar_field_XYZ:
             num_planes (int | None): planes moved together to the device (n and the field); None: as many as fit
                 in the memory. The result does not depend on it.
 
-        A warning is given if the power sum |u|^2 grows along z, which happens in these structures.
+        A warning is given if the power sum ``|u|^2`` grows along z, which happens in these structures.
 
         References:
 
@@ -1328,9 +1328,9 @@ class Scalar_field_XYZ:
         It uses utils_optics.detect_surfaces. The points are stored in self.borders.
 
         Args:
-            mode (int): 1 - numpy.diff: a point at each step of |n|, along each axis, at the midpoint
-                between the two pixels. 0 - numpy.gradient: pixels where |gradient of |n|| > min_incr.
-            min_incr (float): minimum change of |n| between neighbour pixels.
+            mode (int): 1 - numpy.diff: a point at each step of ``|n|``, along each axis, at the midpoint
+                between the two pixels. 0 - numpy.gradient: pixels where ``|gradient of |n||`` > min_incr.
+            min_incr (float): minimum change of ``|n|`` between neighbour pixels.
             has_draw (bool): If True, it draws the points projected on the plane XZ.
 
         Returns:

@@ -1413,9 +1413,9 @@ class Scalar_field_XY:
         vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
 
         However, the convolution Kernel has been changed to Rayleigh-Sommerfeld. The distance between the points
-        is R ~ R(x, y) + R(x', y') - |z| - (x x' + y y') / z, so the RS kernel G is approximately
+        is R ~ R(x, y) + R(x', y') - ``|z|`` - (x x' + y y') / z, so the RS kernel G is approximately
 
-            G(x - x', y - y', z) ~ C(z) G(x, y, z) G(x', y', z) exp(-i k (x x' + y y') / z),    C(z) = i lambda |z| exp(-i k z)
+            G(x - x', y - y', z) ~ C(z) G(x, y, z) G(x', y', z) exp(-i k (x x' + y y') / z),    C(z) = i lambda ``|z|`` exp(-i k z)
 
         (C(z) removes the phase kz and the amplitude of one of the two kernels). The sums in x' and y' are computed
         with the chirp z-transform (utils_math.chirp_z_sum). Good approximation far enough from the mask (as Fresnel).
@@ -1426,7 +1426,7 @@ class Scalar_field_XY:
             yout (np.array): y np.array with positions of the output plane (equispaced)
             verbose (bool): If True, it prints the time.
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
-            check (bool): If True, the result is compared with the direct sum of RS at a few output points (in the plane with the smallest |z|) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
+            check (bool): If True, the result is compared with the direct sum of RS at a few output points (in the plane with the smallest ``|z|``) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
 
         Returns:
             u_out: Scalar_field_** depending of the input scheme. When all the parameters are numbers, it returns the complex field at that point.
@@ -2425,9 +2425,9 @@ class Scalar_field_XY:
         It uses utils_optics.detect_surfaces. The points are stored in self.borders.
 
         Args:
-            mode (int): 1 - numpy.diff: a point at each step of |n|, along each axis, at the midpoint
-                between the two pixels. 0 - numpy.gradient: pixels where |gradient of |n|| > min_incr.
-            min_incr (float): minimum change of |n| between neighbour pixels.
+            mode (int): 1 - numpy.diff: a point at each step of ``|n|``, along each axis, at the midpoint
+                between the two pixels. 0 - numpy.gradient: pixels where ``|gradient of |n||`` > min_incr.
+            min_incr (float): minimum change of ``|n|`` between neighbour pixels.
             has_draw (bool): If True, it draws the points.
 
         Returns:
@@ -2948,7 +2948,8 @@ def kernelRSinverse(
 
 def CZT_planes(u, x, y, wavelength: float, zs, xs, ys, bk, check: bool = False):
     """Internal: CZT of the field u(x, y) to the planes zs and the positions xs, ys (see Scalar_field_XY.CZT).
-    If check is True, it warns when the error of CZT in the plane with the smallest |z| is larger than 5 % (CZT_error).
+    If check is True, it warns when the error of CZT in the plane with the smallest ``|z|`` is larger than 5 %
+    (CZT_error).
 
     Returns:
         np.array of shape (len(zs), len(ys), len(xs)).

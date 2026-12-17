@@ -1113,7 +1113,7 @@ class Scalar_field_XZ:
             num_planes (int | None): planes moved together to the device (n and the field); None: as many as fit
                 in the memory. The result does not depend on it.
 
-        A warning is given if the power sum |u|^2 grows along z, which happens in these structures.
+        A warning is given if the power sum ``|u|^2`` grows along z, which happens in these structures.
 
         References:
 
@@ -1508,9 +1508,9 @@ class Scalar_field_XZ:
         It uses utils_optics.detect_surfaces. The points are stored in self.borders.
 
         Args:
-            mode (int): 1 - numpy.diff: a point at each step of |n|, along each axis, at the midpoint
-                between the two pixels. 0 - numpy.gradient: pixels where |gradient of |n|| > min_incr.
-            min_incr (float): minimum change of |n| between neighbour pixels.
+            mode (int): 1 - numpy.diff: a point at each step of ``|n|``, along each axis, at the midpoint
+                between the two pixels. 0 - numpy.gradient: pixels where ``|gradient of |n||`` > min_incr.
+            min_incr (float): minimum change of ``|n|`` between neighbour pixels.
             has_draw (bool): If True, it draws the points.
 
         Returns:
@@ -2204,7 +2204,8 @@ def __update__(val: float):
 
 
 def _polychromatic_intensity(initial_field, wavelengths, spectrum, method: str, num_processors: int):
-    """Sum of spectrum[i] * |u|**2 of the fields initial_field(wavelengths[i]) propagated with method ('BPM' or 'WPM').
+    """Sum of spectrum[i] * ``|u|**2`` of the fields initial_field(wavelengths[i]) propagated with method ('BPM' or
+    'WPM').
 
     The wavelengths are computed in num_processors threads (1 in the GPU) and summed in their order, so the result
     does not depend on num_processors. Returns the intensity and the field of the last wavelength.

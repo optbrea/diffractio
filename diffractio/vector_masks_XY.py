@@ -523,7 +523,7 @@ class Vector_mask_XY(Vector_field_XY):
         Each pixel of the mask is converted to a Jones_matrix, according to its value
 
         Args:
-            mask (Scalar_mask_XY): levels (0-1) sent to the SLM, in |mask.u| (a gray-scale mask). Each value is
+            mask (Scalar_mask_XY): levels (0-1) sent to the SLM, in ``|mask.u|`` (a gray-scale mask). Each value is
                 rounded to the nearest of the len(states_jones) levels; values out of 0-1 go to the first or
                 last level.
             states_jones (Jones_matrix): Jones matrix calibration of the SLM. It is a LUT with the Jones matrices of the SLM for each level of the mask.

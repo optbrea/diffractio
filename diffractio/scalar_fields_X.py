@@ -988,7 +988,7 @@ class Scalar_field_X:
         However, the convolution Kernel has been changed to Rayleigh-Sommerfeld. The distance between the points
         is R(x - x') ~ R(x) + R(x') - z - x x' / z, so the RS kernel G is approximately
 
-            G(x - x', z) ~ C(z) G(x, z) G(x', z) exp(-i k x x' / z),    C(z) = -i sqrt(lambda |z|) exp(-i k z + sign(z) 3 pi i / 4)
+            G(x - x', z) ~ C(z) G(x, z) G(x', z) exp(-i k x x' / z),    C(z) = -i sqrt(lambda ``|z|``) exp(-i k z + sign(z) 3 pi i / 4)
 
         (C(z) removes the phase kz and the amplitude of one of the two kernels). The sum in x' is computed with the
         chirp z-transform (utils_math.chirp_z_sum). Good approximation far enough from the mask (as Fresnel).
@@ -998,7 +998,7 @@ class Scalar_field_X:
             xout (float or np.array): x array with positions of the output plane (equispaced)
             verbose (bool): If True it prints the time.
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
-            check (bool): If True, the result is compared with the direct sum of RS at a few output points (in the plane with the smallest |z|) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
+            check (bool): If True, the result is compared with the direct sum of RS at a few output points (in the plane with the smallest ``|z|``) and a warning is given if the error is larger than 5 %: z too short for the approximation of CZT. It costs about as much as CZT, or more for large fields.
 
         Returns:
             One z, one x: np.array with one value.
@@ -1407,7 +1407,9 @@ class Scalar_field_X:
 
 
         Fraunhofer sum at the angles asked: at a distance z_obs, far enough (z_obs >> size^2 / wavelength),
+
             u(theta) = cos(theta) sqrt(1 / (wavelength z_obs)) sum_x' u(x') exp(-i k x' sin(theta)) dx',
+
         the asymptotic form of Rayleigh-Sommerfeld (without the phase k z_obs). The direction is exact also at
         large angles. With angles equispaced in sin(theta) the sum is computed with the chirp z-transform (fast);
         with other angles, directly (len(x) * len(angles) products).
@@ -1780,7 +1782,8 @@ def kernelRSinverse(
 
 def CZT_planes(u, x, wavelength: float, zs, xs, bk, check: bool = False):
     """Internal: CZT of the field u(x) to the planes zs and the positions xs (see Scalar_field_X.CZT).
-    If check is True, it warns when the error of CZT in the plane with the smallest |z| is larger than 5 % (CZT_error).
+    If check is True, it warns when the error of CZT in the plane with the smallest ``|z|`` is larger than 5 %
+    (CZT_error).
 
     Returns:
         np.array of shape (len(zs), len(xs)).

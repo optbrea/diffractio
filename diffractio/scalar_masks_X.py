@@ -256,7 +256,7 @@ class Scalar_mask_X(Scalar_field_X):
             num_levels (int): number of levels (strips), at most the number of points.
             level_min (float): first level.
             level_max (float): last level.
-            kind (str): 'amplitude': the levels are |t|; 'intensity': the levels are |t|^2.
+            kind (str): 'amplitude': the levels are ``|t|``; 'intensity': the levels are ``|t|^2``.
         """
         self.u = gray_levels(len(self.x), num_levels, level_min, level_max, kind)
 

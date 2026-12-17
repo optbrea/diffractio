@@ -37,8 +37,11 @@ from .utils_typing import NDArray
 
 # A C++ object handed to python before its VTK module is imported binds its class name to a base
 # class for the whole process: the trame backend walks the scene of drawing 'clip' and gets the
-# vtkOutlineFilter of the plane widget, and later outlines fail (B134). Import every class first.
-pv._vtk.import_all()
+# vtkOutlineFilter of the plane widget, and later outlines fail (B134). Import every class first. Only
+# pyvista >= 0.47 loads the classes lazily and has import_all; older versions import them with pyvista (B157).
+_import_all = getattr(pv._vtk, "import_all", None)
+if _import_all is not None:
+    _import_all()
 
 # drawings made of planes: the only ones where the phase, which is cyclic, can be drawn
 PLANE_DRAWINGS = ("slices", "projections", "slider")

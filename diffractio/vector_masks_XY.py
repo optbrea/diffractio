@@ -119,14 +119,17 @@ class Vector_mask_XY(Vector_field_XY):
     @check_none("x", "y")
     def __mul__(self, other):
         """
-        Multiplies the Vector_mask_XY matrix by another Vector_mask_XY.
+        Multiplies the Vector_mask_XY by a number, another Vector_mask_XY or a vector field.
 
         Args:
-            other (Vector_mask_XY): 2nd object to multiply.
+            other (number, Vector_mask_XY, Vector_source_XY or Vector_field_XY): 2nd object to multiply.
 
         Returns:
-            v_mask_XY (Vector_mask_XY): Result.
+            Vector_mask_XY: with a number or a mask. P1 * P2: the light crosses P1 and then P2 (M2 M1).
+            Vector_source_XY: with a field, M E, the same as field * mask (B160).
         """
+
+        other_type = getattr(other, "type", None)
 
         if isinstance(other, number_types):
             m3 = Vector_mask_XY(self.x, self.y, self.wavelength)
@@ -135,7 +138,10 @@ class Vector_mask_XY(Vector_field_XY):
             m3.M10 = self.M10 * other
             m3.M11 = self.M11 * other
 
-        elif other.type in ("Vector_mask_XY", "Vector_field_XY"):
+        elif other_type in ("Vector_source_XY", "Vector_field_XY"):
+            return self.__rmul__(other)
+
+        elif other_type == "Vector_mask_XY":
             m3 = Vector_mask_XY(self.x, self.y, self.wavelength)
 
             m3.M00 = other.M00 * self.M00 + other.M01 * self.M10
@@ -144,33 +150,38 @@ class Vector_mask_XY(Vector_field_XY):
             m3.M11 = other.M10 * self.M01 + other.M11 * self.M11
 
         else:
-            raise ValueError(f"other thype ({type(other)}) is not correct")
+            return NotImplemented  # Python raises TypeError
 
         return m3
 
     @check_none("x", "y")
     def __rmul__(self, other):
         """
-        Multiplies the Vector_mask_XY matrix by another Vector_mask_XY.
+        Multiplies a number or a vector field by the Vector_mask_XY.
 
         Args:
-            other (Vector_mask_XY): 2nd object to multiply.
+            other (number, Vector_source_XY or Vector_field_XY): 1st object to multiply.
 
         Returns:
-            v_mask_XY (Vector_mask_XY): Result.
+            Vector_mask_XY: with a number.
+            Vector_source_XY: with a field, M E (the same as mask * field).
         """
+        other_type = getattr(other, "type", None)
+
         if isinstance(other, number_types):
             m3 = Vector_mask_XY(self.x, self.y, self.wavelength)
             m3.M00 = self.M00 * other
             m3.M01 = self.M01 * other
             m3.M10 = self.M10 * other
             m3.M11 = self.M11 * other
-            # print("numero * matriz")
 
-        elif other.type in ("Vector_source_XY", "Vector_field_XY"):
+        elif other_type in ("Vector_source_XY", "Vector_field_XY"):
             m3 = Vector_source_XY(self.x, self.y, self.wavelength)
             m3.Ex = self.M00 * other.Ex + self.M01 * other.Ey
             m3.Ey = self.M10 * other.Ex + self.M11 * other.Ey
+
+        else:
+            return NotImplemented  # Python raises TypeError
 
         return m3
 

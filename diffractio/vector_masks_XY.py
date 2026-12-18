@@ -464,44 +464,60 @@ class Vector_mask_XY(Vector_field_XY):
         self.M11 = np.cos(THETA) ** 2
 
     def RCP(self):
-        """Right circular polarizer"""
+        """Right circular polarizer: transmits RCP light and blocks LCP light.
+
+        The handedness follows py_pol: RCP is (1, i)/sqrt(2) and LCP is (1, -i)/sqrt(2).
+        The Jones matrix is the projector r r^+ = 1/2 [[1, -i], [i, 1]].
+        """
 
         ones = np.ones_like(self.X)
 
         self.M00 = 0.5 * ones
-        self.M01 = 0.5j * ones
-        self.M10 = -0.5j * ones
-        self.M11 = 0.5j * ones
+        self.M01 = -0.5j * ones
+        self.M10 = 0.5j * ones
+        self.M11 = 0.5 * ones
 
     def LCP(self):
-        """Left circular polarizer."""
+        """Left circular polarizer: transmits LCP light and blocks RCP light.
+
+        The handedness follows py_pol: RCP is (1, i)/sqrt(2) and LCP is (1, -i)/sqrt(2).
+        The Jones matrix is the projector l l^+ = 1/2 [[1, i], [-i, 1]].
+        """
 
         ones = np.ones_like(self.X)
 
         self.M00 = 0.5 * ones
-        self.M01 = -0.5j * ones
-        self.M10 = 0.5j * ones
-        self.M11 = 0.5j * ones
+        self.M01 = 0.5j * ones
+        self.M10 = -0.5j * ones
+        self.M11 = 0.5 * ones
 
     def RCP2LCP(self):
-        """Rght circular polarizer to Left circular polarizer"""
+        """Transmits RCP light, converted to LCP light, and blocks LCP light.
+
+        The handedness follows py_pol (RCP is (1, i)/sqrt(2)). The Jones matrix is l r^+ = 1/2 [[1, -i], [-i, -1]],
+        P_RCP->LCP of Eq. (10) of J.A. Davis et al., Appl. Opt. 54, 9583 (2015).
+        """
 
         ones = np.ones_like(self.X)
 
         self.M00 = 0.5 * ones
         self.M01 = -0.5j * ones
         self.M10 = -0.5j * ones
-        self.M11 = -0.5j * ones
+        self.M11 = -0.5 * ones
 
     def LCP2RCP(self):
-        """Left circular polarizer to Right circular polarizer"""
+        """Transmits LCP light, converted to RCP light, and blocks RCP light.
+
+        The handedness follows py_pol (RCP is (1, i)/sqrt(2)). The Jones matrix is r l^+ = 1/2 [[1, i], [i, -1]],
+        P_LCP->RCP of Eq. (10) of J.A. Davis et al., Appl. Opt. 54, 9583 (2015).
+        """
 
         ones = np.ones_like(self.X)
 
         self.M00 = 0.5 * ones
         self.M01 = 0.5j * ones
         self.M10 = 0.5j * ones
-        self.M11 = -0.5j * ones
+        self.M11 = -0.5 * ones
 
     def q_plate(self, r0: tuple[float, float], q: float, phi: float = np.pi, theta=0 * degrees):
         """Generates a q_plate.

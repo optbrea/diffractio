@@ -7,3 +7,6 @@ Advanced examples for vector propagation
 
 
    source/advanced_vector/SLM.ipynb
+   source/advanced_vector/stokes_polarimeter.ipynb
+   source/advanced_vector/mueller_polarimeter.ipynb
+   source/advanced_vector/random_polarization_sources.ipynb

@@ -58,9 +58,10 @@ def roughness_1D(x: NDArrayFloat, t: float, s: float, kind: str = "normal"):
     weights = np.abs(weights / np.sqrt((weights**2).sum()))
 
     if kind == "normal":
+        # margin of M points at each side, so that the convolution is complete in the window
         h_no_corr = s * np.random.randn(2 * N_width + 2)
         h_corr = fft_convolution1d(h_no_corr, weights)
-        h_corr = h_corr[0 : len(x)]
+        h_corr = h_corr[M : M + len(x)]
     elif kind == "uniform":
         h_corr = s * (np.random.rand(len(x)) - 0.5)
 
@@ -111,9 +112,11 @@ def roughness_2D(x: NDArrayFloat, y: tuple[float, float], t: float, s: float):
     weights = np.exp(-2 * (desp_width**2 / tx**2 + desp_length**2 / ty**2))
     weights = np.abs(weights / np.sqrt((weights**2).sum()))
 
-    h_no_corr = s * np.random.randn(2 * N_width + 2, 2 * N_length + 2)
+    # arrays (y, x), as the fields: weights has the shift in x in the columns.
+    # The noise has a margin of (My, Mx) points at each side, so that the convolution is complete in the window.
+    h_no_corr = s * np.random.randn(2 * N_length + 2, 2 * N_width + 2)
     h_corr = fft_convolution2d(h_no_corr, weights)
-    h_corr = h_corr[0 : len(x), 0 : len(y)]
+    h_corr = h_corr[My : My + len(y), Mx : Mx + len(x)]
 
     return h_corr
 

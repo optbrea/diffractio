@@ -1,6 +1,6 @@
 # !/usr/bin/env python3
 
-"""Circular polarizers of Vector_mask_XY (B170).
+"""Circular polarizers of Vector_mask_XY (B176).
 
 RCP and LCP had M11 = 0.5j instead of 0.5, so they were not projectors (P P != P, and the light of the other
 handedness was not blocked), and their off-diagonal elements were swapped with respect to RCP2LCP and LCP2RCP.

@@ -3,9 +3,14 @@ include CONTRIBUTING.rst
 include HISTORY.rst
 include LICENSE
 include README.rst
+include requirements.txt
 
 recursive-include tests *
 recursive-exclude * __pycache__
 recursive-exclude * *.py[co]
+prune tests/.pytest_cache
 
 recursive-include docs *.rst conf.py Makefile make.bat *.jpg *.png *.gif *.pdf *.mp4 *.avi
+
+# the local html of the documentation (make docs) and its doctrees
+prune docs/_build

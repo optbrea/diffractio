@@ -59,6 +59,7 @@ import time
 from matplotlib import cm
 
 from .__init__ import mm, np, plt
+from .backend import get_backend
 from .config import CONF_DRAWING, bool_raise_exception
 from .scalar_fields_R import Hankel_transform, Scalar_field_R, hankel_positions, hankel_WPM_step
 from .utils_common import check_none, get_date
@@ -194,7 +195,14 @@ class Scalar_field_RZ:
         return load_into(self, filename, verbose)
 
     @check_none("r", "z", "u", raise_exception=bool_raise_exception)
-    def PWD(self, n: complex | None = None, matrix: bool = False, verbose: bool = False):
+    def PWD(
+        self,
+        n: complex | None = None,
+        matrix: bool = False,
+        verbose: bool = False,
+        device: str | None = None,
+        num_planes: int | None = None,
+    ):
         """Plane wave decomposition (PWD): propagation of the incident field u0 (at z[0]) to all the planes z in a
         homogeneous medium of refractive index n, as Scalar_field_XZ.PWD, with the Hankel transform instead of the
         FFT. It is exact, and all the planes are computed at once from the spectrum of u0 (the planes need not be
@@ -205,13 +213,14 @@ class Scalar_field_RZ:
                 object, self.n, is not used: for an inhomogeneous medium use WPM.
             matrix (bool): if True, returns the field u.
             verbose (bool): if True, prints the time.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            num_planes (int | None): planes computed together (None: as many as fit in the memory of the device).
         """
         if n is None:
             n = self.n_background
         t1 = time.time()
-        h = self.hankel
-        b = h.forward(self.u0.u)
-        self.u = h.inverse(b[None, :] * h.propagator(self.wavelength, n, self.z - self.z[0]))
+        bk = get_backend(device)
+        self.u = self.hankel.propagate_planes(self.u0.u, self.wavelength, n, self.z - self.z[0], bk, num_planes)
         if verbose:
             print(f"Time = {time.time() - t1:2.2f} s")
         if matrix:
@@ -226,6 +235,8 @@ class Scalar_field_RZ:
         matrix: bool = False,
         verbose: bool = False,
         kappa: float = 0.0,
+        device: str | None = None,
+        num_planes: int | None = None,
     ):
         """Wave propagation method with rotational symmetry, Hankel-WPM (Schmidt et al. 2017, Eq. 4):
 
@@ -246,6 +257,10 @@ class Scalar_field_RZ:
             verbose (bool): if True, prints the time.
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
                 refractive index of each plane (see utils_math.WPM_damping). Defaults to 0 (no damping).
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+                The field stays in the device; the refractive indexes of each plane are found in the CPU.
+            num_planes (int | None): in a GPU, planes of the field copied together to the computer (None: as many as
+                fit in its memory).
 
         For long propagations or very dense sampling, Scalar_field_R.WPM computes the same without storing all
         the planes.
@@ -255,14 +270,35 @@ class Scalar_field_RZ:
             raise ValueError("WPM needs equidistant z")
         dz = dz[0]
         h = self.hankel
+        bk = get_backend(device)
         cache = {}
         edge = np.exp(-((self.r / (0.95 * self.r_max)) ** pow_edge)) if absorbing_edges else 1.0
         t1 = time.time()
         self.u[0, :] = self.u0.u
-        for j in range(1, len(self.z)):
-            self.u[j, :] = hankel_WPM_step(h, self.u[j - 1, :], self.n[j - 1, :], self.wavelength, dz, cache, kappa)
-            if absorbing_edges:
-                self.u[j, :] *= edge
+        if not bk.is_gpu:
+            for j in range(1, len(self.z)):
+                self.u[j, :] = hankel_WPM_step(h, self.u[j - 1, :], self.n[j - 1, :], self.wavelength, dz, cache, kappa)
+                if absorbing_edges:
+                    self.u[j, :] *= edge
+        else:
+            # the field stays in the GPU; its planes are copied to the computer in blocks of num_planes
+            xp = bk.xp
+            num_r = len(self.r)
+            if num_planes is None:
+                num_planes = bk.group_size(16 * num_r, len(self.z) - 1, reserved=64 * num_r * 8)
+            num_planes = max(1, int(num_planes))
+            edge = bk.asarray(edge) if absorbing_edges else 1.0
+            field = bk.asarray(np.array(self.u0.u, dtype=complex))
+            block = xp.empty((num_planes, num_r), dtype=complex)
+            start = 1  # plane of self.u where the block starts
+            for j in range(1, len(self.z)):
+                field = hankel_WPM_step(h, field, self.n[j - 1, :], self.wavelength, dz, cache, kappa, bk)
+                if absorbing_edges:
+                    field = field * edge
+                block[j - start] = field
+                if j - start + 1 == num_planes or j == len(self.z) - 1:
+                    self.u[start : j + 1, :] = bk.to_numpy(block[: j - start + 1])
+                    start = j + 1
         if verbose:
             t2 = time.time()
             print(f"Time = {t2 - t1:2.2f} s, time/loop = {(t2 - t1) / len(self.z) * 1000:2.4} ms")
@@ -389,12 +425,12 @@ class Scalar_field_RZ:
 
     @check_none("r", "z", "u", raise_exception=bool_raise_exception)
     def intensity(self) -> NDArrayFloat:
-        """Intensity |u|^2, (z, r)."""
+        """Intensity abs(u)^2, (z, r)."""
         return np.abs(self.u) ** 2
 
     @check_none("r", "z", "u", raise_exception=bool_raise_exception)
     def power(self) -> NDArrayFloat:
-        """Power at each plane, 2 pi int |u(r)|^2 r dr."""
+        """Power at each plane, 2 pi int abs(u(r))^2 r dr."""
         return 2 * np.pi * (np.abs(self.u) ** 2 @ self.hankel.weights)
 
     @check_none("r", "z", "u", raise_exception=bool_raise_exception)
@@ -416,7 +452,7 @@ class Scalar_field_RZ:
 
     @check_none("r", "z", "u", raise_exception=bool_raise_exception)
     def to_XZ(self, x: NDArrayFloat):
-        """Scalar_field_XZ with the cut y = 0 of the field, u(|x|, z) exp(i m phi) with phi = 0 (x > 0) or pi
+        """Scalar_field_XZ with the cut y = 0 of the field, u(abs(x), z) exp(i m phi) with phi = 0 (x > 0) or pi
         (x < 0), and of the refractive index. The field is interpolated linearly from the positions r.
 
         Args:
@@ -578,7 +614,7 @@ class Scalar_field_RZ:
         """Draws the refractive index n(r, z).
 
         Args:
-            kind (str): 'all' (|n|), 'real' (real part; n_background where n is complex) or 'imag',
+            kind (str): 'all' (abs(n)), 'real' (real part; n_background where n is complex) or 'imag',
                 as Scalar_field_XZ.draw_refractive_index.
             mirror (bool): If True, draws also -r.
             colorbar (bool, str or None): False or None: without colorbar; True or 'vertical'; 'horizontal'.

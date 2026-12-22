@@ -60,10 +60,11 @@ from functools import lru_cache
 from scipy.special import jn_zeros, jv
 
 from .__init__ import degrees, np, plt
+from .backend import Backend, get_backend
 from .config import bool_raise_exception
 from .utils_common import check_none, get_date, get_scalar
 from .utils_drawing import normalize_draw
-from .utils_math import WPM_damping, index_on_plane, nearest, uniform_step
+from .utils_math import WPM_damping, evaluate, index_on_plane, nearest, uniform_step
 from .utils_optics import normalize_field
 from .utils_save import load_into, save_object
 from .utils_typing import NDArrayComplex, NDArrayFloat
@@ -71,7 +72,7 @@ from .utils_typing import NDArrayComplex, NDArrayFloat
 
 @lru_cache(maxsize=4)
 def _bessel_zeros(num_points: int, m: int):
-    """Zeros j_{m,1..N} and j_{m,N+1} of J_m, and |J_{m+1}(j_{m,n})|."""
+    """Zeros j_{m,1..N} and j_{m,N+1} of J_m, and abs(J_{m+1}(j_{m,n}))."""
     zeros = jn_zeros(m, num_points + 1)
     j, S = zeros[:-1], zeros[-1]
     return j, S, np.abs(jv(m + 1, j))
@@ -82,6 +83,36 @@ def _transform_matrix(num_points: int, m: int) -> NDArrayFloat:
     """Symmetric matrix of the quasi-discrete Hankel transform. It does not depend on r_max."""
     j, S, J1 = _bessel_zeros(num_points, m)
     return 2 * jv(m, np.outer(j, j) / S) / (np.outer(J1, J1) * S)
+
+
+@lru_cache(maxsize=2)
+def _transform_matrix_in(num_points: int, m: int, device: str):
+    """The matrix of _transform_matrix in a GPU, copied once (it stays there while it is in the cache)."""
+    return get_backend(device).asarray(_transform_matrix(num_points, m))
+
+
+def _rows_times_symmetric(xp, rows, T):
+    """rows @ T for a symmetric matrix T, with the fastest product of each device (a few rows by a large matrix):
+
+    - CPU (OpenBLAS): T @ rows.T, 3 to 17 times faster than rows @ T for 2 to 8 rows and N = 4000.
+    - GPU (cuBLAS): rows @ T in groups of 4 rows when there are at most 16 (6.3 -> 1.4 ms for 8 rows and N = 4000).
+    """
+    if xp is np:
+        return (T @ rows.T).T
+    if rows.shape[0] <= 16:
+        return xp.concatenate([rows[i : i + 4] @ T for i in range(0, rows.shape[0], 4)])
+    return rows @ T
+
+
+def _kernel_RS_R(xp, R2, z, k: float):
+    """Kernel of Rayleigh-Sommerfeld exp(i k R) / R (z / R) (1 - 1 / (i k R)), from R^2. In the CPU it is computed
+    with numexpr (all the threads, no intermediate arrays), in the GPU with CuPy."""
+    variables = {"R2": R2, "z": z, "ik": 1j * k}
+    if xp is np:
+        R = evaluate("sqrt(R2)", variables)
+        return evaluate("exp(ik * R) / R * (z / R) * (1 - 1 / (ik * R))", {**variables, "R": R})
+    R = xp.sqrt(R2)
+    return xp.exp(1j * k * R) / R * (z / R) * (1 - 1 / (1j * k * R))
 
 
 def hankel_positions(r_max: float, num_points: int, m: int = 0) -> NDArrayFloat:
@@ -107,6 +138,9 @@ class Hankel_transform:
     transforms are exact inverses of each other. The coefficients b = T (u / J1) are the spectrum in the units
     used internally; the spectrum F(kr) = int u(r) J_m(kr r) r dr is b J1 r_max^2 / S.
 
+    The methods accept a backend bk (diffractio.backend.get_backend): with a GPU the arrays given are in the GPU,
+    and so are the results; the matrix is copied to the GPU once. Without bk (or with the CPU) they are NumPy.
+
     Args:
         r_max (float): radius of the window.
         num_points (int): number of positions.
@@ -115,7 +149,7 @@ class Hankel_transform:
     Attributes:
         r (numpy.array): positions.
         kr (numpy.array): radial spatial frequencies (rad/um).
-        weights (numpy.array): sum(weights |u|^2) = int |u|^2 r dr.
+        weights (numpy.array): sum(weights abs(u)^2) = int abs(u)^2 r dr.
     """
 
     def __init__(self, r_max: float, num_points: int, m: int = 0):
@@ -126,29 +160,43 @@ class Hankel_transform:
         self.r = self.j * self.r_max / self.S
         self.kr = self.j / self.r_max
         self.weights = 2 * self.r_max**2 / (self.S**2 * self.J1**2)
+        self._in_device = {}  # J1 and kr in each GPU
 
     @property
     def T(self) -> NDArrayFloat:
         return _transform_matrix(self.num_points, self.m)
 
-    def apply_T(self, x: NDArrayComplex) -> NDArrayComplex:
+    def arrays(self, bk: Backend | None = None):
+        """(xp, T, J1, kr) in the device of bk: NumPy arrays for the CPU (or bk None), CuPy arrays for a GPU."""
+        if bk is None or not bk.is_gpu:
+            return np, self.T, self.J1, self.kr
+        if bk.name not in self._in_device:
+            self._in_device[bk.name] = (bk.asarray(self.J1), bk.asarray(self.kr))
+        J1, kr = self._in_device[bk.name]
+        return bk.xp, _transform_matrix_in(self.num_points, self.m, bk.name), J1, kr
+
+    def apply_T(self, x: NDArrayComplex, bk: Backend | None = None) -> NDArrayComplex:
         """x @ T. A complex x is computed as one real product of its real and imaginary parts: numpy would
         convert the real matrix T to complex in each product (slow and N^2 complex numbers of memory)."""
-        x = np.asarray(x)
-        if not np.iscomplexobj(x):
-            return x @ self.T
+        xp, T, _, _ = self.arrays(bk)
+        x = xp.asarray(x)
         rows = x.reshape(-1, x.shape[-1])
-        product = np.concatenate((rows.real, rows.imag), axis=0) @ self.T
-        num = rows.shape[0]
-        return (product[:num] + 1j * product[num:]).reshape(x.shape)
+        is_complex = xp.iscomplexobj(x)
+        if is_complex:
+            rows = xp.concatenate((rows.real, rows.imag), axis=0)
+        product = _rows_times_symmetric(xp, rows, T)
+        if is_complex:
+            num = product.shape[0] // 2
+            product = product[:num] + 1j * product[num:]
+        return product.reshape(x.shape)
 
-    def forward(self, u: NDArrayComplex) -> NDArrayComplex:
+    def forward(self, u: NDArrayComplex, bk: Backend | None = None) -> NDArrayComplex:
         """Coefficients of the spectrum of u. u may have several planes: shape (..., N)."""
-        return self.apply_T(u / self.J1)
+        return self.apply_T(u / self.arrays(bk)[2], bk)
 
-    def inverse(self, b: NDArrayComplex) -> NDArrayComplex:
+    def inverse(self, b: NDArrayComplex, bk: Backend | None = None) -> NDArrayComplex:
         """Field at the positions r from the coefficients b. b may have several planes: shape (..., N)."""
-        return self.apply_T(b) * self.J1
+        return self.apply_T(b, bk) * self.arrays(bk)[2]
 
     def spectrum(self, u: NDArrayComplex) -> NDArrayComplex:
         """Spectrum F(kr) = int u(r) J_m(kr r) r dr at the frequencies kr."""
@@ -159,12 +207,43 @@ class Hankel_transform:
         r = np.atleast_1d(np.asarray(r, dtype=float))
         return (2 / self.S) * ((b / self.J1) @ jv(self.m, np.outer(self.kr, r)))
 
-    def propagator(self, wavelength: float, n: complex, z: float | NDArrayFloat) -> NDArrayComplex:
+    def propagator(
+        self, wavelength: float, n: complex, z: float | NDArrayFloat, bk: Backend | None = None
+    ) -> NDArrayComplex:
         """exp(i kz z) with kz = sqrt((k0 n)^2 - kr^2): plane waves and evanescent waves. z may be an array."""
+        xp, _, _, kr = self.arrays(bk)
         k0 = 2 * np.pi / wavelength
-        kz = np.sqrt((k0 * n) ** 2 - self.kr.astype(complex) ** 2)
-        kz = np.where(np.imag(kz) < 0, -kz, kz)  # evanescent waves decay
-        return np.exp(1j * np.multiply.outer(np.asarray(z), kz))
+        kz = xp.sqrt((k0 * n) ** 2 - kr.astype(complex) ** 2)
+        kz = xp.where(xp.imag(kz) < 0, -kz, kz)  # evanescent waves decay
+        return xp.exp(1j * (xp.asarray(z, dtype=float)[..., None] * kz))  # shape of z, then N
+
+    def propagate_planes(
+        self,
+        u: NDArrayComplex,
+        wavelength: float,
+        n: complex,
+        z: NDArrayFloat,
+        bk: Backend | None = None,
+        num_planes: int | None = None,
+    ) -> NDArrayComplex:
+        """Field u propagated to the distances z (plane wave decomposition), a NumPy array (len(z), N).
+
+        The planes are computed in groups of num_planes (None: as many as fit in the memory, see
+        Backend.group_size); in a GPU each group is copied to the computer when it is computed.
+        """
+        bk = get_backend("cpu") if bk is None else bk
+        z = np.asarray(z, dtype=float)
+        b = self.forward(bk.asarray(u), bk)
+        result = np.empty((len(z), self.num_points), dtype=complex)
+
+        def compute(group):
+            planes = self.inverse(b[None, :] * self.propagator(wavelength, n, bk.asarray(z[group]), bk), bk)
+            result[group] = bk.to_numpy(planes)
+
+        if num_planes is None:  # propagator, real and imaginary parts, product and field: about 64 N bytes per plane
+            num_planes = bk.group_size(64 * self.num_points, len(z))
+        bk.compute_in_groups(compute, np.arange(len(z)), max(1, int(num_planes)))
+        return result
 
 
 def hankel_WPM_step(
@@ -175,6 +254,7 @@ def hankel_WPM_step(
     dz: float,
     cache: dict,
     kappa: float = 0.0,
+    bk: Backend | None = None,
 ) -> NDArrayComplex:
     """One step dz of the Hankel-WPM (Schmidt et al. 2017, Eq. 4):
 
@@ -191,21 +271,24 @@ def hankel_WPM_step(
         dz (float): step.
         cache (dict): propagators of each refractive index, computed once (an empty dict for the first step).
         kappa (float): damping of the plane waves close to the cut-off (see utils_math.WPM_damping).
+        bk (Backend | None): device of u, of the result and of the propagators of the cache (None: the CPU).
+            n_plane is always a NumPy array: the refractive indexes are found in the CPU (only N values).
 
     Returns:
-        numpy.array: field at the plane z + dz.
+        numpy.array (cupy.array in a GPU): field at the plane z + dz.
     """
+    xp = h.arrays(bk)[0]
     indexes, which = np.unique(n_plane, return_inverse=True)
     for n_a in indexes:
         if n_a not in cache:
-            cache[n_a] = h.propagator(wavelength, n_a, dz)
-    b = h.forward(u)
+            cache[n_a] = h.propagator(wavelength, n_a, dz, bk)
+    b = h.forward(u, bk)
     if kappa:
-        b = b * WPM_damping(h.kr, n_plane, 2 * np.pi / wavelength, dz, kappa)
+        b = b * xp.asarray(WPM_damping(h.kr, n_plane, 2 * np.pi / wavelength, dz, kappa))
     if len(indexes) == 1:
-        return h.inverse(b * cache[indexes[0]])
-    fields = h.inverse(np.stack([b * cache[n_a] for n_a in indexes]))  # (indexes, r)
-    return fields[which.ravel(), np.arange(len(u))]
+        return h.inverse(b * cache[indexes[0]], bk)
+    fields = h.inverse(xp.stack([b * cache[n_a] for n_a in indexes]), bk)  # (indexes, r)
+    return fields[xp.asarray(which.ravel()), xp.arange(len(u))]
 
 
 class Scalar_field_R:
@@ -306,13 +389,16 @@ class Scalar_field_R:
     def __mul__(self, other):
         """Multiplies a field by a mask (or two masks): the light crosses both. Returns u1 * u2.
 
-        The angular order of the product is that of the field (the masks have m = 0)."""
+        The angular order of the product is that of the field. A mask does not depend on phi: its m only gives the
+        positions r, so a field with m != 0 is multiplied by a mask created with the same m. Two fields with m != 0
+        cannot be multiplied (the product would have the order m1 + m2, with other positions r)."""
         if np.isscalar(other):
             return self._new(self.u * other)
         if len(other.r) != len(self.r) or not np.isclose(other.r_max, self.r_max):
             raise ValueError("the fields must have the same r (r_max and number of points)")
-        if self.m != 0 and other.m != 0:
-            raise ValueError("only one of the two fields can have m != 0")
+        has_mask = "Scalar_mask_R" in (self.type, other.type)
+        if self.m != 0 and other.m != 0 and not (has_mask and self.m == other.m):
+            raise ValueError("only one of the two fields can have m != 0 (or a mask created with the m of the field)")
         if not np.allclose(other.r, self.r):
             raise ValueError("the fields must have the same r: create the mask with the m of the field")
         field = self._new(self.u * other.u)
@@ -343,12 +429,12 @@ class Scalar_field_R:
 
     @check_none("r", "u", raise_exception=bool_raise_exception)
     def intensity(self) -> NDArrayFloat:
-        """Intensity |u|^2."""
+        """Intensity abs(u)^2."""
         return np.abs(self.u) ** 2
 
     @check_none("r", "u", raise_exception=bool_raise_exception)
     def power(self) -> float:
-        """Power of the field, 2 pi int |u(r)|^2 r dr."""
+        """Power of the field, 2 pi int abs(u(r))^2 r dr."""
         return 2 * np.pi * float(np.sum(self.hankel.weights * np.abs(self.u) ** 2))
 
     @check_none("r", "u", raise_exception=bool_raise_exception)
@@ -356,9 +442,8 @@ class Scalar_field_R:
         """Hankel transform of order m of the field, F(kr) = int u(r) J_m(kr r) r dr.
 
         Returns:
-            kr (numpy.array): radial spatial frequencies (rad/um); the angle of the plane waves is
-                arcsin(kr / (k0 n_background)).
-            F (numpy.array): spectrum.
+            tuple: kr (numpy.array), the radial spatial frequencies (rad/um), and F (numpy.array), the spectrum. The
+            angle of the plane waves is arcsin(kr / (k0 n_background)).
         """
         h = self.hankel
         return h.kr, h.spectrum(self.u)
@@ -379,7 +464,14 @@ class Scalar_field_R:
         return h.field_at(h.forward(self.u), r)
 
     @check_none("r", "u", raise_exception=bool_raise_exception)
-    def PWD(self, z: float | NDArrayFloat, n: complex | None = None, new_field: bool = True):
+    def PWD(
+        self,
+        z: float | NDArrayFloat,
+        n: complex | None = None,
+        new_field: bool = True,
+        device: str | None = None,
+        num_planes: int | None = None,
+    ):
         """Plane wave decomposition (PWD): propagation in a homogeneous medium, exact in the scalar approximation.
         The field is decomposed in plane waves with the Hankel transform, each plane wave gets the phase kz z,
         kz = sqrt((k0 n)^2 - kr^2), and the evanescent waves decay. As Scalar_field_XZ.PWD and Scalar_field_XYZ.PWD,
@@ -393,6 +485,9 @@ class Scalar_field_R:
             z (float or numpy.array): distance, or distances.
             n (complex | None): refractive index. Defaults to None (n_background).
             new_field (bool): for one distance, if True returns a new Scalar_field_R; else the field changes.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            num_planes (int | None): for several distances, planes computed together (None: as many as fit in the
+                memory of the device).
 
         Returns:
             Scalar_field_R (one distance) or Scalar_field_RZ (several distances: the planes z, at the distances z
@@ -401,9 +496,10 @@ class Scalar_field_R:
         if n is None:
             n = self.n_background
         h = self.hankel
-        b = h.forward(self.u)
+        bk = get_backend(device)
         if np.ndim(z) == 0:
-            u_new = h.inverse(b * h.propagator(self.wavelength, n, z))
+            b = h.forward(bk.asarray(self.u), bk)
+            u_new = bk.to_numpy(h.inverse(b * h.propagator(self.wavelength, n, z, bk), bk))
             if new_field:
                 return self._new(u_new)
             self.u = u_new
@@ -414,7 +510,7 @@ class Scalar_field_R:
         z = np.asarray(z, dtype=float)
         field = Scalar_field_RZ(self.r, z, self.wavelength, n, self.info, self.m)
         field.r, field.r_max = self.r, self.r_max
-        field.u = h.inverse(b[None, :] * h.propagator(self.wavelength, n, z))
+        field.u = h.propagate_planes(self.u, self.wavelength, n, z, bk, num_planes)
         field.u0 = field._field_R(field.u[0, :].copy())
         return field
 
@@ -432,16 +528,18 @@ class Scalar_field_R:
         pow_edge: int = 80,
         verbose: bool = False,
         kappa: float = 0.0,
+        device: str | None = None,
     ):
         """Hankel-WPM without storing all the planes, as Scalar_field_X.WPM and Scalar_field_XY.WPM, for long
         propagations or very dense sampling. The refractive index is given by a function and only some parts of the
         field are stored:
-            - global view with the sampling given by num_sampling.
-            - field at the last plane.
-            - field at the plane with maximum intensity (focus of a lens, for example).
-            - region of interest given by ROI.
-            - field along z at the radius r_pos (r_pos = 0: on the axis, computed exactly from the spectrum).
-            - field at the plane z_pos.
+
+        - global view with the sampling given by num_sampling.
+        - field at the last plane.
+        - field at the plane with maximum intensity (focus of a lens, for example).
+        - region of interest given by ROI.
+        - field along z at the radius r_pos (r_pos = 0: on the axis, computed exactly from the spectrum).
+        - field at the plane z_pos.
 
         Each step is scalar_fields_R.hankel_WPM_step, the same as Scalar_field_RZ.WPM. In a homogeneous medium (fn
         constant) the result is that of PWD, which is faster.
@@ -461,6 +559,8 @@ class Scalar_field_R:
             pow_edge (int): power of the super-Gaussian.
             verbose (bool): If True prints the time.
             kappa (float): damping of the plane waves close to the cut-off (see utils_math.WPM_damping).
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend). The
+                field stays in the device; fn is evaluated in the CPU.
 
         Returns:
             u_iter (Scalar_field_R): field at the last plane
@@ -478,8 +578,10 @@ class Scalar_field_R:
 
         dz = uniform_step(zs, "WPM")
         h = self.hankel
+        bk = get_backend(device)
+        xp = bk.xp
         cache = {}
-        edge = np.exp(-((self.r / (0.95 * self.r_max)) ** pow_edge)) if absorbing_edges else 1.0
+        edge = bk.asarray(np.exp(-((self.r / (0.95 * self.r_max)) ** pow_edge))) if absorbing_edges else 1.0
 
         # stored parts: (field RZ, Bessel matrix from the spectrum to its positions, plane of each z)
         stored = []
@@ -502,45 +604,45 @@ class Scalar_field_R:
             parts.append(u_out_roi)
         for u_out in parts:
             u_out.n = np.ones_like(u_out.u)
-            bessel = (2 / h.S) * jv(self.m, np.outer(h.kr, u_out.r)) / h.J1[:, None]
+            bessel = bk.asarray((2 / h.S) * jv(self.m, np.outer(h.kr, u_out.r)) / h.J1[:, None])
             stored.append((u_out, bessel, np.array([nearest(zs, z_j)[0] for z_j in u_out.z])))
             u_out.u0 = u_out._field_R(np.zeros(len(u_out.r), dtype=complex))
 
         u_axis_r = None
         if r_pos is not None:
             u_axis_r = Scalar_field_Z(np.asarray(zs), self.wavelength, self.n_background, self.info)
-            bessel_pos = (2 / h.S) * jv(self.m, h.kr * r_pos) / h.J1
+            bessel_pos = bk.asarray((2 / h.S) * jv(self.m, h.kr * r_pos) / h.J1)
         u_axis_z = None
         if z_pos is not None:
             index_zpos = nearest(zs, z_pos)[0]
         u_max, z_max, I_max = (self.duplicate(), zs[0], -1.0) if get_u_max else (None, None, None)
 
         t1 = time.time()
-        field = np.array(self.u, dtype=complex)
+        field = bk.asarray(np.array(self.u, dtype=complex))
         for j in range(len(zs)):
             n_plane = index_on_plane(
                 fn(self.r, np.array([zs[j]]), self.wavelength), (len(self.r),), "fn(r, z, wavelength)"
             )
             n_plane = np.broadcast_to(n_plane, self.r.shape)
             if stored or r_pos is not None:
-                b = h.forward(field)
+                b = h.forward(field, bk)
             if r_pos is not None:
-                u_axis_r.u[j] = b @ bessel_pos
+                u_axis_r.u[j] = bk.to_numpy(b @ bessel_pos)
             for u_out, bessel, planes in stored:
                 where = np.flatnonzero(planes == j)
                 if where.size:
-                    u_out.u[where, :] = (b @ bessel)[None, :]
+                    u_out.u[where, :] = bk.to_numpy(b @ bessel)[None, :]
                     u_out.n[where, :] = np.interp(u_out.r, self.r, np.real(n_plane))[None, :]
             if z_pos is not None and j == index_zpos:
-                u_axis_z = self._new(field.copy())
+                u_axis_z = self._new(np.array(bk.to_numpy(field)))
             if get_u_max:
-                intensity = float(np.max(np.abs(field) ** 2))
+                intensity = float(xp.max(xp.abs(field) ** 2))
                 if intensity > I_max:
                     I_max, z_max = intensity, zs[j]
-                    u_max.u = field.copy()
+                    u_max.u = np.array(bk.to_numpy(field))
             if j == len(zs) - 1:
                 break
-            field = hankel_WPM_step(h, field, n_plane, self.wavelength, dz, cache, kappa)
+            field = hankel_WPM_step(h, field, n_plane, self.wavelength, dz, cache, kappa, bk)
             if absorbing_edges:
                 field = field * edge
         for u_out, *_ in stored:
@@ -548,11 +650,18 @@ class Scalar_field_R:
         if verbose:
             print(f"Time = {time.time() - t1:2.2f} s, time/loop = {(time.time() - t1) / len(zs) * 1000:2.4} ms")
 
-        u_iter = self._new(field)
+        u_iter = self._new(bk.to_numpy(field))
         return u_iter, u_out_gv, u_out_roi, u_axis_r, u_axis_z, u_max, z_max
 
     @check_none("r", "u", raise_exception=bool_raise_exception)
-    def axial_field(self, z: NDArrayFloat, n: complex | None = None, kind: str = "RS", num_planes: int = 256):
+    def axial_field(
+        self,
+        z: NDArrayFloat,
+        n: complex | None = None,
+        kind: str = "RS",
+        num_planes: int = 256,
+        device: str | None = None,
+    ):
         """Field on the axis r = 0 at the distances z > 0, without propagating the whole field.
 
         Args:
@@ -568,7 +677,8 @@ class Scalar_field_R:
                 spectrum. The discrete spectrum describes a field that repeats beyond r_max (as the FFT in
                 Cartesian coordinates), and the repetitions reach the axis: the error decreases slowly with r_max
                 (3 % with r_max = 1.5 times the aperture at the focus of a lens, 0.4 % with 12 times).
-            num_planes (int): planes computed together in 'RS' (memory: num_planes x len(r) complex numbers).
+            num_planes (int): planes computed together (memory: num_planes x len(r) complex numbers).
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             Scalar_field_Z: field u(0, z). For m != 0 the field on the axis is 0.
@@ -585,18 +695,22 @@ class Scalar_field_R:
             field.u = np.zeros(z.shape, dtype=complex)
             return field
         h = self.hankel
+        bk = get_backend(device)
+        xp = bk.xp
+        field.u = np.zeros(z.shape, dtype=complex)
         if kind == "spectrum":
-            b = h.forward(self.u)
-            field.u = (2 / h.S) * (h.propagator(self.wavelength, n, z) @ (b / h.J1))
+            b = h.forward(bk.asarray(self.u), bk)
+            weights = b / h.arrays(bk)[2]
+            for i in range(0, len(z), num_planes):
+                planes = h.propagator(self.wavelength, n, bk.asarray(z[i : i + num_planes]), bk)
+                field.u[i : i + num_planes] = bk.to_numpy((2 / h.S) * (planes @ weights))
             return field
         k = 2 * np.pi * n / self.wavelength
-        source = h.weights * self.u * 2 * np.pi * k / (2j * np.pi)  # 1 / (i lambda) in the medium
-        field.u = np.zeros(z.shape, dtype=complex)
+        source = bk.asarray(h.weights * self.u * 2 * np.pi * k / (2j * np.pi))  # 1 / (i lambda) in the medium
+        r = bk.asarray(self.r)
         for i in range(0, len(z), num_planes):
-            zi = z[i : i + num_planes, None]
-            R = np.sqrt(self.r[None, :] ** 2 + zi**2)
-            kernel = np.exp(1j * k * R) / R * (zi / R) * (1 - 1 / (1j * k * R))
-            field.u[i : i + num_planes] = kernel @ source
+            zi = bk.asarray(z[i : i + num_planes, None])
+            field.u[i : i + num_planes] = bk.to_numpy(_kernel_RS_R(xp, r[None, :] ** 2 + zi**2, zi, k) @ source)
         return field
 
     @check_none("r", "u", raise_exception=bool_raise_exception)
@@ -607,6 +721,7 @@ class Scalar_field_R:
         n: complex | None = None,
         num_angles: int | None = None,
         new_field: bool = False,
+        device: str | None = None,
     ):
         """Rayleigh-Sommerfeld propagation to a plane z, at the radii given, as Scalar_field_XY.RS:
 
@@ -625,6 +740,7 @@ class Scalar_field_R:
             num_angles (int | None): points of the integral in phi, in [0, pi]. Defaults to None: enough for the
                 largest phase difference, 2 k r_max max(radii) / z.
             new_field (bool): if True (and radii is None), returns a Scalar_field_R; else the field at the radii.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         Returns:
             numpy.array or Scalar_field_R: field at the radii.
@@ -643,12 +759,17 @@ class Scalar_field_R:
         weights_phi = np.full(num_angles, 2 * np.pi / (2 * (num_angles - 1)))
         weights_phi[[0, -1]] /= 2
         weights_phi *= 2 * np.cos(self.m * phi)
-        result = np.zeros(rho.shape, dtype=complex)
-        cos_phi = np.cos(phi)
+        bk = get_backend(device)
+        xp = bk.xp
+        r, source, weights_phi, cos_phi = (bk.asarray(a) for a in (r, source, weights_phi, np.cos(phi)))
+        result = xp.zeros(rho.shape, dtype=complex)
+        r2, two_r = (r**2)[:, None], 2 * r[:, None]
         for i, rho_i in enumerate(rho):
-            R = np.sqrt(r[:, None] ** 2 + rho_i**2 - 2 * r[:, None] * rho_i * cos_phi[None, :] + z**2)
-            kernel = np.exp(1j * k * R) / R * (z / R) * (1 - 1 / (1j * k * R))
-            result[i] = source @ (kernel @ weights_phi)
+            R2 = evaluate(
+                "r2 + c - b * cos_phi", {"r2": r2, "c": rho_i**2 + z**2, "b": two_r * rho_i, "cos_phi": cos_phi}
+            )
+            result[i] = source @ (_kernel_RS_R(xp, R2, z, k) @ weights_phi)
+        result = bk.to_numpy(result)
         if new_field and radii is None:
             return self._new(result)
         return result
@@ -658,7 +779,7 @@ class Scalar_field_R:
         self, radii: NDArrayFloat | None = None, power: float | None = None, num_points: int = 2048
     ) -> tuple[NDArrayFloat, NDArrayFloat]:
         """Encircled energy: fraction of the power inside circles of radii given, as Scalar_field_XY.encircled_energy,
-        2 pi int_0^radius |u|^2 r dr / power.
+        2 pi int_0^radius abs(u)^2 r dr / power.
 
         The field is computed with field_at at num_points equidistant radii up to the largest radius, so the
         result is precise also for radii of a few positions of r.

@@ -372,3 +372,23 @@ def test_draw_scale():
         assert ax.get_aspect() == 1.0
         assert ax.get_ylim() == pytest.approx((0, 20 * um))
         plt.close("all")
+
+
+def test_vortex_times_lens():
+    """B192: a field with m != 0 is multiplied by a mask created with its m (the mask does not depend on phi; its m
+    only gives the positions r). Two fields with m != 0 cannot be multiplied."""
+    r = np.linspace(0, 120 * um, 700)
+    vortex = Diffractio("scalar", "source", r=r, wavelength=wavelength, m=2)
+    vortex.laguerre_beam(w0=30 * um)
+    lens = Diffractio("scalar", "mask", r=r, wavelength=wavelength, m=2)
+    lens.lens(focal=1 * mm, radius=100 * um, kind="hyperbolic")
+    for product in (vortex * lens, lens * vortex):
+        assert product.m == 2
+        assert np.array_equal(product.u, vortex.u * lens.u)
+    # the focus of a vortex is a ring: no light on the axis
+    focus = (vortex * lens).RS(1 * mm, np.linspace(0, 5 * um, 51))
+    assert np.abs(focus[0]) < 1e-6 * np.abs(focus).max()
+    with pytest.raises(ValueError, match="m != 0"):
+        vortex * vortex
+    with pytest.raises(ValueError, match="same r"):
+        vortex * Diffractio("scalar", "mask", r=r, wavelength=wavelength)  # mask with m = 0: other positions r

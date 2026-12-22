@@ -248,6 +248,20 @@ def _isovalue_gif(grid, filename: str, opacity, cmap):
     plotter.close()
 
 
+def _dilate(mask: NDArray) -> NDArray:
+    """Points of a 3D bool array with True in themselves or in one of their 6 neighbours."""
+    out = mask.copy()
+    for axis in range(mask.ndim):
+        out[(slice(None),) * axis + (slice(1, None),)] |= mask[(slice(None),) * axis + (slice(None, -1),)]
+        out[(slice(None),) * axis + (slice(None, -1),)] |= mask[(slice(None),) * axis + (slice(1, None),)]
+    return out
+
+
+def _with_other_neighbour(mask: NDArray) -> NDArray:
+    """Points of a 3D bool array with one of their 6 neighbours of the other value."""
+    return _dilate(mask) & _dilate(~mask)
+
+
 def inside_mesh(self, mesh, check_surface: bool = True) -> NDArray:
     """Points of the grid of a XYZ field that are inside a closed surface (mesh).
 
@@ -262,7 +276,7 @@ def inside_mesh(self, mesh, check_surface: bool = True) -> NDArray:
         np.array of bool, shape (len(y), len(x), len(z)) as self.n: True inside the surface.
 
     See Also:
-        pyvista.DataSetFilters.select_interior_points (vtkSelectEnclosedPoints)
+        pyvista.DataSetFilters.compute_implicit_distance (vtkImplicitPolyDataDistance)
     """
     mesh = wrap(mesh)
 
@@ -280,20 +294,43 @@ def inside_mesh(self, mesh, check_surface: bool = True) -> NDArray:
         surface.clear_data()
         surface.triangulate(inplace=True)
 
+    if check_surface and (surface.n_open_edges > 0 or not surface.is_manifold):
+        raise RuntimeError("inside_mesh: the surface is not closed (it has open edges) or it is not manifold.")
+
     # grid with the coordinates of the field: pyvista runs x first, then y, then z
     voi = pyvista.RectilinearGrid(self.x, self.y, self.z)
+    shape = (len(self.z), len(self.y), len(self.x))
 
-    # select_enclosed_points is deprecated in pyvista 0.49; select_interior_points with 'cell_locator' is the same
+    # 1. fast: vtkSelectEnclosedPoints (rays). A ray through an edge of the triangles gives a wrong count, so some
+    # points far from the surface, alone or in lines, were wrong (B182)
     if hasattr(voi, "select_interior_points"):  # pyvista >= 0.47
         selection = voi.select_interior_points(
-            surface, method="cell_locator", check_surface=check_surface, locator_tolerance=0.0
+            surface, method="cell_locator", check_surface=False, locator_tolerance=0.0
         )
         selected = selection.point_data["selected_points"]
     else:
-        selection = voi.select_enclosed_points(surface, tolerance=0.0, check_surface=check_surface)
+        selection = voi.select_enclosed_points(surface, tolerance=0.0, check_surface=False)
         selected = selection.point_data["SelectedPoints"]
-    inside = np.asarray(selected).astype(bool)
-    inside = inside.reshape(len(self.z), len(self.y), len(self.x))
+    inside = np.asarray(selected).astype(bool).reshape(shape)
+
+    # 2. exact: sign of the distance to the surface (negative inside), only at the points with a neighbour of the
+    # other value (the surface and the wrong points), and again at the neighbours of the points that change, until
+    # none changes. The points on the surface (a plane face on a plane of the grid) are inside, as in the analytic
+    # masks (<=).
+    size = np.linalg.norm(np.asarray(surface.bounds[1::2]) - np.asarray(surface.bounds[0::2]))
+    checked = np.zeros(shape, dtype=bool)
+    candidates = _with_other_neighbour(inside)
+    while candidates.any():
+        index = np.nonzero(candidates)
+        points = np.column_stack((self.x[index[2]], self.y[index[1]], self.z[index[0]]))
+        distance = pyvista.PolyData(points).compute_implicit_distance(surface).point_data["implicit_distance"]
+        new = np.asarray(distance) <= 1e-9 * size
+        changed = np.zeros(shape, dtype=bool)
+        changed[index] = new != inside[index]
+        inside[index] = new
+        checked[index] = True
+        candidates = _dilate(changed) & ~checked
+
     # to the shape of diffractio: (len(y), len(x), len(z))
     return np.transpose(inside, axes=(1, 2, 0))
 

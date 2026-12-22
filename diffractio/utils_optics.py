@@ -1523,6 +1523,8 @@ def thin_mask_index(
     # a passive mask: |t| > 1 (e.g. 1 + 2e-16 by rounding in a lens) would be a gain, kappa < 0, and the
     # waves evanescent in the layer would grow in WPM (B137)
     amplitude = np.minimum(np.abs(t), 1.0)
+    # amplitude 1 with rounding errors (1 - 1e-16 in a lens) is 1: kappa = 0, not a tiny absorption (B184)
+    amplitude[amplitude > 1 - 1e-12] = 1.0
     transparent = amplitude > 0
 
     # the phase starts at 0 where the light passes: with np.angle, in (-pi, pi], n < n_background (B156)

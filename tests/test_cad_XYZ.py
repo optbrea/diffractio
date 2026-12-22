@@ -179,3 +179,38 @@ def test_step_without_build123d(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "build123d", None)
     with pytest.raises(ImportError, match="cad"):
         new_mask().cad(filename, refractive_index=1.5)
+
+
+def test_points_far_from_the_surface_are_right():
+    """B182: inside_mesh used vtkSelectEnclosedPoints (pyvista method 'cell_locator', tolerance 0), whose random
+    rays can cross the edges of the triangles: about 1000 points of 2 million, far from the surface (inside the
+    solid, in lines), were marked outside (holes in the mask). Now the sign of the distance to the surface
+    (method 'signed_distance'): only points at less than the tolerance of the triangulation can differ."""
+    block = b3d.Box(120, 80, 40)
+    block = b3d.fillet(block.edges().filter_by(b3d.Axis.Z), radius=20)
+    block -= b3d.Pos(0, 0, 30) * b3d.Sphere(30)
+    block -= b3d.Pos(40, 0, 0) * b3d.Cylinder(10, 50)
+
+    xb = np.linspace(-79.5 * um, 79.5 * um, 160)
+    zb = np.linspace(-39.5 * um, 39.5 * um, 80)
+    t = Scalar_mask_XYZ(x=xb, y=xb, z=zb, wavelength=wavelength)
+    inside, _ = t.cad(block, refractive_index=1.5)
+
+    X, Y, Z = t.X, t.Y, t.Z
+    ax, ay = np.abs(X) - 40, np.abs(Y) - 20
+    rounded = (np.abs(X) < 60) & (np.abs(Y) < 40) & (~((ax > 0) & (ay > 0)) | (ax**2 + ay**2 < 20**2))
+    exact = rounded & (np.abs(Z) < 20) & (X**2 + Y**2 + (Z - 30) ** 2 > 30**2) & ((X - 40) ** 2 + Y**2 > 10**2)
+
+    # distance of each point to the exact surface of the solid (smallest of its pieces)
+    distance = np.minimum.reduce(
+        [
+            np.abs(np.sqrt(X**2 + Y**2 + (Z - 30) ** 2) - 30),
+            np.abs(np.sqrt((X - 40) ** 2 + Y**2) - 10),
+            np.abs(np.abs(Z) - 20),
+            np.abs(np.abs(X) - 60),
+            np.abs(np.abs(Y) - 40),
+            np.abs(np.sqrt(np.maximum(ax, 0) ** 2 + np.maximum(ay, 0) ** 2) - 20),
+        ]
+    )
+    wrong = inside != exact
+    assert np.all(distance[wrong] < 0.05 * um), f"{wrong.sum()} wrong points, up to {distance[wrong].max():.2f} um from the surface"

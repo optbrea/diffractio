@@ -457,7 +457,7 @@ class Scalar_source_XY(Scalar_field_XY):
 
         # Calculate phase
         Ef = (
-            np.exp(1j * k * (X**2 / Rx + Y**2 / Ry))
+            np.exp(1j * k * (X**2 / (2 * Rx) + Y**2 / (2 * Ry)))  # it was k x^2 / R (B185)
             * np.exp(-1j * (0.5 + n) * np.arctan(zx / zRx))
             * np.exp(-1j * (0.5 + m) * np.arctan(zy / zRy))
             * np.exp(1j * k * (zx + zy) / 2)
@@ -505,10 +505,11 @@ class Scalar_source_XY(Scalar_field_XY):
 
         # Calculate amplitude
         A = A * w0 / w
-        Er = laguerre_polynomial_nk(2 * Ro2 / w**2, n, l) * np.exp(-Ro2 / w**2) * (r2 * Ro / w) ** l
+        Er = laguerre_polynomial_nk(2 * Ro2 / w**2, n, abs(l)) * np.exp(-Ro2 / w**2) * (r2 * Ro / w) ** abs(l)
 
         # Calculate phase
-        Ef = np.exp(1j * (k * Ro2 / R + l * Th)) * np.exp(-1j * (1 + n) * np.arctan(z / zR))
+        # curvature k r^2 / (2 R) and Gouy phase (2 n + |l| + 1) arctan(z / zR) (B185)
+        Ef = np.exp(1j * (k * Ro2 / (2 * R) + l * Th)) * np.exp(-1j * (2 * n + abs(l) + 1) * np.arctan(z / zR))
 
         self.u = A * Er * Ef
 

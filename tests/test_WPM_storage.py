@@ -14,7 +14,7 @@ import numpy as np
 
 from diffractio import um
 from diffractio.diffractio import Diffractio
-from diffractio.utils_math import nearest2
+from diffractio.utils_math import grid_XYZ, nearest2
 
 wavelength = 0.6328 * um
 
@@ -26,8 +26,8 @@ def index_X(x, z, wavelength):
 
 
 def index_XY(x, y, z, wavelength):
-    """Sphere of radius 8 um centred at z = 10 um: shape (len(y), len(x), len(z)), squeezed."""
-    X, Y, Z = np.meshgrid(x, y, z)
+    """Sphere of radius 8 um centred at z = 10 um: shape (len(z), len(y), len(x)), squeezed."""
+    X, Y, Z = grid_XYZ(x, y, np.atleast_1d(z))
     return np.squeeze(np.where(X**2 + Y**2 + (Z - 10 * um) ** 2 < (8 * um) ** 2, 1.5 + 0j, 1.0 + 0j))
 
 
@@ -104,13 +104,13 @@ def test_XY_global_view_ROI_and_axes():
         ix, _, _ = nearest2(x, xo)
         iy, _, _ = nearest2(y, yo)
         iz, _, _ = nearest2(zs, zo)
-        np.testing.assert_allclose(stored.u, full.u[np.ix_(iy, ix, iz)], atol=1e-12)
-        np.testing.assert_allclose(stored.n, full.n[np.ix_(iy, ix, iz)])
+        np.testing.assert_allclose(stored.u, full.u[np.ix_(iz, iy, ix)], atol=1e-12)
+        np.testing.assert_allclose(stored.n, full.n[np.ix_(iz, iy, ix)])
 
     i_x, i_y = np.argmin(np.abs(x)), np.argmin(np.abs(y))
-    np.testing.assert_allclose(axis_r.u, full.u[i_y, i_x, :], atol=1e-12)
-    np.testing.assert_allclose(axis_z.u, full.u[:, :, 8], atol=1e-12)
-    np.testing.assert_allclose(u_iter.u, full.u[:, :, -1], atol=1e-12)
+    np.testing.assert_allclose(axis_r.u, full.u[:, i_y, i_x], atol=1e-12)
+    np.testing.assert_allclose(axis_z.u, full.u[8], atol=1e-12)
+    np.testing.assert_allclose(u_iter.u, full.u[-1], atol=1e-12)
 
-    i_max = np.argmax(np.max(np.abs(full.u) ** 2, axis=(0, 1)))
+    i_max = np.argmax(np.max(np.abs(full.u) ** 2, axis=(1, 2)))
     assert z_max == zs[i_max]

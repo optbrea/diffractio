@@ -91,7 +91,7 @@ def test_CZT_XY_several_z_same_as_one_z():
     u_xz = t.CZT(z, x, 0.0).u
     for i, z_now in enumerate(z):
         plane = t.CZT(float(z_now), x, x).u
-        np.testing.assert_allclose(u_xyz[:, :, i], plane, rtol=1e-10, atol=1e-14)
+        np.testing.assert_allclose(u_xyz[i], plane, rtol=1e-10, atol=1e-14)
         np.testing.assert_allclose(u_xz[i, :], plane[64, :], rtol=1e-10, atol=1e-14)
 
 

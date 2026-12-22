@@ -1,6 +1,6 @@
 """Scalar_field_XYZ.cut_resample (B128; since B129 with the common function utils_math.cut_resample_arrays).
 
-The arrays u and n have shape (len(y), len(x), len(z)). The grids have different numbers of points in x, y and z
+The arrays u and n have shape (len(z), len(y), len(x)). The grids have different numbers of points in x, y and z
 and the field is off-centre, so that any swap of axes is detected.
 
 Before B128: cropping took the indexes of x in the axis of y, and lost the last point of each axis; resampling
@@ -42,7 +42,7 @@ def test_crop_axes_and_limits():
     np.testing.assert_allclose(c.x[[0, -1]], (-5, 5))
     np.testing.assert_allclose(c.y[[0, -1]], (-4, 4))
     np.testing.assert_allclose(c.z[[0, -1]], (1, 4))
-    assert c.u.shape == (len(c.y), len(c.x), len(c.z)) == c.n.shape == c.X.shape
+    assert c.u.shape == (len(c.z), len(c.y), len(c.x)) == c.n.shape == c.X.shape
 
     # the values are those of the field at the same points
     np.testing.assert_allclose(c.u, exact_field(c.X, c.Y, c.Z), atol=1e-14)
@@ -55,7 +55,7 @@ def test_crop_in_place():
     assert result is None
     np.testing.assert_allclose(u.x[[0, -1]], (-5, 5))
     np.testing.assert_allclose(u.z, z)  # z_limits not given: all z
-    assert u.u.shape == (len(u.y), len(u.x), len(u.z)) == u.n.shape == u.X.shape
+    assert u.u.shape == (len(u.z), len(u.y), len(u.x)) == u.n.shape == u.X.shape
     np.testing.assert_allclose(u.u, exact_field(u.X, u.Y, u.Z), atol=1e-14)
 
 
@@ -82,14 +82,14 @@ def test_resample():
     np.testing.assert_allclose(r.x[[0, -1]], (-5, 5))
     np.testing.assert_allclose(r.y[[0, -1]], (-4, 4))
     np.testing.assert_allclose(r.z[[0, -1]], (1, 4))
-    assert r.u.shape == (33, 81, 31) == r.n.shape == r.X.shape
+    assert r.u.shape == (31, 33, 81) == r.n.shape == r.X.shape
 
     # linear interpolation: error of a few % (the phase changes up to 0.4 rad between pixels)
     exact = exact_field(r.X, r.Y, r.Z)
     assert np.abs(r.u - exact).max() < 0.06 * np.abs(exact).max()
 
     # at the points of the old grid (steps 0.125, 0.25, 0.1 -> 0.5) the values are exact
-    np.testing.assert_allclose(r.u[::2, ::4, ::5], exact[::2, ::4, ::5], atol=1e-12)
+    np.testing.assert_allclose(r.u[::5, ::2, ::4], exact[::5, ::2, ::4], atol=1e-12)
 
 
 def test_resample_n_keeps_its_values():

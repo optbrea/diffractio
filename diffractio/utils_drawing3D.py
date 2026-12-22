@@ -33,6 +33,7 @@ from .config import (
     video_isovalue_Options,
 )
 from .utils_drawing import EVEN_SIZE, VIDEO_FORMATS, log_scale, normalize_draw
+from .utils_math import grid_XYZ
 from .utils_typing import NDArray
 
 # A C++ object handed to python before its VTK module is imported binds its class name to a base
@@ -130,7 +131,7 @@ def pyvista_grid(self, data: NDArray) -> pv.ImageData:
 
     Args:
         self (Scalar_field_XYZ): field with x, y, z.
-        data (np.array): values with shape (len(y), len(x), len(z)), as self.u and self.n.
+        data (np.array): values with shape (len(z), len(y), len(x)), as self.u and self.n.
 
     Returns:
         pv.ImageData: grid with the values in 'scalars'.
@@ -141,9 +142,8 @@ def pyvista_grid(self, data: NDArray) -> pv.ImageData:
         spacing=(self.x[1] - self.x[0], self.y[1] - self.y[0], self.z[1] - self.z[0]),
         origin=(self.x[0], self.y[0], self.z[0]),
     )
-    # pyvista runs x first, then y, then z: shape (len(z), len(y), len(x)) in C order
-    data = np.asarray(data).reshape(num_y, num_x, num_z)
-    grid["scalars"] = np.transpose(data, axes=(2, 0, 1)).ravel()
+    # pyvista runs x first, then y, then z: the order of the arrays (len(z), len(y), len(x)) in C order
+    grid["scalars"] = np.asarray(data).reshape(num_z, num_y, num_x).ravel()
     return grid
 
 
@@ -273,7 +273,7 @@ def inside_mesh(self, mesh, check_surface: bool = True) -> NDArray:
         check_surface (bool): check that the surface is closed and manifold. Default True.
 
     Returns:
-        np.array of bool, shape (len(y), len(x), len(z)) as self.n: True inside the surface.
+        np.array of bool, shape (len(z), len(y), len(x)) as self.n: True inside the surface.
 
     See Also:
         pyvista.DataSetFilters.compute_implicit_distance (vtkImplicitPolyDataDistance)
@@ -331,8 +331,7 @@ def inside_mesh(self, mesh, check_surface: bool = True) -> NDArray:
         checked[index] = True
         candidates = _dilate(changed) & ~checked
 
-    # to the shape of diffractio: (len(y), len(x), len(z))
-    return np.transpose(inside, axes=(1, 2, 0))
+    return inside
 
 
 def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True):
@@ -359,7 +358,7 @@ def voxelize_volume_diffractio(self, mesh, refractive_index, check_surface=True)
 
     # cells within the mesh get refractive_index
     voi = pyvista.RectilinearGrid(self.x, self.y, self.z)
-    points = np.argwhere(np.transpose(inside, axes=(2, 0, 1)).ravel())
+    points = np.argwhere(inside.ravel())
     voi["InsideMesh"] = self.n_background * np.ones(voi.n_cells)
     if len(points):
         cell_ids = np.unique(voi.extract_points(points)["vtkOriginalCellIds"])
@@ -373,7 +372,7 @@ def _slice_center(self, slice_center, data) -> tuple:
     if slice_center is None:
         return ((self.x[-1] + self.x[0]) / 2, (self.y[-1] + self.y[0]) / 2, (self.z[-1] + self.z[0]) / 2)
     if isinstance(slice_center, str) and slice_center == "max":
-        iy, ix, iz = np.unravel_index(np.argmax(data), np.shape(data))
+        iz, iy, ix = np.unravel_index(np.argmax(data), np.shape(data))
         return (self.x[ix], self.y[iy], self.z[iz])
     return tuple(slice_center)
 
@@ -774,7 +773,7 @@ def draw_panels(
 
     Args:
         self: field XYZ with the coordinates x, y, z (and n and n_background for draw_borders).
-        components (list): real arrays with the shape of the field (len(y), len(x), len(z)), as ``|Ex|^2``, ``|Ey|^2``,
+        components (list): real arrays with the shape of the field (len(z), len(y), len(x)), as ``|Ex|^2``, ``|Ey|^2``,
             ``|Ez|^2`` or S0, S1, S2, S3. They are divided by their common maximum modulus (see panels_data).
         titles (list): title of each panel.
         drawing (str): 'slices' (three orthogonal planes through slice_center) or 'volume'.
@@ -863,7 +862,7 @@ def _vector_grid(self, vectors) -> pv.ImageData:
     grid = pyvista_grid(self, magnitude / maximum if maximum > 0 else magnitude)
     grid.rename_array("scalars", "magnitude")
     # the same order as pyvista_grid: x first, then y, then z
-    grid["vectors"] = np.stack([np.transpose(v, axes=(2, 0, 1)).ravel() for v in (vx, vy, vz)], axis=1)
+    grid["vectors"] = np.stack([np.asarray(v).ravel() for v in (vx, vy, vz)], axis=1)
     return grid
 
 
@@ -889,7 +888,7 @@ def vector_arrows(
 
     Args:
         self: field XYZ with the coordinates x, y, z.
-        vectors (tuple): (vx, vy, vz), arrays with the shape (len(y), len(x), len(z)).
+        vectors (tuple): (vx, vy, vz), arrays with the shape (len(z), len(y), len(x)).
         num_arrows (int or (int, int, int)): approximate number of arrows along x, y and z.
         percentage_intensity (float): no arrows where ``|v|`` is below this fraction of its maximum in the plane z.
         size_arrow (float): length of the arrows, in units of their separation.
@@ -904,21 +903,21 @@ def vector_arrows(
         num_arrows = (num_arrows,) * 3
     coordinates = (self.x, self.y, self.z)
     steps = [max(1, int(np.ceil(len(c) / n))) for c, n in zip(coordinates, num_arrows)]
-    # arrays (len(y), len(x), len(z)); the sampling passes through the central pixel (axis of the beams)
+    # arrays (len(z), len(y), len(x)); the sampling passes through the central pixel (axis of the beams)
     starts = [(len(c) // 2) % step for c, step in zip(coordinates, steps)]
-    sl = tuple(slice(starts[axis], None, steps[axis]) for axis in (1, 0, 2))
+    sl = tuple(slice(starts[axis], None, steps[axis]) for axis in (2, 1, 0))
 
     vx, vy, vz = (np.asarray(v, dtype=float)[sl] for v in vectors)
     magnitude = np.sqrt(vx**2 + vy**2 + vz**2)
     total = np.sqrt(sum(np.asarray(v, dtype=float) ** 2 for v in vectors))
     maximum = total.max()
     # threshold relative to the maximum of each plane z: a focused beam has arrows also far from the focus
-    plane_maximum = total.max(axis=(0, 1))[sl[2]]
+    plane_maximum = total.max(axis=(1, 2))[sl[0]][:, None, None]
     shown = (magnitude >= percentage_intensity * plane_maximum) & (magnitude > 0)
     if not shown.any():
         raise ValueError("vector_arrows: no arrows, the vector field is zero in the sampled points")
 
-    X, Y, Z = np.meshgrid(self.x, self.y, self.z)
+    X, Y, Z = grid_XYZ(self.x, self.y, self.z)
     sx, sy, sz = (float(s) for s in scale)
     points = np.stack((X[sl][shown] * sx, Y[sl][shown] * sy, Z[sl][shown] * sz), axis=1)
     directions = np.stack((vx[shown] * sx, vy[shown] * sy, vz[shown] * sz), axis=1)
@@ -945,7 +944,7 @@ def vector_streamlines(
 
     Args:
         self: field XYZ with the coordinates x, y, z.
-        vectors (tuple): (vx, vy, vz), arrays with the shape (len(y), len(x), len(z)).
+        vectors (tuple): (vx, vy, vz), arrays with the shape (len(z), len(y), len(x)).
         num_streamlines (int): approximate number of lines.
         seed_z (float | None): position z of the starting points. None: the first plane.
         percentage_intensity (float): the lines start where ``|v|`` is above this fraction of its maximum in the plane.
@@ -955,7 +954,7 @@ def vector_streamlines(
     """
     grid = _vector_grid(self, vectors)
     iz = 0 if seed_z is None else int(np.argmin(np.abs(self.z - seed_z)))
-    vx, vy, vz = (np.asarray(v, dtype=float)[:, :, iz] for v in vectors)
+    vx, vy, vz = (np.asarray(v, dtype=float)[iz] for v in vectors)
     magnitude = np.sqrt(vx**2 + vy**2 + vz**2)
     candidates = magnitude >= percentage_intensity * magnitude.max()
     if magnitude.max() == 0 or not candidates.any():
@@ -998,7 +997,7 @@ def draw_vectors(
 
     Args:
         self: field XYZ with the coordinates x, y, z (and n and n_background for draw_borders).
-        vectors (tuple): (vx, vy, vz), arrays with the shape (len(y), len(x), len(z)).
+        vectors (tuple): (vx, vy, vz), arrays with the shape (len(z), len(y), len(x)).
         drawing (str): 'arrows' (see vector_arrows) or 'streamlines' (see vector_streamlines).
         has_grid (bool): add grid.
         filename (str): saves the drawing: html, png or svg.
@@ -1101,7 +1100,7 @@ def polarization_ellipses(
 
     Args:
         self: field XYZ with the coordinates x, y, z.
-        fields (tuple): (Ex, Ey, Ez), complex arrays with the shape (len(y), len(x), len(z)).
+        fields (tuple): (Ex, Ey, Ez), complex arrays with the shape (len(z), len(y), len(x)).
         z0s (list | None): positions z of the planes (the nearest planes of the field). None: 5 planes equally
             spaced.
         num_ellipses (int or (int, int)): approximate number of ellipses along x and y.
@@ -1152,11 +1151,11 @@ def polarization_ellipses(
 
     centers, jones, values = [], [], []
     for iz in planes:
-        plane_intensity = intensity[:, :, iz][sl]
+        plane_intensity = intensity[iz][sl]
         shown = (plane_intensity >= percentage_intensity * plane_intensity.max()) & (plane_intensity > 0)
         count = shown.sum()
         centers.append(np.stack((X[sl][shown] * sx, Y[sl][shown] * sy, np.full(count, self.z[iz] * sz)), axis=1))
-        jones.append(np.stack([E[:, :, iz][sl][shown] for E in (Ex, Ey, Ez)], axis=1))
+        jones.append(np.stack([E[iz][sl][shown] for E in (Ex, Ey, Ez)], axis=1))
         values.append(plane_intensity[shown])
     centers, jones, values = np.concatenate(centers), np.concatenate(jones), np.concatenate(values)
     if len(centers) == 0:
@@ -1435,9 +1434,7 @@ def video_slices(
         sample = images[:: max(1, len(images) // 12)]
         palette = Image.fromarray(np.concatenate(sample, axis=1)).quantize(colors=256, method=Image.Quantize.MEDIANCUT)
         frames = [Image.fromarray(image).quantize(palette=palette, dither=Image.Dither.NONE) for image in images]
-        frames[0].save(
-            path, save_all=True, append_images=frames[1:], duration=round(1000 / fps), loop=0, optimize=True
-        )
+        frames[0].save(path, save_all=True, append_images=frames[1:], duration=round(1000 / fps), loop=0, optimize=True)
     else:
         with tempfile.TemporaryDirectory() as folder:
             for i, image in enumerate(images):
@@ -1474,4 +1471,3 @@ def video_isovalue(self, filename: str, kind: video_isovalue_Options = "refracti
         raise ValueError(f"kind must be 'intensity' or 'refractive_index', not {kind!r}")
 
     _isovalue_gif(pyvista_grid(self, data), filename, opacity, cmap)
-

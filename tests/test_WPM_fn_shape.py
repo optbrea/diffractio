@@ -9,6 +9,7 @@ import pytest
 
 from diffractio import um
 from diffractio.diffractio import Diffractio
+from diffractio.utils_math import grid_XYZ
 
 wavelength = 0.6328 * um
 x = np.linspace(-10 * um, 10 * um, 32)
@@ -41,6 +42,9 @@ def test_XY_accepted_shapes_give_the_same_field():
     np.testing.assert_allclose(final_XY(lambda x_, y_, z_, wl: 1.0), plane)
     with_z = lambda x_, y_, z_, wl: np.ones(np.meshgrid(x_, y_, z_)[0].shape)  # (ny, nx, 1)  # noqa: E731
     np.testing.assert_allclose(final_XY(with_z), plane)
+    # (1, ny, nx), as the arrays of Scalar_mask_XYZ (utils_math.grid_XYZ)
+    with_z_first = lambda x_, y_, z_, wl: np.ones(grid_XYZ(x_, y_, np.atleast_1d(z_))[0].shape)  # noqa: E731
+    np.testing.assert_allclose(final_XY(with_z_first), plane)
 
 
 @pytest.mark.parametrize("shape", ["transposed", "1D"])

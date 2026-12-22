@@ -17,8 +17,8 @@ Scalar_mask_XYZ: objects in a volume XYZ, written in the refractive index n(x, y
 Created with ``Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength, n_background=1.0)``. Its
 parent is Scalar_field_XYZ: it has all its methods (incident_field, propagation, 3D drawing).
 
-Lengths are in micrometres (um = 1). n and u have shape (len(y), len(x), len(z)): n[j, i, k] is the refractive
-index at (x[i], y[j], z[k]).
+Lengths are in micrometres (um = 1). n and u have shape (len(z), len(y), len(x)): n[k, j, i] is the refractive
+index at (x[i], y[j], z[k]), and n[k] is the plane z[k].
 
 Main methods:
 
@@ -38,7 +38,7 @@ from .scalar_fields_XYZ import Scalar_field_XYZ
 from .scalar_masks_XY import Scalar_mask_XY
 from .scalar_masks_XZ import Scalar_mask_XZ
 from .utils_common import check_none, import_optional
-from .utils_math import aspheric_sag, evaluate, nearest, thick_lens_focal
+from .utils_math import aspheric_sag, evaluate, grid_XYZ, nearest, thick_lens_focal
 from .utils_optics import thin_mask_index
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
@@ -89,7 +89,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
         F = [evaluate(fi, v_locals, v_globals) for fi in fs]
 
-        inside = np.ones_like(self.X, dtype=bool)
+        inside = np.ones(self.X.shape, dtype=bool)
         for i, Fi in enumerate(F):
             inside = np.bitwise_and(inside.astype(bool), Fi.astype(bool))
 
@@ -179,8 +179,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             axs[2].imshow(phase)
 
         iz = 0 if z0 is None else nearest(self.z, z0)[0]
-        # n has shape (len(y), len(x), len(z)): the layers are along the last axis
-        self.n[:, :, iz : iz + num_layers] = n_complex[..., None]
+        # n has shape (len(z), len(y), len(x)): the layers are along the first axis
+        self.n[iz : iz + num_layers] = n_complex[None, ...]
 
     def extrude_mask_XY(
         self,
@@ -231,8 +231,8 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
             if keep_rest is False:
                 layer[i_background] = txy.n_background
             else:
-                layer[i_background] = self.n[i_background, index]
-            self.n[:, :, index] = layer
+                layer[i_background] = self.n[index][i_background]
+            self.n[index] = layer
 
         self.n = self.n.astype(complex)
 
@@ -278,7 +278,7 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
 
         layer[i_background] = self.n_background
 
-        self.n[iy0:iy1, :, :] = np.tile(layer.transpose(), (iy1 - iy0, 1, 1))
+        self.n[:, iy0:iy1, :] = layer[:, None, :]  # layer: (z, x)
         self.n = self.n.astype(complex)
 
     # @check_none('X', 'Y', 'Z', raise_exception=bool_raise_exception)
@@ -651,9 +651,9 @@ class Scalar_mask_XYZ(Scalar_field_XYZ):
                     before, after = (margin, margin) if np.isscalar(margin) else margin
                     axes[i] = np.linspace(bounds[0][i] - before, bounds[1][i] + after, len(axes[i]))
             self.x, self.y, self.z = axes
-            self.X, self.Y, self.Z = np.meshgrid(self.x, self.y, self.z)
-            self.u = np.zeros_like(self.X, dtype=complex)
-            self.n = self.n_background * np.ones_like(self.X, dtype=complex)
+            self.X, self.Y, self.Z = grid_XYZ(self.x, self.y, self.z)
+            self.u = np.zeros(self.X.shape, dtype=complex)
+            self.n = self.n_background * np.ones(self.X.shape, dtype=complex)
 
         if has_draw:
             mesh.plot()

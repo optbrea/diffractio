@@ -40,9 +40,8 @@ def field(frame, theta=10 * degrees):
 def first_planes(frame, array):
     """Planes z0 and z1 of an array of the field."""
     array = np.asarray(array)
-    if frame == "XZ":  # (len(z), len(x))
-        return array[0], array[1]
-    return array[:, :, 0], array[:, :, 1]
+    # XZ (len(z), len(x)) and XYZ (len(z), len(y), len(x)): z is the first axis
+    return array[0], array[1]
 
 
 @pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])

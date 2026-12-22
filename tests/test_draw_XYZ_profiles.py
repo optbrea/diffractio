@@ -31,7 +31,7 @@ def scalar_field_XYZ():
     u0 = Diffractio("scalar", "source", x=x, y=x, wavelength=wavelength)
     u0.gauss_beam(r0=(0, 0), w0=3 * um, z0=0)
     u = Diffractio("scalar", "field", x=x, y=x, z=z, wavelength=wavelength)
-    u.u = np.repeat(u0.u[:, :, np.newaxis], len(z), axis=2)
+    u.u = np.repeat(u0.u[np.newaxis], len(z), axis=0)  # (z, y, x)
     return u
 
 

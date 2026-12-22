@@ -41,9 +41,8 @@ def transmittance(shape, amplitude):
 def layers(u, z0):
     """Refractive index of the layers of the mask, as (layer, ...) arrays."""
     iz = 0 if z0 is None else int(np.argmin(np.abs(z - z0)))
-    if u.n.ndim == 2:  # XZ: (len(z), len(x))
-        return u.n[iz : iz + num_layers, :], np.delete(u.n, np.s_[iz : iz + num_layers], axis=0)
-    return np.moveaxis(u.n[:, :, iz : iz + num_layers], 2, 0), np.delete(u.n, np.s_[iz : iz + num_layers], axis=2)
+    # XZ (len(z), len(x)) and XYZ (len(z), len(y), len(x)): z is the first axis
+    return u.n[iz : iz + num_layers], np.delete(u.n, np.s_[iz : iz + num_layers], axis=0)
 
 
 @pytest.mark.parametrize("frame", ["XZ", "XYZ"])

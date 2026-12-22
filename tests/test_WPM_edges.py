@@ -41,7 +41,7 @@ def test_scalar_XYZ(method):
     u = Diffractio("scalar", "mask", x=x, y=y, z=z, wavelength=wavelength)
     u.incident_field(u0)
     getattr(u, method)(absorbing_edges=True, verbose=False)
-    assert_edges_absorbed(u.u[:, :, -1])
+    assert_edges_absorbed(u.u[-1])
 
 
 def test_FP_WPM_XYZ():
@@ -50,4 +50,4 @@ def test_FP_WPM_XYZ():
     E = Diffractio("vector", "field", x=x, y=y, z=z, wavelength=wavelength)
     E.incident_field(u0)
     E.FP_WPM(absorbing_edges=True, verbose=False)
-    assert_edges_absorbed(E.Ex[:, :, -1])
+    assert_edges_absorbed(E.Ex[-1])

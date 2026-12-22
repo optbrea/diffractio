@@ -31,13 +31,16 @@ What is stored:
 
 What is not stored:
 
-* The meshgrids X, Y, Z when they are np.meshgrid(x, y, z): they are rebuilt when loading.
-  For a field XY they take as much space as the field itself.
+* The meshgrids X, Y, Z when they are the grids of x, y, z (np.meshgrid in XY and XZ, utils_math.grid_XYZ in XYZ):
+  they are rebuilt when loading. For a field XY they take as much space as the field itself.
 * CONF_DRAWING (colors of the drawings): the loaded object takes the current configuration.
 
 The files do not use pickle: they can be opened safely, and they do not depend on the
 names of the classes of Python. Files written by the old save_data (a pickled dictionary
 in .npz) can still be loaded.
+
+Format version 2 (diffractio 2.0): the arrays of the XYZ frames have the axes (z, y, x). The XYZ files of
+version 1 and of the old save_data, with the axes (y, x, z), are converted when they are loaded.
 """
 
 import datetime
@@ -48,7 +51,7 @@ import warnings
 import numpy as np
 from scipy.io import loadmat, savemat
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # 2: arrays of the XYZ frames with axes (z, y, x); before, (y, x, z)
 METADATA_NAME = "diffractio_metadata"  # name of the JSON text inside the file
 EXTENSIONS = ("npz", "mat", "h5")
 NOT_SAVED = ("CONF_DRAWING",)  # drawing configuration, taken from the current one when loading
@@ -175,14 +178,23 @@ def _meshgrid_names(obj) -> list:
     if len(axes) < 2 or not all(isinstance(obj.__dict__.get(grid), np.ndarray) for grid in grids):
         return []
 
-    # sparse=True: vectors that broadcast to the full meshgrid, without building it
-    sparse = np.meshgrid(*[obj.__dict__[name] for name in axes], sparse=True)
-    shape = np.broadcast_shapes(*[s.shape for s in sparse])
-    for grid, values in zip(grids, sparse):
+    for grid, values in zip(grids, _grids([obj.__dict__[name] for name in axes], views=True)):
         stored = obj.__dict__[grid]
-        if stored.shape != shape or not np.array_equal(stored, np.broadcast_to(values, shape)):
+        if stored.shape != values.shape or not np.array_equal(stored, values):
             return []
     return grids
+
+
+def _grids(axes: list, views: bool = False) -> tuple:
+    """Grids of the coordinates: np.meshgrid(x, y) in XY ((y, x)), np.meshgrid(x, z) in XZ ((z, x)), and the
+    views of utils_math.grid_XYZ in XYZ ((z, y, x)), without memory. views: also XY and XZ as views (to compare)."""
+    if len(axes) == 3:
+        from .utils_math import grid_XYZ
+
+        return grid_XYZ(*axes)
+    if views:
+        return tuple(np.broadcast_arrays(*np.meshgrid(*axes, sparse=True)))
+    return tuple(np.meshgrid(*axes))
 
 
 def _write_npz(filename: str, arrays: dict, metadata_text: str):
@@ -250,9 +262,12 @@ def read_file(filename: str) -> dict:
 
     metadata = json.loads(metadata_text)
     content = metadata["object"]
+    attributes = _decode_attributes(content, arrays)
+    if metadata.get("format_version", 1) < 2:
+        _convert_XYZ_axes(content["class"], attributes)
     return {
         "class": content["class"],
-        "attributes": _decode_attributes(content, arrays),
+        "attributes": attributes,
         "description": metadata.get("description", ""),
         "date": metadata.get("date", ""),
         "diffractio_version": metadata.get("diffractio_version", ""),
@@ -320,9 +335,35 @@ def _decode_attributes(content: dict, arrays: dict) -> dict:
     grids = content.get("meshgrid", [])
     if grids:
         axes = [attributes[grid.lower()] for grid in grids]
-        for grid, values in zip(grids, np.meshgrid(*axes)):
+        for grid, values in zip(grids, _grids(axes)):
             attributes[grid] = values
     return attributes
+
+
+def _convert_XYZ_axes(class_name: str, attributes: dict):
+    """Files of the XYZ frames written before diffractio 2.0 (format version 1 and the old save_data): the arrays
+    with the axes (y, x, z) are transposed to (z, y, x) and X, Y, Z are rebuilt (in place)."""
+    if not class_name.endswith("_XYZ"):
+        return
+    x, y, z = (attributes.get(name) for name in AXES)
+    if not all(isinstance(v, np.ndarray) and v.ndim == 1 for v in (x, y, z)):
+        return
+    old_shape = (y.size, x.size, z.size)
+
+    def convert(value):
+        if isinstance(value, np.ndarray) and value.shape == old_shape:
+            return np.ascontiguousarray(np.transpose(value, (2, 0, 1)))
+        if isinstance(value, tuple):
+            return tuple(convert(item) for item in value)
+        if isinstance(value, list):
+            return [convert(item) for item in value]
+        return value
+
+    for name, value in attributes.items():
+        if name not in ("X", "Y", "Z"):
+            attributes[name] = convert(value)
+    if any(name in attributes for name in ("X", "Y", "Z")):
+        attributes["X"], attributes["Y"], attributes["Z"] = _grids([x, y, z])
 
 
 def _decode_value(entry: dict, arrays: dict):
@@ -373,6 +414,7 @@ def _read_old_npz(filename: str) -> dict:
 
     attributes = {name: value for name, value in attributes.items() if name not in NOT_SAVED}
     description = attributes.pop("description", "")
+    _convert_XYZ_axes(str(attributes.get("type", "")), attributes)
     return {
         "class": str(attributes.get("type", "")),
         "attributes": attributes,

@@ -49,6 +49,28 @@ def nextpow2(x: float):
         return int(y)
 
 
+def grid_XYZ(x: NDArrayFloat, y: NDArrayFloat, z: NDArrayFloat) -> tuple[NDArray, NDArray, NDArray]:
+    """Coordinates X, Y, Z of each point of a XYZ frame.
+
+    The arrays of the XYZ frames (u, n, Ex...) have the axes (z, y, x): u[i] is the plane z[i], as a XY field, and
+    u[:, j, :] is a XZ field (z, x). X, Y and Z are read-only views of x, y and z with that shape
+    (np.broadcast_to), so they take no memory. A new array with that shape must be made with np.zeros(X.shape),
+    not np.zeros_like(X), which would copy the strides of the view.
+
+    Args:
+        x, y, z (np.array): positions along each axis.
+
+    Returns:
+        X, Y, Z (np.array): views with shape (len(z), len(y), len(x)).
+    """
+    x, y, z = (np.asarray(v) for v in (x, y, z))
+    shape = (z.size, y.size, x.size)
+    X = np.broadcast_to(x.reshape(1, 1, -1), shape)
+    Y = np.broadcast_to(y.reshape(1, -1, 1), shape)
+    Z = np.broadcast_to(z.reshape(-1, 1, 1), shape)
+    return X, Y, Z
+
+
 def chirp_z_sum(v, x_in: NDArrayFloat, x_out: NDArrayFloat, alpha, bk, axis: int = -1):
     r"""Sum along `axis`, for every output position X_l:
 

@@ -174,8 +174,8 @@ def test_outside_scalar_XYZ(method, factor_2):
     u = run(xs, ys, "outside")
     (xb, wx), (yb, wy) = wide(xs), wide(ys)
     big = run(xb, yb, False)
-    assert u.u.shape == (len(ys), len(xs), len(zs))
-    check(u.u, big.u[wy, wx])
+    assert u.u.shape == (len(zs), len(ys), len(xs))
+    check(u.u, big.u[:, wy, wx])
 
 
 @pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
@@ -193,8 +193,8 @@ def test_outside_vector_XYZ(method, factor_2):
     (xb, wx), (yb, wy) = wide(xs), wide(ys)
     big = run(xb, yb, False)
     for name in ("Ex", "Ey", "Ez"):
-        assert getattr(E, name).shape == (len(ys), len(xs), len(zs))
-        check(getattr(E, name), getattr(big, name)[wy, wx])
+        assert getattr(E, name).shape == (len(zs), len(ys), len(xs))
+        check(getattr(E, name), getattr(big, name)[:, wy, wx])
 
 
 def test_outside_WPM_without_storing_X(factor_2):

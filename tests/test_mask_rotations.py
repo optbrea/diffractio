@@ -113,7 +113,7 @@ def test_XZ_same_direction_as_XYZ_around_y():
                rotation=dict(kind="axis", angle=angle, axis=(0, 1, 0)))
     square = Scalar_mask_XZ(x=xs, z=zs, wavelength=wl)
     square.square(r0=(0, 40 * um), size=(40 * um, 10 * um), refractive_index=1.5, angle=angle)
-    assert np.mean(plate.n[80, :, :].T != square.n) < 0.002
+    assert np.mean(plate.n[:, 80, :] != square.n) < 0.002
     # counterclockwise in the drawing (z horizontal, x vertical): the end at +x moves towards -z
     top = np.argwhere(square.n != 1)
     assert square.z[top[top[:, 1].argmax(), 0]] < 40 * um

@@ -99,7 +99,7 @@ def test_margins_number_or_tuple(tmp_path, margin):
     assert np.isclose(u.x[0], 5) and np.isclose(u.x[-1], 35)
     assert np.isclose(u.y[0], -10) and np.isclose(u.y[-1], 10)
     assert np.isclose(u.z[0], -5) and np.isclose(u.z[-1], 45)
-    assert u.n.shape == (len(u.y), len(u.x), len(u.z)) == u.X.shape
+    assert u.n.shape == (len(u.z), len(u.y), len(u.x)) == u.X.shape
 
 
 def test_scale(tmp_path):

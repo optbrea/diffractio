@@ -2,7 +2,7 @@
 
 """Tests for the 3D drawings with pyvista (utils_drawing3D).
 
-Arrays of Scalar_field_XYZ have shape (len(y), len(x), len(z)). The pyvista grid must have the
+Arrays of Scalar_field_XYZ have shape (len(z), len(y), len(x)). The pyvista grid must have the
 coordinates of the field: x, y and z of pyvista are x, y and z of diffractio. The grids have
 different numbers of points in x, y and z, and the objects are off-centre, so that any swap of
 axes is detected.
@@ -50,7 +50,7 @@ def test_pyvista_grid_coordinates():
     # value at a given point
     iy, ix, iz = 7, 31, 45
     index = grid.find_closest_point((x[ix], y[iy], z[iz]))
-    assert grid["scalars"][index] == np.abs(u.n[iy, ix, iz])
+    assert grid["scalars"][index] == np.abs(u.n[iz, iy, ix])
 
 
 def test_voxelize_axes():
@@ -60,7 +60,7 @@ def test_voxelize_axes():
     u, _ = voxelize_volume_diffractio(u, box, refractive_index=1.5)
 
     inside = np.abs(u.n) > 1.2
-    assert u.n.shape == (len(y), len(x), len(z))
+    assert u.n.shape == (len(z), len(y), len(x))
     dx, dy, dz = x[1] - x[0], y[1] - y[0], z[1] - z[0]
     assert abs(u.X[inside].min() - 5) < dx and abs(u.X[inside].max() - 15) < dx
     assert abs(u.Y[inside].min() + 10) < dy and abs(u.Y[inside].max() + 2) < dy

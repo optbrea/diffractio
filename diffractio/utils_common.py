@@ -306,7 +306,7 @@ _OVERSAMPLING_AXES = {
     "Z": {"z": 0},
     "XY": {"x": 1, "y": 0},
     "XZ": {"x": 1, "z": 0},
-    "XYZ": {"x": 1, "y": 0, "z": 2},
+    "XYZ": {"x": 2, "y": 1, "z": 0},
 }
 
 
@@ -361,7 +361,9 @@ def oversampling(cls, factor_rate: int | tuple = 2):
     elif frame == "XZ" and getattr(cls, "X", None) is not None:
         cls.X, cls.Z = np.meshgrid(cls.x, cls.z)
     elif frame == "XYZ" and getattr(cls, "X", None) is not None:
-        cls.X, cls.Y, cls.Z = np.meshgrid(cls.x, cls.y, cls.z)
+        from .utils_math import grid_XYZ
+
+        cls.X, cls.Y, cls.Z = grid_XYZ(cls.x, cls.y, cls.z)
 
     return cls
 
@@ -753,7 +755,8 @@ def get_instance_size_MB(cls, verbose: bool = False) -> float:
     for key, value in cls.__dict__.items():
         size += sys.getsizeof(key)
         if isinstance(value, np.ndarray):
-            size += value.nbytes
+            # views of np.broadcast_to (X, Y, Z of the XYZ frames) only take the memory of their vector
+            size += value.base.nbytes if 0 in value.strides and value.base is not None else value.nbytes
         else:
             size += sys.getsizeof(value)
 

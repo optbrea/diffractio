@@ -44,13 +44,13 @@ def test_incident_field_at_z0(method):
     assert not np.any(u.u0.u)
     getattr(u, method)(absorbing_edges=False)
 
-    assert np.abs(u.u[:, :, :iz0]).max() == 0
-    assert np.allclose(u.u[:, :, iz0], u0.u)
+    assert np.abs(u.u[:iz0]).max() == 0
+    assert np.allclose(u.u[iz0], u0.u)
 
     reference = Diffractio("scalar", "mask", x=x, y=y, z=z[iz0:], wavelength=wavelength)
     reference.incident_field(u0)
     getattr(reference, method)(absorbing_edges=False)
-    assert np.allclose(u.u[:, :, iz0:], reference.u, atol=1e-12)
+    assert np.allclose(u.u[iz0:], reference.u, atol=1e-12)
 
 
 def test_incident_field_as_in_XZ():

@@ -25,7 +25,7 @@ FRAMES = {
     "Z": ("field", dict(z=z), dict(z=0)),
     "XY": ("mask", dict(x=x, y=y), dict(x=1, y=0)),
     "XZ": ("mask", dict(x=x, z=z), dict(x=1, z=0)),
-    "XYZ": ("mask", dict(x=x, y=y, z=z), dict(x=1, y=0, z=2)),
+    "XYZ": ("mask", dict(x=x, y=y, z=z), dict(x=2, y=1, z=0)),
 }
 FACTORS = {"X": (3,), "Z": (3,), "XY": (2, 3), "XZ": (2, 3), "XYZ": (2, 3, 4)}
 

@@ -96,14 +96,14 @@ def test_pupil_XYZ():
         refractive_index=1.5,
         mask=(30 * um, 1 + 3j),
     )
-    Y, X, Z = np.meshgrid(mask.y, mask.x, mask.z, indexing="ij")
+    X, Y, Z = mask.X, mask.Y, mask.Z
     pupil = np.isclose(mask.n, 1 + 3j)
     assert pupil.any()
     assert (Z[pupil].min() + Z[pupil].max()) / 2 == pytest.approx(z0 + 10 * um, abs=1 * um)
     assert Z[pupil].max() - Z[pupil].min() == pytest.approx(30 * um, abs=2 * um)
-    open_plane = ~pupil[:, :, np.argmin(np.abs(mask.z - (z0 + 10 * um)))]
-    assert X[:, :, 0][open_plane].mean() == pytest.approx(x0, abs=1 * um)
-    assert Y[:, :, 0][open_plane].mean() == pytest.approx(y0, abs=1 * um)
+    open_plane = ~pupil[np.argmin(np.abs(mask.z - (z0 + 10 * um)))]
+    assert X[0][open_plane].mean() == pytest.approx(x0, abs=1 * um)
+    assert Y[0][open_plane].mean() == pytest.approx(y0, abs=1 * um)
     assert np.sqrt(open_plane.sum() * (x[1] - x[0]) ** 2 / np.pi) == pytest.approx(30 * um, abs=1 * um)
     glass = np.isclose(mask.n, 1.5)
     assert glass.any()

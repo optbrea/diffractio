@@ -164,7 +164,7 @@ def test_XY_same_direction_as_XYZ_around_z():
                rotation={"kind": "axis", "point": (10 * um, 0, 10 * um), "axis": (0, 0, 1), "angle": angle})
     square = Diffractio("scalar", "mask", x=xs, y=xs, wavelength=wavelength)
     square.square(r0=(10 * um, 0), size=(40 * um, 10 * um), angle=angle)
-    inside_XYZ = plate.n[:, :, 2] != 1
+    inside_XYZ = plate.n[2] != 1
     inside_XY = np.abs(square.u) > 0.5
     assert inside_XY.sum() > 100
     assert np.mean(inside_XYZ != inside_XY) < 0.002

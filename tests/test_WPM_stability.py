@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from diffractio import Diffractio, um
-from diffractio.utils_math import WPM_damping, warn_WPM_power
+from diffractio.utils_math import WPM_damping, grid_XYZ, warn_WPM_power
 
 wavelength = 0.6328 * um
 k0 = 2 * np.pi / wavelength
@@ -166,7 +166,7 @@ def test_vector_XZ_oblique_plate_no_warning():
 def rod_xyz():
     x = np.arange(-4 * um, 4 * um, wavelength / 6)
     z = np.arange(0, 30 * um, wavelength / 8)
-    X, Y, Z = np.meshgrid(x, x, z)
+    X, Y, Z = grid_XYZ(x, x, z)
     n = np.where((X**2 + Y**2 < (1 * um) ** 2) & (Z > 2 * um) & (Z < 24 * um), 1.5, 1.0)
     return x, z, n.astype(complex)
 

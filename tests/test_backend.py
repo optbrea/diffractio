@@ -234,7 +234,7 @@ def test_RS_XYZ_same_as_XY(num_planes):
     u.RS(num_planes=num_planes, device="cpu")
     for iz, z in enumerate(zs):
         plane = u0.RS(z=z, n=1.2, matrix=True, device="cpu")
-        assert relative_error(u.u[:, :, iz], plane) < 1e-12
+        assert relative_error(u.u[iz], plane) < 1e-12
 
 
 @needs_gpu

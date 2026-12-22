@@ -20,6 +20,6 @@ def test_check_intensity_returns_profile():
     u.WPM(verbose=False)
 
     profile = u.check_intensity(has_draw=False, normalized=False)
-    np.testing.assert_allclose(profile, np.sum(np.abs(u.u) ** 2, axis=(0, 1)))
+    np.testing.assert_allclose(profile, np.sum(np.abs(u.u) ** 2, axis=(1, 2)))
     normalized = u.check_intensity(has_draw=False)
     assert normalized.shape == z.shape and normalized[0] == 1

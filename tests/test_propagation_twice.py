@@ -88,9 +88,9 @@ def test_internal_source(make, method, kwargs):
     u = make(z0=z[iz])
     for _ in range(2):
         getattr(u, method)(absorbing_edges=False, verbose=False, **kwargs)
-        u_xz = u.u if u.u.ndim == 2 else np.moveaxis(u.u, -1, 0)  # (z, ...)
-        assert np.abs(u_xz[:iz]).max() == 0
-        assert np.abs(u_xz[iz:]).max() > 0.5
+        # XZ (z, x) and XYZ (z, y, x): z is the first axis
+        assert np.abs(u.u[:iz]).max() == 0
+        assert np.abs(u.u[iz:]).max() > 0.5
 
 
 def test_internal_source_same_as_incident():

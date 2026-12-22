@@ -138,7 +138,7 @@ def test_XYZ_per_plane():
     widths = np.array([3, 5]) * um
     u = Diffractio("scalar", "field", x=x, y=x, z=z, wavelength=wavelength)
     R2 = u.X**2 + u.Y**2
-    u.u = np.exp(-R2 / widths[None, None, :] ** 2).astype(complex)
+    u.u = np.exp(-R2 / widths[:, None, None] ** 2).astype(complex)
     np.testing.assert_allclose(u.radius_encircled_energy(1 - np.exp(-2), r0=(0, 0)), widths, rtol=1e-2)
 
 

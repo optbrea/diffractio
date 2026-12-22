@@ -909,8 +909,8 @@ class Vector_field_XY:
         from diffractio.vector_fields_XYZ import Vector_field_XYZ
 
         E_out = Vector_field_XYZ(xs, ys, zs, self.wavelength, self.n_background)
-        # shape (num_y, num_x, num_z)
-        E_out.Ex, E_out.Ey, E_out.Ez = np.moveaxis(Ex, 0, -1), np.moveaxis(Ey, 0, -1), np.moveaxis(Ez, 0, -1)
+        # shape (num_z, num_y, num_x)
+        E_out.Ex, E_out.Ey, E_out.Ez = Ex, Ey, Ez
         return E_out
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)

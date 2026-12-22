@@ -18,8 +18,10 @@ Vector_field_XYZ: electromagnetic field (E, H) in a volume XYZ, with a refractiv
 
 Created with ``Diffractio("vector", "field", x=x, y=y, z=z, wavelength=wavelength)``.
 
-Lengths are in micrometres (um = 1). Ex, ..., Hz, n, X, Y and Z have shape (len(y), len(x), len(z)): Ex[j, i,
-k] is the field at (x[i], y[j], z[k]).
+Lengths are in micrometres (um = 1). Ex, ..., Hz, n, X, Y and Z have shape (len(z), len(y), len(x)): Ex[k, j,
+i] is the field at (x[i], y[j], z[k]). Ex[k] is the plane z[k], as the Ex of a Vector_field_XY, and Ex[:, j, :]
+is the Ex of a Vector_field_XZ (axes (z, x)). Before version 2.0 the axes were (y, x, z): the files saved by those
+versions are converted when they are loaded.
 
 Main attributes:
 
@@ -30,7 +32,7 @@ Main attributes:
     * Ex, Ey, Ez (numpy.array): components of the electric field.
     * Hx, Hy, Hz (numpy.array): components of the magnetic field (after propagation).
     * Ex0, Ey0, Ez0 (numpy.array): incident field, at the first z.
-    * X, Y, Z (numpy.array): positions of each point (numpy.meshgrid).
+    * X, Y, Z (numpy.array): positions of each point, read-only views without memory (utils_math.grid_XYZ).
     * info, type, date (str): description, class and date of the object.
 
 Main methods:
@@ -68,7 +70,7 @@ from .config import (
 )
 from .scalar_fields_X import Scalar_field_X
 from .scalar_fields_XY import Scalar_field_XY
-from .scalar_fields_XYZ import Scalar_field_XYZ
+from .scalar_fields_XYZ import Scalar_field_XYZ, _duplicate_XYZ
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_masks_XY import Scalar_mask_XY
 from .scalar_masks_XYZ import Scalar_mask_XYZ
@@ -86,6 +88,7 @@ from .utils_math import (
     WPM_damping,
     absorbing_edges_option,
     extend_field,
+    grid_XYZ,
     get_k,
     nearest,
     outside_padding,
@@ -146,20 +149,20 @@ class Vector_field_XYZ:
         self.y = y
         self.z = z
         self.wavelength = wavelength
-        self.X, self.Y, self.Z = np.meshgrid(self.x, self.y, self.z)
+        self.X, self.Y, self.Z = grid_XYZ(self.x, self.y, self.z)
 
-        self.Ex = np.zeros_like(self.X, dtype=complex)
-        self.Ey = np.zeros_like(self.X, dtype=complex)
-        self.Ez = np.zeros_like(self.X, dtype=complex)
+        self.Ex = np.zeros(self.X.shape, dtype=complex)
+        self.Ey = np.zeros(self.X.shape, dtype=complex)
+        self.Ez = np.zeros(self.X.shape, dtype=complex)
         self.Hx = None
         self.Hy = None
         self.Hz = None
 
-        self.n = n_background * np.ones_like(self.X, dtype=complex)
+        self.n = n_background * np.ones(self.X.shape, dtype=complex)
 
         # incident field at the first plane: zero until incident_field(E0) (B188)
-        self.Ex0 = np.zeros_like(self.X[:, :, 0], dtype=complex)
-        self.Ey0 = np.zeros_like(self.X[:, :, 0], dtype=complex)
+        self.Ex0 = np.zeros(self.X.shape[1:], dtype=complex)
+        self.Ey0 = np.zeros(self.X.shape[1:], dtype=complex)
         self.Ez0 = None
 
         self.reduce_matrix = "standard"  # 'None, 'standard', (5,5)
@@ -273,7 +276,7 @@ class Vector_field_XYZ:
 
     def duplicate(self, clear: bool = False):
         """Duplicates the instance"""
-        new_field = copy.deepcopy(self)
+        new_field = _duplicate_XYZ(self)
         if clear is True:
             new_field.clear_field()
         return new_field
@@ -304,14 +307,14 @@ class Vector_field_XYZ:
         if kind == "flux":
             Sz = self.get("poynting_vector_averaged")[2]
             U = self.get("energy_density")
-            return Sz.sum(axis=(0, 1)) / (speed_of_light / np.real(self.n) * U).sum(axis=(0, 1))
+            return Sz.sum(axis=(1, 2)) / (speed_of_light / np.real(self.n) * U).sum(axis=(1, 2))
 
         epsilon = epsilon_0 * np.real(self.n**2)
         E_t2 = np.abs(self.Ex) ** 2 + np.abs(self.Ey) ** 2
         H_t2 = np.abs(self.Hx) ** 2 + np.abs(self.Hy) ** 2
         W_t = epsilon * E_t2 + mu_0 * H_t2
         W_z = epsilon * np.abs(self.Ez) ** 2 + mu_0 * np.abs(self.Hz) ** 2
-        W_t, W_z = W_t.sum(axis=(0, 1)), W_z.sum(axis=(0, 1))
+        W_t, W_z = W_t.sum(axis=(1, 2)), W_z.sum(axis=(1, 2))
         return (W_t - W_z) / W_t
 
     def encircled_energy(self, radii: NDArrayFloat | None = None, r0=None, power=None, shape: str = "circle"):
@@ -330,7 +333,7 @@ class Vector_field_XYZ:
         intensity = self.intensity()
         energies = []
         for j in range(len(self.z)):
-            radii_j, energy = _encircled_energy(intensity[:, :, j], self.x, self.y, radii, r0, power, shape)
+            radii_j, energy = _encircled_energy(intensity[j], self.x, self.y, radii, r0, power, shape)
             energies.append(energy)
         return radii_j, np.array(energies)
 
@@ -349,7 +352,7 @@ class Vector_field_XYZ:
         intensity = self.intensity()
         return np.array(
             [
-                _radius_encircled_energy(intensity[:, :, j], self.x, self.y, fractions, r0, power, shape)
+                _radius_encircled_energy(intensity[j], self.x, self.y, fractions, r0, power, shape)
                 for j in range(len(self.z))
             ]
         )
@@ -404,17 +407,17 @@ class Vector_field_XYZ:
             self.Ex0 = E0.Ex
             self.Ey0 = E0.Ey
 
-            self.Ex[:, :, 0] = self.Ex[:, :, 0] + E0.Ex
-            self.Ey[:, :, 0] = self.Ey[:, :, 0] + E0.Ey
+            self.Ex[0] = self.Ex[0] + E0.Ex
+            self.Ey[0] = self.Ey[0] + E0.Ey
         else:  # a source at z0 does not remove the incident field at the first plane (B188), as in XZ
             iz, _, _ = nearest(self.z, z0)
-            self.Ex[:, :, iz] = self.Ex[:, :, iz] + E0.Ex
-            self.Ey[:, :, iz] = self.Ey[:, :, iz] + E0.Ey
+            self.Ex[iz] = self.Ex[iz] + E0.Ex
+            self.Ey[iz] = self.Ey[iz] + E0.Ey
             # FP_WPM and BWPM start from these sources (B71)
             if getattr(self, "E_sources", None) is None or self.E_sources[0].shape != self.Ex.shape:
                 self.E_sources = (np.zeros_like(self.Ex), np.zeros_like(self.Ey))
-            self.E_sources[0][:, :, iz] = self.E_sources[0][:, :, iz] + E0.Ex
-            self.E_sources[1][:, :, iz] = self.E_sources[1][:, :, iz] + E0.Ey
+            self.E_sources[0][iz] = self.E_sources[0][iz] + E0.Ex
+            self.E_sources[1][iz] = self.E_sources[1][iz] + E0.Ey
 
     def refractive_index_from_scalarXYZ(self, u_xyz: Scalar_mask_XYZ):
         """
@@ -440,8 +443,8 @@ class Vector_field_XYZ:
         added part, the light is propagated with the absorbing mask, which falls in the added part, and the
         fields are cut to the window."""
         pad_x, pad_y = outside_padding(len(self.x)), outside_padding(len(self.y))
-        window = (slice(pad_y, pad_y + len(self.y)), slice(pad_x, pad_x + len(self.x)))
-        widths = ((pad_y, pad_y), (pad_x, pad_x), (0, 0))  # arrays (y, x, z)
+        window = (slice(None), slice(pad_y, pad_y + len(self.y)), slice(pad_x, pad_x + len(self.x)))
+        widths = ((0, 0), (pad_y, pad_y), (pad_x, pad_x))  # arrays (z, y, x)
 
         big = Vector_field_XYZ(
             x=padded_coordinates(self.x, pad_x),
@@ -451,8 +454,8 @@ class Vector_field_XYZ:
             n_background=self.n_background,
         )
         big.n = np.pad(self.n, widths, mode="edge")
-        big.Ex0 = None if self.Ex0 is None else extend_field(self.Ex0, (widths[0][0], widths[1][0]))
-        big.Ey0 = None if self.Ey0 is None else extend_field(self.Ey0, (widths[0][0], widths[1][0]))
+        big.Ex0 = None if self.Ex0 is None else extend_field(self.Ex0, (pad_y, pad_x))
+        big.Ey0 = None if self.Ey0 is None else extend_field(self.Ey0, (pad_y, pad_x))
         sources = getattr(self, "E_sources", None)
         if sources is not None:
             big.E_sources = tuple(np.pad(source, widths) for source in sources)
@@ -491,7 +494,7 @@ class Vector_field_XYZ:
     def _incident_planes(self):
         """Internal: incident field (Ex0, Ey0) at the first plane; zero if it is None (B188: None at a plane of a
         complex array is NaN, which filled the whole field)."""
-        zero = np.zeros_like(self.Ex[:, :, 0])
+        zero = np.zeros_like(self.Ex[0])
         return tuple(zero if e is None else e for e in (self.Ex0, self.Ey0))
 
     def FP_WPM(
@@ -544,11 +547,11 @@ class Vector_field_XYZ:
                 "FP_WPM", matrix, pow_edge=pow_edge, verbose=verbose, kappa=kappa, device=device, num_planes=num_planes
             )
         dz = uniform_step(self.z, "FP_WPM")
-        warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=-1, method="FP_WPM", verbose=verbose)
+        warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=0, method="FP_WPM", verbose=verbose)
         t1 = time.time_ns()
         self._restart_from_sources()
-        self.Ex[:, :, 0], self.Ey[:, :, 0] = self._incident_planes()
-        has_sources = np.any(self.Ex[:, :, 1:] != 0) or np.any(self.Ey[:, :, 1:] != 0)
+        self.Ex[0], self.Ey[0] = self._incident_planes()
+        has_sources = np.any(self.Ex[1:] != 0) or np.any(self.Ey[1:] != 0)
 
         has_filter, filter_function = self._edge_filters(absorbing_edges, pow_edge)
         E, H, _ = self._wpm_pass(
@@ -570,7 +573,7 @@ class Vector_field_XYZ:
             print(f"Time = {(t2 - t1) / 1e9:2.2f} s, time/loop = {(t2 - t1) / len(self.z) / 1e6:2.4} ms")
 
         if not has_sources:  # sources inside add power
-            _warn_WPM_flux((self.Ex, self.Ey), (self.Hx, self.Hy), self.n, 2, "FP_WPM")
+            _warn_WPM_flux((self.Ex, self.Ey), (self.Hx, self.Hy), self.n, 0, "FP_WPM")
 
         if matrix is True:
             return (self.Ex, self.Ey, self.Ez), (self.Hx, self.Hy, self.Hz)
@@ -604,7 +607,7 @@ class Vector_field_XYZ:
         device: str | None = None,
         num_planes: int | None = None,
     ):
-        """Internal: one pass of FPWPM through the index n, from the sources Ex, Ey (arrays (y, x, z)), which are
+        """Internal: one pass of FPWPM through the index n, from the sources Ex, Ey (arrays (z, y, x)), which are
         modified, in the device. As Vector_field_XZ._wpm_pass (see wpm_planes): each plane z[j] has the field at
         the left of its interface.
 
@@ -638,13 +641,13 @@ class Vector_field_XYZ:
 
         if store_fields:
             Ez, Hx, Hy, Hz = (np.zeros_like(Ex) for _ in range(4))
-            fields = [np.moveaxis(field, -1, 0) for field in (Ez, Hx, Hy, Hz)]
+            fields = [Ez, Hx, Hy, Hz]
         else:
             Ez = Hx = Hy = Hz = fields = None
         reflected = (np.zeros_like(Ex), np.zeros_like(Ex)) if reflect else None
-        planes = [np.moveaxis(field, -1, 0) for field in (Ex, Ey, n)]
+        planes = [Ex, Ey, n]  # the planes z along the first axis, as wpm_planes needs
         kernels = (transmit, reflect_back, propagate, damping, dz)
-        reflected_planes = [np.moveaxis(field, -1, 0) for field in reflected] if reflect else None
+        reflected_planes = list(reflected) if reflect else None
         wpm_planes(
             *planes, has_filter, filter_function, kernels, bk, fields, reflected_planes, propagate_first, num_planes
         )
@@ -726,13 +729,13 @@ class Vector_field_XYZ:
         if solver not in ("series", "gmres"):
             raise ValueError("solver must be 'series' or 'gmres'")
         dz = uniform_step(self.z, "BWPM")
-        warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=-1, method="BWPM", verbose=verbose)
+        warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=0, method="BWPM", verbose=verbose)
 
         t1 = time.time_ns()
         has_filter, filter_function = self._edge_filters(absorbing_edges, pow_edge)
 
         def flip(field):
-            return np.flip(field, axis=2)
+            return np.flip(field, axis=0)
 
         def forward(sources, reflect=True, store_fields=False):
             """Forward pass: field and the waves reflected backwards at each interface."""
@@ -770,9 +773,9 @@ class Vector_field_XYZ:
 
         # 1. Sources of the forward pass: the incident field and those of incident_field(E0, z0)
         self._restart_from_sources()
-        self.Ex[:, :, 0], self.Ey[:, :, 0] = self._incident_planes()
+        self.Ex[0], self.Ey[0] = self._incident_planes()
         incident_sources = (self.Ex, self.Ey)
-        has_sources = np.any(self.Ex[:, :, 1:] != 0) or np.any(self.Ey[:, :, 1:] != 0)
+        has_sources = np.any(self.Ex[1:] != 0) or np.any(self.Ey[1:] != 0)
 
         # 2. Add the waves reflected forwards in the round trips: forward_sources = incident + round_trip(...)
         if solver == "series":
@@ -804,11 +807,11 @@ class Vector_field_XYZ:
             k0 = 2 * np.pi / self.wavelength
             kx, ky = get_k(self.x, flavour="+"), get_k(self.y, flavour="+")
             dz = uniform_step(self.z, "WPM")
-            n0, n1 = self.n[:, :, 0], self.n[:, :, 1]
+            n0, n1 = self.n[0], self.n[1]
             E1, H1 = FP_WPM_schmidt_kernel(*self._incident_planes(), n0, n1, k0, kx, ky, self.wavelength, dz)
             reference = _poynting_flux(E1, H1, axis=(0, 1))
             fields = (self.Ex, self.Ey), (self.Hx, self.Hy)
-            _warn_WPM_flux(*fields, self.n, 2, "BWPM", reference, check_energy=False)
+            _warn_WPM_flux(*fields, self.n, 0, "BWPM", reference, check_energy=False)
 
         if verbose is True:
             print(f"Time = {(time.time_ns() - t1) / 1e9:2.2f} s, iterations = {iterations}")
@@ -856,18 +859,18 @@ class Vector_field_XYZ:
             iz, _, _ = nearest(self.z, z0)
         else:
             iz = iz0
-        field_output.Ex = np.squeeze(self.Ex[:, :, iz])
-        field_output.Ey = np.squeeze(self.Ey[:, :, iz])
-        field_output.Ez = np.squeeze(self.Ez[:, :, iz])
+        field_output.Ex = self.Ex[iz].copy()
+        field_output.Ey = self.Ey[iz].copy()
+        field_output.Ez = self.Ez[iz].copy()
         if self.Hx is not None:
-            field_output.Hx = np.squeeze(self.Hx[:, :, iz])
-            field_output.Hy = np.squeeze(self.Hy[:, :, iz])
-            field_output.Hz = np.squeeze(self.Hz[:, :, iz])
+            field_output.Hx = self.Hx[iz].copy()
+            field_output.Hy = self.Hy[iz].copy()
+            field_output.Hz = self.Hz[iz].copy()
         else:
             field_output.Hx = None
             field_output.Hy = None
             field_output.Hz = None
-        field_output.n = np.squeeze(self.n[:, :, iz])
+        field_output.n = self.n[iz].copy()
 
         return field_output
 
@@ -889,16 +892,16 @@ class Vector_field_XYZ:
             iy, _, _ = nearest(self.y, y0)
         else:
             iy = iy0
-        field_output.Ex = np.squeeze(self.Ex[iy, :, :]).transpose()
-        field_output.Ey = np.squeeze(self.Ey[iy, :, :]).transpose()
-        field_output.Ez = np.squeeze(self.Ez[iy, :, :]).transpose()
+        field_output.Ex = self.Ex[:, iy, :].copy()
+        field_output.Ey = self.Ey[:, iy, :].copy()
+        field_output.Ez = self.Ez[:, iy, :].copy()
         if self.Hx is not None:
-            field_output.Hx = np.squeeze(self.Hx[iy, :, :]).transpose()
-            field_output.Hy = np.squeeze(self.Hy[iy, :, :]).transpose()
-            field_output.Hz = np.squeeze(self.Hz[iy, :, :]).transpose()
+            field_output.Hx = self.Hx[:, iy, :].copy()
+            field_output.Hy = self.Hy[:, iy, :].copy()
+            field_output.Hz = self.Hz[:, iy, :].copy()
 
         if self.n is not None:
-            field_output.n = np.squeeze(self.n[iy, :, :]).transpose()
+            field_output.n = self.n[:, iy, :].copy()
 
         return field_output
 
@@ -920,16 +923,16 @@ class Vector_field_XYZ:
             ix, _, _ = nearest(self.x, x0)
         else:
             ix = ix0
-        field_output.Ex = np.squeeze(self.Ex[:, ix, :]).transpose()
-        field_output.Ey = np.squeeze(self.Ey[:, ix, :]).transpose()
-        field_output.Ez = np.squeeze(self.Ez[:, ix, :]).transpose()
+        field_output.Ex = self.Ex[:, :, ix].copy()
+        field_output.Ey = self.Ey[:, :, ix].copy()
+        field_output.Ez = self.Ez[:, :, ix].copy()
         if self.Hx is not None:
-            field_output.Hx = np.squeeze(self.Hx[:, ix, :]).transpose()
-            field_output.Hy = np.squeeze(self.Hy[:, ix, :]).transpose()
-            field_output.Hz = np.squeeze(self.Hz[:, ix, :]).transpose()
+            field_output.Hx = self.Hx[:, :, ix].copy()
+            field_output.Hy = self.Hy[:, :, ix].copy()
+            field_output.Hz = self.Hz[:, :, ix].copy()
 
         if self.n is not None:
-            field_output.n = np.squeeze(self.n[:, ix, :]).transpose()
+            field_output.n = self.n[:, :, ix].copy()
 
         return field_output
 
@@ -958,9 +961,9 @@ class Vector_field_XYZ:
         ix, _, _ = nearest(self.x, x0)
         iy, _, _ = nearest(self.y, y0)
 
-        Ex = np.squeeze(self.Ex[iy, ix, :])
-        Ey = np.squeeze(self.Ey[iy, ix, :])
-        Ez = np.squeeze(self.Ez[iy, ix, :])
+        Ex = self.Ex[:, iy, ix]
+        Ey = self.Ey[:, iy, ix]
+        Ez = self.Ez[:, iy, ix]
 
         if kind == "amplitude":
             field_x = np.abs(Ex)

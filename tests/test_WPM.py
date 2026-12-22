@@ -19,7 +19,7 @@ from diffractio.scalar_fields_X import PWD_kernel as PWD_X
 from diffractio.scalar_fields_X import WPM_schmidt_kernel as kernel_X
 from diffractio.scalar_fields_XY import PWD_kernel as PWD_XY
 from diffractio.scalar_fields_XY import WPM_schmidt_kernel as kernel_XY
-from diffractio.utils_math import get_k
+from diffractio.utils_math import get_k, grid_XYZ
 
 wavelength = 0.6328 * um
 k0 = 2 * np.pi / wavelength
@@ -250,7 +250,7 @@ def test_WPM_XYZ_warns_with_many_indexes(continuous, monkeypatch):
     if continuous:
         u.n = 1 + 0.5 * np.random.default_rng(4).uniform(0, 1, u.n.shape)
     else:
-        u.n[:, :, 2:4] = 1.5
+        u.n[2:4] = 1.5
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         u.WPM(absorbing_edges=False, verbose=False)
@@ -291,7 +291,7 @@ def test_WPM_XY_without_storing_warns_with_many_indexes(continuous, monkeypatch)
     zs = np.linspace(0, 10 * um, 6)
 
     def fn(x, y, z, wavelength):
-        # shape (len(y), len(x), len(z)), squeezed, as Scalar_mask_XYZ.n
+        # shape (len(y), len(x), 1) of np.meshgrid(x, y, z), squeezed
         X, Y, _ = np.meshgrid(x, y, z)
         if continuous:
             n = 1 + 0.5 * (X - x.min()) / (x.max() - x.min())
@@ -311,8 +311,8 @@ def test_WPM_XY_without_storing_warns_with_many_indexes(continuous, monkeypatch)
 
 
 def lens_fn(x, y, z, wavelength):
-    """Refractive index of a cylinder along z (shape (len(y), len(x), len(z)), squeezed)."""
-    X, Y, Z = np.meshgrid(x, y, z)
+    """Refractive index of a cylinder along z (shape (len(z), len(y), len(x)), squeezed)."""
+    X, Y, Z = grid_XYZ(x, y, np.atleast_1d(z))
     n = np.where((X**2 + Y**2 < (8 * um) ** 2) & (Z > 2 * um) & (Z < 12 * um), 1.5, 1.0)
     return np.squeeze(n)
 
@@ -347,5 +347,5 @@ def test_WPM_XY_without_storing_same_as_XYZ(absorbing_edges):
     u3.n = lens_fn(u0.x, u0.y, zs, wavelength)
     u3.WPM(absorbing_edges=absorbing_edges, verbose=False)
 
-    assert max_rel_error(u_iter.u, u3.u[:, :, -1]) < 1e-12
-    assert u_out_gv.u.shape == (20, 24, 9)
+    assert max_rel_error(u_iter.u, u3.u[-1]) < 1e-12
+    assert u_out_gv.u.shape == (9, 20, 24)

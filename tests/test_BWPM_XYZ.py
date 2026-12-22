@@ -30,7 +30,7 @@ def plane_wave_XYZ(mx, my, polarization, n=None, num_iterations=1, solver="serie
     E0.Ex, E0.Ey = polarization[0] * wave, polarization[1] * wave
     E = Diffractio("vector", "field", x=xs, y=xs, z=zs, wavelength=wavelength)
     E.incident_field(E0)
-    E.n[:, :, :] = (np.ones_like(zs) if n is None else n)[None, None, :]
+    E.n[:] = (np.ones_like(zs) if n is None else n)[:, None, None]
     back = E.BWPM(absorbing_edges=False, num_iterations=num_iterations, solver=solver, tolerance=1e-8)
     return E, back
 
@@ -48,8 +48,8 @@ def test_XYZ_same_as_XZ():
         E2.n[:, :] = n[:, None]
         back2 = E2.BWPM(absorbing_edges=False)
         for name in ("Ex", "Ey", "Ez"):
-            np.testing.assert_allclose(getattr(back3, name)[0, :, :].T, getattr(back2, name), atol=1e-10)
-            np.testing.assert_allclose(getattr(E3, name)[0, :, 1:].T, getattr(E2, name)[1:], atol=1e-10)
+            np.testing.assert_allclose(getattr(back3, name)[:, 0, :], getattr(back2, name), atol=1e-10)
+            np.testing.assert_allclose(getattr(E3, name)[1:, 0, :], getattr(E2, name)[1:], atol=1e-10)
 
 
 @pytest.mark.parametrize("polarization", [(1, 0), (0, 1), (0.6, 0.8j)])
@@ -62,8 +62,8 @@ def test_rotation(polarization):
     _, back1 = plane_wave_XYZ(3, 4, rotated, n)
     # amplitudes of the reflected plane waves (constant in x, y after removing the carrier)
     iz = np.argmax(front)
-    a0 = np.array([back0.Ex[0, 0, iz], back0.Ey[0, 0, iz], back0.Ez[0, 0, iz]])
-    a1 = np.array([back1.Ex[0, 0, iz], back1.Ey[0, 0, iz], back1.Ez[0, 0, iz]])
+    a0 = np.array([back0.Ex[iz, 0, 0], back0.Ey[iz, 0, 0], back0.Ez[iz, 0, 0]])
+    a1 = np.array([back1.Ex[iz, 0, 0], back1.Ey[iz, 0, 0], back1.Ez[iz, 0, 0]])
     expected = np.array([c * a0[0] - s * a0[1], s * a0[0] + c * a0[1], a0[2]])
     np.testing.assert_allclose(a1, expected, atol=1e-10)
     assert np.abs(a0[:2]).max() > 0.1
@@ -95,7 +95,7 @@ def test_slab_oblique_mixed(solver):
     R_TE = airy_R(2.5, thickness, sin_theta, "TE")
     expected = (R_TM * power_TM + R_TE * power_TE) / (power_TM + power_TE)
     before = (zs > 0.2 * um) & (zs < 1.8 * um)
-    E2 = np.abs(back.Ex[:, :, before]) ** 2 + np.abs(back.Ey[:, :, before]) ** 2 + np.abs(back.Ez[:, :, before]) ** 2
+    E2 = np.abs(back.Ex[before]) ** 2 + np.abs(back.Ey[before]) ** 2 + np.abs(back.Ez[before]) ** 2
     assert E2.mean() / (power_TM + power_TE) == pytest.approx(expected, abs=2e-3)
 
 
@@ -112,4 +112,4 @@ def test_without_interfaces_same_as_FP_WPM():
         getattr(E, method)(absorbing_edges=True)
         fields.append(E)
     for name in ("Ex", "Ey", "Ez", "Hx", "Hy", "Hz"):
-        np.testing.assert_allclose(getattr(fields[1], name)[:, :, 1:], getattr(fields[0], name)[:, :, 1:], atol=1e-12)
+        np.testing.assert_allclose(getattr(fields[1], name)[1:], getattr(fields[0], name)[1:], atol=1e-12)

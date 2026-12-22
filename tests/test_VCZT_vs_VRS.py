@@ -87,6 +87,6 @@ def test_VCZT_XY_lines_and_several_z_same_as_plane():
         line = E.VCZT(float(z_now), x, 0.0)
         for component in ("Ex", "Ey", "Ez"):
             u_plane = getattr(plane, component)
-            np.testing.assert_allclose(getattr(E_xyz, component)[:, :, i], u_plane, rtol=1e-10, atol=1e-14)
+            np.testing.assert_allclose(getattr(E_xyz, component)[i], u_plane, rtol=1e-10, atol=1e-14)
             np.testing.assert_allclose(getattr(E_xz, component)[i, :], u_plane[64, :], rtol=1e-10, atol=1e-14)
             np.testing.assert_allclose(getattr(line, component), u_plane[64, :], rtol=1e-10, atol=1e-14)

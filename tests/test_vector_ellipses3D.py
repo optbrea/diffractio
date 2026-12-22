@@ -99,8 +99,8 @@ def test_rotation_cones():
 def test_threshold_in_each_plane_and_default_planes():
     """Ellipses where |E|^2 >= percentage_intensity of its maximum in the plane z; by default 5 planes."""
     E = uniform_field((1, 1j, 0))
-    E.Ex[:, :, 15:] *= 0.01  # much weaker field after z = 15 um: it also has ellipses
-    E.Ey[:, :, 15:] *= 0.01
+    E.Ex[15:] *= 0.01  # much weaker field after z = 15 um: it also has ellipses
+    E.Ey[15:] *= 0.01
     ellipses, _ = ellipses_of(E, num_ellipses=(5, 4), percentage_intensity=0.1)
     centers = per_ellipse(ellipses).mean(axis=1)
     planes = np.unique(np.round(centers[:, 2], 6))
@@ -110,7 +110,7 @@ def test_threshold_in_each_plane_and_default_planes():
     iz = int(np.argmin(np.abs(z - planes[0])))
     steps = (int(np.ceil(len(x) / 5)), int(np.ceil(len(y) / 4)))
     sl = (slice((len(y) // 2) % steps[1], None, steps[1]), slice((len(x) // 2) % steps[0], None, steps[0]))
-    expected = (intensity[:, :, iz][sl] >= 0.1 * intensity[:, :, iz].max()).sum()
+    expected = (intensity[iz][sl] >= 0.1 * intensity[iz].max()).sum()
     assert np.sum(np.isclose(centers[:, 2], planes[0])) == expected
     assert per_ellipse(ellipses, "intensity").max() <= 1 and per_ellipse(ellipses, "intensity").min() < 0.02
 

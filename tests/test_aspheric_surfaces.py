@@ -88,7 +88,7 @@ def test_aspheric_lens_XYZ_coefficients():
     m = Diffractio("scalar", "mask", x=xs3, y=xs3, z=zs3, wavelength=wavelength)
     thickness = 10 * um
     m.aspheric_lens(r0=(0, 0, 10 * um), refractive_index=1.5, thickness=thickness, cx=c, aperture_radius=20 * um, Qx=Q, a=a)
-    cut = m.n[30, :, :]  # y = 0: (x, z)
+    cut = m.n[:, 30, :].T  # y = 0: (x, z)
     dz3 = zs3[1] - zs3[0]
     for j, xj in enumerate(xs3):
         if abs(xj) > 15 * um:
@@ -106,7 +106,7 @@ def test_lens_XYZ_surfaces_are_spheres(radii):
     m = Diffractio("scalar", "mask", x=xs3, y=xs3, z=zs3, wavelength=wavelength)
     thickness = 10 * um
     m.lens(r0=(0, 0, 10 * um), aperture_radius=20 * um, radii=radii, thickness=thickness, refractive_index=1.5, mask=None)
-    cut = m.n[30, :, :]  # y = 0: (x, z)
+    cut = m.n[:, 30, :].T  # y = 0: (x, z)
     dz3 = zs3[1] - zs3[0]
     for j, xj in enumerate(xs3):
         if abs(xj) > 15 * um:

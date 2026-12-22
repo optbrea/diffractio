@@ -48,7 +48,7 @@ def test_BPM_XZ_plane_wave(num_x):
 
 @pytest.mark.parametrize("num_x", [32, 31])
 def test_BPM_XYZ_plane_wave(num_x):
-    """Even and odd numbers of points (B09), sign exp(+ikz) (B47), u[:, :, 0] = u0 (B46)."""
+    """Even and odd numbers of points (B09), sign exp(+ikz) (B47), u[0] = u0 (B46)."""
     x = np.linspace(-20 * um, 20 * um, num_x)
     y = np.linspace(-15 * um, 15 * um, num_x - 4)
     z = np.linspace(0, 20 * um, 21)
@@ -60,10 +60,10 @@ def test_BPM_XYZ_plane_wave(num_x):
     u.incident_field(u0)
     u.BPM(absorbing_edges=False)
 
-    X, Y, Z = np.meshgrid(x, y, z)
+    X, Y, Z = u.X, u.Y, u.Z
     k_perp2 = kx**2 + ky**2
     exact = np.exp(1j * (kx * X + ky * Y + (k0 - k_perp2 / (2 * k0)) * Z))
-    assert np.array_equal(u.u[:, :, 0], u0.u)
+    assert np.array_equal(u.u[0], u0.u)
     assert max_rel_error(u.u, exact) < 1e-10
 
 
@@ -117,7 +117,7 @@ def test_BPM_focus():
     u = Diffractio("scalar", "mask", x=x, y=x, z=z, wavelength=wavelength)
     u.incident_field(converging_beam(x, x, f=f))
     u.BPM(absorbing_edges=False)
-    assert abs(z[np.abs(u.u[64, 64, :]).argmax()] - focus_paraxial) <= 1 * um
+    assert abs(z[np.abs(u.u[:, 64, 64]).argmax()] - focus_paraxial) <= 1 * um
 
 
 def test_BPM_XZ_edges_absorb():

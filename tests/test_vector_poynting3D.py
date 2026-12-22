@@ -39,13 +39,14 @@ def test_poynting_of_the_tilted_field():
 
 
 def sampled(num_arrows):
-    """Indexes of the arrows along y, x, z: one every step pixels, through the central pixel."""
+    """Indexes of the arrows along z, y, x (the axes of the arrays): one every step pixels, through the central
+    pixel."""
     steps = [int(np.ceil(len(c) / n)) for c, n in zip((x, y, z), num_arrows)]
     starts = [(len(c) // 2) % step for c, step in zip((x, y, z), steps)]
     return steps, (
+        slice(starts[2], None, steps[2]),
         slice(starts[1], None, steps[1]),
         slice(starts[0], None, steps[0]),
-        slice(starts[2], None, steps[2]),
     )
 
 
@@ -58,10 +59,10 @@ def test_arrows_positions_and_directions():
 
     S = np.sqrt(sum(v**2 for v in vectors))
     steps, sl = sampled((7, 6, 10))
-    expected = S[sl] >= 0.1 * S.max(axis=(0, 1))[sl[2]]
+    expected = S[sl] >= 0.1 * S.max(axis=(1, 2))[sl[0]][:, None, None]
     assert arrows.n_points == expected.sum()
 
-    X, Y, Z = np.meshgrid(x, y, z)
+    X, Y, Z = E.X, E.Y, E.Z
     points = np.stack((X[sl][expected], Y[sl][expected], Z[sl][expected]), axis=1)
     np.testing.assert_allclose(np.sort(arrows.points, axis=0), np.sort(points, axis=0), atol=1e-9)
 
@@ -82,7 +83,7 @@ def test_arrows_threshold_in_each_plane():
     vectors = E.get("poynting_vector_averaged")
     arrows = utils_drawing3D.vector_arrows(E, vectors, num_arrows=(7, 6, 10), percentage_intensity=0.1)
     steps, sl = sampled((7, 6, 10))
-    planes = z[sl[2]]
+    planes = z[sl[0]]
     assert set(np.round(arrows.points[:, 2], 6)) == set(np.round(planes, 6))
     assert arrows["magnitude"].min() < 0.02  # far from the focus, colored weak
 

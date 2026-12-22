@@ -29,7 +29,7 @@ def source():
 
 def new_field():
     E = Diffractio("vector", "field", x=x, y=y, z=z, wavelength=wavelength)
-    E.n[:, :, iz0 + 3 :] = 1.5  # an interface after the source
+    E.n[iz0 + 3 :] = 1.5  # an interface after the source
     return E
 
 
@@ -41,9 +41,9 @@ def test_source_at_z0(method):
     getattr(E, method)(verbose=False)
     for c in (E.Ex, E.Ey, E.Ez, E.Hx, E.Hy, E.Hz):
         assert np.all(np.isfinite(c))
-    assert np.abs(E.Ex[:, :, iz0 + 1]).max() > 0.1
+    assert np.abs(E.Ex[iz0 + 1]).max() > 0.1
     if method == "FP_WPM":
-        assert not np.any(E.Ex[:, :, :iz0])
+        assert not np.any(E.Ex[:iz0])
 
 
 @pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
@@ -71,6 +71,6 @@ def test_incident_field_and_source_at_z0():
     second.incident_field(E0, z0=z[iz0])
     second.FP_WPM(verbose=False)
 
-    assert np.all(np.isfinite(both.Ex)) and np.abs(both.Ex[:, :, iz0 + 1]).max() > 0.1
+    assert np.all(np.isfinite(both.Ex)) and np.abs(both.Ex[iz0 + 1]).max() > 0.1
     np.testing.assert_allclose(both.Ex, first.Ex + second.Ex, atol=1e-12)
     np.testing.assert_allclose(both.Hy, first.Hy + second.Hy, atol=1e-12)

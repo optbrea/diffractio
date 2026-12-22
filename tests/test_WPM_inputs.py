@@ -55,7 +55,7 @@ def mask_XYZ(z):
     u0 = source_XY()
     u = Diffractio("scalar", "mask", x=u0.x, y=u0.y, z=z, wavelength=wavelength)
     u.incident_field(u0)
-    u.n = np.stack([fn_XY(u0.x, u0.y, zi, wavelength) for zi in z], axis=-1).astype(complex)
+    u.n = np.stack([fn_XY(u0.x, u0.y, zi, wavelength) for zi in z]).astype(complex)  # (z, y, x)
     return u
 
 

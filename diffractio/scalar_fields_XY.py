@@ -1153,7 +1153,8 @@ class Scalar_field_XY:
 
         Args:
             fn (function): fn(x, y, z, wavelength) returns the refractive index at the plane z: a number or an
-                array with shape (len(y), len(x)), axes of length 1 allowed (as np.meshgrid(x, y, z)).
+                array with shape (len(y), len(x)), axes of length 1 allowed (as np.meshgrid(x, y, z), (len(y),
+                len(x), 1), or utils_math.grid_XYZ(x, y, z), (1, len(y), len(x)), as the arrays of XYZ).
                 Other shapes, e.g. (len(x), len(y)), raise ValueError.
             zs (np.array): np.linspace with positions z where to evaluate the field.
             num_sampling (int, int, int) or None: (len_x, len_y, len_z) of the global view, a small
@@ -1314,8 +1315,8 @@ class Scalar_field_XY:
             for u_out, indexes_Y, indexes_X, indexes_z in stored:
                 planes = np.flatnonzero(indexes_z == j)
                 if planes.size > 0:
-                    u_out.u[:, :, planes] = bk.to_numpy(field[bk.asarray(indexes_Y), bk.asarray(indexes_X)])[:, :, None]
-                    u_out.n[:, :, planes] = refractive_index[indexes_Y, indexes_X][:, :, None]
+                    u_out.u[planes] = bk.to_numpy(field[bk.asarray(indexes_Y), bk.asarray(indexes_X)])[None]
+                    u_out.n[planes] = refractive_index[indexes_Y, indexes_X][None]
 
             if get_u_max is True:
                 current_intensity = float(xp.max(xp.abs(field[window]) ** 2))
@@ -1439,7 +1440,7 @@ class Scalar_field_XY:
         from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
 
         u_out = Scalar_field_XYZ(xs, ys, zs, self.wavelength, self.n_background)
-        u_out.u = np.moveaxis(u_zs, 0, -1)  # shape (num_y, num_x, num_z)
+        u_out.u = u_zs  # shape (num_z, num_y, num_x)
         return u_out
 
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)

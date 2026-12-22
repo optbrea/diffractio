@@ -18,8 +18,10 @@ Scalar_field_XYZ: scalar field in a volume XYZ, with a refractive index n(x, y, 
 Created with ``Diffractio("scalar", "field", x=x, y=y, z=z, wavelength=wavelength)``. It is the parent of
 Scalar_mask_XYZ, which has all its methods.
 
-Lengths are in micrometres (um = 1). u, n, X, Y and Z have shape (len(y), len(x), len(z)): u[j, i, k] is the
-field at (x[i], y[j], z[k]).
+Lengths are in micrometres (um = 1). u, n, X, Y and Z have shape (len(z), len(y), len(x)): u[k, j, i] is the
+field at (x[i], y[j], z[k]). u[k] is the plane z[k], as the u of a Scalar_field_XY, and u[:, j, :] is the u of a
+Scalar_field_XZ (axes (z, x)). Before version 2.0 the axes were (y, x, z): the files saved by those versions are
+converted when they are loaded.
 
 Main attributes:
 
@@ -29,7 +31,7 @@ Main attributes:
     * n (numpy.array): refractive index.
     * u0 (Scalar_field_XY): incident field, at the first z.
     * u (numpy.array): complex field.
-    * X, Y, Z (numpy.array): positions of each point (numpy.meshgrid).
+    * X, Y, Z (numpy.array): positions of each point, read-only views without memory (utils_math.grid_XYZ).
     * info, type, date (str): description, class and date of the object.
 
 Main methods:
@@ -92,6 +94,7 @@ from .utils_math import (
     absorbing_edges_option,
     cut_resample_arrays,
     evaluate,
+    grid_XYZ,
     extend_field,
     get_k,
     nearest,
@@ -153,10 +156,10 @@ class Scalar_field_XYZ:
         self.CONF_DRAWING = CONF_DRAWING
 
         if x is not None and z is not None:
-            self.X, self.Y, self.Z = np.meshgrid(x, y, z)
+            self.X, self.Y, self.Z = grid_XYZ(x, y, z)
             self.u0 = Scalar_field_XY(x, y, wavelength)
-            self.u = np.zeros_like(self.X, dtype=complex)
-            self.n = n_background * np.ones_like(self.X, dtype=complex)
+            self.u = np.zeros(self.X.shape, dtype=complex)
+            self.n = n_background * np.ones(self.X.shape, dtype=complex)
         else:
             self.X = None
             self.Y = None
@@ -184,13 +187,13 @@ class Scalar_field_XYZ:
         self.wavelength = u0.wavelength
         self.u0 = u0
         self.amplification = 1
-        self.X, self.Y, self.Z = np.meshgrid(self.x, self.y, self.z)
+        self.X, self.Y, self.Z = grid_XYZ(self.x, self.y, self.z)
 
-        self.u = np.zeros_like(self.X, dtype=complex)
-        self.n = np.ones(np.shape(self.X), dtype=float)
+        self.u = np.zeros(self.X.shape, dtype=complex)
+        self.n = np.ones(self.X.shape, dtype=float)
 
         for i in range(len(self.z)):
-            self.u[:, :, i] = u0_XY[i].u
+            self.u[i] = u0_XY[i].u
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def __str__(self):
@@ -487,7 +490,7 @@ class Scalar_field_XYZ:
         Returns:
             Scalar_field_XYZ: duplicated field
         """
-        new_field = copy.deepcopy(self)
+        new_field = _duplicate_XYZ(self)
         if clear is True:
             new_field.clear_field()
         return new_field
@@ -507,7 +510,7 @@ class Scalar_field_XYZ:
     def clear_refractive_index(self):
         """clear refractive index n(x,z)=n_background."""
 
-        self.n = self.n_background * np.ones_like(self.X, dtype=complex)
+        self.n = self.n_background * np.ones(self.X.shape, dtype=complex)
 
     def save_data(self, filename: str, add_name: str = "", description: str = "", verbose: bool = False) -> str:
         """Saves the Scalar_field_XYZ in a file .npz, .mat or .h5 (chosen by the extension).
@@ -559,7 +562,7 @@ class Scalar_field_XYZ:
         intensity = self.intensity()
         energies = []
         for j in range(len(self.z)):
-            radii_j, energy = _encircled_energy(intensity[:, :, j], self.x, self.y, radii, r0, power, shape)
+            radii_j, energy = _encircled_energy(intensity[j], self.x, self.y, radii, r0, power, shape)
             energies.append(energy)
         return radii_j, np.array(energies)
 
@@ -578,7 +581,7 @@ class Scalar_field_XYZ:
         intensity = self.intensity()
         return np.array(
             [
-                _radius_encircled_energy(intensity[:, :, j], self.x, self.y, fractions, r0, power, shape)
+                _radius_encircled_energy(intensity[j], self.x, self.y, fractions, r0, power, shape)
                 for j in range(len(self.z))
             ]
         )
@@ -616,8 +619,7 @@ class Scalar_field_XYZ:
             (np.array): array with intensity I(z)
         """
 
-        intensity_prof = np.sum((np.abs(self.u) ** 2), axis=1)
-        intensity_prof = np.sum(intensity_prof, axis=0)
+        intensity_prof = np.sum(np.abs(self.u) ** 2, axis=(1, 2))
 
         I_max = intensity_prof[0]
 
@@ -647,7 +649,7 @@ class Scalar_field_XYZ:
         """
         intensity = np.abs(self.u) ** 2
 
-        ix, iy, iz = np.unravel_index(intensity.argmax(), intensity.shape)
+        iz, iy, ix = np.unravel_index(intensity.argmax(), intensity.shape)  # u: (z, y, x)
 
         if verbose is True:
             print(f"x = {self.x[ix]:2.3f} um, y = {self.y[iy]:2.3f} um, z = {self.z[iz]:2.3f} um")
@@ -710,13 +712,13 @@ class Scalar_field_XYZ:
         """
 
         if np.ndim(num_points) == 1 and len(num_points) == 3:
-            num_points = (num_points[1], num_points[0], num_points[2])  # in the order of the arrays (y, x, z)
-        (y_new, x_new, z_new), arrays = cut_resample_arrays(
-            [self.y, self.x, self.z], {"u": self.u, "n": self.n}, [y_limits, x_limits, z_limits], num_points, "linear"
+            num_points = (num_points[2], num_points[1], num_points[0])  # in the order of the arrays (z, y, x)
+        (z_new, y_new, x_new), arrays = cut_resample_arrays(
+            [self.z, self.y, self.x], {"u": self.u, "n": self.n}, [z_limits, y_limits, x_limits], num_points, "linear"
         )
         u_new, n_new = arrays["u"], arrays["n"]
 
-        X_new, Y_new, Z_new = np.meshgrid(x_new, y_new, z_new)
+        X_new, Y_new, Z_new = grid_XYZ(x_new, y_new, z_new)
 
         if new_field is True:
             field_n = Scalar_field_XYZ(
@@ -745,11 +747,11 @@ class Scalar_field_XYZ:
             self.u0 = u0
         else:
             iz, _, _ = nearest(self.z, z0)
-            self.u[:, :, iz] = self.u[:, :, iz] + u0.u
+            self.u[iz] = self.u[iz] + u0.u
             # WPM and BPM start from these sources (B71)
             if getattr(self, "u_sources", None) is None or self.u_sources.shape != self.u.shape:
                 self.u_sources = np.zeros_like(self.u)
-            self.u_sources[:, :, iz] = self.u_sources[:, :, iz] + u0.u
+            self.u_sources[iz] = self.u_sources[iz] + u0.u
 
     def _propagate_outside(self, method: str, **kwargs):
         """Internal: absorbing_edges='outside'. The window is extended in x and y (OUTSIDE_FACTOR), with the
@@ -758,14 +760,14 @@ class Scalar_field_XYZ:
         added part, the light is propagated with the absorbing mask, which falls in the added part, and the
         field is cut to the window."""
         pad_x, pad_y = outside_padding(len(self.x)), outside_padding(len(self.y))
-        window = (slice(pad_y, pad_y + len(self.y)), slice(pad_x, pad_x + len(self.x)))
+        window = (slice(None), slice(pad_y, pad_y + len(self.y)), slice(pad_x, pad_x + len(self.x)))
         x_big, y_big = padded_coordinates(self.x, pad_x), padded_coordinates(self.y, pad_y)
-        widths = ((pad_y, pad_y), (pad_x, pad_x), (0, 0))  # arrays (y, x, z)
+        widths = ((0, 0), (pad_y, pad_y), (pad_x, pad_x))  # arrays (z, y, x)
 
         big = Scalar_field_XYZ(x=x_big, y=y_big, z=self.z, wavelength=self.wavelength, n_background=self.n_background)
         big.n = np.pad(self.n, widths, mode="edge")
         big.u0 = Scalar_field_XY(x_big, y_big, self.wavelength)
-        big.u0.u = extend_field(self.u0.u, (widths[0][0], widths[1][0]))
+        big.u0.u = extend_field(self.u0.u, (pad_y, pad_x))
         sources = getattr(self, "u_sources", None)
         if sources is not None:
             big.u_sources = np.pad(sources, widths)
@@ -798,7 +800,7 @@ class Scalar_field_XYZ:
             n_background=1,
             info=f"from final_field at z0= {self.z[-1]} um",
         )
-        u_final.u = self.u[:, :, -1]
+        u_final.u = self.u[-1]
         return u_final
 
     @check_none("z", "u", raise_exception=bool_raise_exception)
@@ -808,7 +810,7 @@ class Scalar_field_XYZ:
         Args:
             i (int): index of the z position.
         """
-        self.u[:, :, i] = self.u0.RS(
+        self.u[i] = self.u0.RS(
             amplification=(1, 1),
             z=self.z[i],
             n=self.n_background,
@@ -817,7 +819,7 @@ class Scalar_field_XYZ:
             kind="z",
             verbose=False,
         )
-        return self.u[:, :, i]
+        return self.u[i]
 
     def RS(self, verbose: bool = False, num_processors=1, num_planes: int | None = None, device: str | None = None):
         """Rayleigh Sommerfeld propagation algorithm
@@ -844,7 +846,7 @@ class Scalar_field_XYZ:
             self._RS_groups_of_planes(bk, num_planes, verbose)
         else:
             # Threads, not processes: they share memory, so the 3D field is not
-            # copied for each z. Each thread writes its own slice self.u[:, :, i].
+            # copied for each z. Each thread writes its own plane self.u[i].
             with ThreadPoolExecutor(max_workers=num_processors) as executor:
                 list(executor.map(self._RS_single_z, range(len(self.z))))
 
@@ -875,7 +877,7 @@ class Scalar_field_XYZ:
         def compute(group):
             """RS to the planes self.z[group] (all with the same sign of z)."""
             planes = RS_planes(U_fft, xext, yext, self.z[group], self.wavelength, self.n_background, "z", bk)
-            self.u[:, :, group] = np.moveaxis(bk.to_numpy(planes), 0, -1)
+            self.u[group] = bk.to_numpy(planes)
 
         if num_planes is None:
             # each plane needs about 4 arrays of the padded size (kernel, distances and intermediate results)
@@ -900,7 +902,7 @@ class Scalar_field_XYZ:
         """3D Beam propagation method (BPM).
 
         Paraxial split-step method, with free space as reference for the diffraction step.
-        u[:, :, 0] is the incident field u0. Fields already in u (incident_field with z0) are added at
+        u[0] is the incident field u0. Fields already in u (incident_field with z0) are added at
         their planes and propagated, as in WPM. See scalar_fields_XZ.step_by_step.
 
         Args:
@@ -950,10 +952,9 @@ class Scalar_field_XYZ:
         filter_function = filter_x * filter_y
 
         self._restart_from_sources()
-        self.u[:, :, 0] = self.u0.u
-        # planes z along the first axis: views of u and n
-        u_planes, n_planes = np.moveaxis(self.u, -1, 0), np.moveaxis(self.n, -1, 0)
-        step_by_step(u_planes, n_planes, step, filter_function, has_filter, bk, num_planes, verbose, "BPM")
+        self.u[0] = self.u0.u
+        # u and n have the planes z along the first axis, as step_by_step needs
+        step_by_step(self.u, self.n, step, filter_function, has_filter, bk, num_planes, verbose, "BPM")
 
     @check_none("x", "y", "z", raise_exception=bool_raise_exception)
     def PWD(self, n: float | None = None, matrix: bool = False, verbose: bool = False):
@@ -991,11 +992,11 @@ class Scalar_field_XYZ:
         self.clear_field()
         num_steps = len(self.z)
 
-        self.u[:, :, 0] = self.u0.u
+        self.u[0] = self.u0.u
         for i, zi in enumerate(self.z[0:-1]):
-            result = self.u[:, :, i]
+            result = self.u[i]
             result_next = PWD_kernel(result, n, k0, K_perp2, dz)
-            self.u[:, :, i + 1] = result_next
+            self.u[i + 1] = result_next
             if verbose is True:
                 print_progress(i + 1, num_steps - 1)
 
@@ -1052,11 +1053,11 @@ class Scalar_field_XYZ:
 
         k0 = 2 * np.pi / self.wavelength
         dz = uniform_step(self.z, "WPM")
-        warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=-1, method="WPM", verbose=verbose)
+        warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=0, method="WPM", verbose=verbose)
 
         self._restart_from_sources()
-        self.u[:, :, 0] = self.u0.u
-        has_sources = np.any(self.u[:, :, 1:] != 0)
+        self.u[0] = self.u0.u
+        has_sources = np.any(self.u[1:] != 0)
         has_filter = planes_with_edges(absorbing_edges, self.z)
 
         width_edge_x = 0.95 * (self.x[-1] - self.x[0]) / 2
@@ -1068,7 +1069,7 @@ class Scalar_field_XYZ:
         py = (np.abs(self.y[:, None] - y_center) / width_edge_y) ** pow_edge
         filter_function = np.exp(-px - py)
 
-        warn_WPM_cost(num_refractive_indexes(self.n[:, :, :-1], axis=-1), self.x.size * self.y.size)
+        warn_WPM_cost(num_refractive_indexes(self.n[:-1], axis=0), self.x.size * self.y.size)
 
         t1 = time.time()
 
@@ -1083,9 +1084,8 @@ class Scalar_field_XYZ:
             damping = WPM_damping(k_perp, n, k0, dz, kappa, bk.xp)
             return WPM_step(field, n, k_perp2, k0, dz, damping, bk, cache=cache)
 
-        # planes z along the first axis: views of u and n
-        u_planes, n_planes = np.moveaxis(self.u, -1, 0), np.moveaxis(self.n, -1, 0)
-        step_by_step(u_planes, n_planes, step, filter_function, has_filter, bk, num_planes, verbose, "WPM")
+        # u and n have the planes z along the first axis, as step_by_step needs
+        step_by_step(self.u, self.n, step, filter_function, has_filter, bk, num_planes, verbose, "WPM")
 
         t2 = time.time()
 
@@ -1093,7 +1093,7 @@ class Scalar_field_XYZ:
             print(f"Time = {t2 - t1:2.2f} s, time/loop = {(t2 - t1) / len(self.z) * 1000:2.4} ms")
 
         if not has_sources:  # sources inside add power
-            power = np.sum(np.abs(self.u) ** 2, axis=(0, 1))
+            power = np.sum(np.abs(self.u) ** 2, axis=(1, 2))
             warn_WPM_power(power, power[0], WPM_POWER_TOLERANCE_SCALAR, "WPM")
 
         return (t2 - t1) / len(self.z) * 1000
@@ -1118,8 +1118,8 @@ class Scalar_field_XYZ:
             else:
                 iz = iz0
 
-            field_output.u = np.squeeze(self.u[:, :, iz])
-            field_output.n = np.squeeze(self.n[:, :, iz])
+            field_output.u = self.u[iz].copy()
+            field_output.n = self.n[iz].copy()
 
             return field_output
 
@@ -1128,7 +1128,7 @@ class Scalar_field_XYZ:
                 iz, tmp1, tmp2 = nearest(self.z, z0)
             else:
                 iz = iz0
-            return np.squeeze(self.u[:, :, iz])
+            return self.u[iz].copy()
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def to_Scalar_field_XZ(
@@ -1149,8 +1149,8 @@ class Scalar_field_XYZ:
                 iy, _, _ = nearest(self.y, y0)
             else:
                 iy = iy0
-            field_output.u = np.squeeze(self.u[iy, :, :].transpose())
-            field_output.n = np.squeeze(self.n[iy, :, :].transpose())
+            field_output.u = self.u[:, iy, :].copy()
+            field_output.n = self.n[:, iy, :].copy()
 
             return field_output
 
@@ -1159,7 +1159,7 @@ class Scalar_field_XYZ:
                 iy, tmp1, tmp2 = nearest(self.y, y0)
             else:
                 iy = iy0
-            return np.squeeze(self.u[iy, :, :])
+            return self.u[:, iy, :].copy()  # (z, x), as Scalar_field_XZ.u
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def to_Scalar_field_YZ(
@@ -1180,8 +1180,8 @@ class Scalar_field_XYZ:
                 ix, _, _ = nearest(self.x, x0)
             else:
                 ix = ix0
-            field_output.u = np.squeeze(self.u[:, ix, :]).transpose()
-            field_output.n = np.squeeze(self.n[:, ix, :]).transpose()
+            field_output.u = self.u[:, :, ix].copy()
+            field_output.n = self.n[:, :, ix].copy()
 
             return field_output
 
@@ -1190,7 +1190,7 @@ class Scalar_field_XYZ:
                 ix, _, _ = nearest(self.x, x0)
             else:
                 ix = ix0
-            return np.squeeze(self.u[:, ix, :]).transpose()
+            return self.u[:, :, ix].copy()  # (z, y)
 
     @check_none("x", "y", "z", "u", raise_exception=bool_raise_exception)
     def to_Scalar_field_Z(
@@ -1214,10 +1214,10 @@ class Scalar_field_XYZ:
             z (numpy.array): array with z
             field (numpy.array): amplitude, intensity or phase of the field
         """
-        ix, _, _ = nearest(self.y, y0)
-        iy, _, _ = nearest(self.x, x0)
+        ix, _, _ = nearest(self.x, x0)
+        iy, _, _ = nearest(self.y, y0)
 
-        u = np.squeeze(self.u[iy, ix, :])
+        u = self.u[:, iy, ix]
 
         if kind == "amplitude":
             y = np.abs(u)
@@ -1252,7 +1252,7 @@ class Scalar_field_XYZ:
             intensity_mean (np.array): z array with average intensity at each plane z.
 
         """
-        intensity_mean = (np.abs(self.u) ** 2).mean(axis=2)
+        intensity_mean = (np.abs(self.u) ** 2).mean(axis=0)
         if has_draw is True:
             plt.figure()
             plt.imshow(intensity_mean)
@@ -1289,7 +1289,7 @@ class Scalar_field_XYZ:
         beam_width = np.zeros_like(self.z)
 
         for i, zi in enumerate(self.z):
-            u_prop_mat = self.u[:, :, i].squeeze()
+            u_prop_mat = self.u[i]
 
             if kind == "sigma4":
                 dx, dy, principal_axis, moments = beam_width_2D(self.x, self.y, np.abs(u_prop_mat) ** 2)
@@ -1340,7 +1340,7 @@ class Scalar_field_XYZ:
         Returns:
             (np.array): (x, y, z) of the points.
         """
-        y_points, x_points, z_points = detect_surfaces(self.n, (self.y, self.x, self.z), mode, min_incr)  # n has axes (y, x, z)
+        z_points, y_points, x_points = detect_surfaces(self.n, (self.z, self.y, self.x), mode, min_incr)  # n: (z, y, x)
         self.borders = np.array((x_points, y_points, z_points))
 
         if has_draw:
@@ -1733,6 +1733,17 @@ class Scalar_field_XYZ:
                         )
 
         plt.close()
+
+
+def _duplicate_XYZ(field):
+    """Internal: deep copy of a XYZ field, mask or vector field. X, Y, Z are not copied (they would become full arrays
+    in memory): they are made again as views of the new x, y, z (utils_math.grid_XYZ)."""
+    grids = [getattr(field, name, None) for name in ("X", "Y", "Z")]
+    memo = {id(grid): None for grid in grids if grid is not None}
+    new_field = copy.deepcopy(field, memo)
+    if all(grid is not None for grid in grids):
+        new_field.X, new_field.Y, new_field.Z = grid_XYZ(new_field.x, new_field.y, new_field.z)
+    return new_field
 
 
 def _rotated_coordinates(X, Y, Z, rows, point):

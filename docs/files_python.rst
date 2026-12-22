@@ -15,7 +15,7 @@ scalar_fields_XYZ.py            1745        1400
 scalar_fields_XZ.py             2240        1779
 scalar_fields_Z.py               488         364
 scalar_masks_X.py               1045         806
-scalar_masks_XY.py              2927        2216
+scalar_masks_XY.py              2915        2206
 scalar_masks_XYZ.py              719         573
 scalar_masks_XZ.py              1808        1359
 scalar_sources_X.py              354         263
@@ -36,9 +36,9 @@ vector_fields_XY.py             2072        1566
 vector_fields_XYZ.py            1649        1352
 vector_fields_XZ.py             3347        2742
 vector_fields_Z.py               576         413
-vector_masks_XY.py               742         554
+vector_masks_XY.py               690         528
 vector_sources_XY.py             390         283
-**Total**                      36175       28013
+**Total**                      36111       27977
 ========================  ==========  ==========
 
 Tests
@@ -132,6 +132,7 @@ test_oversampling.py                             122          91
 test_parallel_propagation.py                     106          72
 test_phase_no_light.py                            77          61
 test_phase_no_light_vector.py                     61          47
+test_photon_sieve.py                              51          39
 test_polychromatic_processors.py                  54          43
 test_polygon_vertices.py                          49          34
 test_precision_single.py                          99          81
@@ -175,6 +176,7 @@ test_vector_fields_XY.py                         213         145
 test_vector_fields_Z.py                           37          24
 test_vector_get_draw.py                           75          56
 test_vector_mask_SLM.py                           45          33
+test_vector_mask_draw.py                          85          63
 test_vector_mask_mul.py                           69          51
 test_vector_masks_XY.py                          194         136
 test_vector_param_ellipse.py                      54          43
@@ -183,5 +185,5 @@ test_vector_sources_XY.py                        234         160
 test_video_webm.py                                81          61
 test_wpm_first_plane.py                          111          92
 test_wpm_step_fast.py                            117          94
-**Total**                                      20175       15300
+**Total**                                      20311       15402
 ========================================  ==========  ==========

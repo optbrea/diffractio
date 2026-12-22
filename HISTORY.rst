@@ -446,6 +446,8 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - photon_sieve moved to articles_scalar and rewritten: the photon sieve of the hole-in-ring method of Pastor-Villarrubia et al., Optik 330, 172342 (2025), compared at the focus with the Fresnel zone plate of the same focal length and aperture (encircled power 0.383, article 0.379; the zone plate sends 18 % of its power to the Airy disk, as in the article).
 
+  - advanced_vector/SLM: the SLM between a polarization state generator (polarizer and quarter wave plate) and a polarization state analyzer, with circularly polarized light. The four azimuths are optimized (scipy differential_evolution) for amplitude modulation (transmission 0.01 to 0.67, phase within 10 degrees) and for phase modulation (constant transmission within 0.6 %, 413 degrees of phase, close to the azimuths found before with particle swarm); a mask of 64 gray levels shows the two modes, and a lens written with a look-up table of phase (error 0.8 degrees) focuses a vortex beam.
+
 
 1.1.0 (2025-08-07)
 --------------------------------

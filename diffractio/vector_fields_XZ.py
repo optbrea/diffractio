@@ -997,7 +997,7 @@ class Vector_field_XZ:
                 the images (default); 'vertical': at their right. B153
             colorbar_kind: deprecated name of colorbar (removed in 2.1).
             **kwargs: options of each kind. For 'arrows': num_arrows (int or (int, int)) or sep_z, sep_x (pixels
-                between arrows), size_arrow, proportional, color_arrows, cmap.
+                between arrows), size_arrow, width_arrow, proportional, color_arrows, cmap.
 
 
         """
@@ -2408,11 +2408,12 @@ class Vector_field_XZ:
         scale: str = "scaled",
         cmap=CONF_DRAWING["color_intensity"],
         color_arrows: str = "w",
-        num_arrows: int | tuple[int, int] = (25, 25),
+        num_arrows: int | tuple[int, int] = 21,
         sep_z: int | None = None,
         sep_x: int | None = None,
         percentage_intensity: float = 0.05,
         size_arrow: float = 0.8,
+        width_arrow: float = 0.004,
         proportional: bool = False,
         **kwargs,
     ):
@@ -2430,11 +2431,13 @@ class Vector_field_XZ:
             scale (str): '', 'scaled', 'equal', scales the XZ drawing
             cmap (str): colormap of the irradiance
             color_arrows (str): color of the arrows (color and ms are those of the borders)
-            num_arrows (int or (int, int)): approximate number of arrows along z and x
+            num_arrows (int or (int, int)): approximate number of arrows along the longest side, with the same
+                separation along z and x (a square grid), or along z and x
             sep_z, sep_x (int): if given, one arrow every sep_z (sep_x) pixels along z (x), instead of num_arrows
             percentage_intensity (float): arrows are not drawn where ``|<S>|`` is below this fraction of its maximum
             size_arrow (float): length of the arrows (of the maximum ``|<S>|`` if proportional), in units of the
                 separation between arrows
+            width_arrow (float): width of the shaft of the arrows, as a fraction of the width of the drawing
             proportional (bool): If True, the length of the arrows is proportional to ``|<S>|``
 
         Returns:
@@ -2444,10 +2447,16 @@ class Vector_field_XZ:
         S = np.sqrt(Sx**2 + Sz**2)
         S_max = S.max()
 
+        dz, dx = self.z[1] - self.z[0], self.x[1] - self.x[0]
         if np.isscalar(num_arrows):
-            num_arrows = (num_arrows, num_arrows)
-        step_z = sep_z if sep_z else max(1, int(np.ceil(len(self.z) / num_arrows[0])))
-        step_x = sep_x if sep_x else max(1, int(np.ceil(len(self.x) / num_arrows[1])))
+            # square grid: the same separation along z and x, as the ellipses of Vector_field_XY
+            separation = max(self.z[-1] - self.z[0], self.x[-1] - self.x[0]) / num_arrows
+            num_arrows = (separation / dz, separation / dx)
+            step_z = sep_z if sep_z else max(1, int(round(num_arrows[0])))
+            step_x = sep_x if sep_x else max(1, int(round(num_arrows[1])))
+        else:
+            step_z = sep_z if sep_z else max(1, int(np.ceil(len(self.z) / num_arrows[0])))
+            step_x = sep_x if sep_x else max(1, int(np.ceil(len(self.x) / num_arrows[1])))
         sl = (slice(step_z // 2, None, step_z), slice(step_x // 2, None, step_x))
 
         norm = S[sl] if not proportional else S_max
@@ -2471,10 +2480,12 @@ class Vector_field_XZ:
             title=r"$\langle \vec{S} \rangle$",
         )
         IDimage.set_clim(vmin=0)
+        if scale not in ("", None, []):
+            ax.axis(scale)  # before the colorbar, which is placed from the size of the image
         add_colorbar(IDimage, ax, label=colorbar_label(r"$|\langle S \rangle|$", UNITS["S"], logarithm, normalize))
 
         # length of the arrows in data units: the maximum one is size_arrow times their separation
-        separation = min(step_z * (self.z[1] - self.z[0]), step_x * (self.x[1] - self.x[0]))
+        separation = min(step_z * dz, step_x * dx)
         Q = ax.quiver(
             self.Z[sl],
             self.X[sl],
@@ -2485,10 +2496,11 @@ class Vector_field_XZ:
             scale_units="xy",
             scale=1 / (size_arrow * separation),
             pivot="mid",
+            width=width_arrow,
+            headwidth=4,
+            headlength=4,
+            headaxislength=3.5,
         )
-
-        if scale not in ("", None, []):
-            ax.axis(scale)
         draw_edges(self, ax, draw_borders, **kwargs)
 
         return fig, ax, Q

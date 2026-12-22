@@ -8,6 +8,7 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
 * Improvements:
 
+  - Vector_field_XZ.draw('arrows'): an integer num_arrows (21 by default, as the ellipses of Vector_field_XY) is the number of arrows along the longest side, with the same separation along z and x (a square grid); before it was the same number along z and x, and in a long field the arrows, whose length is set by the smallest separation, were tiny. New width_arrow (0.004), and larger heads. Size, width and color of the arrows: size_arrow, width_arrow, color_arrows. A tuple num_arrows is still the number along z and x.
   - lens of Scalar_mask_X and Scalar_mask_XY with kind='paraxial' (default, phase -k r**2 / (2 f)) or 'hyperbolic' (phase -k (sqrt(r**2 + f**2) - f)): a lens without aberrations, that focuses at f with exact propagation (RS, CZT, VRS) and any numerical aperture; the paraxial phase has spherical aberration at large apertures (numerical aperture 0.45: the focus moves more than 2 %). tests/test_lens_hyperbolic.py.
 
   - Unified API: Diffractio('scalar' | 'vector', 'source' | 'mask' | 'field', x=..., y=..., z=..., wavelength=...). The frame is deduced from the axes given. Invalid combinations or typos raise ValueError instead of returning an empty object.

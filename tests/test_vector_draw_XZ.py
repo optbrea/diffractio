@@ -162,8 +162,25 @@ def count_arrows(field, **kwargs):
 
 
 def test_num_arrows_int(field):
-    """B89: num_arrows=10 is 10 arrows along z and along x."""
-    assert count_arrows(field, num_arrows=10)[0] == count_arrows(field, num_arrows=(10, 10))[0]
+    """num_arrows=10: 10 arrows along the longest side (x, 10 um) and the same separation along z (8 um),
+    a square grid, as the ellipses of Vector_field_XY; a tuple gives the number along z and x (B89)."""
+    field.draw("arrows", num_arrows=10)
+    q = [c for ax in plt.gcf().axes for c in ax.collections if isinstance(c, matplotlib.quiver.Quiver)][0]
+    z, x = np.unique(q.X), np.unique(q.Y)
+    plt.close("all")
+    assert len(x) == 10
+    assert np.diff(z).mean() == pytest.approx(np.diff(x).mean(), rel=0.05)
+
+
+def test_arrows_colorbar_near_the_image(field):
+    """With scale='scaled' the colorbar is just below the image, without white space between them (B180)."""
+    field.draw("arrows", scale="scaled")
+    fig = plt.gcf()
+    image, bar = fig.axes[0], fig.axes[1]
+    fig.canvas.draw()
+    gap = image.get_position().y0 - bar.get_position().y1
+    plt.close("all")
+    assert gap < 0.15
 
 
 @pytest.mark.parametrize("num", [(5, 5), (10, 8), (30, 30)])

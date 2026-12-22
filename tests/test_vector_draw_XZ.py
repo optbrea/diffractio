@@ -277,3 +277,80 @@ def test_colors_param_ellipses(field):
     plt.close("all")
     field.draw("param_ellipses", color_intensity="viridis", color_phase="twilight")
     assert cmaps(plt.gcf()) == {"viridis", "twilight"}
+
+
+# Lines of energy flow, draw('streamlines'), as Fig. 11.14 of Born and Wolf.
+
+
+def lines_of(fig):
+    """Vertices of the lines of the streamplot, joined segment to segment, one array (N, 2) (z, x) per line."""
+    from matplotlib.collections import LineCollection
+
+    collection = [c for ax in fig.axes for c in ax.collections if isinstance(c, LineCollection)][0]
+    return [np.asarray(segment) for segment in collection.get_segments()]
+
+
+def test_streamlines_of_a_plane_wave_are_straight():
+    x = np.linspace(-5 * um, 5 * um, 128)
+    z = np.linspace(0, 10 * um, 64)
+    u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
+    u0.plane_wave()
+    E0 = Diffractio("vector", "field", x=x, wavelength=wavelength)
+    E0.Ex = u0.u
+    E0.Ey = 0 * u0.u
+    E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
+    E.incident_field(E0)
+    E.FP_WPM(absorbing_edges=False, verbose=False)
+    fig, ax, lines = E.draw("streamlines", num_streamlines=7, seeds="uniform")
+    segments = lines_of(fig)
+    plt.close("all")
+    assert len(segments) > 0
+    for segment in segments:
+        assert np.ptp(segment[:, 1]) < 1e-3 * um  # x constant along the lines
+
+
+def test_streamline_seeds_power_and_uniform():
+    from diffractio.utils_drawing import streamline_seeds
+
+    x = np.linspace(-5, 5, 1001)
+    z = np.linspace(0, 1, 3)
+    Sz = np.tile(np.exp(-(x**2)), (3, 1))
+    seeds = streamline_seeds(z, x, Sz, num_streamlines=10, seeds="power")
+    assert np.all(seeds[:, 0] == z[0])
+    # the same power between neighbouring lines: the seeds are the quantiles (i + 1/2) / N of the power
+    edges = np.concatenate(([x[0]], (seeds[1:, 1] + seeds[:-1, 1]) / 2, [x[-1]]))
+    power = [np.trapezoid(Sz[0][(x >= a) & (x <= b)], x[(x >= a) & (x <= b)]) for a, b in zip(edges[:-1], edges[1:])]
+    assert np.std(power[1:-1]) / np.mean(power[1:-1]) < 0.15
+    # closer where the flux is larger
+    assert np.diff(seeds[:, 1])[4] < np.diff(seeds[:, 1])[0]
+    uniform = streamline_seeds(z, x, Sz, num_streamlines=10, seeds="uniform", seed_z=1)
+    assert np.allclose(np.diff(uniform[:, 1]), np.diff(uniform[:, 1])[0])
+    assert np.all(uniform[:, 0] == 1)
+    with pytest.raises(ValueError):
+        streamline_seeds(z, x, Sz, seeds="random")
+    with pytest.raises(ValueError):
+        streamline_seeds(z, x, -Sz, seeds="power")
+
+
+def test_streamlines_seeds_given_and_added(field):
+    """The lines start at the given points, and add_seeds adds lines (e.g. around the vortices)."""
+    from matplotlib.collections import LineCollection
+
+    def number_of_segments(**kwargs):
+        fig, ax, lines = field.draw("streamlines", **kwargs)
+        n = sum(len(c.get_segments()) for c in ax.collections if isinstance(c, LineCollection))
+        plt.close("all")
+        return n
+
+    one = number_of_segments(seeds=np.array([[0.5 * um, 0]]))
+    two = number_of_segments(seeds=np.array([[0.5 * um, 0]]), add_seeds=np.array([[0.5 * um, -3 * um]]))
+    assert 0 < one < two
+    assert number_of_segments(num_streamlines=5) < number_of_segments(num_streamlines=15)
+
+
+def test_streamlines_options(field):
+    fig, ax, lines = field.draw("streamlines", color_lines="cyan", line_width=2, colorbar=False)
+    assert np.allclose(lines.lines.get_color()[0], matplotlib.colors.to_rgba("cyan"))
+    assert np.allclose(lines.lines.get_linewidth(), 2)
+    assert ax.get_xlim() == pytest.approx((field.z[0], field.z[-1]))
+    plt.close("all")

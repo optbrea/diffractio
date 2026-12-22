@@ -658,6 +658,105 @@ def reduce_matrix_size(
     return image
 
 
+def streamline_seeds(
+    z: NDArrayFloat, x: NDArrayFloat, Sz: NDArrayFloat, num_streamlines: int = 21, seeds: str = "power", seed_z=None
+) -> NDArrayFloat:
+    """Starting points (z, x) of the lines of energy flow, in the plane z = seed_z.
+
+    Args:
+        z, x (np.array): positions, with Sz of shape (len(z), len(x)).
+        Sz (np.array): component z of the time averaged Poynting vector.
+        num_streamlines (int): number of lines.
+        seeds (str): 'power': the same power flows between two neighbouring lines, so that each tube of the flow
+            carries the same energy and the lines are closer where the flux is larger; 'uniform': equally spaced
+            along x, where Sz > 0.
+        seed_z (float | None): plane of the starting points. None: the first plane, z[0].
+
+    Returns:
+        np.array: (num_streamlines, 2) array of points (z, x).
+    """
+    iz = 0 if seed_z is None else int(np.argmin(np.abs(z - seed_z)))
+    flux = np.clip(Sz[iz], 0, None)
+    fractions = (np.arange(num_streamlines) + 0.5) / num_streamlines
+    if seeds == "power":
+        cumulative = np.concatenate(([0], np.cumsum((flux[1:] + flux[:-1]) / 2 * np.diff(x))))
+        if cumulative[-1] <= 0:
+            raise ValueError(f"streamline_seeds: there is no energy flow towards +z at z = {z[iz]}")
+        x_seeds = np.interp(fractions * cumulative[-1], cumulative, x)
+    elif seeds == "uniform":
+        lit = x[flux > 0]
+        x_seeds = lit.min() + fractions * (lit.max() - lit.min())
+    else:
+        raise ValueError(f"streamline_seeds: seeds must be 'power' or 'uniform', not {seeds!r}")
+    return np.column_stack((np.full(num_streamlines, z[iz]), x_seeds))
+
+
+def draw_streamlines(
+    ax,
+    z: NDArrayFloat,
+    x: NDArrayFloat,
+    Sz: NDArrayFloat,
+    Sx: NDArrayFloat,
+    num_streamlines: int = 21,
+    seeds: str | NDArrayFloat = "power",
+    seed_z: float | None = None,
+    add_seeds: NDArrayFloat | None = None,
+    percentage_intensity: float = 0.001,
+    color: str = "w",
+    line_width: float = 0.75,
+    arrow_size: float = 1.0,
+):
+    """Draws lines of energy flow, tangent to (Sz, Sx), as Fig. 11.14 of Born and Wolf (Principles of Optics):
+    the lines of the time averaged Poynting vector of a XZ field, or of any vector field given by its components.
+
+    Args:
+        ax (Axes): axes of the drawing, with z horizontal and x vertical.
+        z, x (np.array): equally spaced positions.
+        Sz, Sx (np.array): components of the vector field, of shape (len(z), len(x)).
+        num_streamlines (int): number of lines from the plane seed_z (with seeds 'power' or 'uniform').
+        seeds (str or np.array): 'power' (the same power between neighbouring lines), 'uniform' (equally spaced),
+            see streamline_seeds, or an array (N, 2) of starting points (z, x).
+        seed_z (float | None): plane of the starting points. None: z[0].
+        add_seeds (np.array | None): other starting points (N, 2) (z, x), e.g. to draw the closed lines around
+            the vortices of the flow, which are not reached from seed_z.
+        percentage_intensity (float): the lines stop where ``|S|`` is below this fraction of its maximum (0.001):
+            there the direction of S is numerical noise.
+        color (str): color of the lines.
+        line_width (float): width of the lines.
+        arrow_size (float): size of the arrows on the lines (0: without arrows).
+
+    Returns:
+        matplotlib.streamplot.StreamplotSet
+    """
+    if isinstance(seeds, str):
+        start = streamline_seeds(z, x, Sz, num_streamlines, seeds, seed_z)
+    else:
+        start = np.atleast_2d(np.asarray(seeds, dtype=float))
+    if add_seeds is not None:
+        start = np.vstack((start, np.atleast_2d(np.asarray(add_seeds, dtype=float))))
+
+    S = np.sqrt(Sz**2 + Sx**2)
+    dark = S < percentage_intensity * S.max()
+    U = np.ma.masked_where(dark, Sz).T  # streamplot: shape (len(x), len(z)), x of the drawing is z
+    V = np.ma.masked_where(dark, Sx).T
+    # inside the domain: streamplot does not accept points on its border
+    start[:, 0] = np.clip(start[:, 0], z[0] + 1e-6 * (z[-1] - z[0]), z[-1] - 1e-6 * (z[-1] - z[0]))
+    start[:, 1] = np.clip(start[:, 1], x[0] + 1e-6 * (x[-1] - x[0]), x[-1] - 1e-6 * (x[-1] - x[0]))
+    return ax.streamplot(
+        z,
+        x,
+        U,
+        V,
+        start_points=start,
+        integration_direction="both",
+        broken_streamlines=False,
+        color=color,
+        linewidth=line_width,
+        arrowsize=arrow_size,
+        density=4,
+    )
+
+
 def draw_edges(vector_field, plt, draw_borders: bool = True, color: str = "w.", ms: float = 0.5) -> None:
     """Draws the borders of the refractive index of the field over the current drawing.
 

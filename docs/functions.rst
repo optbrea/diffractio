@@ -765,7 +765,7 @@ Functions: 14, 0 internal
 utils_drawing.py
 ----------------
 
-Functions: 16, 5 internal
+Functions: 18, 5 internal
 
   - add_colorbar
   - colorbar_label
@@ -774,12 +774,14 @@ Functions: 16, 5 internal
   - draw2D
   - draw_edges
   - draw_several_fields
+  - draw_streamlines
   - log_scale
   - normalize_draw
   - normalize_draw_group
   - phase_colormap
   - prepare_drawing
   - reduce_matrix_size
+  - streamline_seeds
   - subplots_adjust
   - tight_layout
   - video_writer
@@ -1067,7 +1069,7 @@ Functions: 4, 3 internal
 vector_fields_XZ.py
 -------------------
 
-Class **Vector_field_XZ**: 21 methods, 27 internal
+Class **Vector_field_XZ**: 21 methods, 29 internal
 
   - BWPM
   - FP_WPM
@@ -1091,7 +1093,7 @@ Class **Vector_field_XZ**: 21 methods, 27 internal
   - size
   - surface_detection
 
-  Internal: __add__, __draw1__, __draw_E2H2__, __draw_EH__, __draw_E__, __draw_all__, __draw_arrows__, __draw_directions__, __draw_ellipses__, __draw_energy_density__, __draw_fields__, __draw_intensities__, __draw_intensity__, __draw_irradiance__, __draw_param_ellipse__, __draw_phases__, __draw_poynting_total__, __draw_poynting_vector__, __draw_poynting_vector_averaged__, __draw_refractive_index__, __draw_stokes__, __init__, __str__, _edge_filters, _propagate_outside, _restart_from_sources, _wpm_pass
+  Internal: __add__, __draw1__, __draw_E2H2__, __draw_EH__, __draw_E__, __draw_S_background__, __draw_all__, __draw_arrows__, __draw_directions__, __draw_ellipses__, __draw_energy_density__, __draw_fields__, __draw_intensities__, __draw_intensity__, __draw_irradiance__, __draw_param_ellipse__, __draw_phases__, __draw_poynting_total__, __draw_poynting_vector__, __draw_poynting_vector_averaged__, __draw_refractive_index__, __draw_stokes__, __draw_streamlines__, __init__, __str__, _edge_filters, _propagate_outside, _restart_from_sources, _wpm_pass
 
 Functions: 7, 7 internal
 
@@ -1204,7 +1206,7 @@ scalar_sources_X.py              1        11          1
 scalar_sources_XY.py             1        16          0
 utils_benchmark.py               0         0         11
 utils_common.py                  0         0         14
-utils_drawing.py                 0         0         21
+utils_drawing.py                 0         0         23
 utils_drawing3D.py               0         0         29
 utils_dxf.py                     0         0          3
 utils_math.py                    0         0         63
@@ -1215,9 +1217,9 @@ utils_tests.py                   0         0          6
 vector_fields_X.py               1        24          0
 vector_fields_XY.py              1        37          1
 vector_fields_XYZ.py             1        35          7
-vector_fields_XZ.py              1        48         14
+vector_fields_XZ.py              1        50         14
 vector_fields_Z.py               1        19          0
 vector_masks_XY.py               1        27          1
 vector_sources_XY.py             1        10          1
-**Total**                       27       766        305
+**Total**                       27       768        307
 ========================  ========  ========  =========

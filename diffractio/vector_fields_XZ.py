@@ -88,6 +88,7 @@ from .utils_drawing import (
     colorbar_setting,
     draw2D,
     draw_edges,
+    draw_streamlines,
     normalize_draw,
     normalize_draw_group,
     phase_colormap,
@@ -984,7 +985,7 @@ class Vector_field_XZ:
         """Draws electromagnetic field
 
         Args:
-            kind (str):  'intensity', 'intensities', intensities_rz, 'phases', fields', 'stokes', 'EH', 'E2H2', 'poynting_vector', 'poynting_vector_averaged',  'poynting_total',  'energy_density', 'irradiance', 'ellipses', 'param_ellipses', 'refractive_index', 'all'
+            kind (str):  'intensity', 'intensities', intensities_rz, 'phases', fields', 'stokes', 'EH', 'E2H2', 'poynting_vector', 'poynting_vector_averaged',  'poynting_total',  'energy_density', 'irradiance', 'ellipses', 'param_ellipses', 'refractive_index', 'directions', 'arrows', 'streamlines', 'all'
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
@@ -997,15 +998,17 @@ class Vector_field_XZ:
                 the images (default); 'vertical': at their right. B153
             colorbar_kind: deprecated name of colorbar (removed in 2.1).
             **kwargs: options of each kind. For 'arrows': num_arrows (int or (int, int)) or sep_z, sep_x (pixels
-                between arrows), size_arrow, width_arrow, proportional, color_arrows, cmap.
+                between arrows), size_arrow, width_arrow, proportional, color_arrows, cmap. For 'streamlines' (lines
+                of energy flow): num_streamlines, seeds ('power', 'uniform' or points), seed_z, add_seeds,
+                color_lines, line_width, arrow_size, cmap.
 
 
         """
 
         orientation = colorbar_option(colorbar, "horizontal", "Vector_field_XZ.draw", colorbar_kind=colorbar_kind)
 
-        if kind == "arrows" and percentage_intensity is not None:
-            kwargs["percentage_intensity"] = percentage_intensity  # the arrows have their own default
+        if kind in ("arrows", "streamlines") and percentage_intensity is not None:
+            kwargs["percentage_intensity"] = percentage_intensity  # the arrows and lines have their own default
         if percentage_intensity is None:
             percentage_intensity = percentage_intensity_config
 
@@ -1069,6 +1072,9 @@ class Vector_field_XZ:
 
                 elif kind == "arrows":
                     id_fig = self.__draw_arrows__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+
+                elif kind == "streamlines":
+                    id_fig = self.__draw_streamlines__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
                 elif kind == "all":
                     self.__draw_all__(params_black=params_black, params_white=params_white, colorbar=colorbar)
@@ -2467,22 +2473,7 @@ class Vector_field_XZ:
         U = np.ma.masked_where(hidden, U)
         V = np.ma.masked_where(hidden, V)
 
-        background = normalize_draw(S, logarithm, normalize, cut_value)
-        fig, ax = plt.subplots()
-        _, _, IDimage = draw2D_xz(
-            background,
-            self.z,
-            self.x,
-            ax=ax,
-            xlabel=r"z ($\mu$m)",
-            ylabel=r"x ($\mu$m)",
-            cmap=cmap,
-            title=r"$\langle \vec{S} \rangle$",
-        )
-        IDimage.set_clim(vmin=0)
-        if scale not in ("", None, []):
-            ax.axis(scale)  # before the colorbar, which is placed from the size of the image
-        add_colorbar(IDimage, ax, label=colorbar_label(r"$|\langle S \rangle|$", UNITS["S"], logarithm, normalize))
+        fig, ax = self.__draw_S_background__(S, logarithm, normalize, cut_value, scale, cmap)
 
         # length of the arrows in data units: the maximum one is size_arrow times their separation
         separation = min(step_z * dz, step_x * dx)
@@ -2504,6 +2495,93 @@ class Vector_field_XZ:
         draw_edges(self, ax, draw_borders, **kwargs)
 
         return fig, ax, Q
+
+    def __draw_S_background__(self, S, logarithm, normalize, cut_value, scale, cmap):
+        """Background of the arrows and the streamlines: ``|<S>|`` with its colorbar."""
+        background = normalize_draw(S, logarithm, normalize, cut_value)
+        fig, ax = plt.subplots()
+        _, _, IDimage = draw2D_xz(
+            background,
+            self.z,
+            self.x,
+            ax=ax,
+            xlabel=r"z ($\mu$m)",
+            ylabel=r"x ($\mu$m)",
+            cmap=cmap,
+            title=r"$\langle \vec{S} \rangle$",
+        )
+        IDimage.set_clim(vmin=0)
+        if scale not in ("", None, []):
+            ax.axis(scale)  # before the colorbar, which is placed from the size of the image
+        add_colorbar(IDimage, ax, label=colorbar_label(r"$|\langle S \rangle|$", UNITS["S"], logarithm, normalize))
+        return fig, ax
+
+    def __draw_streamlines__(
+        self,
+        logarithm: float = 0,
+        normalize: bool = False,
+        cut_value: float | None = None,
+        draw_borders: bool = True,
+        scale: str = "scaled",
+        cmap=CONF_DRAWING["color_intensity"],
+        num_streamlines: int = 21,
+        seeds: str | NDArrayFloat = "power",
+        seed_z: float | None = None,
+        add_seeds: NDArrayFloat | None = None,
+        percentage_intensity: float = 0.001,
+        color_lines: str = "w",
+        line_width: float = 0.75,
+        arrow_size: float = 1.0,
+        **kwargs,
+    ):
+        """Draws the lines of energy flow, tangent to the time averaged Poynting vector <S>, over the irradiance
+        ``|<S>|``, as Fig. 11.14 of Born and Wolf. See utils_drawing.draw_streamlines.
+
+        Args:
+            logarithm (float): If > 0, the irradiance of the background in logarithmic scale with this number of
+                decades
+            normalize (bool): If True, max(irradiance)=1 in the background
+            cut_value (float): If not None, cuts the maximum irradiance of the background to this value
+            draw_borders (bool): If True draw edges of objects
+            scale (str): '', 'scaled', 'equal', scales the XZ drawing
+            cmap (str): colormap of the irradiance
+            num_streamlines (int): number of lines from the plane seed_z
+            seeds (str or np.array): 'power': the same power flows between neighbouring lines (each tube carries
+                the same energy; the lines are closer where the flux is larger); 'uniform': equally spaced; or an
+                array (N, 2) of starting points (z, x)
+            seed_z (float | None): plane of the starting points. None: the first plane
+            add_seeds (np.array | None): other starting points (N, 2) (z, x), e.g. inside the vortices of the flow
+            percentage_intensity (float): the lines stop where ``|<S>|`` is below this fraction of its maximum (0.001):
+                there the direction of S is numerical noise
+            color_lines (str): color of the lines (color and ms are those of the borders)
+            line_width (float): width of the lines
+            arrow_size (float): size of the arrows on the lines (0: without arrows)
+
+        Returns:
+            fig, ax, the StreamplotSet of the lines
+        """
+        Sx, _, Sz = self.get("poynting_vector_averaged")
+        S = np.sqrt(Sx**2 + Sz**2)
+        fig, ax = self.__draw_S_background__(S, logarithm, normalize, cut_value, scale, cmap)
+        lines = draw_streamlines(
+            ax,
+            self.z,
+            self.x,
+            Sz,
+            Sx,
+            num_streamlines=num_streamlines,
+            seeds=seeds,
+            seed_z=seed_z,
+            add_seeds=add_seeds,
+            percentage_intensity=percentage_intensity,
+            color=color_lines,
+            line_width=line_width,
+            arrow_size=arrow_size,
+        )
+        ax.set_xlim(self.z[0], self.z[-1])
+        ax.set_ylim(self.x[0], self.x[-1])
+        draw_edges(self, ax, draw_borders, **kwargs)
+        return fig, ax, lines
 
     def __draw_refractive_index__(
         self,

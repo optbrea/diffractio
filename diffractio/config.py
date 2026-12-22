@@ -84,6 +84,7 @@ Draw_Vector_XZ_Options = Literal[
     "refractive_index",
     "directions",
     "arrows",
+    "streamlines",
     "all",
 ]
 Draw_pyvista_Options = Literal["volume", "clip", "slices", "projections", "slider", "isovalue", "video_isovalue"]

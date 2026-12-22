@@ -157,8 +157,9 @@ class Vector_field_XYZ:
 
         self.n = n_background * np.ones_like(self.X, dtype=complex)
 
-        self.Ex0 = None
-        self.Ey0 = None
+        # incident field at the first plane: zero until incident_field(E0) (B188)
+        self.Ex0 = np.zeros_like(self.X[:, :, 0], dtype=complex)
+        self.Ey0 = np.zeros_like(self.X[:, :, 0], dtype=complex)
         self.Ez0 = None
 
         self.reduce_matrix = "standard"  # 'None, 'standard', (5,5)
@@ -405,9 +406,7 @@ class Vector_field_XYZ:
 
             self.Ex[:, :, 0] = self.Ex[:, :, 0] + E0.Ex
             self.Ey[:, :, 0] = self.Ey[:, :, 0] + E0.Ey
-        else:
-            self.Ex0 = None
-            self.Ey0 = None
+        else:  # a source at z0 does not remove the incident field at the first plane (B188), as in XZ
             iz, _, _ = nearest(self.z, z0)
             self.Ex[:, :, iz] = self.Ex[:, :, iz] + E0.Ex
             self.Ey[:, :, iz] = self.Ey[:, :, iz] + E0.Ey
@@ -489,6 +488,12 @@ class Vector_field_XYZ:
             self.Ex = sources[0].copy()
             self.Ey = sources[1].copy()
 
+    def _incident_planes(self):
+        """Internal: incident field (Ex0, Ey0) at the first plane; zero if it is None (B188: None at a plane of a
+        complex array is NaN, which filled the whole field)."""
+        zero = np.zeros_like(self.Ex[:, :, 0])
+        return tuple(zero if e is None else e for e in (self.Ex0, self.Ey0))
+
     def FP_WPM(
         self,
         absorbing_edges: bool = True,
@@ -542,8 +547,7 @@ class Vector_field_XYZ:
         warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=-1, method="FP_WPM", verbose=verbose)
         t1 = time.time_ns()
         self._restart_from_sources()
-        self.Ex[:, :, 0] = self.Ex0
-        self.Ey[:, :, 0] = self.Ey0
+        self.Ex[:, :, 0], self.Ey[:, :, 0] = self._incident_planes()
         has_sources = np.any(self.Ex[:, :, 1:] != 0) or np.any(self.Ey[:, :, 1:] != 0)
 
         has_filter, filter_function = self._edge_filters(absorbing_edges, pow_edge)
@@ -766,8 +770,7 @@ class Vector_field_XYZ:
 
         # 1. Sources of the forward pass: the incident field and those of incident_field(E0, z0)
         self._restart_from_sources()
-        self.Ex[:, :, 0] = self.Ex0
-        self.Ey[:, :, 0] = self.Ey0
+        self.Ex[:, :, 0], self.Ey[:, :, 0] = self._incident_planes()
         incident_sources = (self.Ex, self.Ey)
         has_sources = np.any(self.Ex[:, :, 1:] != 0) or np.any(self.Ey[:, :, 1:] != 0)
 
@@ -802,7 +805,7 @@ class Vector_field_XYZ:
             kx, ky = get_k(self.x, flavour="+"), get_k(self.y, flavour="+")
             dz = uniform_step(self.z, "WPM")
             n0, n1 = self.n[:, :, 0], self.n[:, :, 1]
-            E1, H1 = FP_WPM_schmidt_kernel(self.Ex0, self.Ey0, n0, n1, k0, kx, ky, self.wavelength, dz)
+            E1, H1 = FP_WPM_schmidt_kernel(*self._incident_planes(), n0, n1, k0, kx, ky, self.wavelength, dz)
             reference = _poynting_flux(E1, H1, axis=(0, 1))
             fields = (self.Ex, self.Ey), (self.Hx, self.Hy)
             _warn_WPM_flux(*fields, self.n, 2, "BWPM", reference, check_energy=False)

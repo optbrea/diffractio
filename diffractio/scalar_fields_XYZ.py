@@ -633,6 +633,8 @@ class Scalar_field_XYZ:
             plt.ylim(bottom=0)
             plt.xlim(self.z[0] / mm, self.z[-1] / mm)
 
+        return intensity_prof
+
     @check_none("x", "y", "z", "u")
     def search_focus(self, verbose=True):
         """Search for location of maximum.

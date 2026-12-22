@@ -58,7 +58,7 @@ from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fftshift
 from scipy.ndimage import gaussian_filter1d, uniform_filter1d
 
-from .__init__ import degrees, mm, np, num_max_processors, plt, seconds, um
+from .__init__ import degrees, mm, np, num_threads_default, plt, seconds, um
 from .backend import get_backend
 from .config import (
     CONF_DRAWING,
@@ -115,10 +115,10 @@ from .utils_typing import NDArrayComplex, NDArrayFloat
 percentage_intensity_config = CONF_DRAWING["percentage_intensity"]
 
 
-
 def _fingerprint(n) -> str:
     """Hash of the refractive index, to know if it has changed since the borders were detected."""
     return hashlib.blake2b(np.ascontiguousarray(n).view(np.uint8), digest_size=16).hexdigest()
+
 
 class Scalar_field_XZ:
     """Class for working with XZ scalar fields.
@@ -979,7 +979,7 @@ class Scalar_field_XZ:
         self,
         xout: float | None = None,
         verbose: bool = False,
-        num_processors: int = num_max_processors,
+        num_processors: int = num_threads_default,
         num_planes: int | None = None,
         device: str | None = None,
     ):
@@ -993,8 +993,9 @@ class Scalar_field_XZ:
         Args:
             xout (float): not used; the output grid is always self.x. Kept for compatibility.
             verbose (bool): shows the quality of algorithm (>1 good)
-            num_processors (int): number of threads used to compute the z positions in parallel, in the CPU.
-                If 1 (and always in the GPU), the planes are computed in groups of num_planes.
+            num_processors (int): number of threads used to compute the z positions in parallel, in the CPU
+                (default: num_threads_default, at most 8; with all the logical cores RS may be slower). If 1 (and
+                always in the GPU), the planes are computed in groups of num_planes.
             num_planes (int | None): number of planes z computed together. None: as many as fit in the
                 free memory of the GPU, or in 1 GB in the CPU. If the GPU runs out of memory, the
                 computation is repeated with groups of half the size.
@@ -1142,7 +1143,6 @@ class Scalar_field_XZ:
                 return self.u
             return
 
-
         k0 = 2 * np.pi / self.wavelength
         x = self.x
         z = self.z
@@ -1215,7 +1215,7 @@ class Scalar_field_XZ:
         wavelengths: NDArrayFloat,
         spectrum: NDArrayFloat or None = None,
         verbose: bool = False,
-        num_processors: int = num_max_processors,
+        num_processors: int = num_threads_default,
     ):
         """Rayleigh Sommerfeld propagation algorithm for polychromatic light.
 
@@ -1964,10 +1964,7 @@ class Scalar_field_XZ:
 
         if new_field is True:
             u_x = Scalar_field_X(
-                x=self.x,
-                wavelength=self.wavelength,
-                n_background=self.n_background,
-                info=f"transversal_profile_z={z0}",
+                x=self.x, wavelength=self.wavelength, n_background=self.n_background, info=f"transversal_profile_z={z0}"
             )
             u_x.u = u
             return u_x

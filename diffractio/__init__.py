@@ -57,6 +57,9 @@ now = datetime.datetime.now()
 date_test = now.strftime("%Y-%m-%d_%H")
 
 num_max_processors = multiprocessing.cpu_count()
+# default number of threads of Scalar_field_XZ.RS: with all the logical cores the threads compete for the memory
+# and RS is slower (24 threads: 0.067 s, 8 threads: 0.034 s; notebook functioning/performance/parallel_RS_threads)
+num_threads_default = min(8, num_max_processors)
 
 rcParams["figure.dpi"] = 75
 

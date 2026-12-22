@@ -166,7 +166,14 @@ def _display_scale(self, scale) -> tuple[float, float, float]:
 SLIDER_POINTS = ((0.1, 0.1), (0.7, 0.1))
 # colorbar of the drawings: no "scalars" title, and labels that do not overlap in the small panels
 SCALAR_BAR = {"title": "", "fmt": "%.2f", "position_x": 0.2, "width": 0.6}  # last label inside
-SLIDER_SCALAR_BAR = {**SCALAR_BAR, "vertical": True, "position_x": 0.85, "position_y": 0.25, "height": 0.6, "width": 0.06}
+SLIDER_SCALAR_BAR = {
+    **SCALAR_BAR,
+    "vertical": True,
+    "position_x": 0.85,
+    "position_y": 0.25,
+    "height": 0.6,
+    "width": 0.06,
+}
 
 
 def _mask_surface(self):
@@ -211,6 +218,17 @@ def _add_title_3d(pl, title: str, scale, color="black", size: float = 0.07):
 # direction from the centre to the camera in the 'iso' view: x up, z (the light) to the right,
 # seen from the side of the exit, so the planes of 'slices' do not hide the objects
 ISO_DIRECTION = np.array((0.5, 1, 0.3)) / np.linalg.norm((0.5, 1, 0.3))
+
+
+def _plane_edges(plane):
+    """Border of a plane (or of the planes of a MultiBlock), so that a plane of the color of the window is seen."""
+    if isinstance(plane, pv.MultiBlock):
+        return pv.merge([_plane_edges(block) for block in plane if block is not None and block.n_points])
+    edges = plane.extract_feature_edges(
+        boundary_edges=True, feature_edges=False, manifold_edges=False, non_manifold_edges=False
+    )
+    edges.clear_data()  # only lines: without the values of the plane
+    return edges
 
 
 def _view_isometric(pl):
@@ -488,12 +506,14 @@ def draw(
     else:
         raise ValueError(f"kind must be 'intensity', 'amplitude', 'phase' or 'refractive_index', not {kind!r}")
 
-    # 3D planes without light: the color is the value. The refractive index is shaded by the light (B158): the
-    # background n = 1 is white in its colormap and could not be seen against the window; with light it is gray.
-    plane_lighting = kind == "refractive_index"
+    # 3D planes without light, for all the kinds: the color is the value (with light, the planes facing away were
+    # gray). The background n = 1 of the refractive index is white in its colormap, the color of the window (B158):
+    # a thin border shows each plane.
+    plane_options = {"lighting": False}
 
     # text and grid in black over light backgrounds, in white over dark ones
     text_color = "black" if np.mean(pv.Color(background_color).float_rgb) > 0.5 else "white"
+    edge_options = {"color": text_color, "line_width": 1.5, "opacity": 0.5, "lighting": False}
 
     grid = pyvista_grid(self, data)
     bounds = (self.x[0], self.x[-1], self.y[0], self.y[-1], self.z[0], self.z[-1])
@@ -527,14 +547,9 @@ def draw(
 
     elif drawing == "slices":
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
-        pl.add_mesh(
-            grid.slice_orthogonal(x=center[0], y=center[1], z=center[2]),
-            cmap=cmap,
-            clim=clim,
-            nan_color=nan_color,
-            lighting=plane_lighting,
-            scalar_bar_args=SCALAR_BAR,
-        )
+        slices = grid.slice_orthogonal(x=center[0], y=center[1], z=center[2])
+        pl.add_mesh(slices, cmap=cmap, clim=clim, nan_color=nan_color, scalar_bar_args=SCALAR_BAR, **plane_options)
+        pl.add_mesh(_plane_edges(slices), **edge_options)
         add_borders(pl)
         set_view(pl, camera_position)
 
@@ -546,6 +561,8 @@ def draw(
         # planes of the flat panels and of the 3D panel, and borders of the flat panels
         planes = {normal: grid.slice(normal=normal, origin=position) for normal in "xyz"}
         planes_3D = {normal: grid.slice(normal=normal, origin=position) for normal in "xyz"}
+        edges_3D = {normal: _plane_edges(plane) for normal, plane in planes_3D.items()}
+        edges = {normal: _plane_edges(plane) for normal, plane in planes.items()}  # of the flat panels
         borders = {
             normal: (mask_surface.slice(normal=normal, origin=position) if mask_surface is not None else None)
             for normal in "xyz"
@@ -560,21 +577,23 @@ def draw(
         for (row, column), title, normal, camera in panels:
             pl.subplot(row, column)
             if normal is None:
-                for plane in planes_3D.values():
+                for normal_3D, plane in planes_3D.items():
                     pl.add_mesh(
                         plane,
                         cmap=cmap,
                         clim=clim,
                         nan_color=nan_color,
-                        lighting=plane_lighting,
-                        scalar_bar_args=SCALAR_BAR,
+                        scalar_bar_args=SLIDER_SCALAR_BAR,  # vertical: the panel is wider than the drawing
+                        **plane_options,
                     )
+                    pl.add_mesh(edges_3D[normal_3D], **edge_options)
                 add_borders(pl)
                 set_view(pl, camera, bounds)
             else:
                 pl.add_mesh(
                     planes[normal], cmap=cmap, clim=clim, nan_color=nan_color, lighting=False, show_scalar_bar=False
                 )
+                pl.add_mesh(edges[normal], **edge_options)
                 if borders[normal] is not None:
                     allow_empty = pl.theme.allow_empty_mesh
                     pl.theme.allow_empty_mesh = True  # the plane may not cut the mask
@@ -584,8 +603,6 @@ def draw(
                         pl.theme.allow_empty_mesh = allow_empty
                 set_view(pl, camera, planes[normal].bounds, parallel=True)
             _add_title_3d(pl, title, scale, color=text_color)
-            if normal is not None and kwargs.get("sliders", False) is True:
-                pl.camera.zoom(0.8)  # room below the plane for the slider and its title
 
         if kwargs.get("sliders", False) is True:
 
@@ -597,6 +614,8 @@ def draw(
                 position[axis] = min(max(value, coordinates[0] + margin), coordinates[-1] - margin)
                 planes[normal].copy_from(grid.slice(normal=normal, origin=position))
                 planes_3D[normal].copy_from(grid.slice(normal=normal, origin=position))
+                edges_3D[normal].copy_from(_plane_edges(planes_3D[normal]))
+                edges[normal].copy_from(_plane_edges(planes[normal]))
                 if borders[normal] is not None:
                     borders[normal].copy_from(mask_surface.slice(normal=normal, origin=position))
                 # the plane has moved in depth: otherwise it may be out of the clipping range of
@@ -631,8 +650,10 @@ def draw(
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         pl.add_mesh(grid.outline(), color=text_color)
         plane = grid.slice(normal=normal, origin=center)
+        edges = _plane_edges(plane)
+        pl.add_mesh(edges, **edge_options)  # before the plane: the plane is the last mesh (pl.mesh)
         pl.add_mesh(
-            plane, cmap=cmap, clim=clim, nan_color=nan_color, lighting=plane_lighting, scalar_bar_args=SLIDER_SCALAR_BAR
+            plane, cmap=cmap, clim=clim, nan_color=nan_color, scalar_bar_args=SLIDER_SCALAR_BAR, **plane_options
         )
         add_borders(pl)
 
@@ -642,6 +663,7 @@ def draw(
             margin = 1e-6 * (coordinates[-1] - coordinates[0])
             origin[axis] = min(max(value, coordinates[0] + margin), coordinates[-1] - margin)
             plane.copy_from(grid.slice(normal=normal, origin=origin))
+            edges.copy_from(_plane_edges(plane))
             pl.renderer.reset_camera_clipping_range()
 
         pl.add_slider_widget(
@@ -701,6 +723,86 @@ def draw(
     return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend, kwargs.get("colorbar", True))
 
 
+def _reserved_margins(pl, renderer) -> tuple[float, float, float, float]:
+    """Fractions of the panel (left, right, bottom, top) taken by its colorbars and sliders."""
+    left, right, bottom, top = 0.0, 0.0, 0.0, 0.0
+    for actor in renderer.actors.values():
+        if actor.IsA("vtkScalarBarActor") and actor.GetVisibility():
+            (x, y), height = actor.GetPosition(), actor.GetPosition2()[1]
+            if actor.GetOrientation() == 0 and y < 0.5:  # horizontal, below: with the labels above it
+                bottom = max(bottom, y + height + 0.06)
+            elif actor.GetOrientation() == 1 and x > 0.5:  # vertical, at the right: with the labels at its right
+                right = max(right, 1 - x + 0.04)
+    widgets = getattr(getattr(pl, "widgets", None), "slider_widgets", None)
+    if widgets is None:
+        widgets = getattr(pl, "slider_widgets", [])
+    for widget in widgets:
+        if widget.GetCurrentRenderer() is not renderer:
+            continue
+        representation = widget.GetRepresentation()
+        # 'normalized display' of the slider is relative to its renderer: the panel. With its title and value
+        y = representation.GetPoint1Coordinate().GetValue()[1]
+        if y < 0.5:
+            bottom = max(bottom, y + 0.12)
+        else:
+            top = max(top, 1 - y + 0.12)
+    return left, right, bottom, top
+
+
+def _fit_view(pl, fill: float = 0.92):
+    """Camera of each panel moved and zoomed so that what is drawn (objects, planes, grid and title) takes the
+    fraction fill of the free part of the panel (without colorbars and sliders). reset_camera of pyvista uses the
+    bounding sphere and leaves a wide margin: the drawings looked small."""
+    for renderer in pl.renderers:
+        # corners of each object, not of the box of all: in oblique views that box is much larger than the drawing
+        corners = []
+        props = renderer.GetViewProps()
+        props.InitTraversal()
+        for _ in range(props.GetNumberOfItems()):
+            prop = props.GetNextProp()
+            bounds = prop.GetBounds() if prop.IsA("vtkProp3D") and prop.GetVisibility() else None
+            if bounds is None or bounds[0] > bounds[1]:
+                continue
+            corners.extend((x, y, z) for x in bounds[:2] for y in bounds[2:4] for z in bounds[4:])
+        if not corners:  # nothing visible
+            continue
+        left, right, bottom, top = _reserved_margins(pl, renderer)
+        target_x, target_y = (-1 + 2 * left, 1 - 2 * right), (-1 + 2 * bottom, 1 - 2 * top)
+        camera = renderer.GetActiveCamera()
+        renderer.ComputeAspect()
+        width, height = renderer.GetSize()
+        aspect = width / height if height else 1.0
+
+        def view_box():
+            points = []
+            for corner in corners:
+                renderer.SetWorldPoint(*corner, 1.0)
+                renderer.WorldToView()
+                points.append(renderer.GetViewPoint()[:2])
+            points = np.array(points)
+            return points.min(axis=0), points.max(axis=0)
+
+        for _ in range(3):  # with perspective, the zoom changes a little the box: a few iterations
+            low, high = view_box()
+            size = np.maximum(high - low, 1e-12)
+            camera.Zoom(fill * min(np.ptp(target_x) / size[0], np.ptp(target_y) / size[1]))
+            low, high = view_box()
+            shift = np.array((np.mean(target_x), np.mean(target_y))) - (low + high) / 2
+            if camera.GetParallelProjection():
+                half_height = camera.GetParallelScale()
+            else:
+                half_height = camera.GetDistance() * np.tan(np.radians(camera.GetViewAngle()) / 2)
+            direction = np.array(camera.GetDirectionOfProjection())
+            up = np.array(camera.GetViewUp())
+            up = up - (up @ direction) * direction
+            up /= np.linalg.norm(up)
+            right_vector = np.cross(direction, up)
+            move = -(shift[0] * half_height * aspect * right_vector + shift[1] * half_height * up)
+            camera.SetPosition(*(np.array(camera.GetPosition()) + move))
+            camera.SetFocalPoint(*(np.array(camera.GetFocalPoint()) + move))
+        renderer.ResetCameraClippingRange()
+
+
 def _save_and_show(pl, filename: str, show: bool, jupyter_backend, colorbar: bool = True):
     """Saves the drawing (html, png or svg, by the extension of filename) and shows it (unless show is False).
 
@@ -712,6 +814,7 @@ def _save_and_show(pl, filename: str, show: bool, jupyter_backend, colorbar: boo
     if not colorbar:
         for title in list(pl.scalar_bars.keys()):
             pl.remove_scalar_bar(title)
+    _fit_view(pl)
     if filename[-4:] == "html":
         # pyvista >= 0.49: plotter.trame.export_html (Plotter.export_html is deprecated); before, Plotter.export_html
         trame = getattr(pl, "trame", None)

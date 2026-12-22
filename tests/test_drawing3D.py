@@ -409,7 +409,10 @@ def test_draw_projections_inside_panels(monkeypatch):
         assert point[1] / (y1 - y0) >= 0.1  # pyvista scales the point by the size of the panel
     for bar in pl.scalar_bars.values():
         x, width = bar.GetPosition()[0], bar.GetPosition2()[0]
-        assert x + width <= 0.9
+        if bar.GetOrientation() == 0:  # horizontal: the last label is centred at its right end
+            assert x + width <= 0.9
+        else:  # vertical (3D panel): the labels are at its right
+            assert x + width <= 0.92
     # the flat panels are zoomed out to leave room for the sliders below the planes
     pl.subplot(0, 0)
     scale_sliders = pl.camera.parallel_scale
@@ -587,8 +590,13 @@ def test_draw_phase_percentage_intensity(monkeypatch):
     u = phase_field(90)
     u.u[u.X > 0] *= 0.1  # intensity 0.01 of the maximum in x > 0
     for percentage, value_weak in ((1e-3, 90), (0.1, np.nan)):
-        pl = u.draw(kind="phase", drawing="slider", normal="y", slice_center=(0, -7 * um, 30 * um),
-                    percentage_intensity=percentage)
+        pl = u.draw(
+            kind="phase",
+            drawing="slider",
+            normal="y",
+            slice_center=(0, -7 * um, 30 * um),
+            percentage_intensity=percentage,
+        )
         plane = pl.mesh
         weak = plane.points[:, 0] > 1 * um
         assert np.allclose(plane["scalars"][weak], value_weak, equal_nan=True)
@@ -702,21 +710,58 @@ def _plane_lighting(pl) -> list[bool]:
 
 
 @pytest.mark.parametrize("drawing", ["slices", "projections", "slider"])
-def test_refractive_index_planes_with_light(drawing, monkeypatch):
-    """B158: the planes are drawn without light, so that the color is the value (1f6fde9). With the colormap of
-    the refractive index the background (n = 1) is white, as the background of the window: the planes could not
-    be seen. The 3D planes of the refractive index are shaded by the light (gray, as before); those of the
-    fields are not, and neither the flat panels of 'projections'."""
+@pytest.mark.parametrize("kind", ["refractive_index", "intensity"])
+def test_planes_without_light_and_with_border(drawing, kind, monkeypatch):
+    """B158: with the colormap of the refractive index the background (n = 1) is white, as the window, and the
+    planes could not be seen. With light, the planes facing away were gray. Now all the planes are drawn without
+    light (the color is the value) and each 3D plane has a border, a line without scalars."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    u = sphere_mask()
+    if kind == "intensity":
+        u.u = np.exp(-((u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2) / (5 * um) ** 2).astype(complex)
+    pl = u.draw(kind=kind, drawing=drawing, show=False)
+    assert not any(_plane_lighting(pl))
+    borders = [
+        actor
+        for renderer in pl.renderers
+        for actor in renderer.actors.values()
+        if getattr(actor, "mapper", None) is not None
+        and isinstance(actor.mapper.dataset, pv.PolyData)
+        and actor.mapper.dataset.n_cells
+        and actor.mapper.dataset.n_lines == actor.mapper.dataset.n_cells
+        and not actor.mapper.dataset.array_names
+    ]
+    assert borders
+    pl.close()
+
+
+@pytest.mark.parametrize("drawing", ["slices", "projections", "slider"])
+def test_drawing_fills_the_panels(drawing, monkeypatch):
+    """The camera of each panel frames what is drawn (_fit_view): reset_camera of pyvista left wide margins and
+    the 3D drawings looked small. What is drawn takes at least 80 % of the free part of the panel in one
+    direction and is inside it."""
+    from diffractio.utils_drawing3D import _reserved_margins
+
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
     pl = u.draw(kind="refractive_index", drawing=drawing, show=False)
-    lighting = _plane_lighting(pl)
-    assert any(lighting)
-    if drawing == "projections":
-        assert lighting.count(True) == 3  # the 3 planes of the 3D panel, not the 3 flat panels
-    pl.close()
-
-    u.u = np.exp(-((u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2) / (5 * um) ** 2).astype(complex)
-    pl = u.draw(kind="intensity", drawing=drawing, show=False)
-    assert not any(_plane_lighting(pl))
+    for renderer in pl.renderers:
+        props = renderer.GetViewProps()
+        props.InitTraversal()
+        points = []
+        for _ in range(props.GetNumberOfItems()):
+            prop = props.GetNextProp()
+            if not (prop.IsA("vtkProp3D") and prop.GetVisibility()):
+                continue
+            bounds = prop.GetBounds()
+            for corner in [(x, y, z) for x in bounds[:2] for y in bounds[2:4] for z in bounds[4:]]:
+                renderer.SetWorldPoint(*corner, 1.0)
+                renderer.WorldToView()
+                points.append(renderer.GetViewPoint()[:2])
+        points = np.array(points)
+        left, right, bottom, top = _reserved_margins(pl, renderer)
+        free = np.array((2 - 2 * left - 2 * right, 2 - 2 * bottom - 2 * top))
+        assert np.max(np.ptp(points, axis=0) / free) >= 0.8
+        assert points[:, 0].min() >= -1 + 2 * left - 1e-6 and points[:, 0].max() <= 1 - 2 * right + 1e-6
+        assert points[:, 1].min() >= -1 + 2 * bottom - 1e-6 and points[:, 1].max() <= 1 - 2 * top + 1e-6
     pl.close()

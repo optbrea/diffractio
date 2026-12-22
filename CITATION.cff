@@ -8,5 +8,12 @@ title: "Diffractio"
 version: 2.0.0
 identifiers:
   - type: doi
+    value: 10.5281/zenodo.25533186
+    description: "Zenodo, this version (2.0.0)"
+  - type: doi
+    value: 10.5281/zenodo.25532713
+    description: "Zenodo, all the versions"
+  - type: doi
     value: 10.1117/12.3021879
+    description: "Article: Diffractio, an open-source library for diffraction and interference calculations (Proc. SPIE 12997, 2024)"
 date-released: 2026-12-22

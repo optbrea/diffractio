@@ -22,6 +22,9 @@ Diffractio: Python diffraction and interference
 .. image:: https://img.shields.io/badge/DOI-10.1117%2F12.3021879-blue
         :target: https://doi.org/10.1117/12.3021879
 
+.. image:: https://zenodo.org/badge/DOI/10.5281/zenodo.25532713.svg
+        :target: https://doi.org/10.5281/zenodo.25532713
+
 
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/logo.png
    :width: 75
@@ -339,6 +342,9 @@ BibTeX:
       doi = {10.1117/12.3021879},
       URL = {https://doi.org/10.1117/12.3021879}
    }
+
+To cite the software itself, each version has a DOI in Zenodo: https://doi.org/10.5281/zenodo.25532713
+(all the versions, it resolves to the last one) and https://doi.org/10.5281/zenodo.25533186 (version 2.0.0).
 
 There is also a CITATION.cff file at the top of the project.
 

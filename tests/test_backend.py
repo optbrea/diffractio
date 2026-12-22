@@ -72,7 +72,7 @@ def test_cpu_returns_numpy():
 
 @needs_gpu
 @pytest.mark.parametrize("method", ["fft", "ifft"])
-@pytest.mark.parametrize("options", [{}, {"shift": False}, {"remove0": True}, {"z": 100 * um}])
+@pytest.mark.parametrize("options", [{}, {"shift": False}, {"remove0": True}, {"focal": 100 * um}])
 def test_fft_X(method, options):
     u = field_X()
     cpu = getattr(u, method)(new_field=True, device="cpu", **options)
@@ -86,7 +86,7 @@ def test_fft_X(method, options):
 
 @needs_gpu
 @pytest.mark.parametrize("method", ["fft", "ifft"])
-@pytest.mark.parametrize("options", [{}, {"shift": False}, {"remove0": False}, {"z": 100 * um}, {"z": None}])
+@pytest.mark.parametrize("options", [{}, {"shift": False}, {"remove0": False}, {"focal": 100 * um}, {"focal": None}])
 def test_fft_XY(method, options):
     """Not square on purpose (256 x 200): it checks the order of the axes."""
     u = field_XY()
@@ -102,8 +102,8 @@ def test_fft_XY(method, options):
 def test_fft_XY_in_place():
     """new_field=False changes the field itself, also on the GPU."""
     u_cpu, u_gpu = field_XY(), field_XY()
-    u_cpu.fft(z=100 * um, device="cpu")
-    u_gpu.fft(z=100 * um, device="gpu")
+    u_cpu.fft(focal=100 * um, device="cpu")
+    u_gpu.fft(focal=100 * um, device="gpu")
     assert type(u_gpu.u) is np.ndarray
     assert relative_error(u_gpu.u, u_cpu.u) < 1e-13
     np.testing.assert_array_equal(u_gpu.X, u_cpu.X)

@@ -70,7 +70,7 @@ from .config import (
     get_scalar_options,
     options_pupil,
 )
-from .scalar_fields_X import RS_minimum_z, RS_quality, Scalar_field_X, WPM_step, fft_axis
+from .scalar_fields_X import RS_minimum_z, RS_quality, Scalar_field_X, WPM_step, fft_axis, fft_focal
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
 from .utils_common import (
@@ -793,115 +793,41 @@ class Scalar_field_XY:
             self.u[~inside] = 1
         return self
 
-    """
-    def fft_proposal(self,
-                     z=0,
-                     shift=True,
-                     remove0=True,
-                     matrix: bool = False,
-                     new_field: bool = False,
-                     cut_square=True):
-        Fast Fourier Transform (FFT) of the field.
-        Args:
-            z (float): distance to the observation plane or focal of lens
-                       if z==0, no x,y scaled is produced
-            shift (bool): if True, fftshift is performed
-            remove0 (bool): if True, central point is removed
-            matrix (bool):  if True only matrix is returned. if False, returns Scalar_field_X
-            new_field (bool): if True returns Scalar_field_X, else it puts in self
-            cut_square (bool): when the mask is not squared, the fft is computed using the squared XY version of the mask, removing the laterals.
-
-        Returns:
-            (np.array or Scalar_field_X or None): FFT of the input field
-        
-        k = 2 * np.pi / self.wavelength
-        num_x = self.x.size
-        num_y = self.y.size
-        #print(num_x, num_y, np.bitwise_and(num_x != num_y, cut_square == True))
-        u_field = self.u
-        range_x = self.x[1] - self.x[0]
-        range_y = self.y[1] - self.y[0]
-        # if np.bitwise_and(num_x != num_y, cut_square == True):
-        #     num_final = min(num_x, num_y)
-        #     print(num_final)
-        #     u_field = fftshift(u_field)
-        #     u_field = u_field[0:num_final, 0:num_final]
-
-        ttf1 = np.fft.fft2(u_field)
-        # print(ttf1.shape)
-
-        delta_x = self.x[1] - self.x[0]
-        freq_nyquist_x = 1 / (2 * delta_x)
-        kx = np.linspace(-freq_nyquist_x, freq_nyquist_x,
-                         num_x) * self.wavelength
-
-        delta_y = self.y[1] - self.y[0]
-        freq_nyquist_y = 1 / (2 * delta_y)
-        ky = np.linspace(-freq_nyquist_y, freq_nyquist_y,
-                         num_y) * self.wavelength
-
-        if remove0 is True:
-            ttf1[0, 0] = 0
-
-        if shift is True:
-            ttf1 = np.fft.fftshift(ttf1)
-
-        if matrix is True:
-            return ttf1
-
-        if z is None:
-            x_new = kx  # exit in angles (radians)
-            y_new = ky  # exit in angles (radians)
-        elif z == 0:
-            x_new = self.y * num_x / num_y
-            y_new = self.x
-        else:
-            x_new = kx * z  # exit distances at a observation plane z
-            y_new = ky * z  # exit distances at a observation plane z
-
-        if new_field is True:
-            field_output = Scalar_field_XY(x_new, y_new, self.wavelength, self.n_background)
-            field_output.u = ttf1
-            return field_output
-        else:
-            self.u = ttf1
-            self.x = x_new
-            self.y = y_new
-            self.X, self.Y = np.meshgrid(self.x, self.y)
-    """
-
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def fft(
         self,
-        z: float | None = 0,
+        focal: float | None = None,
         shift: bool = True,
         remove0: bool = False,
         matrix: bool = False,
         new_field: bool = False,
         device: str | None = None,
+        z: float | None = None,
     ):
         """Fast Fourier Transform (FFT) of the field.
 
         Centred transform: the origin of x and y is the pixel (Ny//2, Nx//2) (ifftshift before the FFT), so a
         field centred at (0, 0) with even symmetry has a real transform, and ifft gives the field back. The
-        coordinates are fftshift(fftfreq(N, d)) * wavelength (* z), see scalar_fields_X.fft_axis.
+        coordinates are fftshift(fftfreq(N, d)) * wavelength (* focal), see scalar_fields_X.fft_axis.
 
         Args:
-            z (float): focal of the lens (output in positions). If None, the output is in directions, sin(theta).
-                If 0, the coordinates are not changed. With a focal z the output is the field at the focal plane
-                (Fraunhofer, normalized, so it does not depend on the grid and the power is kept):
-                u_f = 1 / (i wavelength z) sum u exp(-i k (x x_f + y y_f) / z) dx dy, with the wavelength in the
-                medium n_background. With None or 0, the discrete Fourier transform.
+            focal (float | None): focal length of the lens (output in positions at its focal plane). If None, the
+                output is in directions, sin(theta), and it is the discrete Fourier transform. With focal the
+                output is the field at the focal plane (Fraunhofer, normalized, so it does not depend on the grid
+                and the power is kept): u_f = 1 / (i wavelength f) sum u exp(-i k (x x_f + y y_f) / f) dx dy,
+                with the wavelength in the medium n_background.
             shift (bool): if True, fftshift is performed (zero frequency at the centre). If False, the values and
                 the coordinates are in the order of numpy.fft (zero frequency at index 0, not sorted).
             remove0 (bool): if True, the zero frequency is removed
             matrix (bool):  if True only matrix is returned. if False, returns Scalar_field_XY
             new_field (bool): if True returns Scalar_field_XY, else it puts in self
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            z (float | None): deprecated, use focal.
 
         Returns:
             (np.array or Scalar_field_XY or None): FFT of the input field
         """
+        focal = fft_focal(focal, z)
 
         bk = get_backend(device)
         ttf1 = bk.fft2(bk.ifftshift(bk.asarray(self.u)))
@@ -914,21 +840,17 @@ class Scalar_field_XY:
         ttf1 = bk.to_numpy(ttf1)
 
         wavelength = self.wavelength / self.n_background  # wavelength in the medium
-        if z is not None and z != 0:
-            # field at the focal plane of a lens of focal z (Fraunhofer):
-            # u_f = 1 / (i wavelength z) sum u dx dy
+        if focal is not None:
+            # field at the focal plane of a lens (Fraunhofer): u_f = 1 / (i wavelength f) sum u dx dy
             dx = self.x[1] - self.x[0]
             dy = self.y[1] - self.y[0]
-            ttf1 = ttf1 * dx * dy / (1j * wavelength * z)
+            ttf1 = ttf1 * dx * dy / (1j * wavelength * focal)
 
         if matrix is True:
             return ttf1
 
-        if z is not None and z == 0:
-            x_new, y_new = self.x, self.y
-        else:
-            x_new = fft_axis(self.x, wavelength, z, shift)
-            y_new = fft_axis(self.y, wavelength, z, shift)
+        x_new = fft_axis(self.x, wavelength, focal, shift)
+        y_new = fft_axis(self.y, wavelength, focal, shift)
 
         if new_field is True:
             field_output = Scalar_field_XY(x_new, y_new, self.wavelength, self.n_background)
@@ -943,32 +865,35 @@ class Scalar_field_XY:
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def ifft(
         self,
-        z: float | None = 0 * mm,
+        focal: float | None = None,
         shift: bool = True,
         remove0: bool = False,
         matrix: bool = False,
         new_field: bool = False,
         device: str | None = None,
+        z: float | None = None,
     ):
-        """Inverse Fast Fourier Transform (ifft) of the field: the inverse of fft, with the same z and shift,
+        """Inverse Fast Fourier Transform (ifft) of the field: the inverse of fft, with the same focal and shift,
         so fft and then ifft give the same field and the same coordinates.
 
         The output is centred (origin at the pixel (Ny//2, Nx//2)), with coordinates
-        fftshift(fftfreq(N, d)) * wavelength (* z), see scalar_fields_X.fft_axis.
+        fftshift(fftfreq(N, d)) * wavelength (* focal), see scalar_fields_X.fft_axis.
 
         Args:
-            z (float): focal of the lens, as in fft. If None, the input is in directions, sin(theta).
-                If 0, the coordinates are not changed. With a focal z the output is divided by the factor of fft,
-                so fft and then ifft give the same field.
+            focal (float | None): focal length of the lens, as in fft. If None, the input is in directions,
+                sin(theta). With focal the output is divided by the factor of fft, so fft and then ifft give the
+                same field.
             shift (bool): if True, the input is centred (as fft with shift=True); if False, in the order of numpy.fft.
             remove0 (bool): if True, the value at the origin of the output is removed
             matrix (bool):  if True only matrix is returned. If False, returns Scalar_field_XY
             new_field (bool): if True returns Scalar_field_XY, else puts in self
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            z (float | None): deprecated, use focal.
 
         Returns:
             (np.array or Scalar_field_XY or None): inverse FFT of the input field
         """
+        focal = fft_focal(focal, z)
 
         bk = get_backend(device)
         ttf1 = bk.asarray(self.u)
@@ -982,16 +907,13 @@ class Scalar_field_XY:
         ttf1 = bk.to_numpy(bk.fftshift(ttf1))
 
         wavelength = self.wavelength / self.n_background  # wavelength in the medium
-        if z is not None and z == 0:
-            x_new, y_new = self.x, self.y
-        else:
-            x_new = fft_axis(self.x, wavelength, z, shift=True)
-            y_new = fft_axis(self.y, wavelength, z, shift=True)
-        if z is not None and z != 0:
+        x_new = fft_axis(self.x, wavelength, focal, shift=True)
+        y_new = fft_axis(self.y, wavelength, focal, shift=True)
+        if focal is not None:
             # inverse of fft: divided by the factor of fft, with the steps at the lens
             dx = x_new[1] - x_new[0]
             dy = y_new[1] - y_new[0]
-            ttf1 = ttf1 * (1j * wavelength * z) / (dx * dy)
+            ttf1 = ttf1 * (1j * wavelength * focal) / (dx * dy)
 
         if matrix is True:
             return ttf1
@@ -2455,8 +2377,6 @@ class Scalar_field_XY:
 
         Args:
             mode (int): 1 - numpy.diff: a point at each step of ``|n|``, along each axis, at the midpoint
-            **kwargs: options of the drawing, e.g. scale (str): aspect of the axes, 'scaled' (default), 'auto',
-                'equal'... (B179)
                 between the two pixels. 0 - numpy.gradient: pixels where ``|gradient of |n||`` > min_incr.
             min_incr (float): minimum change of ``|n|`` between neighbour pixels.
             has_draw (bool): If True, it draws the points.
@@ -2535,6 +2455,8 @@ class Scalar_field_XY:
             has_colorbar: deprecated name of colorbar (removed in 2.1).
             percentage_intensity (None or number): If None it takes from CONF_DRAWING['percentage_intensity'], else uses this value
             reduce_matrix (str): 'standard'
+            **kwargs: options of the drawing, e.g. scale (str): aspect of the axes, 'scaled' (default), 'auto',
+                'equal'... (B179)
         """
 
         if is_empty(reduce_matrix):
@@ -2627,7 +2549,6 @@ class Scalar_field_XY:
         self,
         logarithm: float = 0.0,
         normalize="maximum",
-        scale: str = "scaled",
         title="intensity",
         cut_value=1,
         colormap_kind: str = "",
@@ -2638,7 +2559,6 @@ class Scalar_field_XY:
         Args:
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'area', 'intensity'
-            scale (str): aspect of the axes: 'scaled' (default), 'auto', 'equal'... (before, always 'scaled', B179)
             title (str): title for the drawing
             cut_value (float): if provided, maximum value to show
         """
@@ -2707,6 +2627,7 @@ class Scalar_field_XY:
         colormap_kind: str = "",
         percentage_intensity: float = 0.0,
         orientation: str | None = "horizontal",
+        scale: str = "scaled",
         **kwargs,
     ):
         """Draws field  XY field.
@@ -2717,6 +2638,7 @@ class Scalar_field_XY:
             title(str): title for the drawing
             cut_value(float): if provided, maximum value to show
             orientation (str | None): orientation of the colorbars ('horizontal', 'vertical'); None: without
+            scale (str): aspect of the axes: 'scaled' (default), 'auto', 'equal'... (before, always 'scaled', B179)
         """
 
         amplitude, intensity, phase = field_parameters(self.u, has_amplitude_sign=True)

@@ -27,7 +27,7 @@ def test_fft_X_slit_peak(num_points, size):
     x = np.linspace(-size / 2, size / 2, num_points)
     t = Diffractio("scalar", "mask", x=x, wavelength=wavelength)
     t.slit(x0=0, size=2 * radius)
-    u_f = t.fft(z=focal, new_field=True)
+    u_f = t.fft(focal=focal, new_field=True)
     width = np.sum(np.abs(t.u) ** 2) * (x[1] - x[0])  # the slit sampled in the grid, about 2 a
     assert (np.abs(u_f.u) ** 2).max() == pytest.approx(width**2 / (wavelength * focal), rel=1e-6)
 
@@ -37,7 +37,7 @@ def test_fft_XY_circle_peak_is_Airy(num_points, size):
     x = np.linspace(-size / 2, size / 2, num_points)
     t = Diffractio("scalar", "mask", x=x, y=x, wavelength=wavelength)
     t.circle(r0=(0, 0), radius=radius)
-    u_f = t.fft(z=focal, new_field=True)
+    u_f = t.fft(focal=focal, new_field=True)
     area = np.sum(np.abs(t.u) ** 2) * (x[1] - x[0]) ** 2  # the circle sampled in the grid, about pi a**2
     assert (np.abs(u_f.u) ** 2).max() == pytest.approx((area / (wavelength * focal)) ** 2, rel=1e-6)
     assert area == pytest.approx(np.pi * radius**2, rel=0.05)
@@ -47,7 +47,7 @@ def test_fft_X_keeps_power():
     x = np.linspace(-2 * mm, 2 * mm, 1024)
     t = Diffractio("scalar", "mask", x=x, wavelength=wavelength)
     t.slit(x0=0.2 * mm, size=0.6 * mm)
-    u_f = t.fft(z=focal, new_field=True)
+    u_f = t.fft(focal=focal, new_field=True)
     power = np.sum(np.abs(t.u) ** 2) * (x[1] - x[0])
     power_f = np.sum(np.abs(u_f.u) ** 2) * (u_f.x[1] - u_f.x[0])
     assert power_f == pytest.approx(power, rel=1e-10)
@@ -57,7 +57,7 @@ def test_fft_XY_keeps_power():
     x = np.linspace(-2 * mm, 2 * mm, 256)
     t = Diffractio("scalar", "mask", x=x, y=x, wavelength=wavelength)
     t.square(r0=(0.2 * mm, -0.1 * mm), size=0.8 * mm)
-    u_f = t.fft(z=focal, new_field=True)
+    u_f = t.fft(focal=focal, new_field=True)
     power = np.sum(np.abs(t.u) ** 2) * (x[1] - x[0]) ** 2
     power_f = np.sum(np.abs(u_f.u) ** 2) * (u_f.x[1] - u_f.x[0]) * (u_f.y[1] - u_f.y[0])
     assert power_f == pytest.approx(power, rel=1e-10)
@@ -67,14 +67,14 @@ def test_ifft_after_fft_gives_the_field():
     x = np.linspace(-2 * mm, 2 * mm, 256)
     t = Diffractio("scalar", "mask", x=x, y=x, wavelength=wavelength)
     t.square(r0=(0.2 * mm, -0.1 * mm), size=0.8 * mm)
-    back = t.fft(z=focal, new_field=True).ifft(z=focal, new_field=True)
+    back = t.fft(focal=focal, new_field=True).ifft(focal=focal, new_field=True)
     assert np.allclose(back.u, t.u, atol=1e-10)
     # the same step (the origin of the centred transform is the pixel N//2, see fft_axis)
     assert back.x[1] - back.x[0] == pytest.approx(t.x[1] - t.x[0], rel=1e-12)
 
     t1 = Diffractio("scalar", "mask", x=x, wavelength=wavelength)
     t1.slit(x0=0.2 * mm, size=0.6 * mm)
-    back1 = t1.fft(z=focal, new_field=True).ifft(z=focal, new_field=True)
+    back1 = t1.fft(focal=focal, new_field=True).ifft(focal=focal, new_field=True)
     assert np.allclose(back1.u, t1.u, atol=1e-10)
 
 
@@ -88,5 +88,4 @@ def test_fft_without_z_is_the_DFT():
     t2 = Diffractio("scalar", "mask", x=x, y=x, wavelength=wavelength)
     t2.square(r0=(0, 0), size=0.8 * mm)
     expected2 = np.fft.fftshift(np.fft.fft2(np.fft.ifftshift(t2.u)))
-    assert np.allclose(t2.fft(z=0, new_field=True).u, expected2)
-    assert np.allclose(t2.fft(z=None, new_field=True).u, expected2)
+    assert np.allclose(t2.fft(focal=None, new_field=True).u, expected2)

@@ -228,7 +228,7 @@ class Test_Scalar_fields_X:
         t1 = Scalar_field_X(x, wavelength)
         t1.u = np.sin(2 * np.pi * x / 100)
 
-        t2 = t1.fft(z=None, shift=True, remove0=False, matrix=False, new_field=True, verbose=False)
+        t2 = t1.fft(focal=None, shift=True, remove0=False, matrix=False, new_field=True, verbose=False)
         t2.draw()
         save_figure_test(newpath, func_name, add_name="_1")
         t2.save_data(filename=filename + ".npz")
@@ -248,11 +248,11 @@ class Test_Scalar_fields_X:
         t1.u = np.sin(2 * np.pi * x / 100)
         t1.save_data(filename=filename + "_direct" + ".npz")
 
-        t2 = t1.fft(z=None, shift=True, remove0=False, matrix=False, new_field=True, verbose=False)
+        t2 = t1.fft(focal=None, shift=True, remove0=False, matrix=False, new_field=True, verbose=False)
         t2.draw()
         save_figure_test(newpath, func_name, add_name="_direct")
 
-        t3 = t2.ifft(z=None, shift=True, remove0=False, matrix=False, new_field=True, verbose=False)
+        t3 = t2.ifft(focal=None, shift=True, remove0=False, matrix=False, new_field=True, verbose=False)
         t3.draw()
         save_figure_test(newpath, func_name, add_name="_ifft")
         t3.save_data(filename=filename + "_ifft" + ".npz")

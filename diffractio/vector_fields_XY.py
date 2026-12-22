@@ -530,7 +530,7 @@ class Vector_field_XY:
 
         Ei = (Eix, Eiy, Eiz) is the local electric field vector.
         Centred transform (origin at the pixel (Ny//2, Nx//2)), and the positions at the focal plane are
-        wavelength * focal * fftshift(fftfreq(N, d)), as in Scalar_field_XY.fft(z=focal).
+        wavelength * focal * fftshift(fftfreq(N, d)), as in Scalar_field_XY.fft(focal=focal).
 
         Args:
             radius (float): radius of lens

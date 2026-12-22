@@ -48,6 +48,7 @@ Functions of the module: ``kernelRS``, ``kernelRSinverse``, ``kernelFresnel``, `
 import copy
 import multiprocessing
 import time
+import warnings
 
 from numpy import angle, concatenate, pi, shape, sqrt
 from numpy.lib.scimath import sqrt as csqrt
@@ -103,14 +104,14 @@ num_max_processors = multiprocessing.cpu_count()
 
 
 
-def fft_axis(x: NDArrayFloat, wavelength: float, z: float | None = None, shift: bool = True) -> NDArrayFloat:
+def fft_axis(x: NDArrayFloat, wavelength: float, focal: float | None = None, shift: bool = True) -> NDArrayFloat:
     """Coordinates of the FFT of a field sampled at x: frequencies fftfreq(N, dx) times wavelength (directions,
-    sin(theta)) or times wavelength * z (positions at the focal plane z of a lens).
+    sin(theta)) or times wavelength * focal (positions at the focal plane of a lens).
 
     Args:
         x (np.array): equispaced positions of the field.
         wavelength (float): wavelength.
-        z (float | None): None for directions, or distance (focal of a lens) for positions.
+        focal (float | None): None for directions, or focal length of a lens for positions.
         shift (bool): if True, centred order (fftshift), zero at the index N//2; if False, order of numpy.fft.
 
     Returns:
@@ -119,8 +120,33 @@ def fft_axis(x: NDArrayFloat, wavelength: float, z: float | None = None, shift: 
     frequencies = np.fft.fftfreq(len(x), x[1] - x[0])
     if shift:
         frequencies = np.fft.fftshift(frequencies)
-    scale = wavelength if z is None else wavelength * z
+    scale = wavelength if focal is None else wavelength * focal
     return frequencies * scale
+
+
+def fft_focal(focal: float | None, z: float | None) -> float | None:
+    """Focal length of fft and ifft, with the deprecated name z (B181).
+
+    Args:
+        focal (float | None): focal length of the lens; None for directions.
+        z (float | None): deprecated name of focal. z = 0 meant directions in Scalar_field_X and kept the
+            coordinates in Scalar_field_XY; now it gives the directions.
+
+    Returns:
+        float | None: focal length, or None for directions.
+    """
+    if z is not None:
+        if focal is not None:
+            raise TypeError("fft and ifft: give focal, not focal and z.")
+        warnings.warn(
+            "The parameter z of fft and ifft is deprecated: use focal (focal length of the lens, None for directions).",
+            DeprecationWarning,
+            stacklevel=4,
+        )
+        return z if z else None
+    if focal is not None and focal == 0:
+        raise ValueError("fft and ifft: focal = 0 is not a lens. Use focal=None for directions, sin(theta).")
+    return focal
 
 
 class Scalar_field_X:
@@ -689,26 +715,28 @@ class Scalar_field_X:
     @check_none("x", "u", raise_exception=bool_raise_exception)
     def fft(
         self,
-        z: float | None = None,
+        focal: float | None = None,
         shift: bool = True,
         remove0: bool = False,
         matrix: bool = False,
         new_field: bool = False,
         verbose: bool = False,
         device: str | None = None,
+        z: float | None = None,
     ):
         """Far field diffraction pattern using Fast Fourier Transform (FFT).
 
         Centred transform: the origin of x is the pixel N//2 (ifftshift before the FFT), so a field centred at
         x = 0 with even symmetry has a real transform, and ifft gives the field back. The coordinates of the
-        output are fftshift(fftfreq(N, dx)) * wavelength (directions, sin(theta)) or * wavelength * z (positions
-        at the focal plane of a lens of focal z), see fft_axis.
+        output are fftshift(fftfreq(N, dx)) * wavelength (directions, sin(theta)) or * wavelength * focal
+        (positions at the focal plane of a lens), see fft_axis.
 
         Args:
-            z (float): focal of the lens (output in positions). If None (or 0) the output is in directions, sin(theta).
-                With z the output is the field at the focal plane (Fraunhofer, normalized, so it does not depend on
-                the grid and the power is kept): u_f = 1 / sqrt(i wavelength z) sum u exp(-i k x x_f / z) dx, with
-                the wavelength in the medium n_background. Without z, the discrete Fourier transform.
+            focal (float | None): focal length of the lens (output in positions at its focal plane). If None, the
+                output is in directions, sin(theta), and it is the discrete Fourier transform. With focal the
+                output is the field at the focal plane (Fraunhofer, normalized, so it does not depend on the grid
+                and the power is kept): u_f = 1 / sqrt(i wavelength f) sum u exp(-i k x x_f / f) dx, with the
+                wavelength in the medium n_background.
             shift (bool): if True, fftshift is performed (zero frequency at the centre). If False, the values and
                 the coordinates are in the order of numpy.fft (zero frequency at index 0, not sorted).
             remove0 (bool): if True, the zero frequency is removed
@@ -716,10 +744,12 @@ class Scalar_field_X:
             new_field (bool): if True returns Scalar_field_X, else it puts in self
             verbose (bool): if True, prints info
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            z (float | None): deprecated, use focal.
 
         Returns:
             (array or Scalar_field_X or None): FFT of the input field
         """
+        focal = fft_focal(focal, z)
 
         bk = get_backend(device)
         ttf1 = bk.fft(bk.ifftshift(bk.asarray(self.u)))
@@ -731,21 +761,18 @@ class Scalar_field_X:
             ttf1 = bk.fftshift(ttf1)
         ttf1 = bk.to_numpy(ttf1)
 
-        if z in (None, "", [], 0):
-            z = None
-
         wavelength = self.wavelength / self.n_background  # wavelength in the medium
-        if z is not None:
-            # field at the focal plane of a lens of focal z (Fraunhofer): u_f = 1 / sqrt(i wavelength z) sum u dx
+        if focal is not None:
+            # field at the focal plane of a lens (Fraunhofer): u_f = 1 / sqrt(i wavelength f) sum u dx
             dx = self.x[1] - self.x[0]
-            ttf1 = ttf1 * dx / np.sqrt(1j * wavelength * z)
+            ttf1 = ttf1 * dx / np.sqrt(1j * wavelength * focal)
 
         if matrix is True:
             return ttf1
 
-        x_new = fft_axis(self.x, wavelength, z, shift)
+        x_new = fft_axis(self.x, wavelength, focal, shift)
         if verbose is True:
-            print(f"z={z}")
+            print(f"focal={focal}")
             print(f"x0={x_new[0]},x1={x_new[-1]}")
 
         if new_field is True:
@@ -760,33 +787,37 @@ class Scalar_field_X:
     @check_none("x", "u", raise_exception=bool_raise_exception)
     def ifft(
         self,
-        z: float | None = None,
+        focal: float | None = None,
         shift: bool = True,
         remove0: bool = False,
         matrix: bool = False,
         new_field: bool = False,
         verbose: bool = False,
         device: str | None = None,
+        z: float | None = None,
     ):
-        """Inverse Fast Fourier Transform (ifft) of the field: the inverse of fft, with the same z and shift,
+        """Inverse Fast Fourier Transform (ifft) of the field: the inverse of fft, with the same focal and shift,
         so fft and then ifft give the same field and the same coordinates.
 
         The output is centred (origin at the pixel N//2), with coordinates fftshift(fftfreq(N, dx)) * wavelength
-        (* z), see fft_axis.
+        (* focal), see fft_axis.
 
         Args:
-            z (float): focal of the lens, as in fft. If None (or 0) the input is in directions, sin(theta).
-                With z the output is divided by the factor of fft, so fft and then ifft give the same field.
+            focal (float | None): focal length of the lens, as in fft. If None, the input is in directions,
+                sin(theta). With focal the output is divided by the factor of fft, so fft and then ifft give the
+                same field.
             shift (bool): if True, the input is centred (as fft with shift=True); if False, in the order of numpy.fft.
             remove0 (bool): if True, the value at the origin of the output is removed
             matrix (bool):  if True only matrix is returned. If False, returns Scalar_field_X
             new_field (bool): if True returns Scalar_field_X, else it puts in self
             verbose (bool): if True, prints info
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+            z (float | None): deprecated, use focal.
 
         Returns:
             (array or Scalar_field_X or None): inverse FFT of the input field
         """
+        focal = fft_focal(focal, z)
 
         bk = get_backend(device)
         ttf1 = bk.asarray(self.u)
@@ -799,15 +830,12 @@ class Scalar_field_X:
 
         ttf1 = bk.to_numpy(bk.fftshift(ttf1))
 
-        if z in (None, "", [], 0):
-            z = None
-
         wavelength = self.wavelength / self.n_background  # wavelength in the medium
-        x_new = fft_axis(self.x, wavelength, z, shift=True)
-        if z is not None:
+        x_new = fft_axis(self.x, wavelength, focal, shift=True)
+        if focal is not None:
             # inverse of fft: divided by the factor of fft, with the step at the lens
             dx = x_new[1] - x_new[0]
-            ttf1 = ttf1 * np.sqrt(1j * wavelength * z) / dx
+            ttf1 = ttf1 * np.sqrt(1j * wavelength * focal) / dx
 
         if matrix is True:
             return ttf1

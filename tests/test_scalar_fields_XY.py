@@ -211,7 +211,7 @@ class Test_Scalar_fields_XY:
 
         field = field_gauss_narrow
 
-        fieldfft1 = field.fft(z=0.1 * mm, remove0=False, shift=True, matrix=False, new_field=True)
+        fieldfft1 = field.fft(focal=0.1 * mm, remove0=False, shift=True, matrix=False, new_field=True)
         fieldfft1.draw(kind="intensity")
 
         fieldfft1.save_data(filename=filename + ".npz", add_name="")

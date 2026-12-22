@@ -50,12 +50,11 @@ from .config import CONF_DRAWING, bool_raise_exception, number_types
 from .scalar_masks_XY import Scalar_mask_XY
 from .utils_common import check_none
 from .utils_drawing import colorbar_option
-from .utils_optics import field_parameters
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 from .vector_fields_XY import Vector_field_XY
 from .vector_sources_XY import Vector_source_XY
 
-Draw_Options = Literal["amplitudes", "phases", "jones", "jones_ap"]
+Draw_Options = Literal["amplitudes", "phases", "jones", "jones_ap", "amplitude", "phase"]
 
 
 class Vector_mask_XY(Vector_field_XY):
@@ -570,163 +569,112 @@ class Vector_mask_XY(Vector_field_XY):
             self.M11[index] = matrix.M[1, 1]
 
     def draw(
-        self, kind: Draw_Options = "amplitudes", range_scale: str = "um", cmap_max=1.0, colorbar: bool | str = True
+        self,
+        kind: Draw_Options = "amplitudes",
+        range_scale: str = "um",
+        cmap_max=1.0,
+        colorbar: bool | str = True,
+        percentage_intensity: float | None = None,
     ):
-        """Draws the mask. It must be different to sources.
+        """Draws the elements J00, J01, J10 and J11 of the Jones matrix of the mask.
 
         Args:
-            kind (str): 'amplitudes', 'phases', 'jones', 'jones_ap'.
+            kind (str): 'amplitudes' (only the amplitudes), 'phases' (only the phases), 'jones_ap' (amplitudes and
+                phases, two figures) or 'jones' (real and imaginary parts, two figures). 'amplitude' and 'phase',
+                as in the drawings of the fields, are the same as 'amplitudes' and 'phases'.
             range_scale (str): 'um' or 'mm'.
             cmap_max (float): 1: the amplitudes from 0 to 1; other value: up to the largest amplitude.
             colorbar (bool, str or None): False or None: without colorbar; True or 'vertical': one colorbar at the
                 right of the four images (default); 'horizontal': below them. B153
+            percentage_intensity (float | None): the phase is drawn as 0 where the amplitude of the element is below
+                percentage_intensity times the largest amplitude of the four elements (the phase of 0, or of
+                rounding errors, is not defined). None: CONF_DRAWING['percentage_intensity'].
 
-            'jones' is for real and imaginary parts.
-            'jones_ap' is for amplitude and phase.
+        The four elements are always drawn: an element that is 0 (J01 and J10 of a diagonal matrix) is drawn as 0,
+        also its phase.
+
+        Returns:
+            list: the figures.
         """
+        kind = {"amplitude": "amplitudes", "phase": "phases"}.get(kind, kind)
+        kinds = ("amplitudes", "phases", "jones", "jones_ap", "amplitude", "phase")
+        if kind not in kinds:
+            raise ValueError(f"Vector_mask_XY.draw: kind {kind!r} does not exist. Use one of {kinds}")
         orientation = colorbar_option(colorbar, "vertical", "Vector_mask_XY.draw")
+        if percentage_intensity is None:
+            percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
-        def add_colorbar_of_mask(fig, axs, image):
-            if orientation is None:
-                return None
-            if orientation == "vertical":
-                return fig.colorbar(image, cax=fig.add_axes([0.89, 0.2, 0.03, 0.6]))
-            return fig.colorbar(image, ax=axs, orientation="horizontal", shrink=0.66)
-
-        xsize, ysize = rcParams["figure.figsize"]
+        elements = {"J00": self.M00, "J01": self.M01, "J10": self.M10, "J11": self.M11}
+        amplitude_max = max(np.abs(M).max() for M in elements.values())
 
         extension = np.array([self.x[0], self.x[-1], self.y[0], self.y[-1]])
         if range_scale == "mm":
             extension = extension / 1000.0
 
-        a00, int00, phase00 = field_parameters(self.M00, has_amplitude_sign=False)
+        def phase(M):
+            phase_M = np.angle(M) / degrees
+            phase_M[np.abs(M) <= percentage_intensity * amplitude_max] = 0  # phase of 0 or of rounding errors
+            return phase_M
 
-        a01, int01, phase01 = field_parameters(self.M01, has_amplitude_sign=False)
-        a10, int10, phase10 = field_parameters(self.M10, has_amplitude_sign=False)
-        a11, int11, phase11 = field_parameters(self.M11, has_amplitude_sign=False)
-
-        if cmap_max == 1.0:
-            a_max = 1
-        else:
-            a_max = np.abs((a00, a01, a10, a11)).max()
-
+        a_max = 1 if cmap_max == 1.0 else amplitude_max
+        figures = []
         if kind in ("amplitudes", "jones_ap"):
-            cmap = CONF_DRAWING["color_intensity"]  # not plt.set_cmap, which changes the default colormap (B139)
-            fig, axs = plt.subplots(2, 2, sharex="col", sharey="row", gridspec_kw={"hspace": 0.25, "wspace": 0.025})
-            fig.set_figwidth(xsize)
-            fig.set_figheight(1.25 * ysize)
-
-            im1 = axs[0, 0].imshow(a00, extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(0, a_max)
-            axs[0, 0].set_title("J00")
-
-            im1 = axs[0, 1].imshow(a01, extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(0, a_max)
-            axs[0, 1].set_title("J01")
-
-            im1 = axs[1, 0].imshow(a10, extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(0, a_max)
-            axs[1, 0].set_title("J10")
-
-            im1 = axs[1, 1].imshow(a11, extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(0, a_max)
-            axs[1, 1].set_title("J11")
-
-            plt.suptitle("amplitudes", fontsize=15)
-            cbar = add_colorbar_of_mask(fig, axs, im1)
-            if cmap_max == 1.0 and cbar is not None:
-                cbar.set_ticks([0, 0.25, 0.5, 0.75, 1.0])
-
-            if range_scale == "um":
-                axs[1, 0].set_xlabel(r"x ($\mu$m)")
-                axs[1, 0].set_ylabel(r"y($\mu$m)")
-            elif range_scale == "mm":
-                axs[1, 0].set_xlabel(r"x (mm)")
-                axs[1, 0].set_ylabel(r"y (mm)")
-
+            images = {name: np.abs(M) for name, M in elements.items()}
+            figures.append(
+                self._draw_four(
+                    images,
+                    "amplitudes",
+                    CONF_DRAWING["color_intensity"],
+                    (0, a_max),
+                    extension,
+                    range_scale,
+                    orientation,
+                    ticks=[0, 0.25, 0.5, 0.75, 1.0] if cmap_max == 1.0 else None,
+                )
+            )
         if kind in ("phases", "jones_ap"):
-            cmap = CONF_DRAWING["color_phase"]  # not plt.set_cmap, which changes the default colormap (B139)
-            fig, axs = plt.subplots(2, 2, sharex="col", sharey="row", gridspec_kw={"hspace": 0.25, "wspace": 0.025})
-            fig.set_figwidth(xsize)
-            fig.set_figheight(1.25 * ysize)
-            im1 = axs[0, 0].imshow(np.angle(self.M00) / degrees, extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-180, 180)
-            axs[0, 0].set_title("J00")
+            images = {name: phase(M) for name, M in elements.items()}
+            figures.append(
+                self._draw_four(
+                    images,
+                    "phases",
+                    CONF_DRAWING["color_phase"],
+                    (-180, 180),
+                    extension,
+                    range_scale,
+                    orientation,
+                    ticks=[-180, -90, 0, 90, 180],
+                )
+            )
+        if kind == "jones":
+            cmap = CONF_DRAWING["color_stokes"]
+            for part, title in ((np.real, r"$\Re$ (Jones)"), (np.imag, r"$\Im$ (Jones)")):
+                images = {name: part(M) for name, M in elements.items()}
+                figures.append(self._draw_four(images, title, cmap, (-1, 1), extension, range_scale, orientation))
+        return figures
 
-            im1 = axs[0, 1].imshow(np.angle(self.M01) / degrees, extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-180, 180)
-            axs[0, 1].set_title("J01")
-
-            im1 = axs[1, 0].imshow(np.angle(self.M10) / degrees, extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-180, 180)
-            axs[1, 0].set_title("J10")
-
-            im1 = axs[1, 1].imshow(np.angle(self.M11) / degrees, extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-180, 180)
-            axs[1, 1].set_title("J11")
-
-            plt.suptitle("phases", fontsize=15)
-            cbar = add_colorbar_of_mask(fig, axs, im1)
-            if cmap_max == 1.0 and cbar is not None:
-                cbar.set_ticks([-180, -135, -90, -45, 0, 45, 90, 135, 180])
-
-            if range_scale == "um":
-                axs[1, 0].set_xlabel(r"x ($\mu$m)")
-                axs[1, 0].set_ylabel(r"y($\mu$m)")
-            elif range_scale == "mm":
-                axs[1, 0].set_xlabel(r"x (mm)")
-                axs[1, 0].set_ylabel(r"y (mm)")
-
-        if kind in ("jones"):
-            cmap = CONF_DRAWING["color_stokes"]  # not plt.set_cmap, which changes the default colormap (B139)
-
-            fig, axs = plt.subplots(2, 2, sharex="col", sharey="row", gridspec_kw={"hspace": 0.25, "wspace": 0.025})
-            fig.set_figwidth(xsize)
-            fig.set_figheight(1.25 * ysize)
-
-            im1 = axs[0, 0].imshow(np.real(self.M00), extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-1, 1)
-            axs[0, 0].set_title("J00")
-
-            im1 = axs[0, 1].imshow(np.real(self.M01), extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-1, 1)
-            axs[0, 1].set_title("J01")
-
-            im1 = axs[1, 0].imshow(np.real(self.M10), extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-1, 1)
-            axs[1, 0].set_title("J10")
-
-            im1 = axs[1, 1].imshow(np.real(self.M11), extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-1, 1)
-            axs[1, 1].set_title("J11")
-
-            plt.tight_layout()
-            plt.suptitle(r"$\Re$ (Jones)", fontsize=15)
-            cbar = add_colorbar_of_mask(fig, axs, im1)
-
-            fig, axs = plt.subplots(2, 2, sharex="col", sharey="row", gridspec_kw={"hspace": 0.25, "wspace": 0.025})
-            fig.set_figwidth(xsize)
-            fig.set_figheight(1.25 * ysize)
-
-            im1 = axs[0, 0].imshow(np.imag(self.M00), extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-1, 1)
-            axs[0, 0].set_title("J00")
-
-            im1 = axs[0, 1].imshow(np.imag(self.M01), extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-1, 1)
-            axs[0, 1].set_title("J01")
-
-            im1 = axs[1, 0].imshow(np.imag(self.M10), extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-1, 1)
-            axs[1, 0].set_title("J10")
-
-            im1 = axs[1, 1].imshow(np.imag(self.M11), extent=extension, origin="lower", cmap=cmap)
-            im1.set_clim(-1, 1)
-            axs[1, 1].set_title("J11")
-
-            plt.tight_layout()
-            plt.suptitle(r"$\Im$ (Jones)", fontsize=15)
-            cbar = add_colorbar_of_mask(fig, axs, im1)
+    def _draw_four(self, images, title, cmap, clim, extension, range_scale, orientation, ticks=None):
+        """Figure with the four elements of the Jones matrix in a 2x2 grid."""
+        xsize, ysize = rcParams["figure.figsize"]
+        fig, axs = plt.subplots(2, 2, sharex="col", sharey="row", gridspec_kw={"hspace": 0.25, "wspace": 0.025})
+        fig.set_figwidth(xsize)
+        fig.set_figheight(1.25 * ysize)
+        for ax, (name, data) in zip(axs.ravel(), images.items()):
+            image = ax.imshow(data, extent=extension, origin="lower", cmap=cmap)  # not plt.set_cmap (B139)
+            image.set_clim(*clim)
+            ax.set_title(name)
+        unit = r"($\mu$m)" if range_scale == "um" else "(mm)"
+        axs[1, 0].set_xlabel(f"x {unit}")
+        axs[1, 0].set_ylabel(f"y {unit}")
+        fig.suptitle(title, fontsize=15)
+        if orientation is not None:
+            if orientation == "vertical":
+                colorbar = fig.colorbar(image, cax=fig.add_axes([0.89, 0.2, 0.03, 0.6]))
+            else:
+                colorbar = fig.colorbar(image, ax=axs, orientation="horizontal", shrink=0.66)
+            if ticks is not None:
+                colorbar.set_ticks(ticks)
+        return fig
 
 
 def rotation_matrix_Jones(angle: float):

@@ -66,6 +66,8 @@ Stable state. It includes the changes published in main after 1.1.0.
 
   - requirements_dev.txt with build (tests/test_packaging.py builds the sdist and the wheel; without it the test was skipped in the CI) and pytest-timeout: pytest.ini gives each test 600 s, so a test that hangs (a window, a drawing) fails instead of stopping the run.
 
+  - One configuration of pytest, pytest.ini of the root (testpaths = tests, qt_api = pyside6, timeout, filterwarnings). There were three: tests/pytest.ini, used with pytest tests (only qt_api), the pytest.ini of the root, used by the CI (only filterwarnings), and [tool:pytest] of setup.cfg, never read (collect_ignore is not an option of the configuration). The CI and the local runs had different options.
+
   - Vector_field_XY.VRS: Ez is now the convolution of Ex0 and Ey0 with dG/dx and dG/dy (Ye et al. 2013, kernels kind='x' and 'y'), which depend on the direction from each input point to each output point. Before, the input field was multiplied by X/r with the input coordinates and propagated with the kernel kind='0': Ez had errors of 1-2 % for focused beams and was wrong for radial polarization, and the field did not satisfy div E = 0. With new_field=True the input field is no longer changed (it took the axes of the output). VRS accepts device='cpu' | 'gpu'.
 
   - Vector XZ: BWPM algorithm, FP_WPM revised, drawing of the electric field E.

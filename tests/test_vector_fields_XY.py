@@ -64,11 +64,11 @@ class Test_Vector_fields_XY:
         vp.polarizer_linear(azimuth=0 * degrees)
 
         EM = vp
-        EM.draw(kind="intensities")
+        EM.draw(kind="amplitudes")
         save_figure_test(newpath, func_name, add_name="_vc")
 
         EM2 = vc * vp
-        EM2.draw(kind="stokes")
+        EM2.draw(kind="jones_ap")
         save_figure_test(newpath, func_name, add_name="_vp")
         assert True
 

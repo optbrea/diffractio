@@ -140,6 +140,6 @@ tutorial_vector/vector_XY/sources_xy.ipynb                       30         286
 tutorial_vector/vector_XY/tutorial_xy.ipynb                      37          79
 tutorial_vector/vector_XYZ/drawing_xyz.ipynb                     21          79
 tutorial_vector/vector_XYZ/tutorial_xyz.ipynb                    10          35
-tutorial_vector/vector_XZ/tutorial_xz.ipynb                      27          69
-**Total**                                                      2133       14300
+tutorial_vector/vector_XZ/tutorial_xz.ipynb                      29          88
+**Total**                                                      2135       14319
 =======================================================  ==========  ==========

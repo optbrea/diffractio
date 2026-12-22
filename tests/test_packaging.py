@@ -14,22 +14,26 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# without isolation, build uses setuptools of the environment (not installed by default since Python 3.12)
 pytestmark = pytest.mark.skipif(
-    importlib.util.find_spec("build") is None or not (ROOT / "setup.py").exists(),
-    reason="needs the package build and the source tree",
+    any(importlib.util.find_spec(name) is None for name in ("build", "setuptools")) or not (ROOT / "setup.py").exists(),
+    reason="needs the packages build and setuptools, and the source tree",
 )
+
+
+def _build(arguments: list, folder: Path):
+    """python -m build without isolation; if it fails, the error shows its output."""
+    result = subprocess.run(
+        [sys.executable, "-m", "build", "--no-isolation", *arguments], cwd=folder, capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
 
 
 @pytest.fixture(scope="module")
 def sdist(tmp_path_factory) -> Path:
     out = tmp_path_factory.mktemp("dist")
     # without isolation: setuptools of the environment, no download
-    subprocess.run(
-        [sys.executable, "-m", "build", "--sdist", "--no-isolation", "--outdir", str(out)],
-        cwd=ROOT,
-        check=True,
-        capture_output=True,
-    )
+    _build(["--sdist", "--outdir", str(out)], ROOT)
     (path,) = out.glob("diffractio-*.tar.gz")
     return path
 
@@ -47,10 +51,5 @@ def test_wheel_from_sdist(sdist, tmp_path):
     with tarfile.open(sdist) as tar:
         tar.extractall(tmp_path, filter="data")
     (source,) = tmp_path.glob("diffractio-*")
-    subprocess.run(
-        [sys.executable, "-m", "build", "--wheel", "--no-isolation", "--outdir", str(tmp_path / "wheel")],
-        cwd=source,
-        check=True,
-        capture_output=True,
-    )
+    _build(["--wheel", "--outdir", str(tmp_path / "wheel")], source)
     assert list((tmp_path / "wheel").glob("diffractio-*-py3-none-any.whl"))

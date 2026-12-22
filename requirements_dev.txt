@@ -12,3 +12,4 @@ tox
 bump2version
 twine
 build  # python -m build: sdist and wheel; used by tests/test_packaging.py
+setuptools  # build --no-isolation in tests/test_packaging.py (not installed by default since Python 3.12)

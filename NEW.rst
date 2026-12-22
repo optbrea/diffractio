@@ -5,8 +5,8 @@ New Features
 Summary of the main changes of each version. All the details are in HISTORY.rst.
 
 
-2.0.0 (in development, branch v2)
-----------------------------------
+2.0.0 (2026-12-22)
+--------------------------------
 
 * Unified API: ``Diffractio('scalar' | 'vector', 'source' | 'mask' | 'field', x=..., y=..., z=...)``,
   with ``from diffractio import Diffractio``, used in all the tutorials and examples.
@@ -19,6 +19,15 @@ Summary of the main changes of each version. All the details are in HISTORY.rst.
 
 * GPU (CuPy): FFT, RS, CZT, BPM, WPM, VRS, VCZT, VFFT, FP_WPM and BWPM with ``device='gpu'``, with
   the same results as the CPU.
+
+* Fields with rotational symmetry, :math:`u(r)\,e^{im\varphi}`: new frames R (a plane) and RZ
+  (``Diffractio(..., r=r)`` and ``Diffractio(..., r=r, z=z)``), with the quasi-discrete Hankel
+  transform: plane wave decomposition, Rayleigh-Sommerfeld, and the Hankel-WPM through objects of
+  revolution (lenses, spheres, diffractive lenses), also in the GPU. A lens of 4000 x 400 points
+  takes 3.4 s in the CPU and 0.5 s in the GPU, where the same field in XYZ would need about 400 GB.
+
+* XYZ fields with axes (z, y, x): ``u[k]`` is the plane ``z[k]``. Less memory and faster WPM and
+  BPM (see the migration guide below).
 
 * Vector propagation: bidirectional BWPM in XZ and XYZ, with multiple reflections; FP_WPM revised;
   electromagnetic quantities (Poynting vector, energy density, irradiance) in SI units.
@@ -44,6 +53,102 @@ Summary of the main changes of each version. All the details are in HISTORY.rst.
   articles, scalar (axicon with a round tip) and vector (Mie scattering, catadioptric system with
   BWPM, microlenses of CMOS pixels).
 
+
+Migrating from 1.1.0
+~~~~~~~~~~~~~~~~~~~~
+
+Version 2.0 changes some names, defaults and results. This list gives what must be changed in a
+program written for 1.1.0. Names marked as *deprecated* still work in 2.0, with a
+``DeprecationWarning``, and will be removed in 2.1. All the details are in HISTORY.rst.
+
+**Changes that need changes in the code**
+
+* **Installation.** ``pip install diffractio`` installs only the main dependencies. The 3D drawings
+  need ``pip install "diffractio[3d]"`` (pyvista); other extras are ``dxf``, ``excel``, ``slm``,
+  ``notebooks``, ``h5``, ``cad`` and ``gpu`` (CuPy); ``"diffractio[all]"`` installs all of them
+  except ``gpu``.
+
+* **Diffractio.** The coordinates and the wavelength are keyword arguments:
+  ``Diffractio("scalar", "source", x=x, wavelength=wavelength)``. Before,
+  ``Diffractio("scalar", "source", x, wavelength)`` created a wrong field without error; now it
+  raises ``TypeError``.
+
+* **Axes of the XYZ arrays.** ``u``, ``n``, ``Ex``, ``Ey``, ``Ez``, ``Hx``, ``Hy``, ``Hz`` and the
+  arrays returned by ``get`` in Scalar_field_XYZ, Scalar_mask_XYZ and Vector_field_XYZ have shape
+  ``(len(z), len(y), len(x))`` instead of ``(len(y), len(x), len(z))``:
+
+  ========================  ========================  ===============================
+  1.1.0                     2.0                       meaning
+  ========================  ========================  ===============================
+  ``u[:, :, k]``            ``u[k]``                  plane ``z[k]`` (axes (y, x))
+  ``u[j, :, :]``            ``u[:, j, :]``            plane ``y[j]`` (axes (z, x))
+  ``u[j, i, :]``            ``u[:, j, i]``            line along z at ``(x[i], y[j])``
+  ``u.mean(axis=2)``        ``u.mean(axis=0)``        average over z
+  ``np.zeros_like(u.X)``    ``np.zeros(u.X.shape)``   new array with the shape of the field
+  ========================  ========================  ===============================
+
+  ``X``, ``Y`` and ``Z`` are read-only views (``utils_math.grid_XYZ``): build new arrays with
+  ``np.zeros(u.X.shape)``. The files saved with 1.1.0 are converted when they are loaded.
+
+* **3D drawing.** ``Scalar_field_XYZ.draw`` is the 3D drawing with pyvista (``draw_XYZ`` is
+  deprecated). The default view is ``'iso'``, with z to the right and x up, as in the XZ
+  drawings.
+
+* **Logarithmic scale.** ``logarithm`` in the drawings is the number of decades seen below the
+  maximum (``logarithm=True`` is 1 decade), and it no longer depends on the units. A value of
+  1.1.0 gives a different drawing: the equivalent is ``logarithm = log10(old * maximum)``. Values
+  larger than 20 raise ``ValueError``.
+
+* **Colorbars.** All the drawings use ``colorbar`` (``False``, ``True``, ``'vertical'`` or
+  ``'horizontal'``); ``has_colorbar`` and ``colorbar_kind`` are deprecated.
+
+* **plt.show().** The functions of the library no longer call ``plt.show()``: a script must call
+  it, and the figures can be changed before (title, limits, ``savefig``).
+
+* **FFT.** ``fft`` and ``ifft`` of Scalar_field_X and Scalar_field_XY take ``focal``, the focal
+  length of the lens (``z`` is deprecated). The output is normalized: it is the field at the
+  focal plane, independent of the sampling, and it keeps the power.
+
+* **WPM and BPM.** ``has_edges`` is now ``absorbing_edges`` (``has_edges`` is deprecated).
+
+* **Vector fields.** The electromagnetic quantities (``get('energy_density')``,
+  ``'poynting_vector_averaged'``, ``'irradiance'``...) are in SI units, so their values change;
+  ``'energy_density2'`` is removed. ``get(kind, is_matrix=False)`` returns scalar fields of the
+  same frame in all the frames. ``Vector_field_XZ.draw('arrows')`` has new arguments
+  (``num_arrows``, ``percentage_intensity``, ``proportional``).
+
+* **Errors.** Errors that only printed a message now raise exceptions: a wrong ``kind`` in the
+  drawings, a combination that does not exist in ``Diffractio``, ``save_data`` with an unknown
+  extension, ``load_data`` of a missing file. ``load_data`` returns the information of the file.
+
+* **Removed functions.** 13 functions that diffractio did not use are removed, and 16 are moved to
+  ``diffractio.quarantine`` (deprecated). ``Scalar_mask_XYZ.stl`` returns ``(inside, mesh)``.
+  ``RS`` in X and XY: ``xout`` and ``yout`` are the first (left, lower) position of the output
+  window.
+
+**Results that change**
+
+Many bugs have been fixed (the list is in HISTORY.rst, *Fix bugs*). Some of them change the
+results of programs that ran without errors in 1.1.0:
+
+* BPM: ``u[0]`` is the incident field; the whole result was shifted ``dz`` in z.
+
+* CZT gives the same field as RS: before it was shifted one pixel and had an extra global phase.
+
+* Sources: ``spherical_wave`` (the axial phase was counted twice), ``gauss_beam`` and
+  ``super_gauss_beam`` out of the centre or out of the waist, ``hermite_gauss_beam`` and
+  ``laguerre_beam`` out of the waist.
+
+* Vector_field_XY.VRS: ``Ez`` is computed with the derivatives of the kernel (it had errors of
+  1-2 % in focused beams and was wrong for radial polarization).
+
+* FP_WPM and BWPM: no power is created at evanescent waves (lenses of high contrast in TM).
+
+* WPM without storing all the planes (``Scalar_field_X.WPM(fn, zs)`` and ``Scalar_field_XY.WPM``):
+  the stored planes were shifted one plane.
+
+* ``oversampling`` reaches the real edges of the pixels; ``utils_math.get_k`` uses by default
+  the centred axis (``'+'``).
 
 1.1.0 (2025-08-07)
 --------------------------------

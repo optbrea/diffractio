@@ -2,9 +2,9 @@
 History
 =======
 
-2.0.0 (unreleased)
+2.0.0 (2026-12-22)
 --------------------------------
-Development branch v2. It includes the changes published in main after 1.1.0.
+Stable state. It includes the changes published in main after 1.1.0.
 
 * Improvements:
 

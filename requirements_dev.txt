@@ -5,8 +5,10 @@
 pytest
 pytest-cov
 pytest-xdist
+pytest-timeout  # timeout of each test (pytest.ini): a test that hangs fails instead of stopping the CI
 coverage
 ruff
 tox
 bump2version
 twine
+build  # python -m build: sdist and wheel; used by tests/test_packaging.py

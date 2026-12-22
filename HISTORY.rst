@@ -70,6 +70,8 @@ Stable state. It includes the changes published in main after 1.1.0.
 
   - tests/test_packaging.py failed in the CI with Python 3.12 to 3.14: python -m build --no-isolation uses setuptools of the environment, which is not installed by default since Python 3.12. setuptools added to requirements_dev.txt; the test is skipped without it, and shows the output of build if it fails.
 
+  - Workflow notebook-check.yml removed: it ran only on main, with 10 s for each cell and continue-on-error, so it always passed without checking the notebooks.
+
   - Vector_field_XY.VRS: Ez is now the convolution of Ex0 and Ey0 with dG/dx and dG/dy (Ye et al. 2013, kernels kind='x' and 'y'), which depend on the direction from each input point to each output point. Before, the input field was multiplied by X/r with the input coordinates and propagated with the kernel kind='0': Ez had errors of 1-2 % for focused beams and was wrong for radial polarization, and the field did not satisfy div E = 0. With new_field=True the input field is no longer changed (it took the axes of the output). VRS accepts device='cpu' | 'gpu'.
 
   - Vector XZ: BWPM algorithm, FP_WPM revised, drawing of the electric field E.

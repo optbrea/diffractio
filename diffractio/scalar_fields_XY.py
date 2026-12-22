@@ -93,6 +93,7 @@ from .utils_drawing import (
     phase_colormap,
     prepare_drawing,
     reduce_matrix_size,
+    tight_layout,
     video_writer,
 )
 from .utils_math import (
@@ -724,7 +725,6 @@ class Scalar_field_XY:
             axes[1].set_title("Intensity profile_y")
             axes[0].set_ylabel(r"$y (\mu m)$")
             plt.tight_layout()
-            plt.show()
 
         non_zero_indices_x = np.nonzero(profile_x_normalized)[0]
         if len(non_zero_indices_x) == 0:
@@ -1585,7 +1585,6 @@ class Scalar_field_XY:
             plt.xlabel("h (profile)")
             plt.ylabel(kind)
             plt.axis([h.min(), h.max(), z_profile.min(), z_profile.max()])
-            plt.show()
 
         return h, z_profile, point1, point2
 
@@ -1675,7 +1674,6 @@ class Scalar_field_XY:
             plt.xlim(s_line.min(), s_line.max())
             plt.ylim(image.min() - 0.01 * value_range, image.max() + 0.01 * value_range)
             plt.grid("on")
-            plt.show()
 
         elif has_draw == 2:
             plt.figure()
@@ -1685,7 +1683,6 @@ class Scalar_field_XY:
             plt.xlim(s_line.min(), s_line.max())
             plt.ylim(image.min() - 0.01 * value_range, image.max() + 0.01 * value_range)
             plt.grid("on")
-            plt.show()
 
         return x_coords, y_coords, s_line, vals
 
@@ -1869,7 +1866,6 @@ class Scalar_field_XY:
             plt.xlabel("fx (cycles / mm)")
             plt.ylabel("fy (cycles / mm)")
             plt.title("MTF")
-            plt.show()
 
         return mtf2d
 
@@ -2459,6 +2455,8 @@ class Scalar_field_XY:
 
         Args:
             mode (int): 1 - numpy.diff: a point at each step of ``|n|``, along each axis, at the midpoint
+            **kwargs: options of the drawing, e.g. scale (str): aspect of the axes, 'scaled' (default), 'auto',
+                'equal'... (B179)
                 between the two pixels. 0 - numpy.gradient: pixels where ``|gradient of |n||`` > min_incr.
             min_incr (float): minimum change of ``|n|`` between neighbour pixels.
             has_draw (bool): If True, it draws the points.
@@ -2578,7 +2576,7 @@ class Scalar_field_XY:
         if orientation is not None and kind != "field":  # 'field' draws its own colorbars
             plt.colorbar(orientation=orientation, shrink=0.5)
 
-        plt.tight_layout()
+        tight_layout()  # not in the figures with layout 'compressed' (B180)
         if filename != "":
             plt.savefig(filename, dpi=100, bbox_inches="tight", pad_inches=0.05)
 
@@ -2629,6 +2627,7 @@ class Scalar_field_XY:
         self,
         logarithm: float = 0.0,
         normalize="maximum",
+        scale: str = "scaled",
         title="intensity",
         cut_value=1,
         colormap_kind: str = "",
@@ -2639,6 +2638,7 @@ class Scalar_field_XY:
         Args:
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'area', 'intensity'
+            scale (str): aspect of the axes: 'scaled' (default), 'auto', 'equal'... (before, always 'scaled', B179)
             title (str): title for the drawing
             cut_value (float): if provided, maximum value to show
         """
@@ -2730,8 +2730,10 @@ class Scalar_field_XY:
 
         xsize, ysize = rcParams["figure.figsize"]
 
-        # plt.figure(figsize=(2 * xsize, 2 * ysize))
-        plt.figure()
+        # horizontal colorbars: layout 'compressed', the images and their colorbars together (B180)
+        compressed = orientation == "horizontal"
+        pad = 0.03 if compressed else 0.1
+        plt.figure(layout="compressed" if compressed else None)
         plt.suptitle(title)
         extension = [self.x[0], self.x[-1], self.y[0], self.y[-1]]
 
@@ -2743,9 +2745,9 @@ class Scalar_field_XY:
         plt.xlabel(r"$x  (\mu m)$")
         plt.ylabel(r"$y  (\mu m)$")
         if orientation is not None:
-            plt.colorbar(orientation=orientation, shrink=0.66, pad=0.1)
+            plt.colorbar(orientation=orientation, shrink=0.66, pad=pad)
 
-        plt.axis("scaled")
+        plt.axis(scale)
         plt.axis(extension)
         plt.title("intensity")
         h1.set_cmap(self.CONF_DRAWING["color_intensity"] if colormap_kind in ("", None) else colormap_kind)
@@ -2760,14 +2762,15 @@ class Scalar_field_XY:
         plt.xlabel(r"$x  (\mu m)$")
         plt.ylabel(r"$y  (\mu m)$")
         if orientation is not None:
-            plt.colorbar(orientation=orientation, shrink=0.66, pad=0.1)
+            plt.colorbar(orientation=orientation, shrink=0.66, pad=pad)
 
-        plt.axis("scaled")
+        plt.axis(scale)
         plt.axis(extension)
         plt.title("phase")
         plt.clim(-180, 180)
         h2.set_cmap(phase_colormap(self.CONF_DRAWING["color_phase"]))
-        plt.subplots_adjust(0.01, 0.01, 0.99, 0.95, 0.35, 0.35)
+        if not compressed:
+            plt.subplots_adjust(0.01, 0.01, 0.99, 0.95, 0.35, 0.35)
         return (h1, h2)
 
     def __draw_real_field__(

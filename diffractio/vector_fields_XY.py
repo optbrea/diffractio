@@ -69,7 +69,10 @@ from .utils_drawing import (
     draw_edges,
     normalize_draw,
     normalize_draw_group,
+    phase_colormap,
     reduce_matrix_size,
+    subplots_adjust,
+    tight_layout,
 )
 from .utils_math import cut_resample_arrays, spline_degree
 from .utils_optics import degree_of_paraxiality, detect_surfaces
@@ -1018,6 +1021,7 @@ class Vector_field_XY:
         filename: str = "",
         draw: bool = True,
         colorbar: bool | str | None = True,
+        scale: str = "scaled",
         **kwargs,
     ):
         """Draws electromagnetic field
@@ -1030,11 +1034,16 @@ class Vector_field_XY:
             num_ellipses (int): number of ellipses for parameters_ellipse
             amplification (float): amplification of ellipses
             filename (str): if not '' stores drawing in file,
-            colorbar (bool, str or None): False or None: without colorbars; True or 'horizontal': colorbars below
-                the images (default); 'vertical': at their right. B153
+            colorbar (bool, str or None): False or None: without colorbars; True: the usual orientation (vertical,
+                at the right, for 'intensity' and 'ellipses'; horizontal, below the images, for the others,
+                B180); 'vertical' or 'horizontal'. B153
+            scale (str): aspect of the axes: 'scaled' (default, the same scale in x and y), 'auto' (fills the
+                figure), 'equal'... B179
         """
+        # one image (intensity, ellipses): vertical colorbar at its right; several images: horizontal (B180)
+        usual = "vertical" if kind in ("intensity", "ellipses") else "horizontal"
         orientation = colorbar_option(
-            colorbar, "horizontal", "Vector_field_XY.draw", colorbar_kind=kwargs.pop("colorbar_kind", None)
+            colorbar, usual, "Vector_field_XY.draw", colorbar_kind=kwargs.pop("colorbar_kind", None)
         )
         if self.n is not None:
             self.surface_detection()
@@ -1043,33 +1052,33 @@ class Vector_field_XY:
         if draw is True:
             with colorbar_setting(orientation):
                 if kind == "intensity":
-                    id_fig = self.__draw_intensity__(logarithm, normalize, cut_value, **kwargs)
+                    id_fig = self.__draw_intensity__(logarithm, normalize, cut_value, scale=scale, **kwargs)
                 elif kind == "intensities":
-                    id_fig = self.__draw_intensities__(logarithm, normalize, cut_value, **kwargs)
+                    id_fig = self.__draw_intensities__(logarithm, normalize, cut_value, scale=scale, **kwargs)
 
                 elif kind == "intensities_rz":
-                    id_fig = self.__draw_intensities_rz__(logarithm, normalize, cut_value, **kwargs)
+                    id_fig = self.__draw_intensities_rz__(logarithm, normalize, cut_value, scale=scale, **kwargs)
 
                 elif kind == "phases":
-                    id_fig = self.__draw_phases__(**kwargs)
+                    id_fig = self.__draw_phases__(scale=scale, **kwargs)
 
                 elif kind == "EH":
-                    id_fig = self.__draw_EH__(logarithm, normalize, cut_value, **kwargs)
+                    id_fig = self.__draw_EH__(logarithm, normalize, cut_value, scale=scale, **kwargs)
 
                 elif kind == "E2H2":
-                    id_fig = self.__draw_E2H2__(logarithm, normalize, cut_value, **kwargs)
+                    id_fig = self.__draw_E2H2__(logarithm, normalize, cut_value, scale=scale, **kwargs)
 
                 elif kind == "fields":
-                    id_fig = self.__draw_fields__(logarithm, normalize, cut_value, **kwargs)
+                    id_fig = self.__draw_fields__(logarithm, normalize, cut_value, scale=scale, **kwargs)
 
                 elif kind == "stokes":
-                    id_fig = self.__draw_stokes__(logarithm, normalize, cut_value, **kwargs)
+                    id_fig = self.__draw_stokes__(logarithm, normalize, cut_value, scale=scale, **kwargs)
 
                 elif kind in ("param_ellipses", "param_ellipse"):
-                    id_fig = self.__draw_param_ellipse__(**kwargs)
+                    id_fig = self.__draw_param_ellipse__(scale=scale, **kwargs)
 
                 elif kind == "ellipses":
-                    id_fig = self.__draw_ellipses__(logarithm, normalize, cut_value, num_ellipses, amplification, **kwargs)
+                    id_fig = self.__draw_ellipses__(logarithm, normalize, cut_value, num_ellipses, amplification, scale=scale, **kwargs)
 
                 else:
                     raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XY_Options)}")
@@ -1087,6 +1096,7 @@ class Vector_field_XY:
         cut_value: float,
         draw_borders: bool = False,
         color_intensity: str = CONF_DRAWING["color_intensity"],
+        scale: str = "scaled",
         **kwargs,
     ):
         """Draws the intensity
@@ -1105,14 +1115,16 @@ class Vector_field_XY:
 
         plt.figure()
         h1 = plt.subplot(1, 1, 1)
-        self.__draw1__(intensity, color_intensity, "", label=colorbar_label(r"$|E|^2$", UNITS["E2"], logarithm, normalize))
+        self.__draw1__(intensity, color_intensity, "", label=colorbar_label(r"$|E|^2$", UNITS["E2"], logarithm, normalize), scale=scale)
         draw_edges(self, plt, draw_borders, **kwargs)
-        plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-        plt.tight_layout()
+        subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
+        tight_layout()
         return h1
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
-    def __draw_phases__(self, color_phase: str = CONF_DRAWING["color_phase"], draw_borders: bool = False, **kwargs):
+    def __draw_phases__(
+        self, color_phase: str = CONF_DRAWING["color_phase"], draw_borders: bool = False, scale: str = "scaled", **kwargs
+    ):
         """internal function: draws intensity X,Y.
 
         Args:
@@ -1140,9 +1152,9 @@ class Vector_field_XY:
             phase = np.angle(Ex_r)
             intensity = np.abs(Ex_r) ** 2
 
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
+            phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
-            self.__draw1__(phase / degrees, color_phase, r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]))
+            self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]), scale=scale)
             plt.clim(-180, 180)
 
             h2 = plt.subplot(1, 2, 2)
@@ -1150,13 +1162,13 @@ class Vector_field_XY:
             phase = np.angle(Ey_r)
             intensity = np.abs(Ey_r) ** 2
 
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
+            phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
-            self.__draw1__(phase / degrees, color_phase, r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]))
+            self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]), scale=scale)
             plt.clim(-180, 180)
 
-            plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-            plt.tight_layout()
+            subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
+            tight_layout()
             plt.ylabel("")
             plt.gca().set_yticks([])
             rcParams["figure.figsize"] = tx, ty
@@ -1170,9 +1182,9 @@ class Vector_field_XY:
             phase = np.angle(Ex_r)
             intensity = np.abs(Ex_r) ** 2
 
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
+            phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
-            self.__draw1__(phase / degrees, color_phase, r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]))
+            self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]), scale=scale)
             plt.clim(-180, 180)
 
             h2 = plt.subplot(1, 3, 2)
@@ -1180,9 +1192,9 @@ class Vector_field_XY:
             phase = np.angle(Ey_r)
             intensity = np.abs(Ey_r) ** 2
 
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
+            phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
-            self.__draw1__(phase / degrees, color_phase, r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]))
+            self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]), scale=scale)
             plt.clim(-180, 180)
             plt.ylabel("")
             plt.gca().set_yticks([])
@@ -1192,15 +1204,14 @@ class Vector_field_XY:
             phase = np.angle(Ez_r)
             intensity = np.abs(Ez_r) ** 2
 
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
+            phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
-            self.__draw1__(phase / degrees, color_phase, r"$\phi_z$", label=colorbar_label("phase", UNITS["angle"]))
+            self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_z$", label=colorbar_label("phase", UNITS["angle"]), scale=scale)
             plt.clim(-180, 180)
             plt.ylabel("")
             plt.gca().set_yticks([])
-            plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-            plt.tight_layout()
-
+            subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
+            tight_layout()
             rcParams["figure.figsize"] = tx, ty
 
             return h1, h2, h3
@@ -1213,6 +1224,7 @@ class Vector_field_XY:
         cut_value: float,
         draw_borders: bool = False,
         color_intensity: str = CONF_DRAWING["color_intensity"],
+        scale: str = "scaled",
         **kwargs,
     ):
         """internal function: draws phase X,Y, Z.
@@ -1244,32 +1256,31 @@ class Vector_field_XY:
 
             h1 = plt.subplot(1, 2, 1)
 
-            self.__draw1__(intensity1, color_intensity, r"$I_x$", label=colorbar_label(r"$|E_x|^2$", UNITS["E2"], logarithm, normalize))
+            self.__draw1__(intensity1, color_intensity, r"$I_x$", label=colorbar_label(r"$|E_x|^2$", UNITS["E2"], logarithm, normalize), scale=scale)
             plt.clim(0, intensity_max)
 
             h2 = plt.subplot(1, 2, 2)
 
-            self.__draw1__(intensity2, color_intensity, r"$I_y$", label=colorbar_label(r"$|E_y|^2$", UNITS["E2"], logarithm, normalize))
+            self.__draw1__(intensity2, color_intensity, r"$I_y$", label=colorbar_label(r"$|E_y|^2$", UNITS["E2"], logarithm, normalize), scale=scale)
             plt.clim(0, intensity_max)
 
             plt.ylabel("")
             plt.gca().set_yticks([])
 
-            plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-            plt.tight_layout()
-
+            subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
+            tight_layout()
             return h1, h2, None
         else:
             plt.figure(figsize=(1.5 * tx, 1 * ty))
 
             h1 = plt.subplot(1, 3, 1)
 
-            self.__draw1__(intensity1, color_intensity, r"$I_x$", label=colorbar_label(r"$|E_x|^2$", UNITS["E2"], logarithm, normalize))
+            self.__draw1__(intensity1, color_intensity, r"$I_x$", label=colorbar_label(r"$|E_x|^2$", UNITS["E2"], logarithm, normalize), scale=scale)
             # plt.clim(0, intensity_max)
 
             h2 = plt.subplot(1, 3, 2)
 
-            self.__draw1__(intensity2, color_intensity, r"$I_y$", label=colorbar_label(r"$|E_y|^2$", UNITS["E2"], logarithm, normalize))
+            self.__draw1__(intensity2, color_intensity, r"$I_y$", label=colorbar_label(r"$|E_y|^2$", UNITS["E2"], logarithm, normalize), scale=scale)
             # plt.clim(0, intensity_max)
 
             plt.ylabel("")
@@ -1277,15 +1288,14 @@ class Vector_field_XY:
 
             h3 = plt.subplot(1, 3, 3)
 
-            self.__draw1__(intensity3, color_intensity, r"$I_z$", label=colorbar_label(r"$|E_z|^2$", UNITS["E2"], logarithm, normalize))
+            self.__draw1__(intensity3, color_intensity, r"$I_z$", label=colorbar_label(r"$|E_z|^2$", UNITS["E2"], logarithm, normalize), scale=scale)
             # plt.clim(0, intensity_max)
 
             plt.ylabel("")
             plt.gca().set_yticks([])
 
-            plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-            plt.tight_layout()
-
+            subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
+            tight_layout()
             return h1, h2, h3
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
@@ -1296,6 +1306,7 @@ class Vector_field_XY:
         cut_value: float,
         draw_borders: bool = False,
         color_intensity: str = CONF_DRAWING["color_intensity"],
+        scale: str = "scaled",
         **kwargs,
     ):
         """internal function: draws intensity X,Y.
@@ -1322,19 +1333,18 @@ class Vector_field_XY:
 
         h1 = plt.subplot(1, 2, 1)
 
-        self.__draw1__(intensity_r, color_intensity, "$I_r$", label=colorbar_label(r"$|E_x|^2 + |E_y|^2$", UNITS["E2"], logarithm, normalize))
+        self.__draw1__(intensity_r, color_intensity, "$I_r$", label=colorbar_label(r"$|E_x|^2 + |E_y|^2$", UNITS["E2"], logarithm, normalize), scale=scale)
         plt.clim(0, intensity_max)
 
         h2 = plt.subplot(1, 2, 2)
 
-        self.__draw1__(intensity_z, color_intensity, r"$I_z$", label=colorbar_label(r"$|E_z|^2$", UNITS["E2"], logarithm, normalize))
+        self.__draw1__(intensity_z, color_intensity, r"$I_z$", label=colorbar_label(r"$|E_z|^2$", UNITS["E2"], logarithm, normalize), scale=scale)
         plt.clim(0, intensity_max)  # the same scale as I_r: a weak Ez is drawn weak (B119)
         plt.ylabel("")
         plt.gca().set_yticks([])
 
-        plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-        plt.tight_layout()
-
+        subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
+        tight_layout()
         return h1, h2
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
@@ -1346,6 +1356,7 @@ class Vector_field_XY:
         draw_borders: bool = False,
         color_intensity: str = CONF_DRAWING["color_intensity"],
         color_phase: str = CONF_DRAWING["color_phase"],
+        scale: str = "scaled",
         **kwargs,
     ):
         """__internal__: draws amplitude and phase in 2x2 drawing
@@ -1379,12 +1390,12 @@ class Vector_field_XY:
 
             h1 = plt.subplot(2, 2, 1)
 
-            self.__draw1__(amplitude1, color_intensity, "$A_x$", label=colorbar_label(r"$|E_x|$", UNITS["E"], logarithm, normalize))
+            self.__draw1__(amplitude1, color_intensity, "$A_x$", label=colorbar_label(r"$|E_x|$", UNITS["E"], logarithm, normalize), scale=scale)
             plt.clim(0, amplitude_max)
             plt.xlabel("")
             plt.gca().set_xticks([])
             h2 = plt.subplot(2, 2, 2)
-            self.__draw1__(amplitude2, color_intensity, "$A_y$", label=colorbar_label(r"$|E_y|$", UNITS["E"], logarithm, normalize))
+            self.__draw1__(amplitude2, color_intensity, "$A_y$", label=colorbar_label(r"$|E_y|$", UNITS["E"], logarithm, normalize), scale=scale)
             plt.clim(0, amplitude_max)
             plt.xlabel("")
             plt.gca().set_xticks([])
@@ -1392,35 +1403,35 @@ class Vector_field_XY:
             plt.gca().set_yticks([])
             h3 = plt.subplot(2, 2, 3)
             phase = np.angle(self.Ex)
-            phase[amplitude1 < percentage_intensity * (amplitude1.max())] = 0
+            phase[amplitude1 < percentage_intensity * (amplitude1.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
-            self.__draw1__(phase / degrees, color_phase, r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]))
+            self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]), scale=scale)
             plt.clim(-180, 180)
 
             h4 = plt.subplot(2, 2, 4)
             phase = np.angle(self.Ey)
-            phase[amplitude2 < percentage_intensity * (amplitude2.max())] = 0
+            phase[amplitude2 < percentage_intensity * (amplitude2.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
-            self.__draw1__(phase / degrees, color_phase, r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]))
+            self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]), scale=scale)
             plt.clim(-180, 180)
             plt.ylabel("")
             plt.gca().set_yticks([])
             h4 = plt.gca()
 
-            plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-            plt.tight_layout()
+            subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
+            tight_layout()
             return h1, h2, h3, h4
         else:
             plt.figure(figsize=(1.5 * tx, 1.75 * ty))
 
             h1 = plt.subplot(2, 3, 1)
 
-            self.__draw1__(amplitude1, color_intensity, "$A_x$", label=colorbar_label(r"$|E_x|$", UNITS["E"], logarithm, normalize))
+            self.__draw1__(amplitude1, color_intensity, "$A_x$", label=colorbar_label(r"$|E_x|$", UNITS["E"], logarithm, normalize), scale=scale)
             plt.clim(0, amplitude_max)
             plt.xlabel("")
             plt.gca().set_xticks([])
             h2 = plt.subplot(2, 3, 2)
-            self.__draw1__(amplitude2, color_intensity, "$A_y$", label=colorbar_label(r"$|E_y|$", UNITS["E"], logarithm, normalize))
+            self.__draw1__(amplitude2, color_intensity, "$A_y$", label=colorbar_label(r"$|E_y|$", UNITS["E"], logarithm, normalize), scale=scale)
             plt.clim(0, amplitude_max)
             plt.xlabel("")
             plt.gca().set_xticks([])
@@ -1428,7 +1439,7 @@ class Vector_field_XY:
             plt.gca().set_yticks([])
 
             h3 = plt.subplot(2, 3, 3)
-            self.__draw1__(amplitude3, color_intensity, "$A_z$", label=colorbar_label(r"$|E_z|$", UNITS["E"], logarithm, normalize))
+            self.__draw1__(amplitude3, color_intensity, "$A_z$", label=colorbar_label(r"$|E_z|$", UNITS["E"], logarithm, normalize), scale=scale)
             plt.clim(0, amplitude_max)
             plt.xlabel("")
             plt.gca().set_xticks([])
@@ -1437,30 +1448,30 @@ class Vector_field_XY:
 
             h4 = plt.subplot(2, 3, 4)
             phase = np.angle(self.Ex)
-            phase[amplitude1 < percentage_intensity * (amplitude1.max())] = 0
+            phase[amplitude1 < percentage_intensity * (amplitude1.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
-            self.__draw1__(phase / degrees, color_phase, r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]))
+            self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]), scale=scale)
             plt.clim(-180, 180)
 
             h5 = plt.subplot(2, 3, 5)
             phase = np.angle(self.Ey)
-            phase[amplitude2 < percentage_intensity * (amplitude2.max())] = 0
+            phase[amplitude2 < percentage_intensity * (amplitude2.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
-            self.__draw1__(phase / degrees, color_phase, r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]))
+            self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]), scale=scale)
             plt.clim(-180, 180)
             plt.ylabel("")
             plt.gca().set_yticks([])
 
             h6 = plt.subplot(2, 3, 6)
             phase = np.angle(self.Ez)
-            phase[amplitude3 < percentage_intensity * (amplitude3.max())] = 0
-            self.__draw1__(phase / degrees, color_phase, r"$\phi_z$", label=colorbar_label("phase", UNITS["angle"]))
+            phase[amplitude3 < percentage_intensity * (amplitude3.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
+            self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_z$", label=colorbar_label("phase", UNITS["angle"]), scale=scale)
             plt.clim(-180, 180)
             plt.ylabel("")
             plt.gca().set_yticks([])
 
-            plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.025, hspace=0)
-            plt.tight_layout()
+            subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.025, hspace=0)
+            tight_layout()
             return h1, h2, h3, h4, h5, h6
 
     @check_none("x", "y", "Ex", "Ey", "Ez", "Hx", "Hy", "Hz", raise_exception=bool_raise_exception)
@@ -1509,23 +1520,20 @@ class Vector_field_XY:
             fig, axs = plt.subplots(layout="constrained", nrows=2, ncols=3, sharex=True, sharey=True, figsize=(1.5 * tx, 1.5 * ty))
 
             id_fig, ax, IDimage = draw2D_XY(
-                E_x, self.x, self.y, ax=axs[0, 0], xlabel="", ylabel=r"y ($\mu$m)", color=cmap, title=r"E$_x$"
+                E_x, self.x, self.y, ax=axs[0, 0], xlabel="", ylabel=r"y ($\mu$m)", color=cmap, scale=scale, title=r"E$_x$"
             )
-            plt.axis(scale)
             draw_edges(self, axs[0, 0], draw_borders, **kwargs)
             IDimage.set_clim(-E_max, E_max)
 
             id_fig, ax, IDimage = draw2D_XY(
-                E_y, self.x, self.y, ax=axs[0, 1], xlabel="", ylabel="", color=cmap, title=r"E$_y$"
+                E_y, self.x, self.y, ax=axs[0, 1], xlabel="", ylabel="", color=cmap, scale=scale, title=r"E$_y$"
             )
-            plt.axis(scale)
             draw_edges(self, axs[0, 1], draw_borders, **kwargs)
             IDimage.set_clim(-E_max, E_max)
 
             id_fig, ax, IDimage = draw2D_XY(
-                E_z, self.x, self.y, ax=axs[0, 2], xlabel="", ylabel="", color=cmap, title=r"E$_z$"
+                E_z, self.x, self.y, ax=axs[0, 2], xlabel="", ylabel="", color=cmap, scale=scale, title=r"E$_z$"
             )
-            plt.axis(scale)
             draw_edges(self, axs[0, 2], draw_borders, **kwargs)
             IDimage.set_clim(-E_max, E_max)
             # ax.colorbar()
@@ -1537,25 +1545,22 @@ class Vector_field_XY:
                 ax=axs[1, 0],
                 xlabel=r"x ($\mu$m)",
                 ylabel=r"y ($\mu$m)",
-                color=cmap,
+                color=cmap, scale=scale,
                 title=r"H$_x$",
             )
-            plt.axis(scale)
             draw_edges(self, axs[1, 0], draw_borders, **kwargs)
             IDimage.set_clim(-H_max, H_max)
 
             id_fig, ax, IDimage = draw2D_XY(
-                H_y, self.x, self.y, ax=axs[1, 1], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, title=r"H$_y$"
+                H_y, self.x, self.y, ax=axs[1, 1], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, scale=scale, title=r"H$_y$"
             )
-            plt.axis(scale)
             draw_edges(self, axs[1, 1], draw_borders, **kwargs)
             IDimage.set_clim(-H_max, H_max)
 
             id_fig, ax, IDimage = draw2D_XY(
-                H_z, self.x, self.y, ax=axs[1, 2], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, title=r"H$_z$"
+                H_z, self.x, self.y, ax=axs[1, 2], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, scale=scale, title=r"H$_z$"
             )
             # ax.colorbar()
-            plt.axis(scale)
             draw_edges(self, axs[1, 2], draw_borders, **kwargs)
             IDimage.set_clim(-H_max, H_max)
 
@@ -1563,7 +1568,7 @@ class Vector_field_XY:
             fig, axs = plt.subplots(layout="constrained", nrows=2, ncols=2, sharex=True, sharey=True, figsize=(1 * tx, 1.5 * ty))
 
             id_fig, ax, IDimage = draw2D_XY(
-                E_x, self.x, self.y, ax=axs[0, 0], xlabel="", ylabel=r"y ($\mu$m)", color=cmap, title=r"E$_x$"
+                E_x, self.x, self.y, ax=axs[0, 0], xlabel="", ylabel=r"y ($\mu$m)", color=cmap, scale=scale, title=r"E$_x$"
             )
             draw_edges(self, axs[0, 0], draw_borders, **kwargs)
             IDimage.set_clim(-E_max, E_max)
@@ -1574,19 +1579,19 @@ class Vector_field_XY:
                 ax=axs[0, 1],
                 xlabel=r"x ($\mu$m)",
                 ylabel=r"y ($\mu$m)",
-                color=cmap,
+                color=cmap, scale=scale,
                 title=r"E$_y$",
             )
             draw_edges(self, axs[0, 1], draw_borders, **kwargs)
             IDimage.set_clim(-E_max, E_max)
 
             id_fig, ax, IDimage = draw2D_XY(
-                H_x, self.x, self.y, ax=axs[1, 0], xlabel="", ylabel="", color=cmap, title=r"H$_x$"
+                H_x, self.x, self.y, ax=axs[1, 0], xlabel="", ylabel="", color=cmap, scale=scale, title=r"H$_x$"
             )
             draw_edges(self, axs[1, 0], draw_borders, **kwargs)
             IDimage.set_clim(-H_max, H_max)
             id_fig, ax, IDimage = draw2D_XY(
-                H_y, self.x, self.y, ax=axs[1, 1], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, title=r"H$_y$"
+                H_y, self.x, self.y, ax=axs[1, 1], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, scale=scale, title=r"H$_y$"
             )
             draw_edges(self, axs[1, 1], draw_borders, **kwargs)
             IDimage.set_clim(-H_max, H_max)
@@ -1643,23 +1648,20 @@ class Vector_field_XY:
             fig, axs = plt.subplots(layout="constrained", nrows=2, ncols=3, sharex=True, sharey=True, figsize=(1.5 * tx, 1.5 * ty))
 
             id_fig, ax, IDimage = draw2D_XY(
-                E2_x, self.x, self.y, ax=axs[0, 0], xlabel="", ylabel=r"y ($\mu$m)", color=cmap, title=r"E$^2_x$"
+                E2_x, self.x, self.y, ax=axs[0, 0], xlabel="", ylabel=r"y ($\mu$m)", color=cmap, scale=scale, title=r"E$^2_x$"
             )
-            plt.axis(scale)
             # draw_edges(self, axs[0, 0], draw_borders, color='k.')
             IDimage.set_clim(0, E2_max)
 
             id_fig, ax, IDimage = draw2D_XY(
-                E2_y, self.x, self.y, ax=axs[0, 1], xlabel="", ylabel="", color=cmap, title=r"E$^2_y$"
+                E2_y, self.x, self.y, ax=axs[0, 1], xlabel="", ylabel="", color=cmap, scale=scale, title=r"E$^2_y$"
             )
-            plt.axis(scale)
             # draw_edges(self, axs[1, 0], draw_borders, color='k.')
             IDimage.set_clim(0, E2_max)
 
             id_fig, ax, IDimage = draw2D_XY(
-                E2_z, self.x, self.y, ax=axs[0, 2], xlabel="", ylabel="", color=cmap, title=r"E$^2_z$"
+                E2_z, self.x, self.y, ax=axs[0, 2], xlabel="", ylabel="", color=cmap, scale=scale, title=r"E$^2_z$"
             )
-            plt.axis(scale)
             # draw_edges(self, axs[2, 0], draw_borders, color='k.')
             IDimage.set_clim(0, E2_max)
             # ax.colorbar()
@@ -1671,25 +1673,22 @@ class Vector_field_XY:
                 ax=axs[1, 0],
                 xlabel=r"x ($\mu$m)",
                 ylabel=r"y ($\mu$m)",
-                color=cmap,
+                color=cmap, scale=scale,
                 title=r"H$^2_x$",
             )
-            plt.axis(scale)
             # draw_edges(self, axs[0, 1], draw_borders, color='k.')
             IDimage.set_clim(0, H2_max)
 
             id_fig, ax, IDimage = draw2D_XY(
-                H2_y, self.x, self.y, ax=axs[1, 1], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, title=r"H$^2_y$"
+                H2_y, self.x, self.y, ax=axs[1, 1], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, scale=scale, title=r"H$^2_y$"
             )
-            plt.axis(scale)
             # draw_edges(self, axs[1, 1], draw_borders, color='k.')
             IDimage.set_clim(0, H2_max)
 
             id_fig, ax, IDimage = draw2D_XY(
-                H2_z, self.x, self.y, ax=axs[1, 2], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, title=r"H$^2_z$"
+                H2_z, self.x, self.y, ax=axs[1, 2], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, scale=scale, title=r"H$^2_z$"
             )
             # ax.colorbar()
-            plt.axis(scale)
             # draw_edges(self, axs[2, 1], draw_borders, color='k.')
             IDimage.set_clim(0, H2_max)
 
@@ -1697,7 +1696,7 @@ class Vector_field_XY:
             fig, axs = plt.subplots(layout="constrained", nrows=2, ncols=2, sharex=True, sharey=True, figsize=(1 * tx, 1.5 * ty))
 
             id_fig, ax, IDimage = draw2D_XY(
-                E2_x, self.x, self.y, ax=axs[0, 0], xlabel="", ylabel=r"y ($\mu$m)", color=cmap, title=r"E$_x$"
+                E2_x, self.x, self.y, ax=axs[0, 0], xlabel="", ylabel=r"y ($\mu$m)", color=cmap, scale=scale, title=r"E$_x$"
             )
             # draw_edges(self, plt,  draw_borders, color='k.')
             IDimage.set_clim(0, E2_max)
@@ -1708,19 +1707,19 @@ class Vector_field_XY:
                 ax=axs[0, 1],
                 xlabel=r"x ($\mu$m)",
                 ylabel=r"y ($\mu$m)",
-                color=cmap,
+                color=cmap, scale=scale,
                 title=r"E$_y$",
             )
             # draw_edges(self, plt,  draw_borders, color='k.')
             IDimage.set_clim(0, E2_max)
 
             id_fig, ax, IDimage = draw2D_XY(
-                H2_x, self.x, self.y, ax=axs[1, 0], xlabel="", ylabel="", color=cmap, title=r"H$_x$"
+                H2_x, self.x, self.y, ax=axs[1, 0], xlabel="", ylabel="", color=cmap, scale=scale, title=r"H$_x$"
             )
             # draw_edges(self, plt,  draw_borders, color='k.')
             IDimage.set_clim(0, H2_max)
             id_fig, ax, IDimage = draw2D_XY(
-                H2_y, self.x, self.y, ax=axs[1, 1], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, title=r"H$_y$"
+                H2_y, self.x, self.y, ax=axs[1, 1], xlabel=r"x ($\mu$m)", ylabel="", color=cmap, scale=scale, title=r"H$_y$"
             )
             # draw_edges(self, plt,  draw_borders, color='k.')
             IDimage.set_clim(0, H2_max)
@@ -1740,6 +1739,7 @@ class Vector_field_XY:
         draw_borders: bool = False,
         color_intensity: str = CONF_DRAWING["color_intensity"],
         color_stokes: str = CONF_DRAWING["color_stokes"],
+        scale: str = "scaled",
     ):
         """__internal__: computes and draws CI, CQ, CU, CV parameters"""
 
@@ -1752,29 +1752,28 @@ class Vector_field_XY:
 
         plt.figure(figsize=(1.75 * tx, 0.95 * ty))
         h1 = plt.subplot(1, 4, 1)
-        self.__draw1__(S0, color_intensity, r"$S_0$", label=colorbar_label(r"$S_0$", UNITS["E2"], logarithm, normalize))
+        self.__draw1__(S0, color_intensity, r"$S_0$", label=colorbar_label(r"$S_0$", UNITS["E2"], logarithm, normalize), scale=scale)
         plt.clim(0, intensity_max)
 
         h2 = plt.subplot(1, 4, 2)
-        self.__draw1__(S1, color_stokes, r"$S_1$", label=colorbar_label(r"$S_1$", UNITS["E2"], logarithm, normalize))
+        self.__draw1__(S1, color_stokes, r"$S_1$", label=colorbar_label(r"$S_1$", UNITS["E2"], logarithm, normalize), scale=scale)
         plt.clim(-intensity_max, intensity_max)
         plt.ylabel("")
         plt.gca().set_yticks([])
 
         h3 = plt.subplot(1, 4, 3)
-        self.__draw1__(S2, color_stokes, r"$S_2$", label=colorbar_label(r"$S_2$", UNITS["E2"], logarithm, normalize))
+        self.__draw1__(S2, color_stokes, r"$S_2$", label=colorbar_label(r"$S_2$", UNITS["E2"], logarithm, normalize), scale=scale)
         plt.clim(-intensity_max, intensity_max)
         plt.ylabel("")
         plt.gca().set_yticks([])
 
         h4 = plt.subplot(1, 4, 4)
-        self.__draw1__(S3, color_stokes, r"$S_3$", label=colorbar_label(r"$S_3$", UNITS["E2"], logarithm, normalize))
+        self.__draw1__(S3, color_stokes, r"$S_3$", label=colorbar_label(r"$S_3$", UNITS["E2"], logarithm, normalize), scale=scale)
         plt.clim(-intensity_max, intensity_max)
         plt.ylabel("")
         plt.gca().set_yticks([])
 
-        plt.tight_layout()
-
+        tight_layout()
         return (h1, h2, h3, h4)
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
@@ -1783,6 +1782,7 @@ class Vector_field_XY:
         color_intensity: str = CONF_DRAWING["color_intensity"],
         color_phase: str = CONF_DRAWING["color_phase"],
         draw_borders: bool = False,
+        scale: str = "scaled",
     ):
         """__internal__: draws the parameters of the polarization ellipses: semi-axes A and B, azimuth theta
         (-90..90 degrees) and handedness h."""
@@ -1800,18 +1800,18 @@ class Vector_field_XY:
         max_intensity = max(A.max(), B.max())
 
         h1 = plt.subplot(2, 2, 1)
-        self.__draw1__(A, color_intensity, "$A$", label=colorbar_label("A", UNITS["E"]))
+        self.__draw1__(A, color_intensity, "$A$", label=colorbar_label("A", UNITS["E"]), scale=scale)
         plt.clim(0, max_intensity)
         h2 = plt.subplot(2, 2, 2)
-        self.__draw1__(B, color_intensity, "$B$", label=colorbar_label("B", UNITS["E"]))
+        self.__draw1__(B, color_intensity, "$B$", label=colorbar_label("B", UNITS["E"]), scale=scale)
         plt.clim(0, max_intensity)
 
         h3 = plt.subplot(2, 2, 3)
-        self.__draw1__(theta / degrees, color_phase, r"$\theta$", label=colorbar_label(r"$\theta$", UNITS["angle"]))
+        self.__draw1__(theta / degrees, color_phase, r"$\theta$", label=colorbar_label(r"$\theta$", UNITS["angle"]), scale=scale)
         plt.clim(-90, 90)
         h4 = plt.subplot(2, 2, 4)
-        self.__draw1__(h, "gist_heat", "$h$", label="h (handedness)")
-        plt.tight_layout()
+        self.__draw1__(h, "gist_heat", "$h$", label="h (handedness)", scale=scale)
+        tight_layout()
         return (h1, h2, h3, h4)
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
@@ -1829,6 +1829,7 @@ class Vector_field_XY:
         head_width: float = 0.25,
         ax: bool = False,
         color_intensity: str = CONF_DRAWING["color_intensity"],
+        scale: str = "scaled",
     ):
         """
         __draw_ellipses: Draw ellipses
@@ -1889,7 +1890,9 @@ class Vector_field_XY:
         angles = np.linspace(0, 360 * degrees, 64)
 
         if ax is False:
-            self.draw("intensity", logarithm=logarithm, color_intensity=color_intensity)
+            # background: the intensity, drawn directly (not with self.draw, which would reset the option
+            # colorbar of the drawing to its default, B178)
+            self.__draw_intensity__(logarithm, normalize, cut_value, color_intensity=color_intensity, scale=scale)
             ax = plt.gca()
 
         for i, xi in enumerate(ix_centers):
@@ -1931,6 +1934,7 @@ class Vector_field_XY:
         colorbar: bool = True,
         only_image: bool = False,
         label: str = "",
+        scale: str = "scaled",
     ):
         """Draws image.
 
@@ -1942,12 +1946,13 @@ class Vector_field_XY:
             colorbar (bool): if True, draws a colorbar
             only_image (bool): if True, without axes, title and colorbar
             label (str): label of the colorbar (colorbar_label)
+            scale (str): aspect of the axes: 'scaled' (default), 'auto', 'equal'... (B179)
         """
         extension = [self.x[0], self.x[-1], self.y[0], self.y[-1]]
 
         h = plt.imshow(image, interpolation="bilinear", aspect="auto", origin="lower", extent=extension)
         h.set_cmap(colormap)
-        plt.axis("scaled")
+        plt.axis(scale)
         plt.axis(extension)
 
         if only_image is True:
@@ -1981,7 +1986,7 @@ class Vector_field_XY:
         plt.xlabel(r"x ($\mu$m)")
         plt.ylabel(r"y ($\mu$m)")
         h.set_clim(0, image.max() if image.max() > 0 else 1)  # an image without light is dark (B119)
-        plt.subplots_adjust(0.01, 0.01, 0.99, 0.95, 0.05, 0.05)
+        subplots_adjust(0.01, 0.01, 0.99, 0.95, 0.05, 0.05)
 
         return h
 

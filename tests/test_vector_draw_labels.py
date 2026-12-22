@@ -164,13 +164,15 @@ def overlapping_texts(figure):
 
 @pytest.mark.parametrize("frame, kind", [("XY", k) for k in KINDS_XY] + [("XZ", k) for k in KINDS_XZ])
 def test_colorbars_horizontal_and_not_overlapping(frame, kind):
-    """The colorbars are horizontal, below the images, and do not cover the labels of the axes."""
+    """The colorbars are horizontal, below the images, and do not cover the labels of the axes. The XY
+    drawings of one image (intensity, ellipses) have a vertical colorbar at its right (B180)."""
     plt.close("all")
     field = field_XY() if frame == "XY" else field_XZ()
     field.draw(kind=kind)
     figure = plt.gcf()
+    vertical = frame == "XY" and kind in ("intensity", "ellipses")
     for colorbar in (ax for ax in figure.axes if ax.get_label() == "<colorbar>"):
         position = colorbar.get_position()
-        assert position.width > position.height
+        assert (position.height > position.width) if vertical else (position.width > position.height)
     assert overlapping_texts(figure) == []
     plt.close("all")

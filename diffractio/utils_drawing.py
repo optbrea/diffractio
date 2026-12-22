@@ -23,6 +23,7 @@ from contextlib import contextmanager
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.layout_engine import ConstrainedLayoutEngine, PlaceHolderLayoutEngine
 
 from .__init__ import degrees, eps, mm
 from .config import CONF_DRAWING, bool_raise_exception
@@ -86,7 +87,8 @@ UNITS = {
 
 COLORBAR_SHRINK = 0.8  # length of the colorbars / width of the images below which they are
 COLORBAR_ASPECT = 20  # length / thickness of a colorbar under one image (x the number of images it spans)
-COLORBAR_PAD = 0.25  # gap between the images and the colorbar / height of the images, without layout engine
+COLORBAR_PAD = 0.03  # gap between the images and the colorbar, in fraction of the images (B180)
+COLORBAR_PAD_WITHOUT_LAYOUT = {"horizontal": 0.25, "vertical": 0.05}  # the same, in a figure without layout engine
 
 
 COLORBAR_ORIENTATIONS = ("vertical", "horizontal")
@@ -165,33 +167,130 @@ def add_colorbar(image, ax=None, label: str = "", ticks=None, fig=None):
     axes = np.atleast_1d(ax).ravel()
     if fig is None:
         fig = axes[0].figure
+    rows = len({round(a.get_position().y0, 3) for a in axes})  # images one above the other
+    columns = len({round(a.get_position().x0, 3) for a in axes})  # images side by side
+    # height / width of the group of images of the colorbar, when they have a fixed aspect ('scaled')
+    scaled = all(a.get_aspect() == 1.0 for a in axes)
+    height_width = _height_width(axes[0]) * rows / columns if scaled else 1.0
+    # a colorbar along a short side of the images would be too short: all that side and only 3 ticks
     if _colorbar_orientation == "vertical":
-        rows = len({round(a.get_position().y0, 3) for a in axes})  # images one above the other
-        return fig.colorbar(
+        short = height_width < 1 / 1.5
+    else:
+        short = height_width > 1.5
+
+    # Layout 'compressed' (B180): an image with a fixed aspect ('scaled') is smaller than its axes, and without
+    # it the colorbar was as long as the axes, longer than the image and far from it (much white space).
+    # 'compressed' places the images and their colorbars together. Not with one vertical colorbar for each of
+    # several images in a row (e.g. stokes), where the images became very small, nor with a horizontal colorbar
+    # below narrow images, where the colorbar was too short to read its numbers.
+    one_colorbar_for_all = len(axes) >= _number_of_cells(axes[0])
+    if _colorbar_orientation == "horizontal":
+        if not short:
+            _set_compressed_layout(fig)
+        short = short and _is_compressed(fig)
+    elif one_colorbar_for_all:
+        _set_compressed_layout(fig)
+    # with a layout engine the gap is small; without it, a fraction of the height of the images: room for the
+    # ticks and the label of the axis x
+    with_layout = isinstance(fig.get_layout_engine(), ConstrainedLayoutEngine)
+    pad = COLORBAR_PAD if with_layout else COLORBAR_PAD_WITHOUT_LAYOUT[_colorbar_orientation]
+
+    if _colorbar_orientation == "vertical":
+        colorbar = fig.colorbar(
             image,
             ax=ax,
             orientation="vertical",
             location="right",
-            shrink=COLORBAR_SHRINK,
+            shrink=1.0 if short else COLORBAR_SHRINK,
             aspect=COLORBAR_ASPECT * rows,
+            pad=pad,
             ticks=ticks,
             label=label,
         )
-    columns = len({round(a.get_position().x0, 3) for a in axes})  # images side by side spanned by the colorbar
-    # without a layout engine the gap is a fraction of the height of the images: room for the ticks and the
-    # label of the axis x (constrained layout places it by itself)
-    pad = {} if fig.get_layout_engine() is not None else {"pad": COLORBAR_PAD}
-    return fig.colorbar(
-        image,
-        ax=ax,
-        orientation="horizontal",
-        location="bottom",
-        shrink=COLORBAR_SHRINK,
-        aspect=COLORBAR_ASPECT * columns,
-        ticks=ticks,
-        label=label,
-        **pad,
-    )
+    else:
+        # wide images: the space kept for the colorbar (by default 15 % of the axes) is reduced, otherwise it
+        # remains as a gap between the images and the colorbar
+        wide = min(1.0, max(0.4, 1.5 * height_width))
+        colorbar = fig.colorbar(
+            image,
+            ax=ax,
+            orientation="horizontal",
+            location="bottom",
+            shrink=1.0 if short else COLORBAR_SHRINK,
+            fraction=0.15 * wide,
+            aspect=COLORBAR_ASPECT * columns / wide,
+            pad=pad,
+            ticks=ticks,
+            label=label,
+        )
+    if short and ticks is None:
+        colorbar.locator = plt.MaxNLocator(nbins=3)
+    return colorbar
+
+
+def _number_of_cells(ax) -> int:
+    """Number of images of the grid of subplots of some axes (1 for an axes without grid). The images drawn
+    later are counted too (e.g. the colorbar of the first image of stokes is drawn before the others)."""
+    spec = ax.get_subplotspec()
+    if spec is None:
+        return 1
+    rows, columns = spec.get_gridspec().get_geometry()
+    return rows * columns
+
+
+def _set_compressed_layout(fig) -> bool:
+    """Layout 'compressed' for a figure (B180). matplotlib does not allow it in a figure that already has a
+    colorbar placed without it: that figure keeps its layout.
+
+    Returns:
+        bool: True if the figure has the layout 'compressed'.
+    """
+    if not _is_compressed(fig):
+        try:
+            fig.set_layout_engine("compressed")
+        except RuntimeError:  # colorbars placed without layout engine
+            pass
+    return _is_compressed(fig)
+
+
+def _is_compressed(fig) -> bool:
+    """True if the figure has the layout 'compressed' ('constrained' with compress=True)."""
+    engine = fig.get_layout_engine()
+    return isinstance(engine, ConstrainedLayoutEngine) and getattr(engine, "_compress", False)
+
+
+def _without_layout_engine(fig) -> bool:
+    """True if the figure has no layout engine (after tight_layout matplotlib leaves a 'placeholder')."""
+    engine = fig.get_layout_engine()
+    return engine is None or isinstance(engine, PlaceHolderLayoutEngine)
+
+
+def _height_width(ax) -> float:
+    """Height / width of the data shown in some axes (1 for a square image)."""
+    x0, x1 = ax.get_xlim()
+    y0, y1 = ax.get_ylim()
+    return abs(y1 - y0) / abs(x1 - x0) if x1 != x0 else 1.0
+
+
+def tight_layout(fig=None):
+    """plt.tight_layout(), only in a figure without layout engine: in a figure with layout 'compressed' (the
+    horizontal colorbars, B180) tight_layout would undo it.
+
+    Args:
+        fig (Figure | None): figure. None: the current figure.
+    """
+    if fig is None:
+        fig = plt.gcf()
+    if _without_layout_engine(fig):
+        fig.tight_layout()
+
+
+def subplots_adjust(*args, fig=None, **kwargs):
+    """plt.subplots_adjust(), only in a figure without layout engine (see tight_layout, B180)."""
+    if fig is None:
+        fig = plt.gcf()
+    if _without_layout_engine(fig):
+        fig.subplots_adjust(*args, **kwargs)
 
 
 def colorbar_label(magnitude: str, unit: str = "", logarithm: float = 0, normalize: bool | str = False) -> str:
@@ -369,8 +468,8 @@ def draw_several_fields(
             colormap = CONF_DRAWING["color_intensity"]
         elif kind == "phase":
             phase = phase / degrees
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
-            colormap = CONF_DRAWING["color_phase"]
+            phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light
+            colormap = phase_colormap(CONF_DRAWING["color_phase"])
             image = phase
         elif kind == "amplitude":
             image = amplitude

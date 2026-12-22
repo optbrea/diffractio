@@ -90,7 +90,10 @@ from .utils_drawing import (
     draw_edges,
     normalize_draw,
     normalize_draw_group,
+    phase_colormap,
     reduce_matrix_size,
+    subplots_adjust,
+    tight_layout,
 )
 from .utils_math import (
     WPM_POWER_TOLERANCE_VECTOR,
@@ -1078,8 +1081,7 @@ class Vector_field_XZ:
                     raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XZ_Options)}")
 
                 if plt.gcf().get_layout_engine() is None:  # figures with constrained layout keep it
-                    plt.tight_layout()
-
+                    tight_layout()
                 if filename != "":
                     plt.savefig(filename, dpi=300, bbox_inches="tight", pad_inches=0.1)
 
@@ -1112,36 +1114,19 @@ class Vector_field_XZ:
             )
 
         self.draw("refractive_index", colorbar=colorbar)
-        plt.show()
         self.draw("intensities", colorbar=colorbar, **params_white)
-        plt.show()
         self.draw("phases", colorbar=colorbar, **params_white)
-        plt.show()
         self.draw("EH", colorbar=colorbar, **params_black)
-        plt.show()
         self.draw("E2H2", colorbar=colorbar, **params_white)
-        plt.show()
         self.draw("poynting_vector", colorbar=colorbar, **params_black)
-        plt.show()
         self.draw("poynting_vector_averaged", colorbar=colorbar, **params_black)
-        plt.show()
         self.draw("stokes", colorbar=colorbar, **params_black)
-        plt.show()
         self.draw("intensity", colorbar=colorbar, **params_white)
-        plt.show()
-        self.draw("poynting_total", colorbar=colorbar, **params_white)
-        plt.show()
         self.draw("energy_density", colorbar=colorbar, **params_white)
-        plt.show()
         self.draw("irradiance", colorbar=colorbar, **params_white)
-        plt.show()
         self.draw("ellipses", colorbar=colorbar, draw_arrow=False, **params_white)
-        plt.show()
         self.draw("directions", colorbar=colorbar)
-        plt.show()
         self.draw("arrows", colorbar=colorbar, size_arrow=1)
-        plt.show()
-        # self.draw('param_ellipses', **params_black); plt.show()
 
         self.check_energy()
 
@@ -1316,15 +1301,15 @@ class Vector_field_XZ:
         if percentage_intensity is None:
             percentage_intensity = percentage_intensity_config
 
-        phase_x[intensity1 < percentage_intensity * (intensity1.max())] = 0
-        phase_y[intensity2 < percentage_intensity * (intensity2.max())] = 0
-        phase_z[intensity3 < percentage_intensity * (intensity3.max())] = 0
+        phase_x[intensity1 < percentage_intensity * (intensity1.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
+        phase_y[intensity2 < percentage_intensity * (intensity2.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
+        phase_z[intensity3 < percentage_intensity * (intensity3.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
         if draw_z is False:
             fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=2, sharex=True, figsize=(1.5 * tx, 1 * ty))
             plt.subplot(1, 2, 1)
             id_fig, ax, IDimage = draw2D_xz(
-                phase_x, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$\phi_x$", cmap=cmap
+                phase_x, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$\phi_x$", cmap=phase_colormap(cmap)
             )
             plt.axis(scale)
             draw_edges(self, plt, draw_borders, **kwargs)
@@ -1332,7 +1317,7 @@ class Vector_field_XZ:
 
             plt.subplot(1, 2, 2)
             id_fig, ax, IDimage = draw2D_xz(
-                phase_y, z0, x0, axs[1], xlabel=r"z ($\mu$m)", ylabel="", title=r"$\phi_y$", cmap=cmap
+                phase_y, z0, x0, axs[1], xlabel=r"z ($\mu$m)", ylabel="", title=r"$\phi_y$", cmap=phase_colormap(cmap)
             )
             plt.axis(scale)
             draw_edges(self, plt, draw_borders, **kwargs)
@@ -1344,7 +1329,7 @@ class Vector_field_XZ:
             fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
             plt.subplot(1, 3, 1)
             id_fig, ax, IDimage = draw2D_xz(
-                phase_x, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$\phi_x$", cmap=cmap
+                phase_x, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$\phi_x$", cmap=phase_colormap(cmap)
             )
             plt.axis(scale)
             draw_edges(self, plt, draw_borders, **kwargs)
@@ -1352,7 +1337,7 @@ class Vector_field_XZ:
 
             plt.subplot(1, 3, 2)
             id_fig, ax, IDimage = draw2D_xz(
-                phase_y, z0, x0, axs[1], xlabel=r"z ($\mu$m)", ylabel="", title=r"$\phi_y$", cmap=cmap
+                phase_y, z0, x0, axs[1], xlabel=r"z ($\mu$m)", ylabel="", title=r"$\phi_y$", cmap=phase_colormap(cmap)
             )
             plt.axis(scale)
             draw_edges(self, plt, draw_borders, **kwargs)
@@ -1360,7 +1345,7 @@ class Vector_field_XZ:
 
             plt.subplot(1, 3, 3)
             id_fig, ax, IDimage = draw2D_xz(
-                phase_z, z0, x0, axs[2], xlabel=r"z ($\mu$m)", ylabel="", title=r"$\phi_z$", cmap=cmap
+                phase_z, z0, x0, axs[2], xlabel=r"z ($\mu$m)", ylabel="", title=r"$\phi_z$", cmap=phase_colormap(cmap)
             )
             plt.axis(scale)
             draw_edges(self, plt, draw_borders, **kwargs)
@@ -1421,25 +1406,25 @@ class Vector_field_XZ:
 
         h3 = plt.subplot(2, 2, 3)
         phase = np.angle(self.Ex)
-        phase[intensity_x < percentage_intensity * (intensity_x.max())] = 0
+        phase[intensity_x < percentage_intensity * (intensity_x.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
-        self.__draw1__(phase / degrees, color_phase, r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]))
+        self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]))
         plt.axis(scale)
         draw_edges(self, plt, draw_borders, **kwargs)
         plt.clim(-180, 180)
 
         h4 = plt.subplot(2, 2, 4)
         phase = np.angle(self.Ey)
-        phase[intensity_y < percentage_intensity * (intensity_y.max())] = 0
+        phase[intensity_y < percentage_intensity * (intensity_y.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
-        self.__draw1__(phase / degrees, color_phase, r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]))
+        self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]))
         plt.axis(scale)
         draw_edges(self, plt, draw_borders, **kwargs)
         plt.clim(-180, 180)
 
         h4 = plt.gca()
-        plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-        plt.tight_layout()
+        subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
+        tight_layout()
         return h1, h2, h3, h4
 
     @check_none("x", "z", "Ex", "Ey", "Ez", "Hx", "Hy", "Hz", raise_exception=bool_raise_exception)
@@ -2160,8 +2145,8 @@ class Vector_field_XZ:
         draw_edges(self, plt, draw_borders, color="k.")
         plt.clim(-intensity_max, intensity_max)
 
-        plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-        plt.tight_layout()
+        subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
+        tight_layout()
         return (h1, h2, h3, h4)
 
     def __draw_param_ellipse__(
@@ -2411,7 +2396,7 @@ class Vector_field_XZ:
         add_colorbar(IDimage, IDax, label=colorbar_label("direction", UNITS["angle"]), ticks=np.arange(-180, 181, 90))
         draw_edges(self, plt, draw_borders, **kwargs)
 
-        plt.tight_layout()
+        tight_layout()
         return id_fig, IDax, IDimage
 
     def __draw_arrows__(

@@ -114,12 +114,14 @@ DRAWINGS = [
     ("XYZ draw_XZ", lambda **kw: scalar_XYZ().draw_XZ(y0=0, **kw), "vertical", False),
     ("XYZ draw_YZ", lambda **kw: scalar_XYZ().draw_YZ(x0=0, **kw), "vertical", False),
     ("several fields", lambda **kw: draw_several_fields([scalar_XY(), scalar_XY()], **kw), "horizontal", True),
-    ("vector XY intensity", lambda **kw: vector_XY().draw(kind="intensity", **kw), "horizontal", True),
+    ("vector XY intensity", lambda **kw: vector_XY().draw(kind="intensity", **kw), "vertical", True),  # B180
     ("vector XY intensities", lambda **kw: vector_XY().draw(kind="intensities", **kw), "horizontal", True),
     ("vector XY phases", lambda **kw: vector_XY().draw(kind="phases", **kw), "horizontal", True),
     ("vector XY EH", lambda **kw: vector_XY().draw(kind="EH", **kw), "horizontal", True),
     ("vector XY stokes", lambda **kw: vector_XY().draw(kind="stokes", **kw), "horizontal", True),
     ("vector XY param_ellipses", lambda **kw: vector_XY().draw(kind="param_ellipses", **kw), "horizontal", True),
+    # ellipses drew the intensity with a second draw, which forgot the option colorbar (B178)
+    ("vector XY ellipses", lambda **kw: vector_XY().draw(kind="ellipses", **kw), "vertical", True),  # B180
     ("vector XZ intensity", lambda **kw: vector_XZ().draw(kind="intensity", **kw), "horizontal", True),
     ("vector XZ intensities", lambda **kw: vector_XZ().draw(kind="intensities", **kw), "horizontal", True),
     ("vector XZ fields", lambda **kw: vector_XZ().draw(kind="fields", **kw), "horizontal", True),
@@ -129,7 +131,9 @@ DRAWINGS = [
     ("vector XZ param_ellipses", lambda **kw: vector_XZ().draw(kind="param_ellipses", **kw), "horizontal", True),
     ("vector XZ refractive_index", lambda **kw: vector_XZ().draw(kind="refractive_index", **kw), "horizontal", True),
     ("vector XZ directions", lambda **kw: vector_XZ().draw(kind="directions", **kw), "horizontal", True),
-    ("vector XYZ draw_XY", lambda **kw: vector_XYZ().draw_XY(z0=5 * um, kind="intensity", **kw), "horizontal", True),
+    ("vector XZ ellipses", lambda **kw: vector_XZ().draw(kind="ellipses", **kw), "horizontal", True),
+    ("vector XZ arrows", lambda **kw: vector_XZ().draw(kind="arrows", **kw), "horizontal", True),
+    ("vector XYZ draw_XY", lambda **kw: vector_XYZ().draw_XY(z0=5 * um, kind="intensity", **kw), "vertical", True),  # B180
     ("vector XYZ draw_XZ", lambda **kw: vector_XYZ().draw_XZ(y0=0, kind="intensity", **kw), "horizontal", True),
     ("vector XYZ draw_YZ", lambda **kw: vector_XYZ().draw_YZ(x0=0, kind="intensity", **kw), "horizontal", True),
     ("vector mask amplitudes", lambda **kw: vector_mask_XY().draw(kind="amplitudes", **kw), "vertical", True),

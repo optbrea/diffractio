@@ -388,6 +388,8 @@ Stable state. It includes the changes published in main after 1.1.0.
 
 * Documentation and tests:
 
+  - functioning/performance/parallel_RS_threads: times as the median of 3 runs after a first run not measured, and an XYZ case with 128 planes. In XZ the best time is with 4 to 8 threads (24 threads, all the logical cores, are slower: 0.067 s against 0.034 s with 8). In XYZ the default num_processors=1 computes the planes in groups that already use all the cores, so one plane per thread gains little (about 1.3 times); the text said that the number of threads had to be given.
+
   - installation.rst: how to update diffractio (pip install --upgrade, a given version, from the sources) and a table of the optional extras.
 
   - The notebooks of 'About functioning' are in four folders: accuracy (quality factor, power, absorbing edges, artifacts, backpropagation), performance (multiprocessing, threads, GPU, WPM without storing), objects (adding fields, surfaces, rotations, oversampling, dxf) and data (saving and loading, phase drawings, developing new functions).

@@ -14,6 +14,8 @@ Tutorials for scalar propagation
    source/tutorial_scalar/scalar_XYZ/tutorial.rst
    source/tutorial_scalar/scalar_XZ/tutorial.rst
    source/tutorial_scalar/scalar_Z/tutorial.rst
+   source/tutorial_scalar/scalar_R/tutorial.rst
+   source/tutorial_scalar/scalar_RZ/tutorial.rst
    source/tutorial_scalar/drawing/tutorial.rst
    source/tutorial_scalar/other/tutorial.rst
 

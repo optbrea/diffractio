@@ -5,12 +5,22 @@ import pytest
 
 from diffractio import Diffractio, um
 from diffractio.diffractio import _CLASSES
+from diffractio.scalar_fields_R import hankel_positions
 
 wavelength = 0.6328 * um
 x = np.linspace(-20 * um, 20 * um, 32)
 y = np.linspace(-20 * um, 20 * um, 24)
 z = np.linspace(0, 40 * um, 16)
-COORDINATES = {"X": dict(x=x), "XY": dict(x=x, y=y), "XZ": dict(x=x, z=z), "XYZ": dict(x=x, y=y, z=z), "Z": dict(z=z)}
+r = np.linspace(0, 20 * um, 32)
+COORDINATES = {
+    "X": dict(x=x),
+    "XY": dict(x=x, y=y),
+    "XZ": dict(x=x, z=z),
+    "XYZ": dict(x=x, y=y, z=z),
+    "Z": dict(z=z),
+    "R": dict(r=r),
+    "RZ": dict(r=r, z=z),
+}
 
 
 @pytest.mark.parametrize("key", list(_CLASSES), ids=lambda k: "-".join(k))
@@ -27,7 +37,10 @@ def test_axes_with_coordinates_is_the_same(key):
     obj = Diffractio(kind, frame, axes=axes, wavelength=wavelength, **COORDINATES[axes])
     assert type(obj) is _CLASSES[key]
     for name, value in COORDINATES[axes].items():
-        assert np.array_equal(getattr(obj, name), value)
+        if name == "r":  # the positions of the Hankel transform, with the same r_max and number of points
+            assert np.allclose(obj.r, hankel_positions(value.max(), len(value)))
+        else:
+            assert np.array_equal(getattr(obj, name), value)
 
 
 def test_axes_disagree_with_coordinates():

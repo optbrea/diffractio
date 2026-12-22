@@ -7,17 +7,22 @@ Module                         Lines        Code
 __init__.py                       78          44
 backend.py                       352         256
 config.py                        128          98
-diffractio.py                    457         394
+diffractio.py                    552         484
 quarantine.py                    519         366
+scalar_fields_R.py               801         677
+scalar_fields_RZ.py              611         535
 scalar_fields_X.py              2239        1733
 scalar_fields_XY.py             3275        2617
 scalar_fields_XYZ.py            1745        1400
 scalar_fields_XZ.py             2240        1779
 scalar_fields_Z.py               488         364
+scalar_masks_R.py                213         169
+scalar_masks_RZ.py               247         206
 scalar_masks_X.py               1045         806
 scalar_masks_XY.py              2915        2206
 scalar_masks_XYZ.py              719         573
 scalar_masks_XZ.py              1808        1359
+scalar_sources_R.py              145         109
 scalar_sources_X.py              354         263
 scalar_sources_XY.py             720         573
 utils_benchmark.py               227         164
@@ -38,7 +43,7 @@ vector_fields_XZ.py             3347        2742
 vector_fields_Z.py               576         413
 vector_masks_XY.py               690         528
 vector_sources_XY.py             390         283
-**Total**                      36111       27977
+**Total**                      38223       29763
 ========================  ==========  ==========
 
 Tests
@@ -94,7 +99,7 @@ test_cut_resample_XYZ.py                         117          82
 test_cut_resample_undersampled.py                101          77
 test_degree_of_paraxiality.py                    163         131
 test_diffractio.py                               137         114
-test_diffractio_load_axes.py                      72          54
+test_diffractio_load_axes.py                      85          67
 test_draw_XYZ_profiles.py                        131         105
 test_draw_refractive_index_XZ.py                  44          33
 test_draw_scale_XY.py                             89          66
@@ -143,6 +148,7 @@ test_quarantine.py                                26          18
 test_quick_fixes.py                              105          82
 test_roughness.py                                 67          50
 test_save_load.py                                273         210
+test_scalar_fields_RZ.py                         355         288
 test_scalar_fields_X.py                          360         260
 test_scalar_fields_XY.py                         640         436
 test_scalar_fields_XY_multiprocessing.py          89          70
@@ -185,5 +191,5 @@ test_vector_sources_XY.py                        234         160
 test_video_webm.py                                81          61
 test_wpm_first_plane.py                          111          92
 test_wpm_step_fast.py                            117          94
-**Total**                                      20311       15402
+**Total**                                      20679       15703
 ========================================  ==========  ==========

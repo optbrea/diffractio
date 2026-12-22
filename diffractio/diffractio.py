@@ -22,15 +22,20 @@ from typing import Literal, overload
 
 import numpy as np
 
+from diffractio.scalar_fields_R import Scalar_field_R
+from diffractio.scalar_fields_RZ import Scalar_field_RZ
 from diffractio.scalar_fields_X import Scalar_field_X
 from diffractio.scalar_fields_XY import Scalar_field_XY
 from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
 from diffractio.scalar_fields_XZ import Scalar_field_XZ
 from diffractio.scalar_fields_Z import Scalar_field_Z
+from diffractio.scalar_masks_R import Scalar_mask_R
+from diffractio.scalar_masks_RZ import Scalar_mask_RZ
 from diffractio.scalar_masks_X import Scalar_mask_X
 from diffractio.scalar_masks_XY import Scalar_mask_XY
 from diffractio.scalar_masks_XYZ import Scalar_mask_XYZ
 from diffractio.scalar_masks_XZ import Scalar_mask_XZ
+from diffractio.scalar_sources_R import Scalar_source_R
 from diffractio.scalar_sources_X import Scalar_source_X
 from diffractio.scalar_sources_XY import Scalar_source_XY
 from diffractio.utils_typing import NDArrayFloat
@@ -59,6 +64,11 @@ _CLASSES = {
     ("scalar", "mask", "XYZ"): Scalar_mask_XYZ,
     ("scalar", "field", "XYZ"): Scalar_field_XYZ,
     ("scalar", "field", "Z"): Scalar_field_Z,
+    ("scalar", "source", "R"): Scalar_source_R,
+    ("scalar", "mask", "R"): Scalar_mask_R,
+    ("scalar", "field", "R"): Scalar_field_R,
+    ("scalar", "mask", "RZ"): Scalar_mask_RZ,
+    ("scalar", "field", "RZ"): Scalar_field_RZ,
     ("vector", "field", "X"): Vector_field_X,
     ("vector", "source", "XY"): Vector_source_XY,
     ("vector", "mask", "XY"): Vector_mask_XY,
@@ -85,10 +95,13 @@ class Diffractio:
         x (numpy.array | None): positions in x. Defaults to None.
         y (numpy.array | None): positions in y. Defaults to None.
         z (numpy.array | None): positions in z. Defaults to None.
+        r (numpy.array | None): radial positions, for fields with rotational symmetry (axes R, or RZ with z).
+            Only its maximum and its length are used: see Scalar_field_R. Defaults to None.
+        m (int): angular order of the fields with rotational symmetry, u(r) exp(i m phi). Defaults to 0.
         wavelength (float): wavelength of the incident field.
         n_background (float): refractive index of background. Defaults to 1.
         info (str): description of the data. Defaults to "".
-        axes (str | None): 'X', 'XY', 'XZ', 'XYZ' or 'Z'. Only needed for an object without
+        axes (str | None): 'X', 'XY', 'XZ', 'XYZ', 'Z', 'R' or 'RZ'. Only needed for an object without
             coordinates, e.g. before dxf(). If coordinates are also given, they must agree.
 
     Returns:
@@ -102,6 +115,8 @@ class Diffractio:
         scalar  XZ      mask, field
         scalar  XYZ     mask, field
         scalar  Z       field
+        scalar  R       source, mask, field
+        scalar  RZ      mask, field
         vector  X       field
         vector  XY      source, mask, field
         vector  XZ      field
@@ -380,6 +395,76 @@ class Diffractio:
     @overload
     def __new__(
         cls,
+        kind: Literal["scalar"],
+        frame: Literal["source"],
+        *,
+        r: NDArrayFloat,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
+        m: int = ...,
+    ) -> Scalar_source_R: ...
+
+    @overload
+    def __new__(
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["mask"],
+        *,
+        r: NDArrayFloat,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
+        m: int = ...,
+    ) -> Scalar_mask_R: ...
+
+    @overload
+    def __new__(
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["field"],
+        *,
+        r: NDArrayFloat,
+        z: None = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
+        m: int = ...,
+    ) -> Scalar_field_R: ...
+
+    @overload
+    def __new__(
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["mask"],
+        *,
+        r: NDArrayFloat,
+        z: NDArrayFloat = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
+        m: int = ...,
+    ) -> Scalar_mask_RZ: ...
+
+    @overload
+    def __new__(
+        cls,
+        kind: Literal["scalar"],
+        frame: Literal["field"],
+        *,
+        r: NDArrayFloat,
+        z: NDArrayFloat = ...,
+        wavelength: float = ...,
+        n_background: float = ...,
+        info: str = ...,
+        m: int = ...,
+    ) -> Scalar_field_RZ: ...
+
+    @overload
+    def __new__(
+        cls,
         kind: Options_Diffractio_kind,
         frame: Options_Diffractio_frame,
         *,
@@ -390,6 +475,8 @@ class Diffractio:
         n_background: float = ...,
         info: str = ...,
         axes: Options_Diffractio_axes | None = ...,
+        r: NDArrayFloat | None = ...,
+        m: int = ...,
     ) -> "Diffractio": ...
 
     def __new__(
@@ -404,6 +491,8 @@ class Diffractio:
         n_background: float = 1.0,
         info: str = "",
         axes: Options_Diffractio_axes | None = None,
+        r: NDArrayFloat | None = None,
+        m: int = 0,
     ):
 
         if kind not in ("scalar", "vector"):
@@ -412,14 +501,16 @@ class Diffractio:
         if frame not in ("source", "mask", "field"):
             raise ValueError(f"frame must be 'source', 'mask' or 'field', not {frame!r}")
 
-        coordinates = {"x": x, "y": y, "z": z}
+        coordinates = {"r": r, "x": x, "y": y, "z": z}
         given = "".join(name.upper() for name, value in coordinates.items() if value is not None)
         if axes is None:
             if given == "":
-                raise ValueError("at least one of x, y, z must be given (or axes, for an object without coordinates)")
+                raise ValueError(
+                    "at least one of x, y, z, r must be given (or axes, for an object without coordinates)"
+                )
             axes = given
-        elif axes not in ("X", "XY", "XZ", "XYZ", "Z"):
-            raise ValueError(f"axes must be 'X', 'XY', 'XZ', 'XYZ' or 'Z', not {axes!r}")
+        elif axes not in ("X", "XY", "XZ", "XYZ", "Z", "R", "RZ"):
+            raise ValueError(f"axes must be 'X', 'XY', 'XZ', 'XYZ', 'Z', 'R' or 'RZ', not {axes!r}")
         elif given not in ("", axes):
             raise ValueError(f"axes={axes!r} does not agree with the coordinates given ({given})")
 
@@ -434,6 +525,10 @@ class Diffractio:
 
         positions = [coordinates[name.lower()] for name in axes]
         # The returned object is not a Diffractio instance, so __init__ is not called again.
+        if axes in ("R", "RZ"):
+            return _CLASSES[key](*positions, wavelength, n_background, info, m=m)
+        if m != 0:
+            raise ValueError("m is only used with r (fields with rotational symmetry)")
         return _CLASSES[key](*positions, wavelength, n_background, info)
 
     @staticmethod

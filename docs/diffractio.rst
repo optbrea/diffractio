@@ -36,6 +36,22 @@ diffractio.quarantine module
    :undoc-members:
    :show-inheritance:
 
+diffractio.scalar\_fields\_R module
+-----------------------------------
+
+.. automodule:: diffractio.scalar_fields_R
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+diffractio.scalar\_fields\_RZ module
+------------------------------------
+
+.. automodule:: diffractio.scalar_fields_RZ
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 diffractio.scalar\_fields\_X module
 -----------------------------------
 
@@ -76,6 +92,22 @@ diffractio.scalar\_fields\_Z module
    :undoc-members:
    :show-inheritance:
 
+diffractio.scalar\_masks\_R module
+----------------------------------
+
+.. automodule:: diffractio.scalar_masks_R
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+diffractio.scalar\_masks\_RZ module
+-----------------------------------
+
+.. automodule:: diffractio.scalar_masks_RZ
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 diffractio.scalar\_masks\_X module
 ----------------------------------
 
@@ -104,6 +136,14 @@ diffractio.scalar\_masks\_XZ module
 -----------------------------------
 
 .. automodule:: diffractio.scalar_masks_XZ
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+diffractio.scalar\_sources\_R module
+------------------------------------
+
+.. automodule:: diffractio.scalar_sources_R
    :members:
    :undoc-members:
    :show-inheritance:

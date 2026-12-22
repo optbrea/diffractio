@@ -15,8 +15,8 @@
 Scalar_mask_R: thin masks with rotational symmetry, t(r).
 
 Created with ``Diffractio("scalar", "mask", r=r, wavelength=wavelength)``. It has all the methods of
-Scalar_field_R. A mask multiplies a field: ``u1 = u0 * t``. The mask has m = 0; if the field has m != 0, the
-mask must be created with the same m, so that both have the same positions r.
+Scalar_field_R. A mask multiplies a field: ``u1 = u0 * t``. A mask does not depend on phi; if the field has m != 0,
+the mask is created with the same m, so that both have the same positions r.
 
 Functions of the module: ``lens_optical_path``.
 
@@ -40,7 +40,7 @@ def lens_optical_path(r: NDArrayFloat, focal: float, kind: str = "paraxial") -> 
     Args:
         r (numpy.array): radii.
         focal (float): focal length (< 0: diverging lens).
-        kind (str): 'paraxial', h = r^2 / (2 f), or 'hyperbolic', h = sign(f) (sqrt(r^2 + f^2) - |f|), a lens without
+        kind (str): 'paraxial', h = r^2 / (2 f), or 'hyperbolic', h = sign(f) (sqrt(r^2 + f^2) - abs(f)), a lens without
             aberrations.
 
     Returns:

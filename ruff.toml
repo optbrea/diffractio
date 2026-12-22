@@ -8,3 +8,6 @@ skip-magic-trailing-comma = true  # join arguments in one line when they fit
 
 [lint.isort]
 split-on-trailing-comma = false  # consistent with skip-magic-trailing-comma
+
+[lint.flake8-comprehensions]
+allow-dict-calls-with-keyword-arguments = true  # dict(x=x0, y=y0) for keyword arguments passed with **

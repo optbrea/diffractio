@@ -161,3 +161,31 @@ texinfo_documents = [
 
 # Module items sort order
 autodoc_member_order = "bysource"
+
+# -- Videos of the notebooks -------------------------------------------------------
+
+VIDEO_EXTENSIONS = (".webm", ".mp4")
+
+
+def copy_videos(app, exception):
+    """Copies the videos of the notebooks next to their html pages.
+
+    The notebooks link them with raw html (<video src=...>, Video(..., embed=False)),
+    which Sphinx does not follow, so they are not copied to the output.
+    """
+    if exception is not None or app.builder.format != "html":
+        return
+    import shutil
+
+    for folder, _, files in os.walk(app.srcdir):
+        if "_build" in os.path.relpath(folder, app.srcdir).split(os.sep):
+            continue
+        for name in files:
+            if name.endswith(VIDEO_EXTENSIONS):
+                destination = os.path.join(app.outdir, os.path.relpath(folder, app.srcdir))
+                os.makedirs(destination, exist_ok=True)
+                shutil.copyfile(os.path.join(folder, name), os.path.join(destination, name))
+
+
+def setup(app):
+    app.connect("build-finished", copy_videos)

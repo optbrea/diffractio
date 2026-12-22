@@ -88,8 +88,8 @@ class Scalar_source_R(Scalar_field_R):
         """Laguerre-Gauss beam of radial order n and angular order m (that of the object, l in
         Scalar_source_XY.laguerre_beam), with its waist at z = z0:
 
-            A (w0 / w) (sqrt(2) r / w)^|m| L_n^|m|(2 r^2 / w^2) exp(-r^2 / w^2)
-            exp(i [k z + k r^2 / (2 R(z)) - (2 n + |m| + 1) arctan(z / zR)]),  with z = -z0 at the plane z = 0.
+            A (w0 / w) (sqrt(2) r / w)^abs(m) L_n^abs(m)(2 r^2 / w^2) exp(-r^2 / w^2)
+            exp(i [k z + k r^2 / (2 R(z)) - (2 n + abs(m) + 1) arctan(z / zR)]),  with z = -z0 at the plane z = 0.
 
         Args:
             w0 (float): waist.

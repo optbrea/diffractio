@@ -432,6 +432,16 @@ Development branch v2. It includes the changes published in main after 1.1.0.
 
   - tests/test_drawing3D.py: coordinates of the pyvista grid with an off-centre sphere on a grid with different numbers of points in x, y, z; voxelize of an asymmetric box; all the drawings off screen; isometric view with z much longer than x, y; mp4 videos in H.264; sliders move the plane in real coordinates while dragged; save_html; draw_borders, titles and sliders of 'projections'; the planes are drawn in all the positions of the sliders.
 
+  - Notebooks reviewed for the release: examples_vector/malus_law with an introduction; examples_vector/lens renamed half_cylinder (it is a half cylinder) and new examples_vector/converging_lens (a standard converging lens with vector propagation); examples_scalar/blazed_grating rewritten.
+
+  - New notebook articles_scalar/dammann_grating (it was advanced_scalar/dammann): reproduction of Wu, Kang and Han, Optik 124, 2928 (2013), the powers of the 19 orders and the efficiency of the genetic algorithm design (Table 4), the sampling needed, the far field with a Gaussian beam and a lens (CZT, with the cos^3 of the angle), XZ and the 19 x 19 spots in 2D. double_grating moved to articles_scalar.
+
+  - rotating_objects_xz moved to functioning/objects, only with the rotating square (the star removed).
+
+  - masks_xz_procedures and masks_xyz_procedures: masks from build123d, a 2D sketch for XZ (a biconvex lens equal to Scalar_mask_XZ.lens, a prism with rounded corners, a pupil) and a 3D solid for XYZ (Scalar_mask_XYZ.cad).
+
+  - examples_scalar/gauss_beam: 3D Gaussian beams characterized as in ISO 11146-1 (second moments, widths, azimuth, ellipticity, hyperbolic fit of the waist, Rayleigh length and M^2): a simple astigmatic beam, a general astigmatic (twisted) beam and a Hermite-Gauss HG10 beam (M^2 = 3), with a 3D view of the envelope with pyvista.
+
 
 1.1.0 (2025-08-07)
 --------------------------------

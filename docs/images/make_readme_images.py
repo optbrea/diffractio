@@ -62,7 +62,7 @@ def make_slices():
 
 WAVELENGTHS_RGB = (0.633 * um, 0.532 * um, 0.450 * um)  # red, green, blue channels
 STAR_CENTER = (0 * um, 22 * um)  # (x, z)
-RADIUS_STAR = 15 * um  # tips (12 um in the example rotating_objects_xz)
+RADIUS_STAR = 15 * um  # tips
 RADIUS_INNER = RADIUS_STAR * np.sin(np.radians(18)) / np.sin(np.radians(54))  # inner vertices of the pentagram
 RADIUS_HOLE = 4.4 * um  # air hole in the centre
 
@@ -73,7 +73,7 @@ def n_glass(wavelength: float) -> float:
 
 
 def star_frames_rgb(angles: np.ndarray, num_x: int = 1024, step: int = 2) -> np.ndarray:
-    """Intensity of the rotating star (example rotating_objects_xz) for the three wavelengths.
+    """Intensity of the rotating star for the three wavelengths.
 
     Returns:
         np.ndarray: (num_angles, 3, num_z, num_x) intensities, subsampled by step

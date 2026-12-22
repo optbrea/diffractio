@@ -25,10 +25,8 @@ Examples for scalar propagation
    source/examples_scalar/cascaded_apertures.ipynb
    source/examples_scalar/talbot_effect.ipynb
    source/examples_scalar/blazed_grating.ipynb
-   source/examples_scalar/double_grating.ipynb
    source/examples_scalar/polychromatic_and_random_gratings.ipynb
    source/examples_scalar/variable_refractive_index.ipynb
-   source/examples_scalar/rotating_objects_xz.ipynb
    source/examples_scalar/partial_coherent_source.ipynb
    source/examples_scalar/coherence.ipynb
 

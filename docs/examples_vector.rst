@@ -16,7 +16,8 @@ Examples for vector propagation
    source/examples_vector/half_plane_metallic.ipynb
    source/examples_vector/biprism_vector_effects.ipynb
    source/examples_vector/degree_of_paraxiality.ipynb
-   source/examples_vector/lens.ipynb
+   source/examples_vector/converging_lens.ipynb
+   source/examples_vector/half_cylinder.ipynb
    source/examples_vector/high_na_focusing.ipynb
    source/examples_vector/vector_double_slit_experiment.ipynb
    source/examples_vector/malus_law.ipynb

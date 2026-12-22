@@ -6,11 +6,11 @@ Module                         Lines        Code
 ========================  ==========  ==========
 __init__.py                       78          44
 backend.py                       352         256
-config.py                        128          98
+config.py                        129          99
 diffractio.py                    552         484
 quarantine.py                    519         366
 scalar_fields_R.py               801         677
-scalar_fields_RZ.py              611         535
+scalar_fields_RZ.py              619         543
 scalar_fields_X.py              2239        1733
 scalar_fields_XY.py             3275        2617
 scalar_fields_XYZ.py            1745        1400
@@ -27,7 +27,7 @@ scalar_sources_X.py              354         263
 scalar_sources_XY.py             720         573
 utils_benchmark.py               227         164
 utils_common.py                  769         609
-utils_drawing.py                 685         527
+utils_drawing.py                 784         616
 utils_drawing3D.py              1477        1193
 utils_dxf.py                     162          88
 utils_math.py                   1817        1355
@@ -39,11 +39,11 @@ utils_typing.py                   57          26
 vector_fields_X.py               753         555
 vector_fields_XY.py             2072        1566
 vector_fields_XYZ.py            1649        1352
-vector_fields_XZ.py             3347        2742
+vector_fields_XZ.py             3437        2827
 vector_fields_Z.py               576         413
 vector_masks_XY.py               690         528
 vector_sources_XY.py             390         283
-**Total**                      38223       29763
+**Total**                      38421       29946
 ========================  ==========  ==========
 
 Tests
@@ -148,7 +148,7 @@ test_quarantine.py                                26          18
 test_quick_fixes.py                              105          82
 test_roughness.py                                 67          50
 test_save_load.py                                273         210
-test_scalar_fields_RZ.py                         355         288
+test_scalar_fields_RZ.py                         374         303
 test_scalar_fields_X.py                          360         260
 test_scalar_fields_XY.py                         640         436
 test_scalar_fields_XY_multiprocessing.py          89          70
@@ -174,7 +174,7 @@ test_utils_multiprocessing.py                    127          77
 test_vector_H_not_computed.py                     89          64
 test_vector_circular_polarizers.py                78          54
 test_vector_draw_XY.py                            97          59
-test_vector_draw_XZ.py                           262         205
+test_vector_draw_XZ.py                           356         278
 test_vector_draw_labels.py                       178         146
 test_vector_drawing3D.py                         283         221
 test_vector_ellipses3D.py                        176         138
@@ -191,5 +191,5 @@ test_vector_sources_XY.py                        234         160
 test_video_webm.py                                81          61
 test_wpm_first_plane.py                          111          92
 test_wpm_step_fast.py                            117          94
-**Total**                                      20679       15703
+**Total**                                      20792       15791
 ========================================  ==========  ==========

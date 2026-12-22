@@ -17,11 +17,12 @@ advanced_vector/stokes_polarimeter.ipynb                         14         219
 articles_scalar/axicon_round_tip.ipynb                            5          50
 articles_scalar/dammann_grating.ipynb                            12         122
 articles_scalar/double_grating.ipynb                             13          53
-articles_scalar/hankel_WPM_diffractive_lens.ipynb                 9         121
+articles_scalar/hankel_WPM_diffractive_lens.ipynb                 9         134
 articles_scalar/photon_sieve.ipynb                                8          86
 articles_vector/VRS_paper.ipynb                                  25         139
 articles_vector/bwpm_catadioptric_system.ipynb                    7          92
 articles_vector/diffraction_scattering_shadows.ipynb             16         251
+articles_vector/half_plane_born_wolf.ipynb                        9         137
 articles_vector/microlens_cmos_pixels.ipynb                       9         200
 articles_vector/q_plate_segmented.ipynb                          10         207
 examples_scalar/angular_far_field.ipynb                           7          25
@@ -107,7 +108,7 @@ tutorial_scalar/drawing/creating_video.ipynb                     14          53
 tutorial_scalar/drawing/logarithm.ipynb                          12          37
 tutorial_scalar/drawing/profile.ipynb                             5          19
 tutorial_scalar/other/fresnel_equations.ipynb                    13          42
-tutorial_scalar/scalar_R/tutorial_r.ipynb                        12          75
+tutorial_scalar/scalar_R/tutorial_r.ipynb                        13          75
 tutorial_scalar/scalar_RZ/precision_and_times.ipynb               6          96
 tutorial_scalar/scalar_RZ/tutorial_rz.ipynb                       7          57
 tutorial_scalar/scalar_X/masks_x.ipynb                           31         226
@@ -140,5 +141,5 @@ tutorial_vector/vector_XY/tutorial_xy.ipynb                      37          79
 tutorial_vector/vector_XYZ/drawing_xyz.ipynb                     21          79
 tutorial_vector/vector_XYZ/tutorial_xyz.ipynb                    10          35
 tutorial_vector/vector_XZ/tutorial_xz.ipynb                      27          69
-**Total**                                                      2123       14150
+**Total**                                                      2133       14300
 =======================================================  ==========  ==========

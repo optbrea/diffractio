@@ -696,45 +696,33 @@ class Scalar_mask_XY(Scalar_field_XY):
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def photon_sieve(self, t1, r0: tuple[float, float], top_one: bool = True):
-        """Generates a matrix of shapes given in t1.
+        """Copies of the mask t1 (a hole centred at (0, 0)) centred at the points r0: a photon sieve.
 
         Args:
-            t1 (Scalar_mask_XY): Mask of the desired figure to be drawn
-            r0 (float, float) or (np.array, np.array): (x,y) point or points where mask is 1
-            top_one (bool): If True, max(mask) = 1
+            t1 (Scalar_mask_XY): mask of one hole, centred at (0, 0), with the same x and y as self.
+            r0 (float, float) or array (N, 2): (x, y) point or points where the holes are centred. The points
+                outside the window are not used.
+            top_one (bool): If True, max(abs(mask)) = 1 where the holes overlap.
 
         Returns:
-            (int): number of points in the mask
+            (int): number of holes in the mask
         """
-        r0 = np.array(r0)
-        x0 = r0[:, 0]
-        y0 = r0[:, 1]
-        u = np.zeros_like(self.X)
-        uj = np.zeros_like(self.X)
-
-        if type(r0[0]) in (int, float):
-            i_x0, _, _ = nearest(self.x, x0)
-            i_y0, _, _ = nearest(self.y, y0)
-            u[i_y0, i_x0] = 1
-        else:
-            i_x0s, _, _ = nearest2(self.x, x0)
-            i_y0s, _, _ = nearest2(self.y, y0)
-
-        for i, x_i in enumerate(x0):
-            y_j = y0[i]
-            i_xcercano, _, _ = nearest(self.x, x_i)
-            j_ycercano, _, _ = nearest(self.y, y_j)
-            if x_i < self.x.max() and x_i > self.x.min() and y_j < self.y.max() and y_j > self.y.min():
-                uj[j_ycercano, i_xcercano] = 1
-        num_points = int(uj.sum())
-        u = fftconvolve(uj, t1.u, mode="same")
+        r0 = np.atleast_2d(np.asarray(r0, dtype=float))
+        x0, y0 = r0[:, 0], r0[:, 1]
+        inside = (x0 > self.x.min()) & (x0 < self.x.max()) & (y0 > self.y.min()) & (y0 < self.y.max())
+        centres = np.zeros_like(self.X)
+        for x_i, y_i in zip(x0[inside], y0[inside]):
+            i_x, _, _ = nearest(self.x, x_i)
+            i_y, _, _ = nearest(self.y, y_i)
+            centres[i_y, i_x] = 1
+        num_points = int(centres.sum())
+        u = fftconvolve(centres, t1.u, mode="same")
         if top_one:
             A = np.abs(u)
-            phase = np.angle(u)
             A[A > 1] = 1
-            u = A * exp_i(phase)
-            # u[u > 1] = 1
-        self.u = u.transpose()
+            u = A * exp_i(np.angle(u))
+        # the mask has the axes (y, x) of the field: before it was transposed, with x and y swapped (B186)
+        self.u = u
         return num_points
 
     @check_none("x", "y", "X", "Y", raise_exception=bool_raise_exception)

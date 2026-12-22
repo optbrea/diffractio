@@ -9,3 +9,4 @@ Reproduction of articles with scalar propagation
    source/articles_scalar/axicon_round_tip.ipynb
    source/articles_scalar/dammann_grating.ipynb
    source/articles_scalar/double_grating.ipynb
+   source/articles_scalar/photon_sieve.ipynb

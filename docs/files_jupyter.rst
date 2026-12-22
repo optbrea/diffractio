@@ -6,7 +6,7 @@ Notebook                                                      Cells        Code
 =======================================================  ==========  ==========
 advanced_scalar/MTF.ipynb                                        28         135
 advanced_scalar/ifta_CZT.ipynb                                   36         213
-advanced_scalar/image_formation.ipynb                            11          37
+advanced_scalar/image_formation.ipynb                            10          35
 advanced_scalar/lens_astigmatic.ipynb                            17          38
 advanced_scalar/lenses.ipynb                                     48         200
 advanced_scalar/spatial_filtering.ipynb                          18         188
@@ -73,7 +73,7 @@ functioning/accuracy/power_z_propagation.ipynb                    8          17
 functioning/accuracy/quality_factor.ipynb                        19          56
 functioning/data/developing_new_functions.ipynb                   6          40
 functioning/data/phase_intensity.ipynb                            9          25
-functioning/data/save_load.ipynb                                 16         110
+functioning/data/save_load.ipynb                                 16         109
 functioning/objects/add_fields.ipynb                             21          88
 functioning/objects/dxf_XY.ipynb                                  8          44
 functioning/objects/dxf_XZ.ipynb                                  8          31
@@ -84,10 +84,10 @@ functioning/objects/rotating_objects_xz.ipynb                    12          99
 functioning/objects/surfaces.ipynb                               27          79
 functioning/performance/benchmark_threads.ipynb                   4          23
 functioning/performance/gpu_fft.ipynb                             8          95
-functioning/performance/gpu_propagation.ipynb                    10         136
+functioning/performance/gpu_propagation.ipynb                    14         186
 functioning/performance/gpu_rs.ipynb                             15         179
 functioning/performance/multiprocessing.ipynb                    17         191
-functioning/performance/parallel_RS_threads.ipynb                 8          68
+functioning/performance/parallel_RS_threads.ipynb                 8          74
 functioning/performance/wpm_without_storing.ipynb                29         129
 interactive/drawing_xyz_interactive.ipynb                        11          45
 interactive/external_qt.ipynb                                     9          66
@@ -140,6 +140,6 @@ tutorial_vector/vector_XY/sources_xy.ipynb                       30         286
 tutorial_vector/vector_XY/tutorial_xy.ipynb                      37          79
 tutorial_vector/vector_XYZ/drawing_xyz.ipynb                     21          79
 tutorial_vector/vector_XYZ/tutorial_xyz.ipynb                    10          35
-tutorial_vector/vector_XZ/tutorial_xz.ipynb                      29          88
-**Total**                                                      2135       14319
+tutorial_vector/vector_XZ/tutorial_xz.ipynb                      29          98
+**Total**                                                      2138       14382
 =======================================================  ==========  ==========

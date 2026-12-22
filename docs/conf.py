@@ -45,9 +45,6 @@ extensions = [
     "sphinx.ext.todo",
 ]
 
-# Add any paths that contain templates here, relative to this directory.
-templates_path = ["_templates"]
-
 # The suffix(es) of source filenames.
 # You can specify multiple suffix as a list of string:
 #
@@ -59,7 +56,7 @@ master_doc = "index"
 
 # General information about the project.
 project = "Python diffraction and interference"
-copyright = "2019, Luis Miguel Sanchez Brea"
+copyright = "2019-2026, Luis Miguel Sanchez Brea"
 author = "Luis Miguel Sanchez Brea"
 
 # The version info for the project you're documenting, acts as replacement
@@ -83,7 +80,7 @@ language = "en"
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This patterns also effect to html_static_path and html_extra_path
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "_build", "**.ipynb_checkpoints"]
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "**.ipynb_checkpoints"]
 # LM: exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = "sphinx"
@@ -161,6 +158,10 @@ texinfo_documents = [
 
 # Module items sort order
 autodoc_member_order = "bysource"
+
+# The notebooks are stored with their outputs (figures, times): they are never executed when building
+# the documentation (Read the Docs has no GPU and the long ones would exceed its time limit).
+nbsphinx_execute = "never"
 
 # -- Videos of the notebooks -------------------------------------------------------
 

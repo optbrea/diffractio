@@ -83,11 +83,11 @@ Optional features are installed with extras:
    pip install "diffractio[notebooks]"  # Jupyter, widgets and external Qt windows
    pip install "diffractio[all]"        # everything (also dxf, excel and slm)
 
-Diffractio needs Python 3.10 or later. The development version (2.0) is in the branch ``v2``:
+Diffractio needs Python 3.10 or later. The development version is in the branch ``main`` of GitHub:
 
 .. code-block:: bash
 
-   pip install "git+https://github.com/optbrea/diffractio@v2"
+   pip install "git+https://github.com/optbrea/diffractio"
 
 
 Quick start

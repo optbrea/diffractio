@@ -2,7 +2,7 @@
 Roadmap
 ================================================
 
-Version 2.0 (in development, branch v2)
+Version 2.0 (2026-12-22)
 ----------------------------------------
 
 Done:
@@ -17,14 +17,16 @@ Done:
 - Performance: GPU (CuPy) for FFT, RS, CZT, BPM, WPM, VRS, VCZT, FP_WPM and BWPM (device=).
 - 3D visualization of vector XYZ fields with PyVista.
 - Videos in WebM, which play in browsers, readthedocs and VS Code.
-
-In progress:
-
-- Tests for every module.
+- Fields with rotational symmetry: frames R and RZ with the Hankel transform, also in the GPU.
+- XYZ arrays with axes (z, y, x).
 
 Ideas for later versions
 ----------------------------------------
 - Code structure: subpackages and pyproject.toml.
+- Tests for every module.
+- Vector WPM with the lateral gradient of the permittivity (Fertig 2010), for faces parallel to z and curved surfaces of high contrast.
+- Polarization elements and anisotropic materials in vector masks, FP_WPM and BWPM.
+- Single precision in R and RZ.
 - SI units (um = 1e-6). Diffractio keeps micrometers (um = 1).
 - Nonlinear optics.
 

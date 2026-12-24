@@ -25,13 +25,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.layout_engine import ConstrainedLayoutEngine, PlaceHolderLayoutEngine
 
-from .__init__ import degrees, eps, mm
+from .__init__ import degrees, mm
 from .config import CONF_DRAWING, bool_raise_exception
 from .utils_common import is_empty
 from .utils_optics import field_parameters
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
-percentage_intensity = CONF_DRAWING["percentage_intensity"]
 MAX_DECADES = 20  # largest logarithm (decades) in log_scale
 
 # codec and options of ffmpeg for each kind of video. Even sizes: yuv420p needs them.
@@ -550,7 +549,7 @@ def normalize_draw(
     Args:
         u (field): field
         logarithm (float): if > 0, logarithmic scale with this number of decades (see log_scale)
-        normalize (str or bool): False, 'mean', 'intensity'
+        normalize (str or bool): False, True or 'maximum' (maximum 1), 'mean'
         cut_value (float | None): if not None, values above it are cut
         reference (float | None): value drawn as 1 by the logarithm. If None, ``max|u|`` (see log_scale)
     """
@@ -562,8 +561,8 @@ def normalize_draw(
 
     if normalize is False:
         pass
-    elif normalize == "maximum":
-        u = u / (np.abs(u).max() + eps)
+    elif normalize is True or normalize == "maximum":
+        u = u / (np.abs(u).max() or 1)  # a field without light stays 0
     elif normalize == "mean":
         u = u / u.mean()
 
@@ -577,18 +576,22 @@ def normalize_draw_group(
     components: tuple, logarithm: float | bool = False, normalize: bool = False, cut_value: float | None = None
 ) -> list:
     """normalize_draw of components drawn together (Ix, Iy, Iz; S0, S1, S2, S3; Ex, Ey, Ez), with a common
-    maximum for the logarithm: a weak component is drawn weak and not normalized to its own maximum.
+    maximum for the logarithm and for normalize: a weak component is drawn weak and not normalized to its own maximum.
 
     Args:
         components (tuple): real or complex arrays (the real part is drawn)
         logarithm (float): if > 0, decades of the logarithmic scale (see log_scale)
-        normalize (str or bool): False, 'mean', 'intensity'
+        normalize (str or bool): False, True or 'maximum' (the common maximum is 1), 'mean'
         cut_value (float | None): if not None, values above it are cut
 
     Returns:
         list: the components prepared for drawing
     """
     reference = max(np.abs(np.real(component)).max() for component in components)
+    if normalize is True or normalize == "maximum":
+        components = [normalize_draw(component, logarithm, reference=reference) for component in components]
+        maximum = max(np.abs(component).max() for component in components) or 1
+        return [normalize_draw(component / maximum, cut_value=cut_value) for component in components]
     return [normalize_draw(component, logarithm, normalize, cut_value, reference) for component in components]
 
 

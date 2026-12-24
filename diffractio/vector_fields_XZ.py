@@ -119,7 +119,6 @@ from .utils_save import load_into, save_object
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 from .vector_fields_X import Vector_field_X
 
-percentage_intensity_config = CONF_DRAWING["percentage_intensity"]
 
 
 class Vector_field_XZ:
@@ -985,7 +984,7 @@ class Vector_field_XZ:
         """Draws electromagnetic field
 
         Args:
-            kind (str):  'intensity', 'intensities', intensities_rz, 'phases', fields', 'stokes', 'EH', 'E2H2', 'poynting_vector', 'poynting_vector_averaged',  'poynting_total',  'energy_density', 'irradiance', 'ellipses', 'param_ellipses', 'refractive_index', 'directions', 'arrows', 'streamlines', 'all'
+            kind (str):  'intensity', 'intensities', 'phases', fields', 'stokes', 'EH', 'E2H2', 'poynting_vector', 'poynting_vector_averaged',  'poynting_total',  'energy_density', 'irradiance', 'ellipses', 'param_ellipses', 'refractive_index', 'directions', 'arrows', 'streamlines', 'all'
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
@@ -1010,7 +1009,7 @@ class Vector_field_XZ:
         if kind in ("arrows", "streamlines") and percentage_intensity is not None:
             kwargs["percentage_intensity"] = percentage_intensity  # the arrows and lines have their own default
         if percentage_intensity is None:
-            percentage_intensity = percentage_intensity_config
+            percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
         if draw is True:
             with colorbar_setting(orientation):
@@ -1143,7 +1142,7 @@ class Vector_field_XZ:
         cut_value: float,
         draw_borders=False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_intensity"],
+        cmap=None,
         **kwargs,
     ):
         """Draws the intensity
@@ -1153,6 +1152,8 @@ class Vector_field_XZ:
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_intensity"]
 
         intensity = self.get("intensity")
         intensity = reduce_matrix_size(self.reduce_matrix, self.x, self.z, intensity)
@@ -1186,7 +1187,7 @@ class Vector_field_XZ:
         cut_value: float,
         draw_borders=False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_intensity"],
+        cmap=None,
         draw_z=True,
         **kwargs,
     ):
@@ -1197,6 +1198,8 @@ class Vector_field_XZ:
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_intensity"]
 
         tx, ty = rcParams["figure.figsize"]
 
@@ -1273,7 +1276,7 @@ class Vector_field_XZ:
         draw_borders=False,
         scale="scaled",
         percentage_intensity=None,
-        cmap=CONF_DRAWING["color_phase"],
+        cmap=None,
         draw_z=True,
         **kwargs,
     ):
@@ -1284,6 +1287,8 @@ class Vector_field_XZ:
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_phase"]
 
         tx, ty = rcParams["figure.figsize"]
 
@@ -1305,7 +1310,7 @@ class Vector_field_XZ:
         x0 = self.x
 
         if percentage_intensity is None:
-            percentage_intensity = percentage_intensity_config
+            percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
         phase_x[intensity1 < percentage_intensity * (intensity1.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
         phase_y[intensity2 < percentage_intensity * (intensity2.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
@@ -1370,8 +1375,8 @@ class Vector_field_XZ:
         draw_borders=False,
         scale="scaled",
         percentage_intensity: float | None = None,
-        color_intensity=CONF_DRAWING["color_intensity"],
-        color_phase=CONF_DRAWING["color_phase"],
+        color_intensity=None,
+        color_phase=None,
         draw_z=True,
         **kwargs,
     ):
@@ -1383,9 +1388,13 @@ class Vector_field_XZ:
             cut_value (float): If not None, cuts the maximum intensity to this value
 
         """
+        if color_intensity is None:
+            color_intensity = CONF_DRAWING["color_intensity"]
+        if color_phase is None:
+            color_phase = CONF_DRAWING["color_phase"]
 
         if percentage_intensity is None:
-            percentage_intensity = percentage_intensity_config
+            percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
         intensity_x = np.abs(self.Ex) ** 2
 
@@ -1441,7 +1450,7 @@ class Vector_field_XZ:
         cut_value: float,
         draw_borders=False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_amplitude_sign"],
+        cmap=None,
         edge=None,
         draw_z=True,
         **kwargs,
@@ -1455,6 +1464,8 @@ class Vector_field_XZ:
             cut_value (float): If not None, cuts the maximum intensity to this value
 
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_amplitude_sign"]
 
         E_x = np.real(self.Ex)
 
@@ -1512,7 +1523,7 @@ class Vector_field_XZ:
         cut_value: float,
         draw_borders=False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_amplitude_sign"],
+        cmap=None,
         edge=None,
         draw_z=True,
         **kwargs,
@@ -1526,6 +1537,8 @@ class Vector_field_XZ:
             cut_value (float): If not None, cuts the maximum intensity to this value
 
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_amplitude_sign"]
 
         E_x = np.real(self.Ex)
 
@@ -1679,7 +1692,7 @@ class Vector_field_XZ:
         cut_value: float,
         draw_borders=False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_intensity"],
+        cmap=None,
         edge=None,
         draw_z=True,
         **kwargs,
@@ -1693,6 +1706,8 @@ class Vector_field_XZ:
             cut_value (float): If not None, cuts the maximum intensity to this value
 
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_intensity"]
 
         E_x = np.abs(self.Ex) ** 2
 
@@ -1844,11 +1859,13 @@ class Vector_field_XZ:
         cut_value,
         draw_borders=False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_amplitude_sign"],
+        cmap=None,
         edge=None,
         **kwargs,
     ):
 
+        if cmap is None:
+            cmap = CONF_DRAWING["color_amplitude_sign"]
         z0 = self.z
         x0 = self.x
 
@@ -1898,7 +1915,7 @@ class Vector_field_XZ:
         cut_value,
         draw_borders=False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_amplitude_sign"],
+        cmap=None,
         edge=None,
         **kwargs,
     ):
@@ -1913,6 +1930,8 @@ class Vector_field_XZ:
             cmap (_type_, optional): _description_. Defaults to CONF_DRAWING["color_amplitude_sign"].
             edge (_type_, optional): _description_. Defaults to None.
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_amplitude_sign"]
 
         z0 = self.z
         x0 = self.x
@@ -1963,11 +1982,13 @@ class Vector_field_XZ:
         cut_value,
         draw_borders=False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_intensity"],
+        cmap=None,
         edge=None,
         **kwargs,
     ):
 
+        if cmap is None:
+            cmap = CONF_DRAWING["color_intensity"]
         z0 = self.z
         x0 = self.x
 
@@ -2002,11 +2023,13 @@ class Vector_field_XZ:
         cut_value,
         draw_borders=False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_intensity"],
+        cmap=None,
         edge=None,
         **kwargs,
     ):
 
+        if cmap is None:
+            cmap = CONF_DRAWING["color_intensity"]
         z0 = self.z
         x0 = self.x
 
@@ -2042,12 +2065,14 @@ class Vector_field_XZ:
         cut_value,
         draw_borders=False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_intensity"],
+        cmap=None,
         edge=None,
         mode="modulus",
         **kwargs,
     ):
 
+        if cmap is None:
+            cmap = CONF_DRAWING["color_intensity"]
         z0 = self.z
         x0 = self.x
 
@@ -2083,8 +2108,8 @@ class Vector_field_XZ:
         cut_value: float,
         draw_borders=False,
         scale="scaled",
-        color_intensity=CONF_DRAWING["color_intensity"],
-        color_stokes=CONF_DRAWING["color_stokes"],
+        color_intensity=None,
+        color_stokes=None,
         orientation="horizontal",
         **kwargs,
     ):
@@ -2094,6 +2119,10 @@ class Vector_field_XZ:
 
         TODO: Include Ez field in the Stokes parameters.
         """
+        if color_intensity is None:
+            color_intensity = CONF_DRAWING["color_intensity"]
+        if color_stokes is None:
+            color_stokes = CONF_DRAWING["color_stokes"]
 
         tx, ty = rcParams["figure.figsize"]
 
@@ -2162,8 +2191,8 @@ class Vector_field_XZ:
         cut_value: float,
         draw_borders=False,
         scale="scaled",
-        color_intensity=CONF_DRAWING["color_intensity"],
-        color_phase=CONF_DRAWING["color_phase"],
+        color_intensity=None,
+        color_phase=None,
         **kwargs,
     ):
         """__internal__: computes and draws polariations ellipses.
@@ -2174,6 +2203,10 @@ class Vector_field_XZ:
         Returns:
             _type_: _description_
         """
+        if color_intensity is None:
+            color_intensity = CONF_DRAWING["color_intensity"]
+        if color_phase is None:
+            color_phase = CONF_DRAWING["color_phase"]
 
         A, B, theta, h = self.get("params_ellipse")
 
@@ -2260,9 +2293,9 @@ class Vector_field_XZ:
         color_line="w",
         line_width=0.75,
         draw_arrow=True,
-        head_width=0.5,
+        head_width=None,
         ax=False,
-        color_intensity=CONF_DRAWING["color_intensity"],
+        color_intensity=None,
         **kwargs,
     ):
         """
@@ -2276,10 +2309,12 @@ class Vector_field_XZ:
             color_line (str, optional): _description_. Defaults to "w".
             line_width (int, optional): _description_. Defaults to 1.
             draw_arrow (bool, optional): _description_. Defaults to True.
-            head_width (int, optional): _description_. Defaults to 2.
+            head_width (float | None, optional): width of the arrowheads (um). Defaults to None: 0.3 times the ellipses.
             ax (bool, optional): _description_. Defaults to False.
             color_intensity (_type_, optional): _description_. Defaults to CONF_DRAWING["color_intensity"].
         """
+        if color_intensity is None:
+            color_intensity = CONF_DRAWING["color_intensity"]
 
         percentage_intensity = CONF_DRAWING["percentage_intensity"]
         intensity_max = (np.abs(self.Ex) ** 2 + np.abs(self.Ey) ** 2).max()
@@ -2317,6 +2352,9 @@ class Vector_field_XZ:
         E0y = self.Ey[Iz_centers, Ix_centers]
 
         angles = np.linspace(0, 360 * degrees, 64)
+
+        if head_width is None:  # proportional to the ellipses, visible in any window (B195)
+            head_width = 0.3 * amplification * min(size_x, size_z)
 
         if ax is False:
             id_fig, ax, IDimage = self.__draw_intensity__(
@@ -2362,7 +2400,7 @@ class Vector_field_XZ:
         cut_value: float = 0,
         draw_borders: bool = True,
         scale: str = "scaled",
-        cmap=CONF_DRAWING["color_directions"],
+        cmap=None,
         percentage_intensity: float = 0.01,
         **kwargs,
     ):
@@ -2375,6 +2413,8 @@ class Vector_field_XZ:
             scale (str): '', 'scaled', 'equal', scales the XY drawing
             percentage_intensity (float): minimum intensity to draw directions, relative to maximum intensity
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_directions"]
 
         Sx, Sy, Sz = self.get("poynting_vector_averaged")
 
@@ -2412,7 +2452,7 @@ class Vector_field_XZ:
         cut_value: float | None = None,
         draw_borders: bool = True,
         scale: str = "scaled",
-        cmap=CONF_DRAWING["color_intensity"],
+        cmap=None,
         color_arrows: str = "w",
         num_arrows: int | tuple[int, int] = 21,
         sep_z: int | None = None,
@@ -2449,6 +2489,8 @@ class Vector_field_XZ:
         Returns:
             fig, ax, the Quiver of the arrows
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_intensity"]
         Sx, _, Sz = self.get("poynting_vector_averaged")
         S = np.sqrt(Sx**2 + Sz**2)
         S_max = S.max()
@@ -2523,7 +2565,7 @@ class Vector_field_XZ:
         cut_value: float | None = None,
         draw_borders: bool = True,
         scale: str = "scaled",
-        cmap=CONF_DRAWING["color_intensity"],
+        cmap=None,
         num_streamlines: int = 21,
         seeds: str | NDArrayFloat = "power",
         seed_z: float | None = None,
@@ -2560,6 +2602,8 @@ class Vector_field_XZ:
         Returns:
             fig, ax, the StreamplotSet of the lines
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_intensity"]
         Sx, _, Sz = self.get("poynting_vector_averaged")
         S = np.sqrt(Sx**2 + Sz**2)
         fig, ax = self.__draw_S_background__(S, logarithm, normalize, cut_value, scale, cmap)

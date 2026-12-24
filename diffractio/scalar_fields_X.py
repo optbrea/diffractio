@@ -55,6 +55,8 @@ from numpy.lib.scimath import sqrt as csqrt
 from scipy.fftpack import fft, fftshift, ifft, ifftshift
 from scipy.interpolate import interp1d
 
+from typing import get_args
+
 from .__init__ import degrees, mm, np, plt
 from .backend import fast_len, get_backend
 from .backend import hankel1 as hankel1_xp
@@ -1666,6 +1668,8 @@ class Scalar_field_X:
 
         if self.x is None:
             raise ValueError("draw: self.x is None")
+        if kind not in get_args(Draw_X_Options):
+            raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_X_Options)}")
 
         amplitude, intensity, phase = field_parameters(self.u)
         phase[intensity < 0.001 * intensity.max()] = 0

@@ -112,7 +112,6 @@ from .utils_optics import radius_encircled_energy as _radius_encircled_energy
 from .utils_save import load_into, save_object
 from .utils_typing import NDArrayComplex, NDArrayFloat
 
-percentage_intensity_config = CONF_DRAWING["percentage_intensity"]
 
 
 def _fingerprint(n) -> str:
@@ -1593,7 +1592,7 @@ class Scalar_field_XZ:
         if kind == "refractive_index":
             # the refractive index has its own method (colormap, borders, real or imaginary part)
             if colormap_kind in ("", [], None, True):
-                colormap_kind = cm.Blues
+                colormap_kind = self.CONF_DRAWING["color_n"]
             return self.draw_refractive_index(
                 draw_borders=draw_borders,
                 filename=filename,
@@ -1630,7 +1629,7 @@ class Scalar_field_XZ:
             extension = [self.z[0] / mm, self.z[-1] / mm, self.x[0], self.x[-1]]
 
         if percentage_intensity is None:
-            percentage_intensity = percentage_intensity_config
+            percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
         plt.figure()
 
@@ -1722,7 +1721,7 @@ class Scalar_field_XZ:
         min_incr: float = 0.01,
         reduce_matrix: str = "standard",
         colorbar: bool | str | None = False,
-        colormap_kind: str = cm.Blues,
+        colormap_kind: str | None = None,
         edge_matrix: NDArrayFloat | None = None,
         colorbar_kind: str | None = None,
     ):
@@ -1738,9 +1737,13 @@ class Scalar_field_XZ:
             reduce_matrix (int, int), 'standard' or False: when matrix is enormous, we can reduce it only for drawing purposes. If True, reduction factor
             colorbar (bool, str or None): False or None: without colorbar; True or 'vertical': vertical colorbar;
                 'horizontal'. Defaults to False.
+            colormap_kind: colormap. Defaults to None (CONF_DRAWING['color_n']).
             edge_matrix (numpy.array): positions of borders
             colorbar_kind: deprecated name of colorbar (removed in 2.1).
         """
+        if colormap_kind in ("", None):
+            colormap_kind = self.CONF_DRAWING["color_n"]
+
         orientation = colorbar_option(
             colorbar, "vertical", "Scalar_field_XZ.draw_refractive_index", colorbar_kind=colorbar_kind
         )

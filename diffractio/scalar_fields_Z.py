@@ -39,6 +39,8 @@ import multiprocessing
 
 from numpy import angle, exp, pi, shape, zeros
 
+from typing import get_args
+
 from .__init__ import degrees, mm, np, plt
 from .config import Draw_Z_Options, bool_raise_exception, get_scalar_options
 from .utils_common import add, check_none, get_date, get_instance_size_MB, get_scalar, oversampling, rmul
@@ -432,6 +434,8 @@ class Scalar_field_Z:
 
         if self.z is None:
             raise ValueError("draw: self.z is None")
+        if kind not in get_args(Draw_Z_Options):
+            raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Z_Options)}")
         if z_scale == "mm":
             z_drawing = self.z / mm
             zlabel = r"$z\,(mm)$"

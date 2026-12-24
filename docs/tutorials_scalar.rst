@@ -1,5 +1,5 @@
-Tutorials for scalar propagation
-=======================================
+Tutorials
+=========
 
 
 .. toctree::

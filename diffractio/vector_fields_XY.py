@@ -46,6 +46,7 @@ Functions of the module: ``draw2D_XY``.
 
 import copy
 import time
+import warnings
 from typing import get_args
 
 from matplotlib import rcParams
@@ -81,8 +82,39 @@ from .utils_optics import radius_encircled_energy as _radius_encircled_energy
 from .utils_save import load_into, save_object
 from .utils_typing import NDArrayFloat
 
-percentage_intensity = CONF_DRAWING["percentage_intensity"]
-percentage_Ez = CONF_DRAWING["percentage_Ez"]
+
+
+def _aplanatic_lens(X, Y, pupil, radius: float, focal: float, xp=np):
+    """Rotation and amplitude of the field in an aplanatic lens, for VFFT and IVFFT (B194).
+
+    The light at the height r of the lens goes to the focus with sin(theta) = r / focal, as in the positions of the
+    focal plane, wavelength * focal * frequency. The light with r >= focal does not reach the focus.
+
+    Args:
+        X, Y (np.array or cp.array): positions at the lens.
+        pupil (np.array or cp.array): transmittance of the pupil.
+        radius (float): radius of the lens.
+        focal (float): focal length.
+        xp (module): numpy or cupy, the module of the arrays.
+
+    Returns:
+        cos_theta, sin_theta, cos_phi, sin_phi: angles of the ray that leaves each point of the lens.
+        amplitude: sqrt(cos(theta)), the apodization factor, times 1 / cos(theta), of the solid angle
+            dx dy / (focal**2 cos(theta)) of the Debye integral. It is 0 outside the lens.
+    """
+    if radius > focal:
+        warnings.warn(
+            f"NA = radius / focal = {radius / focal:.3g} is larger than 1: only the light at a distance to the axis "
+            "lower than focal reaches the focus.",
+            stacklevel=4,
+        )
+    sin_theta = xp.sqrt(X**2 + Y**2) / focal
+    inside = sin_theta < 1
+    sin_theta = xp.where(inside, sin_theta, 0)
+    cos_theta = xp.sqrt(1 - sin_theta**2)
+    phi = xp.arctan2(Y, X)
+    amplitude = xp.where(inside, xp.real(pupil) / xp.sqrt(cos_theta), 0)
+    return cos_theta, sin_theta, xp.cos(phi), xp.sin(phi), amplitude
 
 
 class Vector_field_XY:
@@ -532,6 +564,10 @@ class Vector_field_XY:
         Centred transform (origin at the pixel (Ny//2, Nx//2)), and the positions at the focal plane are
         wavelength * focal * fftshift(fftfreq(N, d)), as in Scalar_field_XY.fft(focal=focal).
 
+        The lens is aplanatic: sin(theta) = r / focal, and its numerical aperture is NA = radius / focal (in vacuum).
+        The result is the integral of Richards and Wolf. If radius > focal a warning is given, and only the light
+        with r < focal is used.
+
         Args:
             radius (float): radius of lens
             focal (float): focal
@@ -556,27 +592,13 @@ class Vector_field_XY:
         bk = get_backend(device)
         xp = bk.xp
 
-        # numerical aperture
-        sin_theta_max = radius / np.sqrt(radius**2 + focal**2)
-        # NA = n * sin_theta_max
-
         circle_mask = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         circle_mask.circle(r0=(0 * um, 0 * um), radius=radius)
 
-        # angles of the ray that leaves each point of the lens
-        X = bk.asarray(self.X)
-        Y = bk.asarray(self.Y)
-        theta = xp.sqrt(X**2 + Y**2) / focal
-        phi = xp.arctan2(Y, X)
-        cos_theta, sin_theta = xp.cos(theta), xp.sin(theta)
-        cos_phi, sin_phi = xp.cos(phi), xp.sin(phi)
-
-        # amplitude: apodization factor and G, only inside the lens
-        apodization_factor = xp.sqrt(xp.abs(cos_theta))
-        G = 1 / xp.sqrt(xp.abs(1 - sin_theta_max**2 * ((X / radius) ** 2 + (Y / radius) ** 2)))
-        G = xp.real(G * bk.asarray(circle_mask.u))
-        amplitude = apodization_factor * G
-        del X, Y, theta, phi, apodization_factor, G  # frees memory (important in a GPU)
+        # angles of the ray that leaves each point of the lens, and amplitude (0 outside the lens)
+        cos_theta, sin_theta, cos_phi, sin_phi, amplitude = _aplanatic_lens(
+            bk.asarray(self.X), bk.asarray(self.Y), bk.asarray(circle_mask.u), radius, focal, xp
+        )
 
         # the lens rotates the electric field: E0 = M Ei
         M00 = cos_phi**2 * cos_theta + sin_phi**2
@@ -658,7 +680,7 @@ class Vector_field_XY:
         at the lens inside the pupil (0 outside) and its coordinates.
 
         Steps, the inverse of those of VFFT: centred inverse FFT of each component (divided by the factor of VFFT),
-        division by the amplitude of the lens (apodization factor and G) inside the pupil, and rotation of the
+        division by the amplitude of the lens (apodization factor and solid angle) inside the pupil, and rotation of the
         electric field back (transpose of the matrix M of VFFT). The positions at the lens are
         wavelength * focal * fftshift(fftfreq(N, d)), with d the step at the focal plane. The field itself is not
         changed when new_field is True.
@@ -689,21 +711,15 @@ class Vector_field_XY:
         y_lens = fft_axis(self.y, self.wavelength, focal)
         X, Y = np.meshgrid(x_lens, y_lens)
 
-        # amplitude of the lens, as in VFFT
-        sin_theta_max = radius / np.sqrt(radius**2 + focal**2)
+        # angles and amplitude of the lens, as in VFFT
         circle_mask = Scalar_mask_XY(x_lens, y_lens, self.wavelength, self.n_background)
         circle_mask.circle(r0=(0 * um, 0 * um), radius=radius)
-        inside = bk.asarray(np.abs(circle_mask.u) > 0)
-        X = bk.asarray(X)
-        Y = bk.asarray(Y)
-        theta = xp.sqrt(X**2 + Y**2) / focal
-        phi = xp.arctan2(Y, X)
-        cos_theta, sin_theta = xp.cos(theta), xp.sin(theta)
-        cos_phi, sin_phi = xp.cos(phi), xp.sin(phi)
-        apodization_factor = xp.sqrt(xp.abs(cos_theta))
-        G = 1 / xp.sqrt(xp.abs(1 - sin_theta_max**2 * ((X / radius) ** 2 + (Y / radius) ** 2)))
-        amplitude = xp.where(inside, apodization_factor * G, 1)
-        del X, Y, theta, phi, apodization_factor, G
+        cos_theta, sin_theta, cos_phi, sin_phi, amplitude = _aplanatic_lens(
+            bk.asarray(X), bk.asarray(Y), bk.asarray(circle_mask.u), radius, focal, xp
+        )
+        del X, Y
+        inside = amplitude > 0
+        amplitude = xp.where(inside, amplitude, 1)
 
         # field just after the lens: centred inverse FFT of each component, divided by the amplitude
         # factor of VFFT, with the steps at the lens
@@ -1095,7 +1111,7 @@ class Vector_field_XY:
         normalize: bool,
         cut_value: float,
         draw_borders: bool = False,
-        color_intensity: str = CONF_DRAWING["color_intensity"],
+        color_intensity: str | None = None,
         scale: str = "scaled",
         **kwargs,
     ):
@@ -1106,6 +1122,8 @@ class Vector_field_XY:
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
+        if color_intensity is None:
+            color_intensity = CONF_DRAWING["color_intensity"]
 
         intensity = self.get("intensity")
 
@@ -1123,7 +1141,7 @@ class Vector_field_XY:
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def __draw_phases__(
-        self, color_phase: str = CONF_DRAWING["color_phase"], draw_borders: bool = False, scale: str = "scaled", **kwargs
+        self, color_phase: str | None = None, draw_borders: bool = False, scale: str = "scaled", **kwargs
     ):
         """internal function: draws intensity X,Y.
 
@@ -1132,6 +1150,10 @@ class Vector_field_XY:
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
+        if color_phase is None:
+            color_phase = CONF_DRAWING["color_phase"]
+        percentage_intensity = CONF_DRAWING["percentage_intensity"]
+        percentage_Ez = CONF_DRAWING["percentage_Ez"]
 
         Ex_r = reduce_matrix_size(self.reduce_matrix, self.x, self.y, self.Ex)
         Ey_r = reduce_matrix_size(self.reduce_matrix, self.x, self.y, self.Ey)
@@ -1223,7 +1245,7 @@ class Vector_field_XY:
         normalize: bool,
         cut_value: float,
         draw_borders: bool = False,
-        color_intensity: str = CONF_DRAWING["color_intensity"],
+        color_intensity: str | None = None,
         scale: str = "scaled",
         **kwargs,
     ):
@@ -1234,6 +1256,9 @@ class Vector_field_XY:
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
+        if color_intensity is None:
+            color_intensity = CONF_DRAWING["color_intensity"]
+        percentage_Ez = CONF_DRAWING["percentage_Ez"]
 
         Ex_r = reduce_matrix_size(self.reduce_matrix, self.x, self.y, self.Ex)
         Ey_r = reduce_matrix_size(self.reduce_matrix, self.x, self.y, self.Ey)
@@ -1305,7 +1330,7 @@ class Vector_field_XY:
         normalize: bool,
         cut_value: float,
         draw_borders: bool = False,
-        color_intensity: str = CONF_DRAWING["color_intensity"],
+        color_intensity: str | None = None,
         scale: str = "scaled",
         **kwargs,
     ):
@@ -1316,6 +1341,8 @@ class Vector_field_XY:
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
+        if color_intensity is None:
+            color_intensity = CONF_DRAWING["color_intensity"]
 
         Ex_r = reduce_matrix_size(self.reduce_matrix, self.x, self.y, self.Ex)
         Ey_r = reduce_matrix_size(self.reduce_matrix, self.x, self.y, self.Ey)
@@ -1354,8 +1381,8 @@ class Vector_field_XY:
         normalize: bool,
         cut_value: float,
         draw_borders: bool = False,
-        color_intensity: str = CONF_DRAWING["color_intensity"],
-        color_phase: str = CONF_DRAWING["color_phase"],
+        color_intensity: str | None = None,
+        color_phase: str | None = None,
         scale: str = "scaled",
         **kwargs,
     ):
@@ -1368,6 +1395,12 @@ class Vector_field_XY:
             cut_value (float): If not None, cuts the maximum intensity to this value
 
         """
+        if color_intensity is None:
+            color_intensity = CONF_DRAWING["color_intensity"]
+        if color_phase is None:
+            color_phase = CONF_DRAWING["color_phase"]
+        percentage_intensity = CONF_DRAWING["percentage_intensity"]
+        percentage_Ez = CONF_DRAWING["percentage_Ez"]
         Ex_r = reduce_matrix_size(self.reduce_matrix, self.x, self.y, self.Ex)
         Ey_r = reduce_matrix_size(self.reduce_matrix, self.x, self.y, self.Ey)
         Ez_r = reduce_matrix_size(self.reduce_matrix, self.x, self.y, self.Ez)
@@ -1482,7 +1515,7 @@ class Vector_field_XY:
         cut_value,
         draw_borders: bool = False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_amplitude_sign"],
+        cmap=None,
         edge=None,
         draw_z=True,
         **kwargs,
@@ -1496,6 +1529,8 @@ class Vector_field_XY:
             cut_value (float): If not None, cuts the maximum intensity to this value
 
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_amplitude_sign"]
 
         E_x = self.Ex.transpose()
 
@@ -1610,7 +1645,7 @@ class Vector_field_XY:
         cut_value,
         draw_borders: bool = False,
         scale="scaled",
-        cmap=CONF_DRAWING["color_intensity"],
+        cmap=None,
         edge=None,
         draw_z=True,
         **kwargs,
@@ -1624,6 +1659,8 @@ class Vector_field_XY:
             cut_value (float): If not None, cuts the maximum intensity to this value
 
         """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_intensity"]
 
         E2_x = np.abs(self.Ex.transpose()) ** 2
 
@@ -1737,11 +1774,15 @@ class Vector_field_XY:
         normalize: bool,
         cut_value: float,
         draw_borders: bool = False,
-        color_intensity: str = CONF_DRAWING["color_intensity"],
-        color_stokes: str = CONF_DRAWING["color_stokes"],
+        color_intensity: str | None = None,
+        color_stokes: str | None = None,
         scale: str = "scaled",
     ):
         """__internal__: computes and draws CI, CQ, CU, CV parameters"""
+        if color_intensity is None:
+            color_intensity = CONF_DRAWING["color_intensity"]
+        if color_stokes is None:
+            color_stokes = CONF_DRAWING["color_stokes"]
 
         tx, ty = rcParams["figure.figsize"]
 
@@ -1779,13 +1820,17 @@ class Vector_field_XY:
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def __draw_param_ellipse__(
         self,
-        color_intensity: str = CONF_DRAWING["color_intensity"],
-        color_phase: str = CONF_DRAWING["color_phase"],
+        color_intensity: str | None = None,
+        color_phase: str | None = None,
         draw_borders: bool = False,
         scale: str = "scaled",
     ):
         """__internal__: draws the parameters of the polarization ellipses: semi-axes A and B, azimuth theta
         (-90..90 degrees) and handedness h."""
+        if color_intensity is None:
+            color_intensity = CONF_DRAWING["color_intensity"]
+        if color_phase is None:
+            color_phase = CONF_DRAWING["color_phase"]
         A, B, theta, h = self.get("params_ellipse")
 
         A = reduce_matrix_size(self.reduce_matrix, self.x, self.y, A)
@@ -1826,9 +1871,9 @@ class Vector_field_XY:
         color_line: str = "w",
         line_width: float = 0.5,
         draw_arrow: bool = True,
-        head_width: float = 0.25,
+        head_width: float | None = None,
         ax: bool = False,
-        color_intensity: str = CONF_DRAWING["color_intensity"],
+        color_intensity: str | None = None,
         scale: str = "scaled",
     ):
         """
@@ -1843,13 +1888,15 @@ class Vector_field_XY:
             color_line (str, optional): _description_. Defaults to 'w'.
             line_width (float, optional): _description_. Defaults to 0.5.
             draw_arrow (bool, optional): _description_. Defaults to True.
-            head_width (float, optional): _description_. Defaults to .25.
+            head_width (float | None, optional): width of the arrowheads (um). Defaults to None: 0.3 times the ellipses.
             ax (bool, optional): _description_. Defaults to False.
             color_intensity (str, optional): _description_. Defaults to CONF_DRAWING['color_intensity'].
 
             TODO: change color_line to two colors, one for right and another for left
 
         """
+        if color_intensity is None:
+            color_intensity = CONF_DRAWING["color_intensity"]
 
         percentage_intensity = CONF_DRAWING["percentage_intensity"]
         intensity_max = (np.abs(self.Ex) ** 2 + np.abs(self.Ey) ** 2).max()
@@ -1888,6 +1935,9 @@ class Vector_field_XY:
         E0y = self.Ey[Iy_centers, Ix_centers]
 
         angles = np.linspace(0, 360 * degrees, 64)
+
+        if head_width is None:  # proportional to the ellipses, visible in any window (B195)
+            head_width = 0.3 * amplification * min(size_x, size_y)
 
         if ax is False:
             # background: the intensity, drawn directly (not with self.draw, which would reset the option

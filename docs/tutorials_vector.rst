@@ -1,5 +1,5 @@
-Tutorials for vector propagation
-=======================================
+Tutorials
+=========
 
 .. toctree::
    :maxdepth: 2

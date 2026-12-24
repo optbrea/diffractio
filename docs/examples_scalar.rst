@@ -1,5 +1,5 @@
-Examples for scalar propagation
-====================================================
+Examples
+========
 
 .. toctree::
    :maxdepth: 2

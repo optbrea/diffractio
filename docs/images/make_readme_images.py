@@ -1,9 +1,11 @@
 """Regenerate the figures of README.rst that are in docs/images.
 
     python docs/images/make_readme_images.py                  # all the figures
-    python docs/images/make_readme_images.py slices star_rgb  # only some of them
+    python docs/images/make_readme_images.py fields star_rgb  # only some of them
 
-- readme_3D_slices.gif: a plane wave through a glass sphere (WPM in 3D); the XY plane moves along z
+- readme_3D_EH.gif: fields E and H of a plane wave focused by a glass sphere (FP_WPM in 3D); the sliders move the
+  planes of the six drawings, which rotate together. About 10 seconds.
+- readme_3D_slices.gif (not in README.rst now; the pages of the old versions in PyPI use it): a plane wave through a glass sphere (WPM in 3D); the XY plane moves along z
   (Scalar_field_XYZ.video_slices). About 30 seconds.
 - readme_rotating_star_mono.gif and readme_rotating_star_rgb.gif: a larger rotating star with red light, and
   with red, green and blue light (three WPM for each angle, one color channel each). About 40 seconds.
@@ -58,6 +60,85 @@ def make_slices():
         slice_center=(15 * um, 0, 50 * um),
     )
     print(f"readme_3D_slices.gif: {Path(gif).stat().st_size / 1e6:.2f} MB")
+
+
+def make_fields(width: int = 720):
+    """readme_3D_EH.gif: the sliders move the plane z, then x, then y, and the six drawings rotate a little."""
+    from matplotlib import colormaps
+    from matplotlib.colors import to_rgb
+    from PIL import Image
+
+    x = np.linspace(-3 * um, 3 * um, 128)
+    z = np.linspace(-2.5 * um, 5 * um, 200)
+    wavelength = 0.6328 * um
+
+    source = Diffractio("scalar", "source", x=x, y=x, wavelength=wavelength)
+    source.plane_wave()
+    E0 = Diffractio("vector", "source", x=x, y=x, wavelength=wavelength)
+    E0.constant_polarization(source, v=(1, 0))
+    mask = Diffractio("scalar", "mask", x=x, y=x, z=z, wavelength=wavelength)
+    mask.sphere(r0=(0 * um, 0 * um, 0 * um), radius=1.5 * um, refractive_index=1.5)
+
+    EM = Diffractio("vector", "field", x=x, y=x, z=z, wavelength=wavelength)
+    EM.refractive_index_from_scalarXYZ(mask)
+    EM.incident_field(E0)
+    EM.FP_WPM(kappa=0.5, verbose=False)
+
+    start = (0 * um, 0 * um, 1.6 * um)
+    pl = EM.draw(
+        kind="EH",
+        drawing="slices",
+        scale="scaled",
+        slice_center=start,
+        draw_borders=True,
+        sliders=True,
+        off_screen=True,
+        show=False,
+    )
+    sliders = pl.widgets.slider_widgets
+    camera = pl.renderers[0].camera  # the same in all the panels
+    camera.zoom(0.95)  # place for the rotation
+
+    def sweep(first, low, high, num_frames):
+        """Positions first -> high -> low -> first, slower at the ends."""
+        middle, amplitude = (low + high) / 2, (high - low) / 2
+        phase = np.arcsin((first - middle) / amplitude) + 2 * np.pi * np.arange(num_frames) / num_frames
+        return middle + amplitude * np.sin(phase)
+
+    moves = [(2, value) for value in sweep(start[2], z[0], z[-1], 36)]
+    moves += [(axis, value) for axis in (0, 1) for value in sweep(start[axis], x[0], x[-1], 26)]
+    angles = 9 * np.sin(2 * np.pi * np.arange(len(moves)) / len(moves))  # degrees: the GIF loops
+
+    images = []
+    for (axis, value), rotation in zip(moves, np.diff(angles, prepend=0.0)):
+        sliders[axis].GetRepresentation().SetValue(value)
+        sliders[axis].InvokeEvent("InteractionEvent")
+        camera.Azimuth(rotation)
+        for renderer in pl.renderers:
+            renderer.reset_camera_clipping_range()
+        pl.render()
+        image = Image.fromarray(pl.screenshot(None, return_img=True)).convert("RGB")
+        images.append(image.resize((width, width * image.height // image.width), Image.Resampling.LANCZOS))
+    pl.close()
+
+    # one palette for all the frames, with the colors of the colormap and the grays, that take few pixels, and the
+    # most used of the others (the sphere over the field)
+    mosaic = np.concatenate([np.asarray(image) for image in images[::11]])
+    others = np.array(Image.fromarray(mosaic).quantize(colors=84, method=Image.Quantize.MEDIANCUT).getpalette())
+    field = np.round(255 * colormaps["seismic"](np.linspace(0, 1, 119))[:, :3]).astype(int)
+    grays = np.repeat(np.linspace(0, 255, 41).round().astype(int), 3)
+    # border of the sphere, from its color to white and to a light gray blue (its surface)
+    border = np.array(to_rgb("deepskyblue"))
+    border = np.concatenate(
+        [border + np.linspace(0, 0.8, 6)[:, None] * (np.array(end) - border) for end in ((1, 1, 1), (0.7, 0.85, 0.9))]
+    )
+    border = np.round(255 * border).astype(int)
+    palette = Image.new("P", (1, 1))
+    palette.putpalette(np.concatenate((field.ravel(), grays, border.ravel(), others[: 3 * 84])).tolist())
+    pictures = [image.quantize(palette=palette, dither=Image.Dither.NONE) for image in images]
+    gif = IMAGES / "readme_3D_EH.gif"
+    pictures[0].save(gif, save_all=True, append_images=pictures[1:], duration=90, loop=0, optimize=True)
+    print(f"{gif.name}: {len(images)} frames, {gif.stat().st_size / 1e6:.2f} MB")
 
 
 WAVELENGTHS_RGB = (0.633 * um, 0.532 * um, 0.450 * um)  # red, green, blue channels
@@ -197,7 +278,7 @@ def make_projections():
     raise RuntimeError(f"no image of 'projections' with sliders in {notebook}: execute the notebook first")
 
 
-FIGURES = {"slices": make_slices, "star_rgb": make_star_rgb, "projections": make_projections}
+FIGURES = {"fields": make_fields, "slices": make_slices, "star_rgb": make_star_rgb, "projections": make_projections}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or FIGURES:

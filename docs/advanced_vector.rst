@@ -1,5 +1,5 @@
-Advanced examples for vector propagation
-====================================================
+Advanced examples
+=================
 
 .. toctree::
    :maxdepth: 2

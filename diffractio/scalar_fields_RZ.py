@@ -56,7 +56,6 @@ References:
 
 import time
 
-from matplotlib import cm
 
 from .__init__ import mm, np, plt
 from .backend import get_backend
@@ -529,7 +528,7 @@ class Scalar_field_RZ:
         """
         if kind == "refractive_index":
             return self.draw_refractive_index(
-                mirror=mirror, colorbar=colorbar, z_scale=z_scale, r_limits=r_limits, scale=scale, filename=filename
+                mirror=mirror, colorbar=colorbar, colormap_kind=colormap_kind, z_scale=z_scale, r_limits=r_limits, scale=scale, filename=filename
             )
         orientation = colorbar_option(colorbar, "vertical", "Scalar_field_RZ.draw")
         intensity = np.abs(self.u) ** 2
@@ -589,8 +588,8 @@ class Scalar_field_RZ:
         return h1
 
     def _draw_borders(self, mirror: bool, z_scale: str):
-        """Contours where the real part of the refractive index changes."""
-        n = np.real(self.n)
+        """Contours where ``|n|`` changes, as in utils_optics.detect_surfaces: also absorbing objects (B196)."""
+        n = np.abs(self.n)
         levels = np.unique(n)
         if len(levels) < 2:
             return
@@ -605,7 +604,7 @@ class Scalar_field_RZ:
         kind: str = "all",
         mirror: bool = False,
         colorbar: bool | str | None = False,
-        colormap_kind=cm.Blues,
+        colormap_kind=None,
         z_scale: str = "um",
         r_limits: tuple[float, float] | None = None,
         scale: str = "",
@@ -618,7 +617,7 @@ class Scalar_field_RZ:
                 as Scalar_field_XZ.draw_refractive_index.
             mirror (bool): If True, draws also -r.
             colorbar (bool, str or None): False or None: without colorbar; True or 'vertical'; 'horizontal'.
-            colormap_kind: colormap.
+            colormap_kind: colormap. Defaults to None (CONF_DRAWING['color_n']).
             z_scale (str): 'um' or 'mm'.
             r_limits (float, float) | None: limits of r in the drawing.
             scale (str): '', 'scaled' or 'equal' (same scale in z and r, with z_scale='um').
@@ -627,6 +626,8 @@ class Scalar_field_RZ:
         Returns:
             matplotlib.image.AxesImage
         """
+        if colormap_kind in (None, "", [], True):
+            colormap_kind = CONF_DRAWING["color_n"]
         if kind == "all":
             values = np.abs(self.n)
         elif kind == "real":

@@ -18,7 +18,9 @@ import os
 import shutil
 import subprocess
 import tempfile
+from contextlib import contextmanager
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pyvista
 import pyvista as pv
@@ -150,14 +152,16 @@ def pyvista_grid(self, data: NDArray) -> pv.ImageData:
 def _display_scale(self, scale) -> tuple[float, float, float]:
     """Scale of x, y, z in the drawing.
 
-    None or 'auto': the three axes are drawn with the same length. 'equal': real proportions.
-    (sx, sy, sz): given scales.
+    None or 'auto': the three axes are drawn with the same length. 'scaled' or 'equal':
+    real proportions, as in the 2D drawings. (sx, sy, sz): given scales.
     """
     if scale is None or (isinstance(scale, str) and scale == "auto"):
         lengths = np.array([self.x[-1] - self.x[0], self.y[-1] - self.y[0], self.z[-1] - self.z[0]])
         return tuple(float(s) for s in lengths.max() / lengths)
-    if isinstance(scale, str) and scale == "equal":
+    if isinstance(scale, str) and scale in ("scaled", "equal"):
         return (1.0, 1.0, 1.0)
+    if isinstance(scale, str) or np.shape(scale) != (3,):
+        raise ValueError(f"scale must be None, 'auto', 'scaled', 'equal' or (sx, sy, sz), not {scale!r}")
     return tuple(scale)
 
 
@@ -206,12 +210,17 @@ def _add_title_3d(pl, title: str, scale, color="black", size: float = 0.07):
     # height of a capital letter: the same size for all the titles, also with letters below the line (y, p)
     letter_bounds = np.array(pv.Text3D("X", depth=0).bounds).reshape(3, 2)
     local = (text.points - [text_bounds[0, 0], letter_bounds[1, 0], 0]) * height / np.ptp(letter_bounds[1])
+    # with has_grid, above the labels of the axes
+    gap = 0.3 if getattr(pl.renderer, "cube_axes_actor", None) is None else 3.5
     origin = (
-        horizontal.min() * right + (vertical.max() + 0.3 * height) * up + (corners.mean(axis=0) @ direction) * direction
+        horizontal.min() * right + (vertical.max() + gap * height) * up + (corners.mean(axis=0) @ direction) * direction
     )
     points = origin + local[:, :1] * right + local[:, 1:2] * up
     text.points = points / np.asarray(scale, dtype=float)  # the actors are scaled by set_scale
-    pl.add_mesh(text, color=color)
+    actor = pl.add_mesh(text, color=color, lighting=False)
+    actor.use_bounds = False  # otherwise the grid (has_grid) would extend to the title, with wrong coordinates
+    if getattr(pl.renderer, "cube_axes_actor", None) is not None:
+        pl.renderer.update_bounds_axes()
     pl.reset_camera()
 
 
@@ -220,15 +229,100 @@ def _add_title_3d(pl, title: str, scale, color="black", size: float = 0.07):
 ISO_DIRECTION = np.array((0.5, 1, 0.3)) / np.linalg.norm((0.5, 1, 0.3))
 
 
+# shades of the walls of the box normal to x, y and z (0: color of the background, 1: color of the text)
+WALL_SHADES = (0.16, 0.05, 0.10)
+
+
 def _plane_edges(plane):
     """Border of a plane (or of the planes of a MultiBlock), so that a plane of the color of the window is seen."""
     if isinstance(plane, pv.MultiBlock):
-        return pv.merge([_plane_edges(block) for block in plane if block is not None and block.n_points])
+        return pv.MultiBlock([_plane_edges(block) for block in plane if block is not None and block.n_points])
     edges = plane.extract_feature_edges(
         boundary_edges=True, feature_edges=False, manifold_edges=False, non_manifold_edges=False
     )
     edges.clear_data()  # only lines: without the values of the plane
     return edges
+
+
+def _add_lines(pl, lines, color="gray", opacity: float = 1.0, line_width: float = 2):
+    """Borders of the planes, their intersections and edges of the box. By default in gray, which is seen over the
+    white and the black planes. The lines are in the same position as the planes: without the offset in depth, they
+    were drawn as dots."""
+    actor = pl.add_mesh(lines, color=color, opacity=opacity, line_width=line_width, lighting=False)
+    actor.mapper.SetResolveCoincidentTopologyToPolygonOffset()
+    actor.mapper.SetRelativeCoincidentTopologyLineOffsetParameters(-2.0, -8.0)
+    return actor
+
+
+def _plane_intersections(bounds, center) -> pv.MultiBlock:
+    """Lines where the three orthogonal planes through center cut each other, inside bounds."""
+    box = np.array(bounds, dtype=float).reshape(3, 2)
+    lines = pv.MultiBlock()
+    for axis in range(3):
+        ends = np.array((center, center), dtype=float)
+        ends[:, axis] = box[axis]
+        lines.append(pv.Line(*ends))
+    return lines
+
+
+@contextmanager
+def _allow_empty_mesh(pl):
+    """Inside this context, add_mesh of pl accepts a mesh without points."""
+    allow_empty = pl.theme.allow_empty_mesh
+    pl.theme.allow_empty_mesh = True
+    try:
+        yield
+    finally:
+        pl.theme.allow_empty_mesh = allow_empty
+
+
+def _plane_contours(mask_surface, center) -> pv.MultiBlock:
+    """Borders of the objects in the three orthogonal planes through center (x, y, z)."""
+    return pv.MultiBlock([mask_surface.slice(normal=normal, origin=center) for normal in "xyz"])
+
+
+def _add_contours(pl, contours, color):
+    """Lines of _plane_contours: with the surface alone, which is transparent, the objects were hardly seen."""
+    for contour in contours:
+        with _allow_empty_mesh(pl):  # the plane may not cut the objects
+            _add_lines(pl, contour, color=color, line_width=3)
+
+
+def _add_box(pl, bounds, background_color, text_color, wall_shades=None):
+    """Edges of the box of the field, and its walls behind the drawing, softly shaded: a different gray for the
+    walls normal to x, y and z, between the color of the background and that of the text.
+
+    wall_shades (float | tuple | None): gray of the walls normal to x, y and z, from 0 (color of the background) to 1
+        (color of the text); a number: the same for the three; None: WALL_SHADES.
+
+    The walls look inwards and are not drawn from behind, so only the ones at the back are seen for any camera.
+    """
+    shades = np.asarray(WALL_SHADES if wall_shades is None else wall_shades, dtype=float)
+    if shades.shape not in ((), (3,)) or not np.all((shades >= 0) & (shades <= 1)):
+        raise ValueError(f"wall_shades must be a number or three (x, y, z) between 0 and 1, not {wall_shades!r}")
+    background, text = pv.Color(background_color), pv.Color(text_color)
+    box = np.array(bounds, dtype=float).reshape(3, 2)
+    center = box.mean(axis=1)
+    for axis, shade in enumerate(np.broadcast_to(shades, 3)):
+        color = (1 - shade) * np.array(background.float_rgb) + shade * np.array(text.float_rgb)
+        for position in box[axis]:
+            corners = np.empty((4, 3))
+            corners[:, axis] = position
+            u, v = [i for i in range(3) if i != axis]
+            corners[:, u] = box[u][[0, 1, 1, 0]]
+            corners[:, v] = box[v][[0, 0, 1, 1]]
+            normal = np.cross(corners[1] - corners[0], corners[2] - corners[1])
+            if normal @ (center - corners.mean(axis=0)) < 0:
+                corners = corners[::-1]
+            wall = pv.PolyData(corners, faces=[4, 0, 1, 2, 3])
+            pl.add_mesh(wall, color=color, lighting=False, culling="back", show_scalar_bar=False)
+    _add_lines(pl, pv.Box(bounds=tuple(box.ravel())).outline(), color=text_color, opacity=0.6)
+
+
+def _light_planes(color, background_color) -> bool:
+    """True if planes with this color are hardly seen over the window: then the walls of the box are drawn behind."""
+    color, background = np.array(pv.Color(color).float_rgb), np.array(pv.Color(background_color).float_rgb)
+    return bool(np.abs(color - background).max() < 0.1)
 
 
 def _view_isometric(pl):
@@ -430,7 +524,7 @@ def draw(
             Defaults to None.
         **kwargs: percentage_intensity (phase: fraction of the maximum intensity below which the
             phase is not shown; None: CONF_DRAWING['percentage_intensity']), opacity ('sigmoid'), cmap, background_color, camera_position ('iso'),
-            scale (None or 'auto': same length of the three axes; 'equal': real proportions;
+            scale (None or 'auto': same length of the three axes; 'scaled' or 'equal': real proportions;
             or (sx, sy, sz)), slice_center (position (x, y, z) of the planes of 'slices' and
             'projections', and initial position of 'slider'; None: centre of the field; 'max':
             position of the maximum), normal ('x', 'y' or 'z': plane of 'slider'; 'z'),
@@ -440,7 +534,10 @@ def draw(
             draw_borders (True: surface of the mask, where n differs from n_background; lines in
             the planes of 'projections'), border_color ('deepskyblue'), off_screen (True: no
             window), show (False: the drawing is built and saved, but not shown), colorbar (False: without
-            colorbars).
+            colorbars), draw_box (box of the field with shaded walls; None: always in 'volume', 'clip', 'slider' and
+            'isovalue', and in 'slices' and 'projections' only if the planes have the color of the window, as in the
+            refractive index; True or False: with or without it),
+            wall_shades (gray of the walls normal to x, y, z, from 0, the background, to 1: (0.16, 0.05, 0.10)).
 
     Returns:
         pyvista.Plotter
@@ -513,12 +610,26 @@ def draw(
 
     # text and grid in black over light backgrounds, in white over dark ones
     text_color = "black" if np.mean(pv.Color(background_color).float_rgb) > 0.5 else "white"
-    edge_options = {"color": text_color, "line_width": 1.5, "opacity": 0.5, "lighting": False}
 
     grid = pyvista_grid(self, data)
     bounds = (self.x[0], self.x[-1], self.y[0], self.y[-1], self.z[0], self.z[-1])
 
     center = _slice_center(self, kwargs.get("slice_center", None), data if data_center is None else data_center)
+
+    def planes_need_box() -> bool:
+        """By default, 'slices' and 'projections' have box if most of the field has the color of the window."""
+        has_box = kwargs.get("draw_box", None)
+        if has_box is not None:
+            return has_box
+        if kind == "phase":  # gray without light: seen over the window, and not over the gray walls
+            return False
+        low, high = clim if clim is not None else (np.nanmin(data), np.nanmax(data))
+        level = (np.nanmedian(data) - low) / (high - low) if high > low else 0.0
+        return _light_planes(plt.get_cmap(cmap)(float(level))[:3], background_color)
+
+    def add_box(pl):
+        if kwargs.get("draw_box", None) is not False:
+            _add_box(pl, bounds, background_color, text_color, kwargs.get("wall_shades"))
 
     def set_view(pl, camera, ranges=bounds, parallel=False):
         pl.set_scale(*scale, reset_camera=False)
@@ -535,12 +646,14 @@ def draw(
 
     if drawing == "volume":
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
+        add_box(pl)
         pl.add_volume(grid, cmap=cmap, opacity=opacity, shade=False, scalar_bar_args=SCALAR_BAR)
         add_borders(pl)
         set_view(pl, camera_position)
 
     elif drawing == "clip":
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
+        add_box(pl)
         pl.add_volume_clip_plane(grid, normal="z", opacity=opacity, cmap=cmap, scalar_bar_args=SCALAR_BAR)
         add_borders(pl)
         set_view(pl, camera_position)
@@ -548,9 +661,14 @@ def draw(
     elif drawing == "slices":
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
         slices = grid.slice_orthogonal(x=center[0], y=center[1], z=center[2])
+        if planes_need_box():
+            add_box(pl)
         pl.add_mesh(slices, cmap=cmap, clim=clim, nan_color=nan_color, scalar_bar_args=SCALAR_BAR, **plane_options)
-        pl.add_mesh(_plane_edges(slices), **edge_options)
+        _add_lines(pl, _plane_edges(slices))
+        _add_lines(pl, _plane_intersections(bounds, center), opacity=0.4, line_width=1)
         add_borders(pl)
+        if mask_surface is not None:
+            _add_contours(pl, _plane_contours(mask_surface, center), border_color)
         set_view(pl, camera_position)
 
     elif drawing == "projections":
@@ -562,6 +680,7 @@ def draw(
         planes = {normal: grid.slice(normal=normal, origin=position) for normal in "xyz"}
         planes_3D = {normal: grid.slice(normal=normal, origin=position) for normal in "xyz"}
         edges_3D = {normal: _plane_edges(plane) for normal, plane in planes_3D.items()}
+        intersections = _plane_intersections(bounds, position)
         edges = {normal: _plane_edges(plane) for normal, plane in planes.items()}  # of the flat panels
         borders = {
             normal: (mask_surface.slice(normal=normal, origin=position) if mask_surface is not None else None)
@@ -577,6 +696,8 @@ def draw(
         for (row, column), title, normal, camera in panels:
             pl.subplot(row, column)
             if normal is None:
+                if planes_need_box():
+                    add_box(pl)
                 for normal_3D, plane in planes_3D.items():
                     pl.add_mesh(
                         plane,
@@ -586,21 +707,20 @@ def draw(
                         scalar_bar_args=SLIDER_SCALAR_BAR,  # vertical: the panel is wider than the drawing
                         **plane_options,
                     )
-                    pl.add_mesh(edges_3D[normal_3D], **edge_options)
+                    _add_lines(pl, edges_3D[normal_3D])
+                _add_lines(pl, intersections, opacity=0.4, line_width=1)
                 add_borders(pl)
+                if mask_surface is not None:
+                    _add_contours(pl, borders.values(), border_color)
                 set_view(pl, camera, bounds)
             else:
                 pl.add_mesh(
                     planes[normal], cmap=cmap, clim=clim, nan_color=nan_color, lighting=False, show_scalar_bar=False
                 )
-                pl.add_mesh(edges[normal], **edge_options)
+                _add_lines(pl, edges[normal])
                 if borders[normal] is not None:
-                    allow_empty = pl.theme.allow_empty_mesh
-                    pl.theme.allow_empty_mesh = True  # the plane may not cut the mask
-                    try:
+                    with _allow_empty_mesh(pl):  # the plane may not cut the mask
                         pl.add_mesh(borders[normal], color=border_color, line_width=2)
-                    finally:
-                        pl.theme.allow_empty_mesh = allow_empty
                 set_view(pl, camera, planes[normal].bounds, parallel=True)
             _add_title_3d(pl, title, scale, color=text_color)
 
@@ -616,6 +736,8 @@ def draw(
                 planes_3D[normal].copy_from(grid.slice(normal=normal, origin=position))
                 edges_3D[normal].copy_from(_plane_edges(planes_3D[normal]))
                 edges[normal].copy_from(_plane_edges(planes[normal]))
+                for line, moved in zip(intersections, _plane_intersections(bounds, position)):
+                    line.copy_from(moved)
                 if borders[normal] is not None:
                     borders[normal].copy_from(mask_surface.slice(normal=normal, origin=position))
                 # the plane has moved in depth: otherwise it may be out of the clipping range of
@@ -648,10 +770,10 @@ def draw(
             clim = (float(np.min(data)), float(np.max(data)))
 
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
-        pl.add_mesh(grid.outline(), color=text_color)
+        add_box(pl)
         plane = grid.slice(normal=normal, origin=center)
         edges = _plane_edges(plane)
-        pl.add_mesh(edges, **edge_options)  # before the plane: the plane is the last mesh (pl.mesh)
+        _add_lines(pl, edges)  # before the plane: the plane is the last mesh (pl.mesh)
         pl.add_mesh(
             plane, cmap=cmap, clim=clim, nan_color=nan_color, scalar_bar_args=SLIDER_SCALAR_BAR, **plane_options
         )
@@ -687,7 +809,7 @@ def draw(
         surface_opacity = opacity if isinstance(opacity, (int, float)) else 1.0
 
         pl = pv.Plotter(off_screen=off_screen, notebook=notebook)
-        pl.add_mesh(grid.outline(), color=text_color)
+        add_box(pl)
         surface = grid.contour([value], scalars="scalars")
         pl.add_mesh(surface, cmap=cmap, clim=value_range, opacity=surface_opacity, scalar_bar_args=SLIDER_SCALAR_BAR)
         add_borders(pl)
@@ -742,11 +864,74 @@ def _reserved_margins(pl, renderer) -> tuple[float, float, float, float]:
         representation = widget.GetRepresentation()
         # 'normalized display' of the slider is relative to its renderer: the panel. With its title and value
         y = representation.GetPoint1Coordinate().GetValue()[1]
+        _, low, _, high = renderer.GetViewport()  # y is a fraction of the window: here, of the panel
+        if y / (high - low) > 0.8:  # beside the title of the panel, which already has its place
+            continue
         if y < 0.5:
             bottom = max(bottom, y + 0.12)
         else:
             top = max(top, 1 - y + 0.12)
     return left, right, bottom, top
+
+
+def _prop_corners(prop, bounds) -> list:
+    """Corners of the box of an object of the scene; for several planes together (MultiBlock), those of each one:
+    three crossed planes take much less of the window than the box that contains them."""
+    boxes = [np.array(bounds)]
+    dataset = getattr(getattr(prop, "mapper", None), "dataset", None)
+    if isinstance(dataset, pv.MultiBlock):
+        total = np.array(dataset.bounds).reshape(3, 2)
+        drawn = np.array(bounds).reshape(3, 2)  # scaled by set_scale
+        size = np.ptp(total, axis=1)
+        factor = np.ptp(drawn, axis=1) / np.where(size > 0, size, 1.0)
+        boxes = [
+            (drawn[:, :1] + (np.array(block.bounds).reshape(3, 2) - total[:, :1]) * factor[:, None]).ravel()
+            for block in dataset
+            if block is not None and block.n_points
+        ]
+    return [(x, y, z) for box in boxes for x in box[:2] for y in box[2:4] for z in box[4:]]
+
+
+def _shared_margins(pl, renderer) -> tuple[float, float, float, float]:
+    """_reserved_margins, the largest ones of the panels with the same camera: the view is common to all of them."""
+    camera = renderer.GetActiveCamera()
+    linked = [other for other in pl.renderers if other.GetActiveCamera() is camera]
+    return tuple(max(values) for values in zip(*(_reserved_margins(pl, other) for other in linked)))
+
+
+def _add_panel_sliders(pl, coordinates, center, move_plane, panels, text_color):
+    """Three sliders, x, y and z, for the planes of all the panels: one in each of the first three panels, at the
+    right of its title, where they do not take place from the drawing.
+
+    Args:
+        coordinates (tuple): arrays x, y, z.
+        center (tuple): initial position of the planes.
+        move_plane (function): move_plane(axis, position), called while a slider is dragged.
+        panels (list): (row, column) of the three panels.
+        text_color: color of the texts.
+    """
+    for axis, (name, panel) in enumerate(zip("xyz", panels)):
+        low, high = float(coordinates[axis][0]), float(coordinates[axis][-1])
+        margin = 1e-6 * (high - low)  # slightly inside the box: a cut just at its border may be empty
+
+        def move(value, axis=axis, low=low + margin, high=high - margin):
+            move_plane(axis, min(max(value, low), high))
+
+        pl.subplot(*panel)
+        pl.add_slider_widget(
+            move,
+            [low, high],
+            value=float(center[axis]),
+            title="",  # it would be below, over the drawing: the name is in the value
+            fmt=f"{name} = %.1f um",
+            color=text_color,
+            pointa=(0.35, 0.92),
+            pointb=(0.95, 0.92),
+            slider_width=0.03,
+            tube_width=0.02,
+            style="modern",
+            interaction_event="always",
+        )
 
 
 def _fit_view(pl, fill: float = 0.92):
@@ -763,10 +948,12 @@ def _fit_view(pl, fill: float = 0.92):
             bounds = prop.GetBounds() if prop.IsA("vtkProp3D") and prop.GetVisibility() else None
             if bounds is None or bounds[0] > bounds[1]:
                 continue
-            corners.extend((x, y, z) for x in bounds[:2] for y in bounds[2:4] for z in bounds[4:])
+            corners.extend(_prop_corners(prop, bounds))
         if not corners:  # nothing visible
             continue
-        left, right, bottom, top = _reserved_margins(pl, renderer)
+        # the labels of the axes (has_grid) are around the box, and their size is not known here
+        panel_fill = 0.75 * fill if getattr(renderer, "cube_axes_actor", None) is not None else fill
+        left, right, bottom, top = _shared_margins(pl, renderer)
         target_x, target_y = (-1 + 2 * left, 1 - 2 * right), (-1 + 2 * bottom, 1 - 2 * top)
         camera = renderer.GetActiveCamera()
         renderer.ComputeAspect()
@@ -785,7 +972,7 @@ def _fit_view(pl, fill: float = 0.92):
         for _ in range(3):  # with perspective, the zoom changes a little the box: a few iterations
             low, high = view_box()
             size = np.maximum(high - low, 1e-12)
-            camera.Zoom(fill * min(np.ptp(target_x) / size[0], np.ptp(target_y) / size[1]))
+            camera.Zoom(panel_fill * min(np.ptp(target_x) / size[0], np.ptp(target_y) / size[1]))
             low, high = view_box()
             shift = np.array((np.mean(target_x), np.mean(target_y))) - (low + high) / 2
             if camera.GetParallelProjection():
@@ -814,6 +1001,10 @@ def _save_and_show(pl, filename: str, show: bool, jupyter_backend, colorbar: boo
     if not colorbar:
         for title in list(pl.scalar_bars.keys()):
             pl.remove_scalar_bar(title)
+    for bar in pl.scalar_bars.values():  # seen over the background
+        light = np.mean(pl.background_color.float_rgb) > 0.5
+        for text in (bar.GetLabelTextProperty(), bar.GetTitleTextProperty()):
+            text.SetColor((0.0, 0.0, 0.0) if light else (1.0, 1.0, 1.0))
     _fit_view(pl)
     if filename[-4:] == "html":
         # pyvista >= 0.49: plotter.trame.export_html (Plotter.export_html is deprecated); before, Plotter.export_html
@@ -859,6 +1050,27 @@ def panels_data(components: list, logarithm: float = 0.0) -> list:
     return [component / reference for component in components]
 
 
+def panels_layout(layout: tuple[int, int] | str | None, num_panels: int) -> tuple[int, int]:
+    """Rows and columns of the panels of draw_panels.
+
+    Args:
+        layout (tuple, str or None): (rows, columns), or a text as '2x2'. None: all the panels in a row.
+        num_panels (int): number of panels to draw.
+
+    Returns:
+        tuple: (rows, columns)
+    """
+    if layout is None:
+        return 1, num_panels
+    try:
+        rows, columns = (int(n) for n in (layout.lower().split("x") if isinstance(layout, str) else layout))
+    except (TypeError, ValueError):
+        raise ValueError(f"layout must be (rows, columns) or a text as '2x2', not {layout!r}") from None
+    if rows < 1 or columns < 1 or rows * columns < num_panels:
+        raise ValueError(f"layout {layout!r} has not enough places for {num_panels} panels")
+    return rows, columns
+
+
 def draw_panels(
     self,
     components: list,
@@ -888,9 +1100,15 @@ def draw_panels(
             with the colormap cmap_signed ('seismic'), transparent at 0 in 'volume', and with its own colorbar.
             None: no component has sign.
         **kwargs: opacity ('sigmoid'), cmap, cmap_signed, background_color, camera_position ('iso'), scale,
-            slice_center (None: centre; 'max': maximum of the sum of the components without sign; or (x, y, z)),
-            draw_borders, border_color, off_screen, show, as in draw; window_size ((500 * number of panels, 500)
-            pixels).
+            slice_center (None: centre; 'max': maximum of the sum of the components without sign, or of the
+            squares if all have sign; or (x, y, z)),
+            draw_borders, border_color, off_screen, show, as in draw; layout: (rows, columns) of the panels, or a
+            text as '2x2' (None: all in a row); sliders (True: in 'slices', three sliders that move the planes x, y
+            and z in all the panels; they need a window or the 'trame' backend; False); draw_box (box of
+            the field with shaded walls; None: in 'volume', and in 'slices' only in the panels with light planes, as
+            S1, S2 and S3; True or False: with or without it),
+            wall_shades (gray of the walls normal to x, y, z, from 0, the background, to 1: (0.16, 0.05, 0.10));
+            window_size ((500 * columns, 500 * rows) pixels).
 
     Returns:
         pyvista.Plotter
@@ -915,35 +1133,56 @@ def draw_panels(
 
     data = panels_data(components, logarithm)
     unsigned = [component for component, has_sign in zip(components, signed) if not has_sign]
-    center = _slice_center(self, kwargs.get("slice_center", None), sum(unsigned) if unsigned else components[0])
+    center = _slice_center(self, kwargs.get("slice_center", None), sum(unsigned) if unsigned else sum(np.square(c) for c in components))
     # a colorbar in the last panel of each group (without and with sign); different titles, as pyvista joins the
     # ranges of the colorbars with the same title
     last = {has_sign: i for i, has_sign in enumerate(signed)}
 
-    window_size = kwargs.get("window_size", (500 * len(data), 500))  # square panels
+    bounds = (self.x[0], self.x[-1], self.y[0], self.y[-1], self.z[0], self.z[-1])
+    rows, columns = panels_layout(kwargs.get("layout", None), len(data))
+    window_size = kwargs.get("window_size", (500 * columns, 500 * rows))  # square panels
     pl = pv.Plotter(
-        shape=(1, len(data)), off_screen=kwargs.get("off_screen", None), notebook=notebook, window_size=window_size
+        shape=(rows, columns), off_screen=kwargs.get("off_screen", None), notebook=notebook, window_size=window_size
     )
+    has_sliders = drawing == "slices" and kwargs.get("sliders", False) is True
+    contours = None  # borders of the objects in the planes, the same in all the panels
+    if drawing == "slices" and mask_surface is not None:
+        contours = _plane_contours(mask_surface, center)
+    drawn = []  # grid, planes, borders and intersections of each panel: moved with the sliders
     for i, (values, title) in enumerate(zip(data, titles)):
-        pl.subplot(0, i)
+        pl.subplot(*divmod(i, columns))
         grid = pyvista_grid(self, values)
         has_sign = signed[i]
         options = {
             "cmap": cmap_signed if has_sign else cmap,
             "clim": (-1.0, 1.0) if has_sign else (0.0, 1.0),  # the same in all the panels of a group
             "show_scalar_bar": i == last[has_sign],
-            "scalar_bar_args": {**SCALAR_BAR, "title": " " if has_sign else ""},
+            "scalar_bar_args": {**SLIDER_SCALAR_BAR, "title": " " if has_sign else ""},
         }
         if drawing == "slices":
-            pl.add_mesh(grid.slice_orthogonal(x=center[0], y=center[1], z=center[2]), lighting=False, **options)
+            slices = grid.slice_orthogonal(x=center[0], y=center[1], z=center[2])
+            has_box = kwargs.get("draw_box", None)
+            if has_box is None:  # color of the zones without light
+                without_light = plt.get_cmap(options["cmap"])(0.5 if has_sign else 0.0)[:3]
+                has_box = _light_planes(without_light, background_color)
+            if has_box:
+                _add_box(pl, bounds, background_color, text_color, kwargs.get("wall_shades"))
+            edges, intersections = _plane_edges(slices), _plane_intersections(bounds, center)
+            pl.add_mesh(slices, lighting=False, **options)
+            _add_lines(pl, edges)
+            _add_lines(pl, intersections, opacity=0.4, line_width=1)
+            drawn.append((grid, slices, edges, intersections))
         else:
+            if kwargs.get("draw_box", None) is not False:
+                _add_box(pl, bounds, background_color, text_color, kwargs.get("wall_shades"))
             pl.add_volume(grid, opacity=opacity_signed if has_sign else opacity, shade=False, **options)
         if mask_surface is not None:
             pl.add_mesh(mask_surface, color=border_color, opacity=0.3)
+        if contours is not None:
+            _add_contours(pl, contours, border_color)
 
         pl.set_scale(*scale, reset_camera=False)
         if has_grid is True:
-            bounds = (self.x[0], self.x[-1], self.y[0], self.y[-1], self.z[0], self.z[-1])
             pl.show_grid(axes_ranges=list(bounds), xtitle="x (um)", ytitle="y (um)", ztitle="z (um)", color=text_color)
         if camera_position == "iso":
             _view_isometric(pl)
@@ -951,6 +1190,25 @@ def draw_panels(
             pl.camera_position = camera_position
         pl.reset_camera()
         _add_title_3d(pl, title, scale, color=text_color)
+
+    if has_sliders:
+        position = list(center)
+
+        def move_plane(axis, value):
+            position[axis] = value
+            if contours is not None:
+                contours[axis].copy_from(mask_surface.slice(normal="xyz"[axis], origin=position))
+            for grid, slices, edges, intersections in drawn:
+                plane = grid.slice(normal="xyz"[axis], origin=position)
+                slices[axis].copy_from(plane)
+                edges[axis].copy_from(_plane_edges(plane))
+                for line, moved in zip(intersections, _plane_intersections(bounds, position)):
+                    line.copy_from(moved)
+            for renderer in pl.renderers:  # otherwise, a plane may be out of the clipping range of the camera
+                renderer.reset_camera_clipping_range()
+
+        panels = [divmod(i, columns) for i in range(3)]
+        _add_panel_sliders(pl, (self.x, self.y, self.z), center, move_plane, panels, text_color)
 
     pl.link_views()  # the same camera in all the panels
     pl.set_background(background_color, all_renderers=True)
@@ -1108,8 +1366,10 @@ def draw_vectors(
         jupyter_backend (str): as in draw.
         **kwargs: num_arrows, size_arrow, proportional (arrows); num_streamlines, seed_z, tube_radius (fraction of the
             diagonal of the drawing, 0.003) (streamlines); percentage_intensity (0.05); cmap ('plasma'),
-            background_color, camera_position ('iso'), scale (None: the three axes with the same length; 'equal';
-            or (sx, sy, sz)), draw_borders, border_color, off_screen, show, window_size, title.
+            background_color, camera_position ('iso'), scale (None: the three axes with the same length; 'scaled';
+            or (sx, sy, sz)), draw_borders, border_color, off_screen, show, window_size, title,
+            draw_box (False: without the box and its shaded walls),
+            wall_shades (gray of the walls normal to x, y, z, from 0, the background, to 1: (0.16, 0.05, 0.10)).
 
     Returns:
         pyvista.Plotter
@@ -1155,7 +1415,8 @@ def draw_vectors(
 
     pl = pv.Plotter(off_screen=kwargs.get("off_screen", None), notebook=notebook, window_size=kwargs.get("window_size"))
     pl.add_mesh(mesh, scalars=colors, cmap=cmap, clim=(0.0, 1.0), scalar_bar_args=SCALAR_BAR)
-    pl.add_mesh(pv.Box(bounds=scaled_bounds).outline(), color=text_color)
+    if kwargs.get("draw_box", None) is not False:
+        _add_box(pl, scaled_bounds, background_color, text_color, kwargs.get("wall_shades"))
     if kwargs.get("draw_borders", False):
         mask_surface = _mask_surface(self)
         if mask_surface is not None:
@@ -1318,6 +1579,8 @@ def draw_ellipses(
             transverse (False), x_limits, y_limits (region of the ellipses and of the drawing; None: the whole field),
             line_width (3), size_cone (0.5 of the semi-axis; 0: no cones), cmap, scale,
             camera_position ('iso'), draw_borders, border_color, background_color, off_screen, show, window_size,
+            draw_box (False: without the box and its shaded walls),
+            wall_shades (gray of the walls normal to x, y, z, from 0, the background, to 1: (0.16, 0.05, 0.10)),
             title.
 
     Returns:
@@ -1390,7 +1653,8 @@ def draw_ellipses(
     for z_plane in ellipses.field_data["z_planes"]:
         plane_bounds = (*scaled_bounds[:4], z_plane, z_plane)
         pl.add_mesh(pv.Box(bounds=plane_bounds).outline(), color=text_color, opacity=0.3)
-    pl.add_mesh(pv.Box(bounds=scaled_bounds).outline(), color=text_color)
+    if kwargs.get("draw_box", None) is not False:
+        _add_box(pl, scaled_bounds, background_color, text_color, kwargs.get("wall_shades"))
     if kwargs.get("draw_borders", False):
         mask_surface = _mask_surface(self)
         if mask_surface is not None:
@@ -1410,6 +1674,15 @@ def draw_ellipses(
 
     pl.set_background(background_color)
     return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend, kwargs.get("colorbar", True))
+
+
+def html_path(filename: str) -> str:
+    """Absolute path of a html file, with its extension. Its directory is created if it does not exist."""
+    path = os.path.abspath(os.path.expanduser(filename))
+    if not path.endswith(".html"):
+        path = path + ".html"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    return path
 
 
 def save_html(
@@ -1436,11 +1709,7 @@ def save_html(
             "pyvista does not export volumes to html and the sliders need python."
         )
 
-    path = os.path.abspath(os.path.expanduser(filename))
-    if not path.endswith(".html"):
-        path = path + ".html"
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-
+    path = html_path(filename)
     kwargs.update(off_screen=True, show=False)
     pl = draw(self, kind=kind, drawing=drawing, filename=path, logarithm=logarithm, **kwargs)
     pl.close()

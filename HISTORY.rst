@@ -2,6 +2,33 @@
 History
 =======
 
+2.1.0 (unreleased)
+--------------------------------
+
+* Improvements:
+
+  - Removed test_jupyter/test_Diffractio.ipynb: it only created Diffractio(kind, frame, ...) objects for each combination, which tests/test_diffractio.py already checks (valid and invalid combinations).
+  - Documentation: the tutorials, examples, advanced examples and reproduction of articles are grouped in two sections, Scalar propagation and Vector propagation (docs/scalar_propagation.rst and docs/vector_propagation.rst), and Interactive simulations is inside About functioning. The pages keep their addresses. Titles corrected in seven notebooks (high_na_focusing, cascaded_apertures, fizeau_interferometer, backpropagation, add_fields, use_interact_visualize_profiles and masks_xz), whose sections were separate entries of the index.
+  - Documentation: new page 'Drawing: a general guide' in About functioning: the kinds of draw in each frame, the common options, the 3D drawings, how to change the default colors and how to save the figures.
+  - Usage: new sections with RZ fields, XYZ vector fields, and CPU, threads and GPU, and new examples for XYZ, XY vector and XZ vector fields.
+  - Vector_field_XYZ.draw(kind='stokes' or 'intensities', layout=(2, 2)): rows and columns of the panels, also as a text, '2x2' or '4x1'. By default they are in a row, where the four Stokes parameters are small in a notebook.
+  - Vector_field_XYZ.draw(kind='E' or 'EH'): real part of Ex, Ey, Ez (and Hx, Hy, Hz below) in 3D, in panels with the cameras linked, as in the XY and XZ drawings. In 'E', 'EH', 'intensities' and 'stokes' with drawing='slices', sliders=True adds three sliders, beside the titles, that move the planes in all the panels (video at the top of the README, docs/images/make_readme_images.py fields), and save_html saves them in a html file. The colorbar of the panels is vertical, so the drawings are 20 % larger.
+  - scale='scaled' in the 3D drawings: real proportions, as in the 2D drawings (the same as 'equal'). It was an error.
+  - 3D drawings of Scalar_field_XYZ and Vector_field_XYZ: 'volume', 'clip', 'slider', 'isovalue', draw_poynting and draw_ellipses have the box of the field with its three walls at the back softly shaded, and also 'slices' and 'projections' when their planes are light (refractive index, S1, S2, S3), not in intensity (wall_shades: gray of each wall; draw_box=False: without them). The planes of 'slices' and 'projections' have a gray border, seen over white and black planes (the panels of 'intensities' and 'stokes' had no border), and their intersections are marked. With draw_borders=True the border of the objects is also drawn in each of the 3D planes, since the transparent surface alone was hardly seen. The three crossed planes also take more of the window. The numbers of the colorbar are white over dark backgrounds (they were black), and with has_grid=True the labels of the axes are inside the window; in the drawings with panels the grid extended to the title, so its labels did not correspond to the coordinates.
+
+* Bugs fixed:
+
+  - Vector_field_XY.VFFT and IVFFT with a high numerical aperture (B194): the lens rotated the field an angle theta = r / focal, and the factor of the solid angle used sin(theta_max) = radius / sqrt(radius**2 + focal**2), while the positions at the focal plane are those of an aplanatic lens, sin(theta) = r / focal. Now both use sin(theta) = r / focal, and VFFT gives the three components of the integral of Richards and Wolf, with NA = radius / focal. **The results change with a high numerical aperture**: with NA = 0.9 the maximum of ``|Ey|^2`` divided by that of ``|Ex|^2`` was 0.0023 and it is 0.0047, and that of ``|Ez|^2`` was 0.110 and it is 0.152; with NA = 0.5, 0.033 and 0.035. If radius > focal (NA > 1) a warning is given and only the light with r < focal is used. tests/test_VFFT_high_aperture.py. Notebooks VFFT (radius = 8 um, the one of its pupil, instead of 64 um, and the scalar FFT with the same focal), gpu_fft and tutorial_xy re-executed.
+  - Arrowheads of draw('ellipses') of Vector_field_XY and Vector_field_XZ (B195): head_width was 0.25 um and 0.5 um for any window, so they were invisible in a window of 250 um. By default (None) it is now 0.3 times the size of the ellipses; a value in um is used as before. tests/test_drawing_defaults.py.
+  - draw_borders of Scalar_field_RZ (B196): it used only the real part of the refractive index, so absorbing objects with the real part of the background, as the default mask of lens() (1 + 2.05j), had no borders. Now it uses ``|n|``, as the other frames.
+  - normalize=True in the drawings (B197): it wrote '(normalized)' in the colorbar, but the values did not change. Now it is the same as 'maximum'. The components drawn together (Ix, Iy, Iz; Ex, Ey, Ez...) are divided by their common maximum, also with 'maximum', which divided each one by its own maximum: a weak component is drawn weak. Weak fields are also normalized to 1 (1e-6 was added to the maximum).
+  - draw('fields') of Vector_field_X and Vector_field_Z (B198): it gave RuntimeError. Also some labels of the axes of the 1D drawings were written as 'r$I_x$'.
+  - draw('param_ellipses') of Vector_field_Z (B199): it gave AttributeError. In X and Z, the axis of h (handedness) goes now from -1 to 1, not from -180 to 180.
+  - 'intensities_rz' (B200): removed from the options of draw in Vector_field_X and Vector_field_XZ, where it does not exist. It is only in Vector_field_XY.
+  - draw of Scalar_field_X and Scalar_field_Z (B201): with a kind that does not exist it drew an empty figure. Now it gives ValueError with the options.
+  - CONF_DRAWING (B202): the vector drawings read the colors when diffractio was imported, so changes made after had no effect; the same with percentage_intensity, also in the scalar drawings. Now the values are read each time that a field is drawn.
+  - Refractive index of Scalar_field_XZ and Scalar_field_RZ (B203): it was always drawn in blue. Now it uses CONF_DRAWING['color_n'], and Scalar_field_RZ.draw('refractive_index', colormap_kind=...) uses the given colormap.
+
 2.0.0 (2026-12-22)
 --------------------------------
 Stable state. It includes the changes published in main after 1.1.0.

@@ -9,3 +9,4 @@ About functioning
    source/functioning/performance/index.rst
    source/functioning/objects/index.rst
    source/functioning/data/index.rst
+   interactive

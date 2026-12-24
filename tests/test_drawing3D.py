@@ -721,15 +721,15 @@ def test_planes_without_light_and_with_border(drawing, kind, monkeypatch):
         u.u = np.exp(-((u.X - center[0]) ** 2 + (u.Y - center[1]) ** 2) / (5 * um) ** 2).astype(complex)
     pl = u.draw(kind=kind, drawing=drawing, show=False)
     assert not any(_plane_lighting(pl))
+    meshes = []
+    for renderer in pl.renderers:
+        for actor in renderer.actors.values():
+            dataset = getattr(getattr(actor, "mapper", None), "dataset", None)
+            meshes.extend(dataset if isinstance(dataset, pv.MultiBlock) else [dataset])  # 'slices': one per plane
     borders = [
-        actor
-        for renderer in pl.renderers
-        for actor in renderer.actors.values()
-        if getattr(actor, "mapper", None) is not None
-        and isinstance(actor.mapper.dataset, pv.PolyData)
-        and actor.mapper.dataset.n_cells
-        and actor.mapper.dataset.n_lines == actor.mapper.dataset.n_cells
-        and not actor.mapper.dataset.array_names
+        mesh
+        for mesh in meshes
+        if isinstance(mesh, pv.PolyData) and mesh.n_cells and mesh.n_lines == mesh.n_cells and not mesh.array_names
     ]
     assert borders
     pl.close()
@@ -739,8 +739,8 @@ def test_planes_without_light_and_with_border(drawing, kind, monkeypatch):
 def test_drawing_fills_the_panels(drawing, monkeypatch):
     """The camera of each panel frames what is drawn (_fit_view): reset_camera of pyvista left wide margins and
     the 3D drawings looked small. What is drawn takes at least 80 % of the free part of the panel in one
-    direction and is inside it."""
-    from diffractio.utils_drawing3D import _reserved_margins
+    direction and is inside it. Of several planes together, the corners of each one (_prop_corners)."""
+    from diffractio.utils_drawing3D import _prop_corners, _reserved_margins
 
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
@@ -753,8 +753,7 @@ def test_drawing_fills_the_panels(drawing, monkeypatch):
             prop = props.GetNextProp()
             if not (prop.IsA("vtkProp3D") and prop.GetVisibility()):
                 continue
-            bounds = prop.GetBounds()
-            for corner in [(x, y, z) for x in bounds[:2] for y in bounds[2:4] for z in bounds[4:]]:
+            for corner in _prop_corners(prop, prop.GetBounds()):
                 renderer.SetWorldPoint(*corner, 1.0)
                 renderer.WorldToView()
                 points.append(renderer.GetViewPoint()[:2])

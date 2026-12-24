@@ -215,11 +215,18 @@ def test_draw_intensities_other_drawings(drawing):
 
 
 @pytest.mark.parametrize("kind", ["intensities", "stokes"])
-@pytest.mark.parametrize("method", ["save_html", "video_slices"])
-def test_save_panels_only_in_draw(method, kind, tmp_path):
-    extension = ".html" if method == "save_html" else ".gif"
+def test_video_of_panels_is_an_error(kind, tmp_path):
     with pytest.raises(ValueError, match="only drawn with draw"):
-        getattr(vector_field(), method)(str(tmp_path / f"a{extension}"), kind=kind)
+        vector_field().video_slices(str(tmp_path / "a.gif"), kind=kind)
+
+
+@pytest.mark.parametrize("kind", ["intensities", "E", "stokes"])
+def test_save_html_of_panels(kind, tmp_path):
+    path = vector_field().save_html(str(tmp_path / "folder" / "a"), kind=kind)
+    assert path.endswith(".html")
+    assert (tmp_path / "folder" / "a.html").stat().st_size > 1000
+    with pytest.raises(ValueError, match="only with drawing='slices'"):
+        vector_field().save_html(str(tmp_path / "b"), kind=kind, drawing="projections")
 
 
 def stokes_field():
@@ -254,6 +261,26 @@ def test_draw_stokes_panels(drawing, monkeypatch):
     pl.close()
 
 
+@pytest.mark.parametrize(
+    "layout, shape", [(None, (1, 4)), ((2, 2), (2, 2)), ("2x2", (2, 2)), ("4x1", (4, 1)), ((1, 4), (1, 4)), ((2, 3), (2, 3))]
+)
+def test_layout_of_the_panels(layout, shape):
+    """layout: rows and columns of the panels, with square panels and each title in its panel."""
+    options = {} if layout is None else {"layout": layout}
+    pl = stokes_field().draw(kind="stokes", drawing="slices", show=False, **options)
+    rows, columns = shape
+    assert tuple(pl.shape) == shape
+    assert tuple(pl.window_size) == (500 * columns, 500 * rows)
+    drawn = [len(renderer.actors) > 0 for renderer in pl.renderers]
+    assert drawn == [i < 4 for i in range(rows * columns)]
+
+
+@pytest.mark.parametrize("layout", [(1, 3), (0, 4), "2by2", (2, 2, 1), 4])
+def test_layout_not_valid(layout):
+    with pytest.raises(ValueError, match="layout"):
+        stokes_field().draw(kind="stokes", drawing="slices", show=False, layout=layout)
+
+
 def test_draw_stokes_values():
     """The values drawn are S_i / max(S0) (logarithm=0) or log_scale with sign and this reference."""
     from diffractio.utils_drawing import log_scale
@@ -281,3 +308,68 @@ def test_draw_stokes_saves_png(tmp_path, monkeypatch):
 def test_draw_stokes_other_drawings(drawing):
     with pytest.raises(ValueError, match="'slices' or 'volume'"):
         stokes_field().draw(kind="stokes", drawing=drawing, show=False)
+
+
+@pytest.mark.parametrize("drawing", ["slices", "volume"])
+def test_draw_E_and_EH_3D(drawing):
+    """Real part of the components, with sign, E and H divided each one by its maximum, and the cameras linked."""
+    x = np.linspace(-2 * um, 2 * um, 12)
+    z = np.linspace(0 * um, 3 * um, 10)
+    EM = Diffractio("vector", "field", x=x, y=x, z=z, wavelength=0.6 * um)
+    values = np.random.default_rng(1).normal(size=(6, len(z), len(x), len(x)))
+    EM.Ex, EM.Ey, EM.Ez = values[:3] * (2 + 1j)
+    options = {"drawing": drawing, "off_screen": True, "show": False}
+    with pytest.raises(ValueError, match="needs the magnetic field"):
+        EM.draw(kind="EH", **options)
+    pl = EM.draw(kind="E", **options)
+    assert pl.shape == (1, 3)
+    pl.close()
+
+    EM.Hx, EM.Hy, EM.Hz = values[3:] * 1e-3
+    pl = EM.draw(kind="EH", **options)
+    assert pl.shape == (2, 3)
+    assert len({id(renderer.camera) for renderer in pl.renderers}) == 1
+    pl.close()
+
+
+def test_data_of_EH_3D(monkeypatch):
+    from diffractio import utils_drawing3D
+
+    x = np.linspace(-2 * um, 2 * um, 6)
+    z = np.linspace(0 * um, 3 * um, 5)
+    EM = Diffractio("vector", "field", x=x, y=x, z=z, wavelength=0.6 * um)
+    values = np.random.default_rng(1).normal(size=(6, len(z), len(x), len(x)))
+    EM.Ex, EM.Ey, EM.Ez = values[:3] * (2 + 1j)
+    EM.Hx, EM.Hy, EM.Hz = values[3:] * 1e-3
+    seen = {}
+    monkeypatch.setattr(utils_drawing3D, "draw_panels", lambda f, c, titles, *a, **k: seen.update(c=c, t=titles, **k))
+    EM.draw(kind="EH", drawing="slices")
+    assert seen["t"] == ["Ex", "Ey", "Ez", "Hx", "Hy", "Hz"] and all(seen["signed"])
+    assert np.allclose(seen["c"][:3], values[:3] / np.abs(values[:3]).max())
+    assert np.allclose(seen["c"][3:], values[3:] / np.abs(values[3:]).max())
+
+
+@pytest.mark.parametrize("kind, layout", [("EH", None), ("stokes", (2, 2)), ("intensities", None)])
+def test_sliders_move_the_planes_of_all_the_panels(kind, layout):
+    x = np.linspace(-2 * um, 2 * um, 12)
+    z = np.linspace(0 * um, 3 * um, 10)
+    EM = Diffractio("vector", "field", x=x, y=x, z=z, wavelength=0.6 * um)
+    EM.Ex, EM.Ey, EM.Ez, EM.Hx, EM.Hy, EM.Hz = np.random.default_rng(1).normal(size=(6, len(z), 12, 12)) + 0j
+    pl = EM.draw(kind=kind, drawing="slices", layout=layout, sliders=True, off_screen=True, show=False)
+    widgets = getattr(getattr(pl, "widgets", None), "slider_widgets", None) or pl.slider_widgets
+    assert len(widgets) == 3
+
+    def planes(renderer):
+        datasets = [getattr(getattr(actor, "mapper", None), "dataset", None) for actor in renderer.actors.values()]
+        return [d for d in datasets if isinstance(d, pv.MultiBlock)]
+
+    for axis, (widget, value) in enumerate(zip(widgets, (x[-1], -1.1 * um, 2.2 * um))):
+        widget.GetRepresentation().SetValue(value)
+        widget.InvokeEvent("InteractionEvent")
+        for renderer in pl.renderers:
+            data, edges, lines = planes(renderer)
+            for mesh in (data[axis], edges[axis]):
+                assert mesh.n_points > 0
+                assert np.allclose(mesh.points[:, axis], value, atol=1e-4)
+            assert np.allclose(lines[(axis + 1) % 3].points[:, axis], value, atol=1e-4)
+    pl.close()

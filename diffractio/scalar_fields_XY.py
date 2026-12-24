@@ -126,7 +126,6 @@ from .utils_optics import radius_encircled_energy as _radius_encircled_energy
 from .utils_save import load_into, save_object
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
-percentage_intensity_config = CONF_DRAWING["percentage_intensity"]
 
 
 class Scalar_field_XY:
@@ -2598,7 +2597,7 @@ class Scalar_field_XY:
         phase = phase / degrees
 
         if percentage_intensity is None:
-            percentage_intensity = percentage_intensity_config
+            percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
         phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light: gray
 
@@ -2647,7 +2646,7 @@ class Scalar_field_XY:
         phase = reduce_matrix_size(self.reduce_matrix, self.x, self.y, phase)
 
         if percentage_intensity is None:
-            percentage_intensity = percentage_intensity_config
+            percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
         phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light: gray
 
@@ -2715,7 +2714,7 @@ class Scalar_field_XY:
             cut_value(float): if provided, maximum value to show
         """
         if percentage_intensity is None:
-            percentage_intensity = percentage_intensity_config
+            percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
         rf = np.real(self.u)
         intensity = np.abs(self.u) ** 2

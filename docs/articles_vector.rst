@@ -1,5 +1,5 @@
-Reproduction of articles with vector propagation
-====================================================
+Reproduction of articles
+========================
 
 .. toctree::
    :maxdepth: 2

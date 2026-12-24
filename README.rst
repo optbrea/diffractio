@@ -9,8 +9,16 @@ Diffractio: Python diffraction and interference
 .. image:: https://img.shields.io/pypi/dm/diffractio
         :target: https://pypi.org/project/diffractio/
 
+.. image:: https://static.pepy.tech/badge/diffractio
+        :target: https://pepy.tech/projects/diffractio
+        :alt: Total downloads
+
 .. image:: https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue
         :target: https://pypi.org/project/diffractio/
+
+.. image:: https://github.com/optbrea/diffractio/actions/workflows/tests.yml/badge.svg
+        :target: https://github.com/optbrea/diffractio/actions/workflows/tests.yml
+        :alt: Tests
 
 .. image:: https://readthedocs.org/projects/diffractio/badge/?version=latest
         :target: https://diffractio.readthedocs.io/en/latest/
@@ -24,6 +32,12 @@ Diffractio: Python diffraction and interference
 
 .. image:: https://zenodo.org/badge/DOI/10.5281/zenodo.25532713.svg
         :target: https://doi.org/10.5281/zenodo.25532713
+
+.. image:: https://img.shields.io/github/stars/optbrea/diffractio?style=social
+        :target: https://github.com/optbrea/diffractio
+
+.. image:: https://img.shields.io/github/last-commit/optbrea/diffractio
+        :target: https://github.com/optbrea/diffractio/commits/main
 
 
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/logo.png
@@ -43,12 +57,13 @@ teaching optics.
 * Package: https://pypi.org/project/diffractio/
 * Free software: GPLv3 license
 
-.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme_3D_slices.gif
-   :width: 480
-   :alt: Light focused by a glass sphere, computed with WPM in 3D
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme_3D_EH.gif
+   :width: 720
+   :alt: Electric and magnetic fields of the light focused by a glass sphere, computed with FP_WPM in 3D
 
-*A plane wave through a glass sphere (WPM in 3D). The light comes from the left; the XY plane moves
-along z through the focus of the sphere (made with video_slices).*
+*Electric and magnetic fields of a plane wave, polarized along x, focused by a glass sphere (FP_WPM in 3D). The light
+comes from the left. The sliders move the planes of the six drawings, which also rotate together:*
+``EM.draw(kind='EH', drawing='slices', sliders=True)``.
 
 
 Highlights

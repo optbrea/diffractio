@@ -5,6 +5,7 @@ Data, drawing and development
    :maxdepth: 2
    :glob:
 
+   drawing.ipynb
    save_load.ipynb
    phase_intensity.ipynb
    developing_new_functions.ipynb

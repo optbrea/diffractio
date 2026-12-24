@@ -113,7 +113,6 @@ from .vector_fields_XZ import (
 )
 from .vector_masks_XY import Vector_mask_XY
 
-percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
 
 class Vector_field_XYZ:
@@ -1107,6 +1106,10 @@ class Vector_field_XYZ:
                 'intensity_x', 'intensity_y', 'intensity_z': ``|Ex|^2``, ``|Ey|^2``, ``|Ez|^2``,
                 'intensities': ``|Ex|^2``, ``|Ey|^2`` and ``|Ez|^2`` in three panels, with their common maximum (a weak
                 component is drawn weak) and the cameras linked; only drawing 'slices' or 'volume',
+                'E': real part of Ex, Ey and Ez in three panels, with sign (colormap cmap_signed) and the cameras linked,
+                divided by their common maximum; only drawing 'slices' or 'volume'. The field oscillates with the
+                wavelength: x, y and z need several points per wavelength,
+                'EH': as 'E', and Hx, Hy and Hz below (needs H). E and H are divided each one by its maximum,
                 'stokes': Stokes parameters of the transverse field (Ex, Ey), S0, S1, S2 and S3, in four panels,
                 divided by the maximum of S0 (S1, S2, S3 with sign, colormap cmap_signed, 'seismic'); only drawing
                 'slices' or 'volume',
@@ -1123,8 +1126,12 @@ class Vector_field_XYZ:
             jupyter_backend (str, optional): in a notebook, None: pyvista default; 'static': png; 'html':
                 interactive, kept when the notebook is saved; 'trame': interactive, needs the kernel running;
                 'window': separate vtk window. Defaults to None.
-            **kwargs: options of Scalar_field_XYZ.draw (opacity, cmap, scale, slice_center, camera_position,
-                sliders, draw_borders, colorbar (False: without colorbars)...).
+            **kwargs: options of Scalar_field_XYZ.draw (opacity, cmap, scale ('auto': the three axes with the same
+                length, by default; 'scaled': real proportions; (sx, sy, sz)), slice_center, camera_position,
+                sliders, draw_borders, colorbar (False: without colorbars)...). For 'intensities', 'E', 'EH'
+                and 'stokes', layout: (rows, columns) of the panels, or a text as '2x2' (default: all in a row, and
+                (2, 3) in 'EH'), and sliders=True (drawing 'slices'): three sliders move the planes x, y and z in all the
+                panels (jupyter_backend 'window' or 'trame').
 
         Returns:
             pyvista.Plotter
@@ -1135,15 +1142,29 @@ class Vector_field_XYZ:
 
             EM.FP_WPM()
             EM.draw(kind="energy_density", drawing="projections", logarithm=2, draw_borders=True)
+            EM.draw(kind="stokes", drawing="volume", logarithm=2, layout=(2, 2))
+            EM.draw(kind="EH", drawing="slices", sliders=True, jupyter_backend="window")
         """
         import_optional("pyvista", "3d")
         from . import utils_drawing3D
 
-        if kind in ("intensities", "stokes"):
+        if kind in ("intensities", "E", "EH", "stokes"):
             field = vector_to_scalar_fields(self, np.zeros(self.Ex.shape))  # coordinates and n of the panels
             if kind == "intensities":
                 components = [np.abs(self.Ex) ** 2, np.abs(self.Ey) ** 2, np.abs(self.Ez) ** 2]
                 titles, signed = ["Ix", "Iy", "Iz"], None
+            elif kind in ("E", "EH"):
+                if kind == "EH" and any(h is None for h in (self.Hx, self.Hy, self.Hz)):
+                    raise ValueError("kind='EH' needs the magnetic field H, for example from FP_WPM or BWPM")
+                components, titles = [], []
+                for name in kind:  # as in the XZ drawings: real part, and E and H with their own maximum
+                    group = [np.real(getattr(self, name + axis)) for axis in "xyz"]
+                    maximum = max(np.abs(component).max() for component in group) or 1.0
+                    components += [component / maximum for component in group]
+                    titles += [name + axis for axis in "xyz"]
+                signed = [True] * len(components)
+                if kind == "EH" and kwargs.get("layout") is None:
+                    kwargs["layout"] = (2, 3)
             else:
                 components = list(self.get("stokes"))
                 titles, signed = ["S0", "S1", "S2", "S3"], [False, True, True, True]
@@ -1297,7 +1318,7 @@ class Vector_field_XYZ:
         """
         if kind not in get_args(Draw_Vector_XYZ_Options):
             raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XYZ_Options)}")
-        if kind in ("intensities", "stokes"):
+        if kind in ("intensities", "E", "EH", "stokes"):
             raise ValueError(
                 f"kind {kind!r} (panels) is only drawn with draw; "
                 "use 'intensity', 'intensity_x', 'intensity_y' or 'intensity_z'"
@@ -1333,7 +1354,8 @@ class Vector_field_XYZ:
         Args:
             filename (str): name of the file, with its directory (created if it does not exist).
             kind (str): magnitude, as in draw: 'intensity', 'intensity_x', 'intensity_y', 'intensity_z',
-                'energy_density', 'irradiance' or 'refractive_index'. Defaults to 'intensity'.
+                'energy_density', 'irradiance' or 'refractive_index'; or in panels, only with drawing 'slices':
+                'intensities', 'E', 'EH' or 'stokes'. Defaults to 'intensity'.
             drawing (str): 'slices' or 'projections'. Volumes are not exported to html and the
                 sliders need python. Defaults to 'slices'.
             logarithm (float): decades of the logarithmic scale of the magnitude (see log_scale). Defaults to 0.
@@ -1344,6 +1366,14 @@ class Vector_field_XYZ:
         """
         import_optional("pyvista", "3d")
         from . import utils_drawing3D
+
+        if kind in ("intensities", "E", "EH", "stokes"):
+            if drawing != "slices":
+                raise ValueError(f"save_html: kind {kind!r} is saved only with drawing='slices', not {drawing!r}")
+            path = utils_drawing3D.html_path(filename)
+            kwargs.update(off_screen=True, show=False, sliders=False)  # the sliders need python
+            self.draw(kind, drawing, filename=path, logarithm=logarithm, **kwargs).close()
+            return path
 
         field, scalar_kind = self._magnitude_as_scalar_field(kind)
         return utils_drawing3D.save_html(

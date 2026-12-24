@@ -58,7 +58,6 @@ from .utils_optics import normalize_field
 from .utils_save import load_into, save_object
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
-percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
 
 class Vector_field_Z:
@@ -246,7 +245,7 @@ class Vector_field_Z:
         """Draws electromagnetic field
 
         Args:
-            kind (str):  'intensity', 'intensities', intensities_rz, 'phases', fields', 'stokes'
+            kind (str):  'intensity', 'intensities', 'phases', 'fields', 'stokes', 'param_ellipses'
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
@@ -330,11 +329,11 @@ class Vector_field_Z:
             plt.figure(figsize=(2 * tx, ty))
 
             h1 = plt.subplot(1, 2, 1)
-            self.__draw1__(intensity1, ylabel="r$I_x$", title="")
+            self.__draw1__(intensity1, ylabel=r"$I_x$", title="")
             plt.ylim(0, intensity_max)
 
             h2 = plt.subplot(1, 2, 2)
-            self.__draw1__(intensity2, ylabel="r$I_y$", title="")
+            self.__draw1__(intensity2, ylabel=r"$I_y$", title="")
             plt.ylim(0, intensity_max)
 
             plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
@@ -345,15 +344,15 @@ class Vector_field_Z:
             plt.figure(figsize=(3 * tx, ty))
 
             h1 = plt.subplot(1, 3, 1)
-            self.__draw1__(intensity1, ylabel="r$I_x$", title="")
+            self.__draw1__(intensity1, ylabel=r"$I_x$", title="")
             plt.ylim(0, intensity_max)
 
             h2 = plt.subplot(1, 3, 2)
-            self.__draw1__(intensity2, ylabel="r$I_y$", title="")
+            self.__draw1__(intensity2, ylabel=r"$I_y$", title="")
             plt.ylim(0, intensity_max)
 
             h3 = plt.subplot(1, 3, 3)
-            self.__draw1__(intensity3, ylabel="r$I_z", title="")
+            self.__draw1__(intensity3, ylabel=r"$I_z$", title="")
             plt.ylim(0, intensity_max)
 
             plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
@@ -369,6 +368,7 @@ class Vector_field_Z:
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
         """
+        percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
         tx, ty = rcParams["figure.figsize"]
 
@@ -449,8 +449,6 @@ class Vector_field_Z:
         logarithm: float,
         normalize: bool,
         cut_value: float,
-        color_intensity=CONF_DRAWING["color_intensity"],
-        color_phase=CONF_DRAWING["color_phase"],
     ):
         """__internal__: draws amplitude and phase in 2x2 drawing
 
@@ -461,6 +459,7 @@ class Vector_field_Z:
             cut_value (float): If not None, cuts the maximum intensity to this value
 
         """
+        percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
         intensity_x = np.abs(self.Ex) ** 2
 
@@ -475,25 +474,25 @@ class Vector_field_Z:
         h1 = plt.subplot(2, 2, 1)
 
         self.__draw1__(intensity_x, r"$I_x$")
-        plt.clim(0, intensity_max)
+        plt.ylim(0, intensity_max)
 
         h2 = plt.subplot(2, 2, 2)
         self.__draw1__(intensity_y, r"$I_y$")
-        plt.clim(0, intensity_max)
+        plt.ylim(0, intensity_max)
 
         h3 = plt.subplot(2, 2, 3)
         phase = np.angle(self.Ex)
         phase[intensity_x < percentage_intensity * (intensity_x.max())] = 0
 
-        self.__draw1__(phase / degrees, color_phase, r"$\phi_x$")
-        plt.clim(-180, 180)
+        self.__draw1__(phase / degrees, r"$\phi_x$")
+        plt.ylim(-180, 180)
 
         h4 = plt.subplot(2, 2, 4)
         phase = np.angle(self.Ey)
         phase[intensity_y < percentage_intensity * (intensity_y.max())] = 0
 
-        self.__draw1__(phase / degrees, color_phase, r"$\phi_y$")
-        plt.clim(-180, 180)
+        self.__draw1__(phase / degrees, r"$\phi_y$")
+        plt.ylim(-180, 180)
         h4 = plt.gca()
         plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
         plt.tight_layout()
@@ -532,7 +531,7 @@ class Vector_field_Z:
 
     def __draw_param_ellipse__(self, logarithm: float, normalize: bool, cut_value: float):
         """__internal__: computes and draws polariations ellipses"""
-        A, B, theta, h = self.polarization_ellipse(pol_state=None, matrix=True)
+        A, B, theta, h = self.get("params_ellipse")
 
         tx, ty = rcParams["figure.figsize"]
 
@@ -553,7 +552,7 @@ class Vector_field_Z:
 
         h4 = plt.subplot(2, 2, 4)
         self.__draw1__(h, "$h$")
-        plt.ylim(-180, 180)
+        plt.ylim(-1.1, 1.1)  # handedness: -1, 0 or 1
 
         plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
         plt.tight_layout()

@@ -1,5 +1,5 @@
-Reproduction of articles with scalar propagation
-====================================================
+Reproduction of articles
+========================
 
 .. toctree::
    :maxdepth: 2

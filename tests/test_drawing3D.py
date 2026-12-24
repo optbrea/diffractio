@@ -397,8 +397,8 @@ def test_draw_scalar_bar(drawing, monkeypatch):
 
 
 def test_draw_projections_inside_panels(monkeypatch):
-    """'projections' with sliders: the titles of the sliders (below them) and the last label of the
-    colorbar (at its right end) are inside their panels; before they were cut by the borders."""
+    """'projections' with sliders: the sliders (beside the titles) and the last label of the colorbar (at its
+    right end) are inside their panels, and the sliders do not take place from the planes."""
     monkeypatch.setattr(pv, "OFF_SCREEN", True)
     u = sphere_mask()
     u.u = np.ones_like(u.n, dtype=complex)
@@ -406,20 +406,51 @@ def test_draw_projections_inside_panels(monkeypatch):
     for widget in pl.slider_widgets:
         point = widget.GetRepresentation().GetPoint1Coordinate().GetValue()
         x0, y0, x1, y1 = widget.GetCurrentRenderer().GetViewport()
-        assert point[1] / (y1 - y0) >= 0.1  # pyvista scales the point by the size of the panel
+        assert 0.85 <= point[1] / (y1 - y0) <= 0.95  # pyvista scales the point by the size of the panel
     for bar in pl.scalar_bars.values():
         x, width = bar.GetPosition()[0], bar.GetPosition2()[0]
         if bar.GetOrientation() == 0:  # horizontal: the last label is centred at its right end
             assert x + width <= 0.9
         else:  # vertical (3D panel): the labels are at its right
             assert x + width <= 0.92
-    # the flat panels are zoomed out to leave room for the sliders below the planes
+    # the planes are as large as without sliders
     pl.subplot(0, 0)
     scale_sliders = pl.camera.parallel_scale
     pl.close()
     pl = u.draw(kind="refractive_index", drawing="projections", show=False)
     pl.subplot(0, 0)
-    assert scale_sliders > 1.2 * pl.camera.parallel_scale
+    assert scale_sliders == pytest.approx(pl.camera.parallel_scale)
+    pl.close()
+
+
+@pytest.mark.parametrize("half_x", [4, 15])
+def test_projections_sliders_do_not_cover_the_titles(half_x, monkeypatch):
+    """In a tall and narrow plane the title is near the centre of the panel: the slider starts after it."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    x, y, z = (np.linspace(-a * um, a * um, 16) for a in (half_x, 15, 4))
+    u = Diffractio("scalar", "field", x=x, y=y, z=z, wavelength=0.6328 * um)
+    u.u = np.ones_like(u.u)
+    pl = u.draw(kind="intensity", drawing="projections", sliders=True, scale="scaled", show=False)
+    for widget in pl.slider_widgets:
+        renderer = widget.GetCurrentRenderer()
+        x0, _, x1, _ = renderer.GetViewport()
+        start = widget.GetRepresentation().GetPoint1Coordinate().GetValue()[0] / (x1 - x0)
+        end = widget.GetRepresentation().GetPoint2Coordinate().GetValue()[0] / (x1 - x0)
+        assert start < end <= 0.96
+        b = renderer.actors["title of the panel"].GetBounds()
+        for corner in [(p, q, r) for p in b[:2] for q in b[2:4] for r in b[4:]]:
+            renderer.SetWorldPoint(*corner, 1.0)
+            renderer.WorldToView()
+            assert (renderer.GetViewPoint()[0] + 1) / 2 < start
+        # in the image: the bar, gray, is only from start to end
+        y0, y1 = renderer.GetViewport()[1::2]
+        image = pl.screenshot(return_img=True)[:, :, :3].astype(int)
+        height, width = image.shape[:2]
+        row = image[int(height * (1 - y0 - 0.92 * (y1 - y0))), int(width * x0) + 3 : int(width * x1) - 3]
+        gray = np.flatnonzero((np.ptp(row, axis=1) < 10) & (row[:, 0] > 150) & (row[:, 0] < 200)) / len(row)
+        bar = gray[np.searchsorted(gray, start - 0.02) :]
+        assert len(bar) and bar[0] == pytest.approx(start, abs=0.02) and np.median(np.diff(bar)) < 0.01
+        assert np.count_nonzero(gray < start - 0.02) < 5  # antialiasing of the letters
     pl.close()
 
 

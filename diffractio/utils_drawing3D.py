@@ -188,6 +188,9 @@ def _mask_surface(self):
     return pyvista_grid(self, inside.astype(float)).contour([0.5], scalars="scalars")
 
 
+TITLE_ACTOR = "title of the panel"  # name of its actor, one in each panel
+
+
 def _add_title_3d(pl, title: str, scale, color="black", size: float = 0.07):
     """Title of the active subplot as a 3D text mesh, at the top left of the current view.
 
@@ -217,7 +220,7 @@ def _add_title_3d(pl, title: str, scale, color="black", size: float = 0.07):
     )
     points = origin + local[:, :1] * right + local[:, 1:2] * up
     text.points = points / np.asarray(scale, dtype=float)  # the actors are scaled by set_scale
-    actor = pl.add_mesh(text, color=color, lighting=False)
+    actor = pl.add_mesh(text, color=color, lighting=False, name=TITLE_ACTOR)
     actor.use_bounds = False  # otherwise the grid (has_grid) would extend to the title, with wrong coordinates
     if getattr(pl.renderer, "cube_axes_actor", None) is not None:
         pl.renderer.update_bounds_axes()
@@ -745,22 +748,16 @@ def draw(
                 for renderer in pl.renderers:
                     renderer.reset_camera_clipping_range()
 
-            for (row, column), title, normal, camera in panels[:3]:
-                pl.subplot(row, column)
-                axis = "xyz".index(normal)
-                coordinates = (self.x, self.y, self.z)[axis]
-                pl.add_slider_widget(
-                    lambda value, normal=normal: move_planes(value, normal),
-                    [coordinates[0], coordinates[-1]],
-                    value=position[axis],
-                    title=f"{normal} (um)",
-                    fmt="%.1f",
-                    color=text_color,
-                    pointa=(0.1, 0.12),  # high enough for the title below the slider
-                    pointb=(0.9, 0.12),
-                    style="modern",
-                    interaction_event="always",
-                )
+            # x in the panel ZY, y in ZX and z in XY: the slider moves the plane of its panel
+            panel_of = {normal: panel for panel, _, normal, _ in panels}
+            _add_panel_sliders(
+                pl,
+                (self.x, self.y, self.z),
+                position,
+                lambda axis, value: move_planes(value, "xyz"[axis]),
+                [panel_of[normal] for normal in "xyz"],
+                text_color,
+            )
 
     elif drawing == "slider":
         normal = kwargs.get("normal", "z")
@@ -845,6 +842,12 @@ def draw(
     return _save_and_show(pl, filename, kwargs.get("show", True), jupyter_backend, kwargs.get("colorbar", True))
 
 
+def _slider_widgets(pl) -> list:
+    """Sliders of the plotter, in any version of pyvista."""
+    widgets = getattr(getattr(pl, "widgets", None), "slider_widgets", None)
+    return getattr(pl, "slider_widgets", []) if widgets is None else widgets
+
+
 def _reserved_margins(pl, renderer) -> tuple[float, float, float, float]:
     """Fractions of the panel (left, right, bottom, top) taken by its colorbars and sliders."""
     left, right, bottom, top = 0.0, 0.0, 0.0, 0.0
@@ -855,10 +858,7 @@ def _reserved_margins(pl, renderer) -> tuple[float, float, float, float]:
                 bottom = max(bottom, y + height + 0.06)
             elif actor.GetOrientation() == 1 and x > 0.5:  # vertical, at the right: with the labels at its right
                 right = max(right, 1 - x + 0.04)
-    widgets = getattr(getattr(pl, "widgets", None), "slider_widgets", None)
-    if widgets is None:
-        widgets = getattr(pl, "slider_widgets", [])
-    for widget in widgets:
+    for widget in _slider_widgets(pl):
         if widget.GetCurrentRenderer() is not renderer:
             continue
         representation = widget.GetRepresentation()
@@ -990,6 +990,29 @@ def _fit_view(pl, fill: float = 0.92):
         renderer.ResetCameraClippingRange()
 
 
+def _sliders_after_titles(pl):
+    """The sliders beside the titles (_add_panel_sliders) start after them: in a tall and narrow plane the title is
+    near the centre of the panel. To be used when the view is already fitted."""
+    for widget in _slider_widgets(pl):
+        renderer = widget.GetCurrentRenderer()
+        title = renderer.actors.get(TITLE_ACTOR) if renderer is not None else None
+        start = widget.GetRepresentation().GetPoint1Coordinate()
+        end = widget.GetRepresentation().GetPoint2Coordinate().GetValue()[0]
+        x, y, _ = start.GetValue()
+        x0, y0, x1, y1 = renderer.GetViewport() if renderer is not None else (0, 0, 1, 1)
+        if title is None or y / (y1 - y0) <= 0.8:
+            continue
+        corners = []
+        for corner in _prop_corners(title, title.GetBounds()):
+            renderer.SetWorldPoint(*corner, 1.0)
+            renderer.WorldToView()
+            corners.append(renderer.GetViewPoint()[:2])
+        right, top = (np.max(corners, axis=0) + 1) / 2  # fractions of the panel
+        if top > y / (y1 - y0) - 0.03:  # at the height of the slider, not below it
+            start.SetValue(min(max(x, (right + 0.04) * (x1 - x0)), end - 0.2 * (x1 - x0)), y)
+            widget.GetRepresentation().Modified()  # otherwise it is drawn at the previous position
+
+
 def _save_and_show(pl, filename: str, show: bool, jupyter_backend, colorbar: bool = True):
     """Saves the drawing (html, png or svg, by the extension of filename) and shows it (unless show is False).
 
@@ -1006,6 +1029,7 @@ def _save_and_show(pl, filename: str, show: bool, jupyter_backend, colorbar: boo
         for text in (bar.GetLabelTextProperty(), bar.GetTitleTextProperty()):
             text.SetColor((0.0, 0.0, 0.0) if light else (1.0, 1.0, 1.0))
     _fit_view(pl)
+    _sliders_after_titles(pl)
     if filename[-4:] == "html":
         # pyvista >= 0.49: plotter.trame.export_html (Plotter.export_html is deprecated); before, Plotter.export_html
         trame = getattr(pl, "trame", None)

@@ -518,7 +518,7 @@ class Vector_field_XYZ:
                 extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index continues
                 at the edges, the absorbing mask is in the added part, and the result is cut back to the
                 window: the whole window is valid, at a higher cost.
-            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            has_edges: deprecated name of absorbing_edges (removed in 2.2).
             pow_edge (float): If absorbing_edges, power of the supergaussian
             matrix (bool): if True returns a matrix else
             verbose (bool): If True prints information
@@ -681,7 +681,7 @@ class Vector_field_XYZ:
                 the window is extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index
                 continues at the edges, the absorbing mask is in the added part, and the result is cut back to
                 the window: the whole window is valid, at a higher cost.
-            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            has_edges: deprecated name of absorbing_edges (removed in 2.2).
             pow_edge (int, optional): Power of the supergaussian. Defaults to 80.
             matrix (bool, optional): If True returns ((Ex, Ey, Ez), (Hx, Hy, Hz)) of the whole field.
             num_iterations (int, optional): maximum number of round trips (forward and backward passes).

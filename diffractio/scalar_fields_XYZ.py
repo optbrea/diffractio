@@ -912,7 +912,7 @@ class Scalar_field_XYZ:
                 extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index continues
                 at the edges, the absorbing mask is in the added part, and the result is cut back to the
                 window: the whole window is valid, at a higher cost.
-            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            has_edges: deprecated name of absorbing_edges (removed in 2.2).
             pow_edge (float): If absorbing_edges, power of the supergaussian
             verbose (bool): shows data process by screen
             device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
@@ -1026,7 +1026,7 @@ class Scalar_field_XYZ:
                 extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index continues
                 at the edges, the absorbing mask is in the added part, and the result is cut back to the
                 window: the whole window is valid, at a higher cost.
-            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            has_edges: deprecated name of absorbing_edges (removed in 2.2).
             pow_edge (float): If absorbing_edges, power of the supergaussian
             verbose (bool): If True prints information
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
@@ -1379,7 +1379,7 @@ class Scalar_field_XYZ:
             colorbar (bool, str or None): False or None: without colorbar; True or 'vertical': vertical colorbar;
                 'horizontal'. Defaults to False.
             reduce_matrix ()
-            has_colorbar: deprecated name of colorbar (removed in 2.1).
+            has_colorbar: deprecated name of colorbar (removed in 2.2).
             **kwargs: options of Scalar_field_XY.draw (colormap_kind, percentage_intensity...)
         """
         orientation = colorbar_option(colorbar, "vertical", "Scalar_field_XYZ.draw_XY", has_colorbar=has_colorbar)
@@ -1504,9 +1504,9 @@ class Scalar_field_XYZ:
         return pl
 
     def draw_XYZ(self, *args, **kwargs):
-        """Deprecated: use draw. It will be removed in version 2.1."""
+        """Deprecated: use draw. It will be removed in version 2.2."""
         warnings.warn(
-            "Scalar_field_XYZ.draw_XYZ is deprecated and will be removed in diffractio 2.1: use draw",
+            "Scalar_field_XYZ.draw_XYZ is deprecated and will be removed in diffractio 2.2: use draw",
             DeprecationWarning,
             stacklevel=2,
         )

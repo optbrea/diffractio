@@ -1169,7 +1169,7 @@ class Scalar_field_XY:
                 extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index continues
                 at the edges, the absorbing mask is in the added part, and the result is cut back to the
                 window: the whole window is valid, at a higher cost.
-            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            has_edges: deprecated name of absorbing_edges (removed in 2.2).
             pow_edge (float): If absorbing_edges, power of the supergaussian.
             matrix (bool): not used.
             verbose (bool): If True prints information.
@@ -2452,7 +2452,7 @@ class Scalar_field_XY:
             colorbar (bool, str or None): None: the default of the drawing (without colorbar, except kind
                 'field', with a horizontal colorbar under each image); False: without colorbar; True: the usual
                 orientation (vertical, horizontal for 'field'); 'vertical' or 'horizontal'.
-            has_colorbar: deprecated name of colorbar (removed in 2.1).
+            has_colorbar: deprecated name of colorbar (removed in 2.2).
             percentage_intensity (None or number): If None it takes from CONF_DRAWING['percentage_intensity'], else uses this value
             reduce_matrix (str): 'standard'
             **kwargs: options of the drawing, e.g. scale (str): aspect of the axes, 'scaled' (default), 'auto',

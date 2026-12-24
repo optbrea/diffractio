@@ -849,7 +849,7 @@ class Scalar_field_XZ:
                 extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index continues
                 at the edges, the absorbing mask is in the added part, and the result is cut back to the
                 window: the whole window is valid, at a higher cost.
-            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            has_edges: deprecated name of absorbing_edges (removed in 2.2).
             pow_edge (float): If absorbing_edges, power of the supergaussian
             division (False, int): If False nothing, else divides the BPM algorithm in executions of `division` steps. Same result as without division.
             matrix (bool): if True returns a matrix else
@@ -1112,7 +1112,7 @@ class Scalar_field_XZ:
                 extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index continues
                 at the edges, the absorbing mask is in the added part, and the result is cut back to the
                 window: the whole window is valid, at a higher cost.
-            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            has_edges: deprecated name of absorbing_edges (removed in 2.2).
             pow_edge (float): If absorbing_edges, power of the supergaussian
             matrix (bool): if True returns a matrix else
             verbose (bool): If True prints information
@@ -1579,7 +1579,7 @@ class Scalar_field_XZ:
             reduce_matrix (int, int), 'standard' or False: when matrix is enormous, we can reduce it only for drawing purposes. If True, reduction factor
             colorbar (bool, str or None): False or None: without colorbar; True or 'vertical': vertical colorbar;
                 'horizontal'. Defaults to False.
-            colorbar_kind: deprecated name of colorbar (removed in 2.1).
+            colorbar_kind: deprecated name of colorbar (removed in 2.2).
             z_scale (str): 'mm', 'um'
             edge_matrix (numpy.array): positions of borders
             interpolation(str): methods = [None, 'none', 'nearest', 'bilinear', 'bicubic', 'spline16', 'spline36', 'hanning', 'hamming', 'hermite', 'kaiser', 'quadric', 'catrom', 'gaussian', 'bessel', 'mitchell', 'sinc', 'lanczos']
@@ -1739,7 +1739,7 @@ class Scalar_field_XZ:
                 'horizontal'. Defaults to False.
             colormap_kind: colormap. Defaults to None (CONF_DRAWING['color_n']).
             edge_matrix (numpy.array): positions of borders
-            colorbar_kind: deprecated name of colorbar (removed in 2.1).
+            colorbar_kind: deprecated name of colorbar (removed in 2.2).
         """
         if colormap_kind in ("", None):
             colormap_kind = self.CONF_DRAWING["color_n"]

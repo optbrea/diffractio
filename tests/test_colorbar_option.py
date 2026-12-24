@@ -8,7 +8,7 @@ drawings (always with colorbars).
 
 Now all of them have colorbar: False or None (without colorbar), True (the usual orientation of the drawing),
 'vertical' or 'horizontal'. The 3D drawings (pyvista) accept True or False. has_colorbar and colorbar_kind still
-work, with a DeprecationWarning (removed in 2.1).
+work, with a DeprecationWarning (removed in 2.2).
 """
 
 import matplotlib

@@ -1,6 +1,6 @@
 """Functions in quarantine (diffractio.quarantine): not used by diffractio, its tests or its examples.
 
-They still work, and each one warns with a DeprecationWarning that it will be removed in version 2.1.
+They still work, and each one warns with a DeprecationWarning that it will be removed in version 2.2.
 """
 
 import numpy as np

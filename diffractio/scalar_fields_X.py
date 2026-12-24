@@ -1299,7 +1299,7 @@ class Scalar_field_X:
                 extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), the refractive index continues
                 at the edges, the absorbing mask is in the added part, and the result is cut back to the
                 window: the whole window is valid, at a higher cost.
-            has_edges: deprecated name of absorbing_edges (removed in 2.1).
+            has_edges: deprecated name of absorbing_edges (removed in 2.2).
             pow_edge (float): If absorbing_edges, power of the supergaussian.
             verbose (bool): If True prints information.
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest

@@ -16,7 +16,7 @@
 
 These functions were in utils_common, utils_drawing, utils_optics and utils_tests, but nothing in
 diffractio, its tests or its examples uses them (2026-12-11). They still work, but each one warns
-with a DeprecationWarning: they will be removed in version 2.1 unless someone needs them. If you use
+with a DeprecationWarning: they will be removed in version 2.2 unless someone needs them. If you use
 one of them, please tell us (https://github.com/optbrea/diffractio/issues), and it will go back to
 its module.
 
@@ -39,7 +39,7 @@ from .utils_typing import NDArrayComplex, NDArrayFloat
 def _warn_quarantine(name: str):
     """Warns that a function of this module will be removed."""
     warnings.warn(
-        f"diffractio.quarantine.{name} is not used by diffractio and will be removed in version 2.1. "
+        f"diffractio.quarantine.{name} is not used by diffractio and will be removed in version 2.2. "
         "If you need it, please open an issue at https://github.com/optbrea/diffractio/issues",
         DeprecationWarning,
         stacklevel=3,

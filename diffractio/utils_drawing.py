@@ -102,7 +102,7 @@ def colorbar_option(colorbar=True, default: str = "vertical", function: str = "d
             drawing (default); 'vertical' or 'horizontal'.
         default (str): usual orientation of the drawing.
         function (str): name of the drawing, for the messages.
-        **deprecated: old names of the option (has_colorbar, colorbar_kind), removed in 2.1: if one is not None,
+        **deprecated: old names of the option (has_colorbar, colorbar_kind), removed in 2.2: if one is not None,
             its value is used instead of colorbar, with a DeprecationWarning. B153
 
     Returns:
@@ -111,7 +111,7 @@ def colorbar_option(colorbar=True, default: str = "vertical", function: str = "d
     for name, value in deprecated.items():
         if value is not None:
             warnings.warn(
-                f"{function}: {name} is deprecated and will be removed in 2.1, use colorbar "
+                f"{function}: {name} is deprecated and will be removed in 2.2, use colorbar "
                 "(False, True, 'vertical' or 'horizontal').",
                 DeprecationWarning,
                 stacklevel=3,

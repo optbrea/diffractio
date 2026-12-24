@@ -59,7 +59,7 @@ Migrating from 1.1.0
 
 Version 2.0 changes some names, defaults and results. This list gives what must be changed in a
 program written for 1.1.0. Names marked as *deprecated* still work in 2.0, with a
-``DeprecationWarning``, and will be removed in 2.1. All the details are in HISTORY.rst.
+``DeprecationWarning``, and will be removed in 2.2. All the details are in HISTORY.rst.
 
 **Changes that need changes in the code**
 

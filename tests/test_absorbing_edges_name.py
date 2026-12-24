@@ -1,5 +1,5 @@
 """has_edges is now absorbing_edges in BPM, WPM, FP_WPM and BWPM; has_edges still works with a DeprecationWarning
-(removed in 2.1) and gives the same result."""
+(removed in 2.2) and gives the same result."""
 
 import warnings
 

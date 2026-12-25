@@ -11,6 +11,8 @@ build:
     python: "3.10"
   apt_packages:
     - pandoc  # nbsphinx converts the markdown cells of the notebooks with pandoc
+    - texlive-luatex  # manual in PDF (docs/pdf_manual.rst)
+    - fonts-freefont-otf
     # You can also specify other tool versions:
     # nodejs: "20"
     # rust: "1.70"
@@ -25,9 +27,8 @@ sphinx:
   # fail_on_warning: true
 
 # Optionally build your docs in additional formats such as PDF and ePub
-# formats:
-#   - pdf
-#   - epub
+formats:
+  - pdf
 
 # Optional but recommended, declare the Python requirements required
 # to build your documentation

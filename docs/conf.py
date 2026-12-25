@@ -22,6 +22,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.abspath(".."))
+sys.path.append(os.path.abspath("."))  # pdf_manual.py
 
 # -- General configuration ---------------------------------------------------------
 
@@ -43,6 +44,7 @@ extensions = [
     "sphinx.ext.napoleon",
     "nbsphinx",
     "sphinx.ext.todo",
+    "pdf_manual",
 ]
 
 # The suffix(es) of source filenames.
@@ -113,6 +115,8 @@ htmlhelp_basename = "diffractiodoc"
 
 # -- Options for LaTeX output ------------------------------------------------------
 
+latex_engine = "lualatex"  # pdflatex does not have characters of the notebooks, as the Greek letters
+
 latex_elements = {
     # The paper size ('letterpaper' or 'a4paper').
     #
@@ -133,9 +137,9 @@ latex_elements = {
 # [howto, manual, or own class]).
 latex_documents = [
     (
-        master_doc,
+        "pdf_manual",  # selection of pages for the PDF
         "diffractio.tex",
-        "Python diffraction and interference Documentation",
+        "Diffractio manual",
         "Luis Miguel Sanchez Brea",
         "manual",
     )

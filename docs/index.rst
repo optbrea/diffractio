@@ -10,8 +10,8 @@ Welcome to Diffractio: Python diffraction and interference's  documentation!
    readme
    installation
    usage
-   modules
    new
+   modules
    scalar_propagation
    vector_propagation
    functioning

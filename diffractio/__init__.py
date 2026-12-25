@@ -11,12 +11,14 @@
 # ----------------------------------------------------------------------
 
 
-"""Top-level package for Python Scalar and vector diffraction and interference.
+"""Diffractio: scalar and vector diffraction and interference in Python.
 
-Diffractio: A scientific computing package for Scalar and Vector Optical Interference and Diffraction in Python.
-==================================================================================================================
+The package gives the class ``Diffractio``, which creates all the sources, masks and fields, and the units::
 
+    from diffractio import Diffractio, degrees, mm, nm, um
 
+Lengths are in micrometers (``um = 1``): ``nm``, ``um``, ``mm``, ``m`` and ``km``. Angles are in radians:
+``degrees`` converts from degrees (``45 * degrees``).
 """
 
 import datetime

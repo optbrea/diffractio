@@ -1,5 +1,5 @@
-Data, drawing and development
-=============================
+Data and drawing
+================
 
 .. toctree::
    :maxdepth: 2
@@ -8,4 +8,3 @@ Data, drawing and development
    drawing.ipynb
    save_load.ipynb
    phase_intensity.ipynb
-   developing_new_functions.ipynb

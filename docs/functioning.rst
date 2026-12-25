@@ -1,5 +1,5 @@
-About functioning
-=================
+Practical guides
+================
 
 .. toctree::
    :maxdepth: 2

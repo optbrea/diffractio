@@ -24,6 +24,7 @@ MAGNITUDES = {
     "intensity_x": lambda E: np.abs(E.Ex) ** 2,
     "intensity_y": lambda E: np.abs(E.Ey) ** 2,
     "intensity_z": lambda E: np.abs(E.Ez) ** 2,
+    "poynting_total": lambda E: E.get("poynting_total"),
     "energy_density": lambda E: E.get("energy_density"),
     "irradiance": lambda E: E.get("irradiance"),
 }
@@ -373,3 +374,39 @@ def test_sliders_move_the_planes_of_all_the_panels(kind, layout):
                 assert np.allclose(mesh.points[:, axis], value, atol=1e-4)
             assert np.allclose(lines[(axis + 1) % 3].points[:, axis], value, atol=1e-4)
     pl.close()
+
+
+@pytest.mark.parametrize("drawing", ["slices", "volume"])
+@pytest.mark.parametrize("kind", ["poynting_vector", "poynting_vector_averaged"])
+def test_draw_poynting_components(kind, drawing, monkeypatch):
+    """Sx, Sy, Sz in three panels with sign: the components of get, with their common maximum."""
+    monkeypatch.setattr(pv, "OFF_SCREEN", True)
+    received = {}
+    original = utils_drawing3D.draw_panels
+
+    def spy(field, components, titles, *args, **kwargs):
+        received.update(components=components, titles=titles, signed=kwargs["signed"])
+        return original(field, components, titles, *args, **kwargs)
+
+    monkeypatch.setattr(utils_drawing3D, "draw_panels", spy)
+    E = vector_field()
+    pl = E.draw(kind=kind, drawing=drawing, show=False)
+    assert received["titles"] == ["Sx", "Sy", "Sz"] and received["signed"] == [True] * 3
+    for drawn, S in zip(received["components"], E.get(kind)):
+        np.testing.assert_array_equal(drawn, S)
+    assert pl.shape == (1, 3)
+    pl.close()
+
+
+@pytest.mark.parametrize("kind", ["poynting_vector", "poynting_vector_averaged", "poynting_total"])
+def test_poynting_needs_H(kind):
+    with pytest.raises(ValueError, match="magnetic field H"):
+        vector_field(with_H=False).draw(kind=kind, drawing="slices", show=False)
+
+
+@pytest.mark.parametrize("kind", ["poynting_vector_averaged", "poynting_total"])
+def test_save_html_of_poynting(kind, tmp_path):
+    pytest.importorskip("trame")
+    path = vector_field().save_html(str(tmp_path / "S.html"), kind=kind)
+    with open(path, encoding="utf8") as file:
+        assert "<html" in file.read().lower()

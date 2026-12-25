@@ -66,9 +66,9 @@ coverage: ## check code coverage quickly with the default Python
 	$(BROWSER) htmlcov/index.html
 
 docs: ## generate Sphinx HTML documentation, including API docs
-	rm -f docs/diffractio.rst
-	rm -f docs/modules.rst
-	sphinx-apidoc -o docs/ diffractio
+	rm -rf docs/api
+	sphinx-apidoc -f -e -T -o docs/api diffractio
+	rm -f docs/api/diffractio.rst
 	$(MAKE) -C docs clean
 	$(MAKE) -C docs html
 	$(BROWSER) docs/_build/html/index.html
@@ -92,7 +92,8 @@ install-develop:  ## install the package in development mode.
 	pip3 install --user -e .
 	
 docs-append: ## does not remove previous Sphinx HTML, including API docs
-	sphinx-apidoc -o docs/ diffractio
+	sphinx-apidoc -f -e -T -o docs/api diffractio
+	rm -f docs/api/diffractio.rst
 	$(MAKE) -C docs html
 	$(BROWSER) docs/_build/html/index.html
 

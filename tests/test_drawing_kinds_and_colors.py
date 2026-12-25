@@ -106,6 +106,14 @@ def test_kinds_of_scalar_1D(axis, options):
     assert plt.get_fignums() == []  # no empty figure
 
 
+@pytest.mark.parametrize("kind", ["fill", "fft"])
+def test_kinds_removed_from_scalar_X(kind):
+    u = Diffractio("scalar", "source", x=a, wavelength=wavelength)
+    u.plane_wave()
+    with pytest.raises(ValueError, match=kind):
+        u.draw(kind)
+
+
 COLORS = {
     "intensity": {"color_intensity"},
     "intensities": {"color_intensity"},

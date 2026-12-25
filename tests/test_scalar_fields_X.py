@@ -350,8 +350,6 @@ class Test_Scalar_fields_X:
         save_figure_test(newpath, func_name, add_name="_int")
         t1.draw(kind="phase")
         save_figure_test(newpath, func_name, add_name="_phase")
-        t1.draw(kind="fill")
-        save_figure_test(newpath, func_name, add_name="_fill")
         t1.draw(kind="field")
 
         t1.save_data(filename=filename + ".npz")

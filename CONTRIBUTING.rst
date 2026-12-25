@@ -26,13 +26,13 @@ If you are reporting a bug, please include:
 Fix Bugs
 ~~~~~~~~
 
-Look through the Github issues for bugs. Anything tagged with "bug" and "help
+Look through the GitHub issues for bugs. Anything tagged with "bug" and "help
 wanted" is open to whoever wants to implement it.
 
 Implement Features
 ~~~~~~~~~~~~~~~~~~
 
-Look through the Github issues for features. Anything tagged with "enhancement"
+Look through the GitHub issues for features. Anything tagged with "enhancement"
 and "help wanted" is open to whoever wants to implement it.
 
 Write Documentation
@@ -56,18 +56,20 @@ If you are proposing a feature:
 Get Started!
 ------------
 
-Ready to contribute? Here's how to set up `diffractio` for local development.
+Ready to contribute? Here's how to set up `diffractio` for local development. Python 3.10 or later is needed.
 
-1. Fork the `diffractio` repo on Github.
+1. Fork the `diffractio` repo on GitHub.
 2. Clone your fork locally::
 
-    $ git clone git@github.com:optbrea/diffractio.git
+    $ git clone git@github.com:your_name_here/diffractio.git
+    $ cd diffractio
 
-3. Install your local copy into a virtualenv. Assuming you have virtualenvwrapper installed, this is how you set up your fork for local development::
+3. Create a virtual environment, and install diffractio in development mode with all the tools
+   (tests, code style and documentation)::
 
-    $ mkvirtualenv diffractio
-    $ cd diffractio/
-    $ python setup.py develop
+    $ python -m venv .venv
+    $ source .venv/bin/activate        # in Windows: .venv\Scripts\activate
+    $ pip install -r requirements_dev.txt
 
 4. Create a branch for local development::
 
@@ -75,14 +77,13 @@ Ready to contribute? Here's how to set up `diffractio` for local development.
 
    Now you can make your changes locally.
 
-5. When you're done making changes, format the code with ruff and check that the
-   tests pass, including other Python versions with tox::
+5. When you're done making changes, format the code with ruff and check that the tests pass::
 
     $ ruff format diffractio tests
     $ pytest
-    $ tox
 
-   ruff, pytest and tox are installed with ``pip install -r requirements_dev.txt``.
+   ``pytest -n 4`` runs the tests in 4 processes. With ``tox`` they run in all the versions of Python
+   that you have installed.
 
 6. Commit your changes and push your branch to GitHub::
 
@@ -90,7 +91,7 @@ Ready to contribute? Here's how to set up `diffractio` for local development.
     $ git commit -m "Your detailed description of your changes."
     $ git push origin name-of-your-bugfix-or-feature
 
-7. Submit a pull request through the Github website.
+7. Submit a pull request to the branch ``main`` through the GitHub website.
 
 Pull Request Guidelines
 -----------------------------
@@ -98,30 +99,43 @@ Pull Request Guidelines
 Before you submit a pull request, check that it meets these guidelines:
 
 1. The pull request should include tests.
-2. If the pull request adds functionality, the docs should be updated. Put
-   your new functionality into a function with a docstring, and add the
-   feature to the list in README.rst.
-3. The pull request should work for Python 3.10, and for PyPy. Check
-   https://travis-ci.org/optbrea/diffractio/pull_requests
-   and make sure that the tests pass for all supported Python versions.
+2. If the pull request adds functionality, the docs should be updated: write the docstring of the
+   new function, and add the change to HISTORY.rst. A new module has also to be added to
+   docs/modules.rst.
+3. The tests should pass in all the supported versions of Python (3.10 to 3.14). GitHub Actions runs
+   them in each pull request: https://github.com/optbrea/diffractio/actions
 
 Tips
 ----
 
 To run a subset of tests::
 
-$ py.test tests.test_diffractio
+    $ pytest tests/test_diffractio.py
+    $ pytest -k BWPM
+
+To generate the documentation in docs/_build/html (it needs the program pandoc)::
+
+    $ make docs
 
 
-Deploying
----------
+Publishing a version
+--------------------
 
-A reminder for the maintainers on how to deploy.
-Make sure all your changes are committed (including an entry in HISTORY.rst).
-Then run::
+A reminder for the maintainers. The versions are published by hand: GitHub Actions only runs the tests.
 
-$ bumpversion patch # possible: major / minor / patch
-$ git push
-$ git push --tags
+1. Write the changes in HISTORY.rst, and the main ones in NEW.rst, with the date of the version.
+   Update also ``date-released`` in CITATION.cff and docs/CITATION.cff.
+2. Commit all the changes, and check that the tests pass.
+3. Change the version number, which also creates the commit and the tag::
 
-Travis will then deploy to PyPI if tests pass.
+    $ bump2version minor  # possible: major / minor / patch
+    $ git push
+    $ git push --tags
+
+4. Generate the package, in an empty dist folder, and upload it to PyPI::
+
+    $ python -m build
+    $ twine check dist/*
+    $ twine upload dist/*
+
+5. Add the DOI of the new version in Zenodo to CITATION.cff and docs/CITATION.cff.

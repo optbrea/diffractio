@@ -1658,7 +1658,7 @@ class Scalar_field_X:
         """Draws X field. There are several data from the field that are extracted, depending of 'kind' parameter.
 
         Args:
-            kind (str): type of drawing: 'amplitude', 'intensity', 'field', 'phase', 'fill', 'fft'
+            kind (str): type of drawing: 'amplitude', 'intensity', 'field', 'phase'
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
@@ -1680,10 +1680,10 @@ class Scalar_field_X:
             y = intensity
         elif kind == "phase":
             y = phase
-        elif kind in ("amplitude", "fft", "fill", "field"):
+        elif kind in ("amplitude", "field"):
             y = amplitude
 
-        if kind in ("intensity", "amplitude", "fft", "fill", "field"):
+        if kind in ("intensity", "amplitude", "field"):
             y = normalize_draw(y, logarithm, normalize, cut_value)
 
         if kind == "field":
@@ -1702,19 +1702,6 @@ class Scalar_field_X:
 
         elif kind in ("amplitude", "intensity", "phase"):
             plt.plot(self.x, y, "k")
-            plt.xlabel(r"$x\,(\mu m)$")
-            plt.ylabel(kind)
-            plt.xlim(left=self.x[0], right=self.x[-1])
-
-        elif kind == "fft":
-            plt.plot(self.x / degrees, y, "k")
-            plt.xlim(left=self.x[0] / degrees, right=self.x[-1] / degrees)
-            plt.xlabel(r"$\phi\,(degrees)$")
-            plt.ylabel(kind)
-
-        elif kind == "fill":
-            # this is for binary masks, as gratings and I0s.
-            plt.fill_between(self.x, 0, amplitude)
             plt.xlabel(r"$x\,(\mu m)$")
             plt.ylabel(kind)
             plt.xlim(left=self.x[0], right=self.x[-1])

@@ -1843,7 +1843,7 @@ class Scalar_field_XZ:
         """Draws incident field self.u0
 
         Args:
-            kind (str): type of drawing: 'amplitude', 'intensity', 'field', 'phase', 'fill', 'fft'
+            kind (str): type of drawing: 'amplitude', 'intensity', 'field', 'phase'
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             filename (str): if not '' stores drawing in file,

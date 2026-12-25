@@ -42,7 +42,7 @@ empty_types = ([], "", None)
 
 # Kind parameters for drawing
 Draw_refractive_index_Options = Literal["all", "real", "imag"]
-Draw_X_Options = Literal["amplitude", "intensity", "field", "phase", "fill", "fft"]
+Draw_X_Options = Literal["amplitude", "intensity", "field", "phase"]
 Draw_Z_Options = Literal["amplitude", "intensity", "field", "phase"]
 Draw_XZ_Options = Literal["amplitude", "intensity", "phase", "real", "refractive_index"]
 Draw_XY_Options = Literal["amplitude", "intensity", "phase", "field", "real_field", "contour"]
@@ -56,6 +56,9 @@ Draw_Vector_XYZ_Options = Literal[
     "E",
     "EH",
     "stokes",
+    "poynting_vector",
+    "poynting_vector_averaged",
+    "poynting_total",
     "energy_density",
     "irradiance",
     "refractive_index",

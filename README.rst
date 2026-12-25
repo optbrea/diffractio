@@ -50,7 +50,7 @@ propagation of light, with scalar and vector (polarized) fields, from 1D profile
 
 It is developed at the `Applied Optics Complutense Group`_ (`Universidad Complutense de Madrid`_)
 and is used in research on diffractive optics, micro-optics and optical metrology, and in
-teaching optics.
+teaching optics. For the vector calculations, it integrates with the `Py_pol`_ package to handle polarization.
 
 * Documentation: https://diffractio.readthedocs.io/en/latest/
 * Source code: https://github.com/optbrea/diffractio/
@@ -70,7 +70,7 @@ Highlights
 ----------------------
 
 * **One entry point**: ``Diffractio('scalar' | 'vector', 'source' | 'mask' | 'field', x=..., y=..., z=...)``
-  creates the right object; the frame (X, Z, XY, XZ, XYZ) is deduced from the axes.
+  creates the right object; the frame (X, Z, R, XY, XZ, RZ, XYZ) is deduced from the axes.
 * **Many propagation algorithms**: FFT, Rayleigh-Sommerfeld, Chirped Z-Transform, Plane Wave
   Decomposition, BPM and WPM for scalar fields; VFFT, VRS, VCZT, FP_WPM and bidirectional BWPM
   (with multiple reflections) for vector fields.
@@ -158,7 +158,7 @@ Features
 Frames
 =========
 
-Scalar and vector fields are defined in five frames:
+Scalar and vector fields are defined in five Cartesian frames:
 
 * X: fields in the x axis.
 * Z: fields in the z axis.
@@ -166,8 +166,15 @@ Scalar and vector fields are defined in five frames:
 * XZ: fields in the xz plane, z being the propagation direction.
 * XYZ: fields in the xyz volume.
 
-For each frame there are sources (generation of light), masks (diffractive and refractive optical
-elements) and fields (propagation, parameters and drawings).
+Scalar fields with rotational symmetry, :math:`u(r)\,e^{im\varphi}`, have two more frames, where a 3D
+problem is computed at the cost of a 2D one:
+
+* R: fields in a transversal plane, as a function of the radius r.
+* RZ: fields as a function of r and the propagation direction z.
+
+There are sources (generation of light) in X, R and XY, masks (diffractive and refractive optical
+elements) in all the frames except Z, and fields (propagation, parameters and drawings) in all of
+them. Vector sources and masks are defined in XY.
 
 
 Scalar sources
@@ -247,8 +254,7 @@ Vector sources have any spatial distribution of the electric field, with constan
 
 Vector masks are defined by Jones matrices: polarizers and retarders, scalar masks transformed
 to vector masks, complementary masks, and masks with a Jones matrix for each level, as Spatial
-Light Modulators (SLM). Arbitrary Jones matrices can be given with `py_pol
-<https://pypi.org/project/py-pol/>`_.
+Light Modulators (SLM). Arbitrary Jones matrices can be given with `Py_pol`_.
 
 **Intensity of a vector field**
 
@@ -358,14 +364,18 @@ BibTeX:
       URL = {https://doi.org/10.1117/12.3021879}
    }
 
-To cite the software itself, each version has a DOI in Zenodo: https://doi.org/10.5281/zenodo.25532713
-(all the versions, it resolves to the last one) and https://doi.org/10.5281/zenodo.25533186 (version 2.0.0).
+To cite the software itself, use its DOI in Zenodo: https://doi.org/10.5281/zenodo.25532713. It resolves
+to the last version; the page also lists the DOI of each version, to cite the one used in your work.
 
 There is also a CITATION.cff file at the top of the project.
 
 
 Authors
 ----------------------
+
+.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/logoUCM.png
+   :width: 125
+   :align: right
 
 * Luis Miguel Sanchez Brea <optbrea@ucm.es>
 
@@ -375,15 +385,8 @@ Authors
   `Universidad Complutense de Madrid`_.
   Plaza de las Ciencias 1, ES-28040 Madrid (Spain)
 
-.. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/logoUCM.png
-   :width: 125
-   :align: right
-
-**Collaborators**
-
-* Ángela Soria Garcia
-* Jesús del Hoyo Muñoz
-* Francisco José Torcal-Milla
+The contributors are listed in `Credits
+<https://diffractio.readthedocs.io/en/latest/authors.html>`_.
 
 
 Contributing
@@ -393,16 +396,8 @@ Bug reports, questions and suggestions are welcome in the `GitHub issues
 <https://github.com/optbrea/diffractio/issues>`_. Contributions with pull requests are also
 welcome: see CONTRIBUTING.rst.
 
-
-Credits
-----------------------
-
-This package was created with Cookiecutter_ and the `audreyr/cookiecutter-pypackage`_ project
-template.
-
-.. _Cookiecutter: https://github.com/audreyr/cookiecutter
-.. _`audreyr/cookiecutter-pypackage`: https://github.com/audreyr/cookiecutter-pypackage
 .. _`Universidad Complutense de Madrid`: https://www.ucm.es/
 .. _`Faculty of Physical Sciences`: https://fisicas.ucm.es/
 .. _`Department of Optics`: https://www.ucm.es/doptica
 .. _`Applied Optics Complutense Group`: https://www.ucm.es/aocg
+.. _`Py_pol`: https://py-pol.readthedocs.io

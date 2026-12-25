@@ -114,6 +114,9 @@ from .vector_fields_XZ import (
 from .vector_masks_XY import Vector_mask_XY
 
 
+# kinds of Vector_field_XYZ.draw with several panels
+PANEL_KINDS = ("intensities", "E", "EH", "stokes", "poynting_vector", "poynting_vector_averaged")
+
 
 class Vector_field_XYZ:
     """Class for vectorial fields.
@@ -1113,6 +1116,12 @@ class Vector_field_XYZ:
                 'stokes': Stokes parameters of the transverse field (Ex, Ey), S0, S1, S2 and S3, in four panels,
                 divided by the maximum of S0 (S1, S2, S3 with sign, colormap cmap_signed, 'seismic'); only drawing
                 'slices' or 'volume',
+                'poynting_vector_averaged': Sx, Sy and Sz, components of the time average of the Poynting vector,
+                1/2 Re(E x H*), in three panels, with sign (colormap cmap_signed), divided by their common maximum;
+                only drawing 'slices' or 'volume' (needs H). Its arrows and streamlines are drawn with draw_poynting,
+                'poynting_vector': the same with the instantaneous Poynting vector at t = 0, Re(E) x Re(H). It
+                oscillates with half of the wavelength: x, y and z need several points in each oscillation,
+                'poynting_total': modulus of the time average of the Poynting vector, the same as 'irradiance',
                 'energy_density': time average of the energy density, 1/4 (eps0 Re(n^2) ``|E|^2`` + mu0 ``|H|^2``)
                 (needs H),
                 'irradiance': modulus of the time average of the Poynting vector, ``|1/2 Re(E x H*)|`` (needs H),
@@ -1128,8 +1137,8 @@ class Vector_field_XYZ:
                 'window': separate vtk window. Defaults to None.
             **kwargs: options of Scalar_field_XYZ.draw (opacity, cmap, scale ('auto': the three axes with the same
                 length, by default; 'scaled': real proportions; (sx, sy, sz)), slice_center, camera_position,
-                sliders, draw_borders, colorbar (False: without colorbars)...). For 'intensities', 'E', 'EH'
-                and 'stokes', layout: (rows, columns) of the panels, or a text as '2x2' (default: all in a row, and
+                sliders, draw_borders, colorbar (False: without colorbars)...). For the kinds with panels
+                ('intensities', 'E', 'EH', 'stokes' and the Poynting vectors), layout: (rows, columns) of the panels, or a text as '2x2' (default: all in a row, and
                 (2, 3) in 'EH'), and sliders=True (drawing 'slices'): three sliders move the planes x, y and z in all the
                 panels (jupyter_backend 'window' or 'trame').
 
@@ -1148,7 +1157,7 @@ class Vector_field_XYZ:
         import_optional("pyvista", "3d")
         from . import utils_drawing3D
 
-        if kind in ("intensities", "E", "EH", "stokes"):
+        if kind in PANEL_KINDS:
             field = vector_to_scalar_fields(self, np.zeros(self.Ex.shape))  # coordinates and n of the panels
             if kind == "intensities":
                 components = [np.abs(self.Ex) ** 2, np.abs(self.Ey) ** 2, np.abs(self.Ez) ** 2]
@@ -1165,6 +1174,9 @@ class Vector_field_XYZ:
                 signed = [True] * len(components)
                 if kind == "EH" and kwargs.get("layout") is None:
                     kwargs["layout"] = (2, 3)
+            elif kind in ("poynting_vector", "poynting_vector_averaged"):
+                components = list(self.get(kind))
+                titles, signed = ["Sx", "Sy", "Sz"], [True] * 3
             else:
                 components = list(self.get("stokes"))
                 titles, signed = ["S0", "S1", "S2", "S3"], [False, True, True, True]
@@ -1310,15 +1322,15 @@ class Vector_field_XYZ:
         (normalization, logarithm, colormap) are used as they are. It also has n, for draw_borders.
 
         Args:
-            kind (str): 'intensity', 'intensity_x', 'intensity_y', 'intensity_z', 'energy_density',
-                'irradiance' or 'refractive_index' (see draw).
+            kind (str): 'intensity', 'intensity_x', 'intensity_y', 'intensity_z', 'poynting_total',
+                'energy_density', 'irradiance' or 'refractive_index' (see draw).
 
         Returns:
             (Scalar_field_XYZ, str): the scalar field and the kind of its 3D drawing ('intensity' or 'refractive_index').
         """
         if kind not in get_args(Draw_Vector_XYZ_Options):
             raise ValueError(f"draw: kind {kind!r} does not exist. Use one of {get_args(Draw_Vector_XYZ_Options)}")
-        if kind in ("intensities", "E", "EH", "stokes"):
+        if kind in PANEL_KINDS:
             raise ValueError(
                 f"kind {kind!r} (panels) is only drawn with draw; "
                 "use 'intensity', 'intensity_x', 'intensity_y' or 'intensity_z'"
@@ -1332,7 +1344,7 @@ class Vector_field_XYZ:
             magnitude = np.abs(self.Ey) ** 2
         elif kind == "intensity_z":
             magnitude = np.abs(self.Ez) ** 2
-        else:  # 'intensity', 'energy_density', 'irradiance' (modulus)
+        else:  # 'intensity', 'poynting_total', 'energy_density', 'irradiance' (modulus)
             magnitude = self.get(kind)
 
         field = vector_to_scalar_fields(self, np.sqrt(np.real(magnitude)))
@@ -1354,8 +1366,9 @@ class Vector_field_XYZ:
         Args:
             filename (str): name of the file, with its directory (created if it does not exist).
             kind (str): magnitude, as in draw: 'intensity', 'intensity_x', 'intensity_y', 'intensity_z',
-                'energy_density', 'irradiance' or 'refractive_index'; or in panels, only with drawing 'slices':
-                'intensities', 'E', 'EH' or 'stokes'. Defaults to 'intensity'.
+                'poynting_total', 'energy_density', 'irradiance' or 'refractive_index'; or in panels, only with
+                drawing 'slices': 'intensities', 'E', 'EH', 'stokes', 'poynting_vector' or
+                'poynting_vector_averaged'. Defaults to 'intensity'.
             drawing (str): 'slices' or 'projections'. Volumes are not exported to html and the
                 sliders need python. Defaults to 'slices'.
             logarithm (float): decades of the logarithmic scale of the magnitude (see log_scale). Defaults to 0.
@@ -1367,7 +1380,7 @@ class Vector_field_XYZ:
         import_optional("pyvista", "3d")
         from . import utils_drawing3D
 
-        if kind in ("intensities", "E", "EH", "stokes"):
+        if kind in PANEL_KINDS:
             if drawing != "slices":
                 raise ValueError(f"save_html: kind {kind!r} is saved only with drawing='slices', not {drawing!r}")
             path = utils_drawing3D.html_path(filename)

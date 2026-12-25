@@ -53,6 +53,7 @@ and is used in research on diffractive optics, micro-optics and optical metrolog
 teaching optics. For the vector calculations, it integrates with the `Py_pol`_ package to handle polarization.
 
 * Documentation: https://diffractio.readthedocs.io/en/latest/
+* Manual in PDF: https://diffractio.readthedocs.io/_/downloads/en/latest/pdf/
 * Source code: https://github.com/optbrea/diffractio/
 * Package: https://pypi.org/project/diffractio/
 * Free software: GPLv3 license

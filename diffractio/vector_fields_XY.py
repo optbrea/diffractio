@@ -70,6 +70,7 @@ from .utils_drawing import (
     draw_edges,
     normalize_draw,
     normalize_draw_group,
+    panels_layout,
     phase_colormap,
     reduce_matrix_size,
     subplots_adjust,
@@ -1032,7 +1033,7 @@ class Vector_field_XY:
         normalize: bool = False,
         cut_value: float | None = None,
         draw_borders: bool = True,
-        num_ellipses: tuple[int, int] = (11, 11),
+        num_ellipses: tuple[int, int] = (21, 21),
         amplification: float = 0.5,
         filename: str = "",
         draw: bool = True,
@@ -1047,7 +1048,7 @@ class Vector_field_XY:
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
-            num_ellipses (int): number of ellipses for parameters_ellipse
+            num_ellipses (int, int): number of ellipses along x and y in 'ellipses'. Defaults to (21, 21)
             amplification (float): amplification of ellipses
             filename (str): if not '' stores drawing in file,
             colorbar (bool, str or None): False or None: without colorbars; True: the usual orientation (vertical,
@@ -1055,6 +1056,8 @@ class Vector_field_XY:
                 B180); 'vertical' or 'horizontal'. B153
             scale (str): aspect of the axes: 'scaled' (default, the same scale in x and y), 'auto' (fills the
                 figure), 'equal'... B179
+            **kwargs: options of each kind. For 'stokes', layout: rows and columns of the panels, as (2, 2) or '2x2'
+                (default: in a row).
         """
         # one image (intensity, ellipses): vertical colorbar at its right; several images: horizontal (B180)
         usual = "vertical" if kind in ("intensity", "ellipses") else "horizontal"
@@ -1777,8 +1780,10 @@ class Vector_field_XY:
         color_intensity: str | None = None,
         color_stokes: str | None = None,
         scale: str = "scaled",
+        layout: tuple[int, int] | str | None = None,
     ):
-        """__internal__: computes and draws CI, CQ, CU, CV parameters"""
+        """__internal__: computes and draws CI, CQ, CU, CV parameters. layout: rows and columns of the panels, as
+        (2, 2) or '2x2'. None: in a row."""
         if color_intensity is None:
             color_intensity = CONF_DRAWING["color_intensity"]
         if color_stokes is None:
@@ -1791,31 +1796,22 @@ class Vector_field_XY:
 
         intensity_max = S0.max()
 
-        plt.figure(figsize=(1.75 * tx, 0.95 * ty))
-        h1 = plt.subplot(1, 4, 1)
-        self.__draw1__(S0, color_intensity, r"$S_0$", label=colorbar_label(r"$S_0$", UNITS["E2"], logarithm, normalize), scale=scale)
-        plt.clim(0, intensity_max)
-
-        h2 = plt.subplot(1, 4, 2)
-        self.__draw1__(S1, color_stokes, r"$S_1$", label=colorbar_label(r"$S_1$", UNITS["E2"], logarithm, normalize), scale=scale)
-        plt.clim(-intensity_max, intensity_max)
-        plt.ylabel("")
-        plt.gca().set_yticks([])
-
-        h3 = plt.subplot(1, 4, 3)
-        self.__draw1__(S2, color_stokes, r"$S_2$", label=colorbar_label(r"$S_2$", UNITS["E2"], logarithm, normalize), scale=scale)
-        plt.clim(-intensity_max, intensity_max)
-        plt.ylabel("")
-        plt.gca().set_yticks([])
-
-        h4 = plt.subplot(1, 4, 4)
-        self.__draw1__(S3, color_stokes, r"$S_3$", label=colorbar_label(r"$S_3$", UNITS["E2"], logarithm, normalize), scale=scale)
-        plt.clim(-intensity_max, intensity_max)
-        plt.ylabel("")
-        plt.gca().set_yticks([])
+        rows, columns = panels_layout(layout, 4)
+        width = 0.4375 if rows == 1 else 0.7  # of each panel: larger when they are not in a row
+        plt.figure(figsize=(width * columns * tx, 0.95 * rows * ty))
+        axes = []
+        for i, S in enumerate((S0, S1, S2, S3)):
+            axes.append(plt.subplot(rows, columns, i + 1))
+            color, minimum = (color_intensity, 0) if i == 0 else (color_stokes, -intensity_max)
+            name = f"$S_{i}$"
+            self.__draw1__(S, color, name, label=colorbar_label(name, UNITS["E2"], logarithm, normalize), scale=scale)
+            plt.clim(minimum, intensity_max)
+            if i % columns > 0:
+                plt.ylabel("")
+                plt.gca().set_yticks([])
 
         tight_layout()
-        return (h1, h2, h3, h4)
+        return tuple(axes)
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def __draw_param_ellipse__(
@@ -1888,7 +1884,7 @@ class Vector_field_XY:
             color_line (str, optional): _description_. Defaults to 'w'.
             line_width (float, optional): _description_. Defaults to 0.5.
             draw_arrow (bool, optional): _description_. Defaults to True.
-            head_width (float | None, optional): width of the arrowheads (um). Defaults to None: 0.3 times the ellipses.
+            head_width (float | None, optional): width of the arrowheads (um). Defaults to None: 0.4 times the ellipses.
             ax (bool, optional): _description_. Defaults to False.
             color_intensity (str, optional): _description_. Defaults to CONF_DRAWING['color_intensity'].
 
@@ -1937,7 +1933,7 @@ class Vector_field_XY:
         angles = np.linspace(0, 360 * degrees, 64)
 
         if head_width is None:  # proportional to the ellipses, visible in any window (B195)
-            head_width = 0.3 * amplification * min(size_x, size_y)
+            head_width = 0.4 * amplification * min(size_x, size_y)
 
         if ax is False:
             # background: the intensity, drawn directly (not with self.draw, which would reset the option

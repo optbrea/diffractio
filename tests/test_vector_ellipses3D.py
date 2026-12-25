@@ -174,3 +174,19 @@ def test_draw_ellipses_with_limits(monkeypatch):
     bounds = np.array(pl.renderer.bounds)
     assert bounds[0] >= -3.5 * um and bounds[1] <= 3.5 * um
     pl.close()
+
+
+@pytest.mark.parametrize(
+    "kwargs, line_width",
+    [({}, 1.5), ({"num_ellipses": (9, 9)}, 2), ({"num_ellipses": (40, 40)}, 1.5), ({"line_width": 4}, 4)],
+)
+def test_draw_ellipses_line_width(kwargs, line_width):
+    """The lines are thinner with many ellipses, unless line_width is given."""
+    pl = uniform_field((1, 1j, 0)).draw_ellipses(z0s=[5 * um], off_screen=True, show=False, **kwargs)
+    widths = [
+        actor.prop.line_width
+        for actor in pl.actors.values()
+        if getattr(actor, "prop", None) and getattr(actor.prop, "render_lines_as_tubes", False)
+    ]
+    pl.close()
+    assert widths == [line_width]

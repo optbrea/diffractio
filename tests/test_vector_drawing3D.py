@@ -276,6 +276,17 @@ def test_layout_of_the_panels(layout, shape):
     assert drawn == [i < 4 for i in range(rows * columns)]
 
 
+@pytest.mark.parametrize("kind", ["intensities", "E", "poynting_vector", "poynting_vector_averaged"])
+@pytest.mark.parametrize("layout, shape", [(None, (1, 3)), ("1x3", (1, 3)), ("3x1", (3, 1)), ((3, 1), (3, 1))])
+def test_layout_of_three_panels(kind, layout, shape):
+    """The kinds with three panels, in a row (by default) or in a column."""
+    pl = vector_field().draw(kind=kind, drawing="slices", show=False, off_screen=True, layout=layout)
+    assert tuple(pl.shape) == shape
+    assert tuple(pl.window_size) == (500 * shape[1], 500 * shape[0])
+    assert all(len(renderer.actors) > 0 for renderer in pl.renderers)
+    pl.close()
+
+
 @pytest.mark.parametrize("layout", [(1, 3), (0, 4), "2by2", (2, 2, 1), 4])
 def test_layout_not_valid(layout):
     with pytest.raises(ValueError, match="layout"):
@@ -322,11 +333,16 @@ def test_draw_E_and_EH_3D(drawing):
     options = {"drawing": drawing, "off_screen": True, "show": False}
     with pytest.raises(ValueError, match="needs the magnetic field"):
         EM.draw(kind="EH", **options)
+    with pytest.raises(ValueError, match="needs the magnetic field"):
+        EM.draw(kind="H", **options)
     pl = EM.draw(kind="E", **options)
     assert pl.shape == (1, 3)
     pl.close()
 
     EM.Hx, EM.Hy, EM.Hz = values[3:] * 1e-3
+    pl = EM.draw(kind="H", **options)
+    assert pl.shape == (1, 3)
+    pl.close()
     pl = EM.draw(kind="EH", **options)
     assert pl.shape == (2, 3)
     assert len({id(renderer.camera) for renderer in pl.renderers}) == 1

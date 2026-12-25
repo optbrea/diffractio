@@ -63,7 +63,7 @@ def make_slices():
 
 
 def make_fields(width: int = 720):
-    """readme_3D_EH.gif: the sliders move the plane z, then x, then y, and the six drawings rotate a little."""
+    """readme_3D_EH.gif: the sliders move the plane z, then x, then y, and the view of the six drawings rotates."""
     from matplotlib import colormaps
     from matplotlib.colors import to_rgb
     from PIL import Image
@@ -82,7 +82,7 @@ def make_fields(width: int = 720):
     EM = Diffractio("vector", "field", x=x, y=x, z=z, wavelength=wavelength)
     EM.refractive_index_from_scalarXYZ(mask)
     EM.incident_field(E0)
-    EM.FP_WPM(kappa=0.5, verbose=False)
+    EM.FP_WPM(absorbing_edges=False, kappa=0.05, verbose=False)
 
     start = (0 * um, 0 * um, 1.6 * um)
     pl = EM.draw(
@@ -98,6 +98,7 @@ def make_fields(width: int = 720):
     sliders = pl.widgets.slider_widgets
     camera = pl.renderers[0].camera  # the same in all the panels
     camera.zoom(0.95)  # place for the rotation
+    position, up = camera.position, camera.up
 
     def sweep(first, low, high, num_frames):
         """Positions first -> high -> low -> first, slower at the ends."""
@@ -105,15 +106,19 @@ def make_fields(width: int = 720):
         phase = np.arcsin((first - middle) / amplitude) + 2 * np.pi * np.arange(num_frames) / num_frames
         return middle + amplitude * np.sin(phase)
 
-    moves = [(2, value) for value in sweep(start[2], z[0], z[-1], 36)]
-    moves += [(axis, value) for axis in (0, 1) for value in sweep(start[axis], x[0], x[-1], 26)]
-    angles = 9 * np.sin(2 * np.pi * np.arange(len(moves)) / len(moves))  # degrees: the GIF loops
+    moves = [(2, value) for value in sweep(start[2], z[0], z[-1], 32)]
+    moves += [(axis, value) for axis in (0, 1) for value in sweep(start[axis], x[0], x[-1], 23)]
+    # rotation of the view, in degrees: around the vertical axis and, less, up and down. It is periodic: the GIF loops
+    phase = 2 * np.pi * np.arange(len(moves)) / len(moves)
+    azimuths, elevations = 35 * np.sin(phase), 8 * np.sin(2 * phase)
 
     images = []
-    for (axis, value), rotation in zip(moves, np.diff(angles, prepend=0.0)):
+    for (axis, value), azimuth, elevation in zip(moves, azimuths, elevations):
         sliders[axis].GetRepresentation().SetValue(value)
         sliders[axis].InvokeEvent("InteractionEvent")
-        camera.Azimuth(rotation)
+        camera.position, camera.up = position, up
+        camera.Azimuth(azimuth)
+        camera.Elevation(elevation)
         for renderer in pl.renderers:
             renderer.reset_camera_clipping_range()
         pl.render()
@@ -137,7 +142,7 @@ def make_fields(width: int = 720):
     palette.putpalette(np.concatenate((field.ravel(), grays, border.ravel(), others[: 3 * 84])).tolist())
     pictures = [image.quantize(palette=palette, dither=Image.Dither.NONE) for image in images]
     gif = IMAGES / "readme_3D_EH.gif"
-    pictures[0].save(gif, save_all=True, append_images=pictures[1:], duration=90, loop=0, optimize=True)
+    pictures[0].save(gif, save_all=True, append_images=pictures[1:], duration=100, loop=0, optimize=True)
     print(f"{gif.name}: {len(images)} frames, {gif.stat().st_size / 1e6:.2f} MB")
 
 

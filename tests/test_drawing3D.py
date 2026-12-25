@@ -795,3 +795,24 @@ def test_drawing_fills_the_panels(drawing, monkeypatch):
         assert points[:, 0].min() >= -1 + 2 * left - 1e-6 and points[:, 0].max() <= 1 - 2 * right + 1e-6
         assert points[:, 1].min() >= -1 + 2 * bottom - 1e-6 and points[:, 1].max() <= 1 - 2 * top + 1e-6
     pl.close()
+
+
+@pytest.mark.parametrize("off_screen, notebook, closed", [(False, False, 1), (True, False, 0), (False, True, 0)])
+def test_the_separate_window_is_closed(off_screen, notebook, closed):
+    """B204: after show, a separate window is closed (it stayed in the screen, frozen); the other plotters are not."""
+    from types import SimpleNamespace
+
+    from diffractio.utils_drawing3D import _save_and_show
+
+    pl = pv.Plotter(off_screen=True)
+    calls = []
+    fake = SimpleNamespace(
+        scalar_bars={}, renderers=[], background_color=pl.background_color, off_screen=off_screen, notebook=notebook,
+        show=lambda **kwargs: calls.append("show"), close=lambda: calls.append("close"),
+    )
+    pl.close()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("diffractio.utils_drawing3D._fit_view", lambda pl: None)
+        patch.setattr("diffractio.utils_drawing3D._sliders_after_titles", lambda pl: None)
+        _save_and_show(fake, "", True, "window")
+    assert calls == ["show"] + ["close"] * closed

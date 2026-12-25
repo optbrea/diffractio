@@ -10,4 +10,5 @@ Accuracy of the propagation
    absorbing_edges.ipynb
    artifacts_bpm.ipynb
    artifacts_wpm_ez.ipynb
+   limits_bwpm.ipynb
    backpropagation.ipynb

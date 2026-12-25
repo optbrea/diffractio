@@ -90,7 +90,9 @@ from .utils_drawing import (
     draw_edges,
     draw_streamlines,
     normalize_draw,
+    log_scale,
     normalize_draw_group,
+    panels_layout,
     phase_colormap,
     reduce_matrix_size,
     subplots_adjust,
@@ -984,7 +986,7 @@ class Vector_field_XZ:
         """Draws electromagnetic field
 
         Args:
-            kind (str):  'intensity', 'intensities', 'phases', fields', 'stokes', 'EH', 'E2H2', 'poynting_vector', 'poynting_vector_averaged',  'poynting_total',  'energy_density', 'irradiance', 'ellipses', 'param_ellipses', 'refractive_index', 'directions', 'arrows', 'streamlines', 'all'
+            kind (str):  'intensity', 'intensities', 'phases', 'fields', 'stokes', 'E', 'H', 'EH', 'E2H2', 'poynting_vector', 'poynting_vector_averaged',  'poynting_total',  'energy_density', 'irradiance', 'ellipses', 'param_ellipses', 'refractive_index', 'directions', 'arrows', 'streamlines', 'all'
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             cut_value (float): If not None, cuts the maximum intensity to this value
@@ -996,7 +998,8 @@ class Vector_field_XZ:
             colorbar (bool, str or None): False or None: without colorbars; True or 'horizontal': colorbars below
                 the images (default); 'vertical': at their right. B153
             colorbar_kind: deprecated name of colorbar (removed in 2.2).
-            **kwargs: options of each kind. For 'arrows': num_arrows (int or (int, int)) or sep_z, sep_x (pixels
+            **kwargs: options of each kind. For 'stokes', layout: rows and columns of the panels, as (2, 2) or '2x2'
+                (default: in a row). For 'arrows': num_arrows (int or (int, int)) or sep_z, sep_x (pixels
                 between arrows), size_arrow, width_arrow, proportional, color_arrows, cmap. For 'streamlines' (lines
                 of energy flow): num_streamlines, seeds ('power', 'uniform' or points), seed_z, add_seeds,
                 color_lines, line_width, arrow_size, cmap.
@@ -1030,6 +1033,9 @@ class Vector_field_XZ:
 
                 elif kind == "E":
                     id_fig = self.__draw_E__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
+
+                elif kind == "H":
+                    id_fig = self.__draw_H__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
 
                 elif kind == "EH":
                     id_fig = self.__draw_EH__(logarithm, normalize, cut_value, draw_borders, scale, **kwargs)
@@ -1442,7 +1448,7 @@ class Vector_field_XZ:
         tight_layout()
         return h1, h2, h3, h4
 
-    @check_none("x", "z", "Ex", "Ey", "Ez", "Hx", "Hy", "Hz", raise_exception=bool_raise_exception)
+    @check_none("x", "z", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def __draw_E__(
         self,
         logarithm: float,
@@ -1453,67 +1459,74 @@ class Vector_field_XZ:
         cmap=None,
         edge=None,
         draw_z=True,
+        name="E",
         **kwargs,
     ):
-        """__internal__: draws amplitude and phase in 2x2 drawing
+        """__internal__: draws the real part of the components of E, or of H, in a row
 
         Args:
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             title (str): title of figure
             cut_value (float): If not None, cuts the maximum intensity to this value
+            name (str): field to draw, 'E' or 'H'
 
         """
         if cmap is None:
             cmap = CONF_DRAWING["color_amplitude_sign"]
 
-        E_x = np.real(self.Ex)
+        F_x = np.real(getattr(self, name + "x"))
 
-        E_y = np.real(self.Ey)
+        F_y = np.real(getattr(self, name + "y"))
 
-        E_z = np.real(self.Ez)
-        E_x, E_y, E_z = normalize_draw_group((E_x, E_y, E_z), logarithm, normalize, cut_value)
+        F_z = np.real(getattr(self, name + "z"))
+        F_x, F_y, F_z = normalize_draw_group((F_x, F_y, F_z), logarithm, normalize, cut_value)
 
         tx, ty = rcParams["figure.figsize"]
 
-        E_max = np.max(np.abs((E_x, E_y, E_z)))  # symmetric limits (B117)
+        F_max = np.max(np.abs((F_x, F_y, F_z)))  # symmetric limits (B117)
 
         if draw_z is True:
             fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, sharey=True, figsize=(2 * tx, 1 * ty))
 
             id_fig, ax, IDimage = draw2D_xz(
-                E_x, self.z, self.x, ax=axs[0], scale=scale, xlabel="", ylabel=r"x ($\mu$m)", cmap=cmap, title=r"E$_x$"
+                F_x, self.z, self.x, ax=axs[0], scale=scale, xlabel="", ylabel=r"x ($\mu$m)", cmap=cmap, title=f"{name}$_x$"
             )
             draw_edges(self, axs[0], draw_borders, **kwargs)
-            IDimage.set_clim(-E_max, E_max)
+            IDimage.set_clim(-F_max, F_max)
             id_fig, ax, IDimage = draw2D_xz(
-                E_y, self.z, self.x, ax=axs[1], scale=scale, xlabel="", ylabel="", cmap=cmap, title=r"E$_y$"
+                F_y, self.z, self.x, ax=axs[1], scale=scale, xlabel="", ylabel="", cmap=cmap, title=f"{name}$_y$"
             )
             draw_edges(self, axs[1], draw_borders, **kwargs)
-            IDimage.set_clim(-E_max, E_max)
+            IDimage.set_clim(-F_max, F_max)
             id_fig, ax, IDimage = draw2D_xz(
-                E_z, self.z, self.x, ax=axs[2], scale=scale, xlabel="", ylabel="", cmap=cmap, title=r"E$_z$"
+                F_z, self.z, self.x, ax=axs[2], scale=scale, xlabel="", ylabel="", cmap=cmap, title=f"{name}$_z$"
             )
             draw_edges(self, axs[2], draw_borders, **kwargs)
-            IDimage.set_clim(-E_max, E_max)
+            IDimage.set_clim(-F_max, F_max)
 
         else:
             fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=2, sharex=True, sharey=True, figsize=(1.5 * tx, 1 * ty))
 
             id_fig, ax, IDimage = draw2D_xz(
-                E_x, self.z, self.x, ax=axs[0], scale=scale, xlabel="", ylabel=r"x ($\mu$m)", cmap=cmap, title=r"E$_x$"
+                F_x, self.z, self.x, ax=axs[0], scale=scale, xlabel="", ylabel=r"x ($\mu$m)", cmap=cmap, title=f"{name}$_x$"
             )
             draw_edges(self, axs[0], draw_borders, **kwargs)
-            IDimage.set_clim(-E_max, E_max)
+            IDimage.set_clim(-F_max, F_max)
 
             id_fig, ax, IDimage = draw2D_xz(
-                E_y, self.z, self.x, ax=axs[1], scale=scale, xlabel="", ylabel="", cmap=cmap, title=r"E$_y$"
+                F_y, self.z, self.x, ax=axs[1], scale=scale, xlabel="", ylabel="", cmap=cmap, title=f"{name}$_y$"
             )
             draw_edges(self, axs[1], draw_borders, **kwargs)
-            IDimage.set_clim(-E_max, E_max)
+            IDimage.set_clim(-F_max, F_max)
 
-        add_colorbar(IDimage, axs, label=colorbar_label(r"Re($E_i$)", UNITS["E"], logarithm, normalize))
+        add_colorbar(IDimage, axs, label=colorbar_label(f"Re(${name}_i$)", UNITS[name], logarithm, normalize))
         return fig, axs
+
+    @check_none("x", "z", "Hx", "Hy", "Hz", raise_exception=bool_raise_exception)
+    def __draw_H__(self, *args, **kwargs):
+        """__internal__: draws the real part of Hx, Hy, Hz. The same arguments as __draw_E__."""
+        return self.__draw_E__(*args, name="H", **kwargs)
 
     @check_none("x", "z", "Ex", "Ey", "Ez", "Hx", "Hy", "Hz", raise_exception=bool_raise_exception)
     def __draw_EH__(
@@ -2111,6 +2124,7 @@ class Vector_field_XZ:
         color_intensity=None,
         color_stokes=None,
         orientation="horizontal",
+        layout=None,
         **kwargs,
     ):
         """__internal__: computes and draws CI, CQ, CU, CV parameters
@@ -2118,6 +2132,10 @@ class Vector_field_XZ:
         The polarization state is obtained with Ex and Ey. If there is Ez field it is not considered.
 
         TODO: Include Ez field in the Stokes parameters.
+
+        Args:
+            orientation (str): 'horizontal' (panels in a row), 'vertical' (in a column) or other (2x2), if layout is None
+            layout (tuple, str or None): rows and columns of the panels, as (2, 2) or '2x2'
         """
         if color_intensity is None:
             color_intensity = CONF_DRAWING["color_intensity"]
@@ -2132,57 +2150,23 @@ class Vector_field_XZ:
 
         intensity_max = S0.max()
 
-        if orientation == "horizontal":
-            plt.figure(figsize=(3 * tx, 1 * ty))
-            h1 = plt.subplot(1, 4, 1)
-        elif orientation == "vertical":
-            plt.figure(figsize=(1 * tx, 3 * ty))
-            h1 = plt.subplot(4, 1, 1)
-        else:
-            plt.figure(figsize=(1.5 * tx, 1.5 * ty))
-            h1 = plt.subplot(2, 2, 1)
-
-        self.__draw1__(S0, color_intensity, r"$S_0$", label=colorbar_label(r"$S_0$", UNITS["E2"], logarithm, normalize))
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, color="w.")
-        plt.clim(0, intensity_max)
-
-        if orientation == "horizontal":
-            h2 = plt.subplot(1, 4, 2)
-        elif orientation == "vertical":
-            h2 = plt.subplot(4, 1, 2)
-        else:
-            h2 = plt.subplot(2, 2, 2)
-        self.__draw1__(S1, color_stokes, r"$S_1$", label=colorbar_label(r"$S_1$", UNITS["E2"], logarithm, normalize))
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, color="k.")
-        plt.clim(-intensity_max, intensity_max)
-
-        if orientation == "horizontal":
-            h3 = plt.subplot(1, 4, 3)
-        elif orientation == "vertical":
-            h3 = plt.subplot(4, 1, 3)
-        else:
-            h3 = plt.subplot(2, 2, 3)
-        self.__draw1__(S2, color_stokes, r"$S_2$", label=colorbar_label(r"$S_2$", UNITS["E2"], logarithm, normalize))
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, color="k.")
-        plt.clim(-intensity_max, intensity_max)
-
-        if orientation == "horizontal":
-            h4 = plt.subplot(1, 4, 4)
-        elif orientation == "vertical":
-            h4 = plt.subplot(4, 1, 4)
-        else:
-            h4 = plt.subplot(2, 2, 4)
-        self.__draw1__(S3, color_stokes, r"$S_3$", label=colorbar_label(r"$S_3$", UNITS["E2"], logarithm, normalize))
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, color="k.")
-        plt.clim(-intensity_max, intensity_max)
+        if layout is None:
+            layout = {"horizontal": (1, 4), "vertical": (4, 1)}.get(orientation, (2, 2))
+        rows, columns = panels_layout(layout, 4)
+        plt.figure(figsize=(0.75 * columns * tx if columns > 1 else tx, 0.75 * rows * ty if rows > 1 else ty))
+        axes = []
+        for i, S in enumerate((S0, S1, S2, S3)):
+            axes.append(plt.subplot(rows, columns, i + 1))
+            color, minimum, color_edges = (color_intensity, 0, "w.") if i == 0 else (color_stokes, -intensity_max, "k.")
+            name = f"$S_{i}$"
+            self.__draw1__(S, color, name, label=colorbar_label(name, UNITS["E2"], logarithm, normalize))
+            plt.axis(scale)
+            draw_edges(self, plt, draw_borders, color=color_edges)
+            plt.clim(minimum, intensity_max)
 
         subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
         tight_layout()
-        return (h1, h2, h3, h4)
+        return tuple(axes)
 
     def __draw_param_ellipse__(
         self,
@@ -2288,7 +2272,7 @@ class Vector_field_XZ:
         cut_value="",
         draw_borders=False,
         scale="scaled",
-        num_ellipses=(31, 31),
+        num_ellipses=(21, 21),
         amplification=0.75,
         color_line="w",
         line_width=0.75,
@@ -2309,7 +2293,7 @@ class Vector_field_XZ:
             color_line (str, optional): _description_. Defaults to "w".
             line_width (int, optional): _description_. Defaults to 1.
             draw_arrow (bool, optional): _description_. Defaults to True.
-            head_width (float | None, optional): width of the arrowheads (um). Defaults to None: 0.3 times the ellipses.
+            head_width (float | None, optional): width of the arrowheads (um). Defaults to None: 0.4 times the ellipses.
             ax (bool, optional): _description_. Defaults to False.
             color_intensity (_type_, optional): _description_. Defaults to CONF_DRAWING["color_intensity"].
         """
@@ -2354,7 +2338,7 @@ class Vector_field_XZ:
         angles = np.linspace(0, 360 * degrees, 64)
 
         if head_width is None:  # proportional to the ellipses, visible in any window (B195)
-            head_width = 0.3 * amplification * min(size_x, size_z)
+            head_width = 0.4 * amplification * min(size_x, size_z)
 
         if ax is False:
             id_fig, ax, IDimage = self.__draw_intensity__(
@@ -2466,8 +2450,8 @@ class Vector_field_XZ:
         """Draws the time averaged Poynting vector <S> as arrows over the irradiance ``|<S>|`` (B87).
 
         By default all the arrows have the same length (direction of <S>) and the background gives ``|<S>|``.
-        With proportional=True their length is ``|<S>|`` relative to its maximum. In both cases they do not
-        depend on the units of the fields.
+        With proportional=True their length is ``|<S>|`` relative to its maximum, in logarithmic scale if
+        logarithm > 0. In both cases they do not depend on the units of the fields.
 
         Args:
             logarithm (float): If > 0, the irradiance of the background in logarithmic scale with this number of decades
@@ -2484,7 +2468,8 @@ class Vector_field_XZ:
             size_arrow (float): length of the arrows (of the maximum ``|<S>|`` if proportional), in units of the
                 separation between arrows
             width_arrow (float): width of the shaft of the arrows, as a fraction of the width of the drawing
-            proportional (bool): If True, the length of the arrows is proportional to ``|<S>|``
+            proportional (bool): If True, the length of the arrows is proportional to ``|<S>|``, or to its logarithmic
+                scale if logarithm > 0, as the background
 
         Returns:
             fig, ax, the Quiver of the arrows
@@ -2507,10 +2492,14 @@ class Vector_field_XZ:
             step_x = sep_x if sep_x else max(1, int(np.ceil(len(self.x) / num_arrows[1])))
         sl = (slice(step_z // 2, None, step_z), slice(step_x // 2, None, step_x))
 
-        norm = S[sl] if not proportional else S_max
+        lengths = 1.0
+        if proportional:
+            lengths = S[sl] / S_max if S_max > 0 else S[sl]
+            if logarithm > 0:  # the same scale as the background
+                lengths = log_scale(lengths, logarithm, 1.0)
         with np.errstate(invalid="ignore", divide="ignore"):
-            U = np.where(S[sl] > 0, Sz[sl] / norm, 0)
-            V = np.where(S[sl] > 0, Sx[sl] / norm, 0)
+            U = np.where(S[sl] > 0, lengths * Sz[sl] / S[sl], 0)
+            V = np.where(S[sl] > 0, lengths * Sx[sl] / S[sl], 0)
         hidden = S[sl] < percentage_intensity * S_max
         U = np.ma.masked_where(hidden, U)
         V = np.ma.masked_where(hidden, V)

@@ -48,7 +48,10 @@ def close_figures():
     plt.close("all")
 
 
-@pytest.mark.parametrize("kind, figures", [("amplitudes", 1), ("phases", 1), ("jones", 2), ("jones_ap", 2)])
+@pytest.mark.parametrize(
+    "kind, figures",
+    [("amplitudes", 1), ("phases", 1), ("jones", 2), ("jones_real", 1), ("jones_imag", 1), ("jones_ap", 2)]
+)
 def test_four_elements_drawn(kind, figures):
     result = mask().draw(kind=kind)
     assert len(result) == figures
@@ -83,3 +86,20 @@ def test_singular_names(alias, kind):
 def test_unknown_kind():
     with pytest.raises(ValueError, match="kind"):
         mask().draw(kind="jone")
+
+
+def test_jones_real_and_imag():
+    """'jones_real' and 'jones_imag' are the two figures of 'jones'."""
+    m = mask()
+    real, imag = m.draw(kind="jones")
+    for kind, figure, part in (("jones_real", real, np.real), ("jones_imag", imag, np.imag)):
+        (alone,) = m.draw(kind=kind)
+        assert np.allclose(panels(alone)["J11"], part(m.M11))
+        assert all(np.array_equal(panels(alone)[name], panels(figure)[name]) for name in panels(figure))
+
+
+@pytest.mark.parametrize("kind, same", [("jones_ampl", "amplitudes"), ("jones_phase", "phases")])
+def test_jones_ampl_and_phase(kind, same):
+    (figure,), (expected,) = mask().draw(kind=kind), mask().draw(kind=same)
+    assert figure.get_suptitle() == expected.get_suptitle() == same
+    assert all(np.array_equal(panels(figure)[name], panels(expected)[name]) for name in panels(expected))

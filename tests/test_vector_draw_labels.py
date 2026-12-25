@@ -67,7 +67,7 @@ def test_symmetric_limits_XZ_E():
 
 KINDS_XY = ["intensity", "intensities", "intensities_rz", "phases", "EH", "E2H2", "fields", "stokes",
             "param_ellipses", "ellipses"]
-KINDS_XZ = ["intensity", "intensities", "phases", "fields", "E", "EH", "E2H2", "poynting_vector",
+KINDS_XZ = ["intensity", "intensities", "phases", "fields", "E", "H", "EH", "E2H2", "poynting_vector",
             "poynting_vector_averaged", "poynting_total", "energy_density", "irradiance", "stokes", "ellipses",
             "param_ellipses", "refractive_index", "directions", "arrows"]
 AXIS_LABELS = {"", r"x ($\mu$m)", r"y ($\mu$m)", r"z ($\mu$m)"}
@@ -175,4 +175,34 @@ def test_colorbars_horizontal_and_not_overlapping(frame, kind):
         position = colorbar.get_position()
         assert (position.height > position.width) if vertical else (position.width > position.height)
     assert overlapping_texts(figure) == []
+    plt.close("all")
+
+
+def test_XZ_draw_H():
+    """kind='H': real part of Hx, Hy, Hz with symmetric limits and units of H; 'E' does not need H."""
+    plt.close("all")
+    E = field_XZ()
+    E.Hx, E.Hy, E.Hz = 0.002 * E.Ey, 0.001 * E.Ex, 0 * E.Ex
+    E.draw(kind="H")
+    images = images_of(plt.gcf())
+    H_max = max(np.abs(np.real(h)).max() for h in (E.Hx, E.Hy))
+    assert images[1].get_clim() == pytest.approx((-H_max, H_max), rel=1e-6)
+    assert np.allclose(np.asarray(images[1].get_array()), np.real(E.Hy).T)
+    E.Hx = E.Hy = E.Hz = None
+    E.draw(kind="E")
+    with pytest.raises(ValueError):
+        E.draw(kind="H")
+    plt.close("all")
+
+
+@pytest.mark.parametrize("field", [field_XY, field_XZ])
+@pytest.mark.parametrize("layout, shape", [(None, (1, 4)), ("2x2", (2, 2)), ((2, 2), (2, 2)), ("4x1", (4, 1))])
+def test_layout_of_stokes(field, layout, shape):
+    plt.close("all")
+    axes = field().draw(kind="stokes", layout=layout)
+    grid = axes[0].get_subplotspec().get_gridspec()
+    assert (grid.nrows, grid.ncols) == shape
+    assert [ax.get_title() for ax in axes] == [f"$S_{i}$" for i in range(4)]
+    with pytest.raises(ValueError, match="layout"):
+        field().draw(kind="stokes", layout=(1, 3))
     plt.close("all")

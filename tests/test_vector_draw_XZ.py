@@ -135,6 +135,22 @@ def test_arrows_proportional(field):
     plt.close("all")
 
 
+def test_arrows_proportional_logarithm(field):
+    """With logarithm the length is the logarithmic scale of |<S>| / max |<S>|, with the same direction."""
+    from diffractio.utils_drawing import log_scale
+
+    U, V, _, visible = arrows(field, proportional=True)
+    plt.close("all")
+    U_log, V_log, *_ = arrows(field, proportional=True, logarithm=2)
+    plt.close("all")
+    length, length_log = np.hypot(U, V)[visible], np.hypot(U_log, V_log)[visible]
+    np.testing.assert_allclose(length_log, log_scale(length, 2, 1.0), rtol=1e-9)
+    np.testing.assert_allclose((U_log * V)[visible], (U * V_log)[visible], atol=1e-12)
+    U_same, V_same, *_ = arrows(field, logarithm=2)  # without proportional, all of them with length 1
+    plt.close("all")
+    np.testing.assert_allclose(np.hypot(U_same, V_same)[visible], 1)
+
+
 @pytest.mark.parametrize("proportional", [False, True])
 def test_arrows_do_not_depend_on_units(field, proportional):
     """B87: multiplying E and H by 1000 gives the same arrows."""
@@ -212,6 +228,7 @@ KINDS_COLORBAR_BELOW = [
     "intensities",
     "phases",
     "E",
+    "H",
     "E2H2",
     "poynting_vector",
     "poynting_vector_averaged",

@@ -237,6 +237,27 @@ def _number_of_cells(ax) -> int:
     return rows * columns
 
 
+def panels_layout(layout: tuple[int, int] | str | None, num_panels: int) -> tuple[int, int]:
+    """Rows and columns of the panels of a drawing.
+
+    Args:
+        layout (tuple, str or None): (rows, columns), or a text as '2x2'. None: all the panels in a row.
+        num_panels (int): number of panels to draw.
+
+    Returns:
+        tuple: (rows, columns)
+    """
+    if layout is None:
+        return 1, num_panels
+    try:
+        rows, columns = (int(n) for n in (layout.lower().split("x") if isinstance(layout, str) else layout))
+    except (TypeError, ValueError):
+        raise ValueError(f"layout must be (rows, columns) or a text as '2x2', not {layout!r}") from None
+    if rows < 1 or columns < 1 or rows * columns < num_panels:
+        raise ValueError(f"layout {layout!r} has not enough places for {num_panels} panels")
+    return rows, columns
+
+
 def _set_compressed_layout(fig) -> bool:
     """Layout 'compressed' for a figure (B180). matplotlib does not allow it in a figure that already has a
     colorbar placed without it: that figure keeps its layout.

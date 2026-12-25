@@ -166,3 +166,31 @@ def test_draw_poynting_without_H():
 def test_draw_poynting_unknown_drawing():
     with pytest.raises(ValueError, match="'arrows' or 'streamlines'"):
         tilted_field().draw_poynting(drawing="volume", show=False)
+
+
+@pytest.mark.parametrize("drawing, options, opacity", [("arrows", {}, 1), ("streamlines", {}, 0.4), ("streamlines", {"opacity": 0.8}, 0.8)])
+def test_opacity_of_the_lines(drawing, options, opacity, monkeypatch):
+    """The streamlines are transparent by default, the arrows are not, and opacity changes it."""
+    seen = []
+    original = utils_drawing3D.pv.Plotter.add_mesh
+    monkeypatch.setattr(
+        utils_drawing3D.pv.Plotter, "add_mesh", lambda pl, mesh, **k: seen.append(k) or original(pl, mesh, **k)
+    )
+    pl = tilted_field().draw_poynting(drawing=drawing, show=False, off_screen=True, **options)
+    pl.close()
+    assert seen[0]["opacity"] == opacity
+
+
+def test_arrows_proportional_logarithm():
+    """With logarithm the length follows the logarithmic scale, the same as the color, and the weak arrows are longer."""
+    from diffractio.utils_drawing import log_scale
+
+    E = tilted_field()
+    options = {"num_arrows": 10, "percentage_intensity": 0.01, "proportional": True}
+    vectors = E.get("poynting_vector_averaged")
+    linear = utils_drawing3D.vector_arrows(E, vectors, **options)
+    arrows = utils_drawing3D.vector_arrows(E, vectors, logarithm=3, **options)
+    colors = log_scale(arrows["magnitude"], 3, 1.0)
+    np.testing.assert_allclose(arrows["length"] / arrows["length"].max(), colors / colors.max(), rtol=1e-9)
+    assert arrows["length"].max() == pytest.approx(linear["length"].max())
+    assert np.all(arrows["length"] >= linear["length"] * (1 - 1e-9))

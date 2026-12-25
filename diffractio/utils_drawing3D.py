@@ -34,7 +34,7 @@ from .config import (
     Jupyter_backend_Options,
     video_isovalue_Options,
 )
-from .utils_drawing import EVEN_SIZE, VIDEO_FORMATS, log_scale, normalize_draw
+from .utils_drawing import EVEN_SIZE, VIDEO_FORMATS, log_scale, normalize_draw, panels_layout
 from .utils_math import grid_XYZ
 from .utils_typing import NDArray
 
@@ -1051,6 +1051,11 @@ def _save_and_show(pl, filename: str, show: bool, jupyter_backend, colorbar: boo
     if filename[-3:] == "svg":
         pl.save_graphic(filename)
 
+    # separate window: when the user closes it, VTK only stops its events (auto_close=False) and the window would stay
+    # in the screen, frozen, until the end of python (in a notebook, of the kernel) (B204)
+    if not pl.off_screen and not pl.notebook:
+        pl.close()
+
     return pl
 
 
@@ -1072,27 +1077,6 @@ def panels_data(components: list, logarithm: float = 0.0) -> list:
     if logarithm > 0:
         return [log_scale(component, logarithm, reference) for component in components]
     return [component / reference for component in components]
-
-
-def panels_layout(layout: tuple[int, int] | str | None, num_panels: int) -> tuple[int, int]:
-    """Rows and columns of the panels of draw_panels.
-
-    Args:
-        layout (tuple, str or None): (rows, columns), or a text as '2x2'. None: all the panels in a row.
-        num_panels (int): number of panels to draw.
-
-    Returns:
-        tuple: (rows, columns)
-    """
-    if layout is None:
-        return 1, num_panels
-    try:
-        rows, columns = (int(n) for n in (layout.lower().split("x") if isinstance(layout, str) else layout))
-    except (TypeError, ValueError):
-        raise ValueError(f"layout must be (rows, columns) or a text as '2x2', not {layout!r}") from None
-    if rows < 1 or columns < 1 or rows * columns < num_panels:
-        raise ValueError(f"layout {layout!r} has not enough places for {num_panels} panels")
-    return rows, columns
 
 
 def draw_panels(
@@ -1259,6 +1243,7 @@ def vector_arrows(
     size_arrow: float = 0.8,
     proportional: bool = False,
     scale=(1.0, 1.0, 1.0),
+    logarithm: float = 0.0,
 ) -> pv.PolyData:
     """Arrows of a vector field of a XYZ field (as the Poynting vector), as in the arrows of Vector_field_XZ.
 
@@ -1277,8 +1262,10 @@ def vector_arrows(
         num_arrows (int or (int, int, int)): approximate number of arrows along x, y and z.
         percentage_intensity (float): no arrows where ``|v|`` is below this fraction of its maximum in the plane z.
         size_arrow (float): length of the arrows, in units of their separation.
-        proportional (bool): if True, the length is proportional to ``|v|``.
+        proportional (bool): if True, the length is proportional to ``|v|``, or to its logarithmic scale (logarithm).
         scale ((float, float, float)): scale of x, y, z in the drawing.
+        logarithm (float): decades of the logarithmic scale of the length, with proportional=True (see
+            utils_drawing.log_scale), the same as the color. 0: linear.
 
     Returns:
         pv.PolyData: points (centres of the arrows), 'vectors' (arrows in the drawing, with their length),
@@ -1311,7 +1298,10 @@ def vector_arrows(
     separation = min(steps[i] * (coordinates[i][1] - coordinates[i][0]) * (sx, sy, sz)[i] for i in range(3))
     lengths = size_arrow * separation * np.ones(len(points))
     if proportional:
-        lengths = lengths * magnitude[shown] / magnitude[shown].max()
+        relative = magnitude[shown] / maximum
+        if logarithm > 0:  # the same scale as the color
+            relative = log_scale(relative, logarithm, 1.0)
+        lengths = lengths * relative / relative.max()
 
     arrows = pv.PolyData(points)
     arrows["vectors"] = directions * lengths[:, None]
@@ -1386,10 +1376,11 @@ def draw_vectors(
         drawing (str): 'arrows' (see vector_arrows) or 'streamlines' (see vector_streamlines).
         has_grid (bool): add grid.
         filename (str): saves the drawing: html, png or svg.
-        logarithm (float): decades of the logarithmic scale of the color ``|v|`` (see utils_drawing.log_scale).
+        logarithm (float): decades of the logarithmic scale of the color ``|v|`` (see utils_drawing.log_scale), and of
+            the length of the arrows with proportional=True.
         jupyter_backend (str): as in draw.
         **kwargs: num_arrows, size_arrow, proportional (arrows); num_streamlines, seed_z, tube_radius (fraction of the
-            diagonal of the drawing, 0.003) (streamlines); percentage_intensity (0.05); cmap ('plasma'),
+            diagonal of the drawing, 0.0015) (streamlines); opacity (arrows 1, streamlines 0.4); percentage_intensity (0.05); cmap ('plasma'),
             background_color, camera_position ('iso'), scale (None: the three axes with the same length; 'scaled';
             or (sx, sy, sz)), draw_borders, border_color, off_screen, show, window_size, title,
             draw_box (False: without the box and its shaded walls),
@@ -1421,6 +1412,7 @@ def draw_vectors(
             size_arrow=kwargs.get("size_arrow", 0.8),
             proportional=kwargs.get("proportional", False),
             scale=scale,
+            logarithm=logarithm,
         )
         mesh = arrows.glyph(orient="vectors", scale="length", factor=1.0, geom=pv.Arrow(start=(-0.5, 0, 0)))
     else:
@@ -1432,13 +1424,16 @@ def draw_vectors(
             percentage_intensity=percentage_intensity,
         )
         lines.points = lines.points * scale
-        mesh = lines.tube(radius=kwargs.get("tube_radius", 0.003) * diagonal)
+        mesh = lines.tube(radius=kwargs.get("tube_radius", 0.0015) * diagonal)
 
     magnitude = np.asarray(mesh["magnitude"])
     colors = log_scale(magnitude, logarithm, 1.0) if logarithm > 0 else magnitude
 
     pl = pv.Plotter(off_screen=kwargs.get("off_screen", None), notebook=notebook, window_size=kwargs.get("window_size"))
-    pl.add_mesh(mesh, scalars=colors, cmap=cmap, clim=(0.0, 1.0), scalar_bar_args=SCALAR_BAR)
+    opacity = kwargs.get("opacity", 1.0 if drawing == "arrows" else 0.4)  # the lines do not hide the rest
+    pl.add_mesh(mesh, scalars=colors, cmap=cmap, clim=(0.0, 1.0), opacity=opacity, scalar_bar_args=SCALAR_BAR)
+    if opacity < 1:  # transparent objects sorted by depth
+        pl.enable_depth_peeling()
     if kwargs.get("draw_box", None) is not False:
         _add_box(pl, scaled_bounds, background_color, text_color, kwargs.get("wall_shades"))
     if kwargs.get("draw_borders", False):
@@ -1469,7 +1464,7 @@ def polarization_ellipses(
     self,
     fields,
     z0s=None,
-    num_ellipses: int | tuple[int, int] = (9, 9),
+    num_ellipses: int | tuple[int, int] = (21, 21),
     size_ellipse: float = 0.8,
     percentage_intensity: float = 0.05,
     num_points: int = 48,
@@ -1599,9 +1594,10 @@ def draw_ellipses(
         filename (str): saves the drawing: html, png or svg.
         logarithm (float): decades of the logarithmic scale of the intensity (color='intensity').
         jupyter_backend (str): as in draw.
-        **kwargs: num_ellipses ((9, 9)), size_ellipse (0.8), percentage_intensity (0.05), num_points (48),
+        **kwargs: num_ellipses ((21, 21)), size_ellipse (0.8), percentage_intensity (0.05), num_points (48),
             transverse (False), x_limits, y_limits (region of the ellipses and of the drawing; None: the whole field),
-            line_width (3), size_cone (0.5 of the semi-axis; 0: no cones), cmap, scale,
+            line_width (None: 2 for 9 ellipses per side, down to 1.5 for 21 or more),
+            size_cone (0.5 of the semi-axis; 0: no cones), cmap, scale,
             camera_position ('iso'), draw_borders, border_color, background_color, off_screen, show, window_size,
             draw_box (False: without the box and its shaded walls),
             wall_shades (gray of the walls normal to x, y, z, from 0, the background, to 1: (0.16, 0.05, 0.10)),
@@ -1634,7 +1630,7 @@ def draw_ellipses(
         self,
         fields,
         z0s,
-        num_ellipses=kwargs.get("num_ellipses", (9, 9)),
+        num_ellipses=kwargs.get("num_ellipses", (21, 21)),
         size_ellipse=kwargs.get("size_ellipse", 0.8),
         percentage_intensity=kwargs.get("percentage_intensity", 0.05),
         num_points=kwargs.get("num_points", 48),
@@ -1655,13 +1651,17 @@ def draw_ellipses(
     else:
         cmap, clim = kwargs.get("cmap", "plasma"), (0.0, 1.0)
 
+    line_width = kwargs.get("line_width", None)
+    if line_width is None:  # thinner lines when there are many ellipses, since they are smaller
+        line_width = float(np.interp(np.max(kwargs.get("num_ellipses", (21, 21))), (9, 21), (2.0, 1.5)))
+
     pl = pv.Plotter(off_screen=kwargs.get("off_screen", None), notebook=notebook, window_size=kwargs.get("window_size"))
     pl.add_mesh(
         ellipses,
         scalars=colors(ellipses),
         cmap=cmap,
         clim=clim,
-        line_width=kwargs.get("line_width", 3),
+        line_width=line_width,
         render_lines_as_tubes=True,
         scalar_bar_args=SCALAR_BAR,
     )

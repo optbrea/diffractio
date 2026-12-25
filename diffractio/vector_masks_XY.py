@@ -40,7 +40,7 @@ Functions of the module: ``rotation_matrix_Jones``.
 """
 
 import copy
-from typing import Literal
+from typing import Literal, get_args
 
 from matplotlib import rcParams
 from py_pol.jones_matrix import Jones_matrix
@@ -54,7 +54,18 @@ from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 from .vector_fields_XY import Vector_field_XY
 from .vector_sources_XY import Vector_source_XY
 
-Draw_Options = Literal["amplitudes", "phases", "jones", "jones_ap", "amplitude", "phase"]
+Draw_Options = Literal[
+    "amplitudes",
+    "phases",
+    "jones",
+    "jones_real",
+    "jones_imag",
+    "jones_ap",
+    "jones_ampl",
+    "jones_phase",
+    "amplitude",
+    "phase",
+]
 
 
 class Vector_mask_XY(Vector_field_XY):
@@ -580,8 +591,9 @@ class Vector_mask_XY(Vector_field_XY):
 
         Args:
             kind (str): 'amplitudes' (only the amplitudes), 'phases' (only the phases), 'jones_ap' (amplitudes and
-                phases, two figures) or 'jones' (real and imaginary parts, two figures). 'amplitude' and 'phase',
-                as in the drawings of the fields, are the same as 'amplitudes' and 'phases'.
+                phases, two figures), 'jones' (real and imaginary parts, two figures), 'jones_real' (only the real
+                part) or 'jones_imag' (only the imaginary part). 'jones_ampl' and 'amplitude' are the same as
+                'amplitudes', and 'jones_phase' and 'phase' the same as 'phases'.
             range_scale (str): 'um' or 'mm'.
             cmap_max (float): 1: the amplitudes from 0 to 1; other value: up to the largest amplitude.
             colorbar (bool, str or None): False or None: without colorbar; True or 'vertical': one colorbar at the
@@ -596,10 +608,11 @@ class Vector_mask_XY(Vector_field_XY):
         Returns:
             list: the figures.
         """
-        kind = {"amplitude": "amplitudes", "phase": "phases"}.get(kind, kind)
-        kinds = ("amplitudes", "phases", "jones", "jones_ap", "amplitude", "phase")
+        kinds = get_args(Draw_Options)
         if kind not in kinds:
             raise ValueError(f"Vector_mask_XY.draw: kind {kind!r} does not exist. Use one of {kinds}")
+        same = {"amplitude": "amplitudes", "jones_ampl": "amplitudes", "phase": "phases", "jones_phase": "phases"}
+        kind = same.get(kind, kind)
         orientation = colorbar_option(colorbar, "vertical", "Vector_mask_XY.draw")
         if percentage_intensity is None:
             percentage_intensity = CONF_DRAWING["percentage_intensity"]
@@ -646,9 +659,10 @@ class Vector_mask_XY(Vector_field_XY):
                     ticks=[-180, -90, 0, 90, 180],
                 )
             )
-        if kind == "jones":
+        parts = {"jones_real": (np.real, r"$\Re$ (Jones)"), "jones_imag": (np.imag, r"$\Im$ (Jones)")}
+        if kind == "jones" or kind in parts:
             cmap = CONF_DRAWING["color_stokes"]
-            for part, title in ((np.real, r"$\Re$ (Jones)"), (np.imag, r"$\Im$ (Jones)")):
+            for part, title in parts.values() if kind == "jones" else (parts[kind],):
                 images = {name: part(M) for name, M in elements.items()}
                 figures.append(self._draw_four(images, title, cmap, (-1, 1), extension, range_scale, orientation))
         return figures

@@ -115,7 +115,7 @@ from .vector_masks_XY import Vector_mask_XY
 
 
 # kinds of Vector_field_XYZ.draw with several panels
-PANEL_KINDS = ("intensities", "E", "EH", "stokes", "poynting_vector", "poynting_vector_averaged")
+PANEL_KINDS = ("intensities", "E", "H", "EH", "stokes", "poynting_vector", "poynting_vector_averaged")
 
 
 class Vector_field_XYZ:
@@ -1112,6 +1112,7 @@ class Vector_field_XYZ:
                 'E': real part of Ex, Ey and Ez in three panels, with sign (colormap cmap_signed) and the cameras linked,
                 divided by their common maximum; only drawing 'slices' or 'volume'. The field oscillates with the
                 wavelength: x, y and z need several points per wavelength,
+                'H': the same with Hx, Hy and Hz (needs H),
                 'EH': as 'E', and Hx, Hy and Hz below (needs H). E and H are divided each one by its maximum,
                 'stokes': Stokes parameters of the transverse field (Ex, Ey), S0, S1, S2 and S3, in four panels,
                 divided by the maximum of S0 (S1, S2, S3 with sign, colormap cmap_signed, 'seismic'); only drawing
@@ -1138,8 +1139,9 @@ class Vector_field_XYZ:
             **kwargs: options of Scalar_field_XYZ.draw (opacity, cmap, scale ('auto': the three axes with the same
                 length, by default; 'scaled': real proportions; (sx, sy, sz)), slice_center, camera_position,
                 sliders, draw_borders, colorbar (False: without colorbars)...). For the kinds with panels
-                ('intensities', 'E', 'EH', 'stokes' and the Poynting vectors), layout: (rows, columns) of the panels, or a text as '2x2' (default: all in a row, and
-                (2, 3) in 'EH'), and sliders=True (drawing 'slices'): three sliders move the planes x, y and z in all the
+                ('intensities', 'E', 'H', 'EH', 'stokes' and the Poynting vectors), layout: (rows, columns) of the
+                panels, or a text as '2x2' or '4x1' with four panels, and '1x3' or '3x1' with three (default: all in a
+                row, and (2, 3) in 'EH'), and sliders=True (drawing 'slices'): three sliders move the planes x, y and z in all the
                 panels (jupyter_backend 'window' or 'trame').
 
         Returns:
@@ -1162,9 +1164,9 @@ class Vector_field_XYZ:
             if kind == "intensities":
                 components = [np.abs(self.Ex) ** 2, np.abs(self.Ey) ** 2, np.abs(self.Ez) ** 2]
                 titles, signed = ["Ix", "Iy", "Iz"], None
-            elif kind in ("E", "EH"):
-                if kind == "EH" and any(h is None for h in (self.Hx, self.Hy, self.Hz)):
-                    raise ValueError("kind='EH' needs the magnetic field H, for example from FP_WPM or BWPM")
+            elif kind in ("E", "H", "EH"):
+                if "H" in kind and any(h is None for h in (self.Hx, self.Hy, self.Hz)):
+                    raise ValueError(f"kind={kind!r} needs the magnetic field H, for example from FP_WPM or BWPM")
                 components, titles = [], []
                 for name in kind:  # as in the XZ drawings: real part, and E and H with their own maximum
                     group = [np.real(getattr(self, name + axis)) for axis in "xyz"]
@@ -1226,11 +1228,12 @@ class Vector_field_XYZ:
                 Defaults to 'arrows'.
             has_grid (bool, optional): add grid. Defaults to False.
             filename (str, optional): saves images: html, png or svg. Defaults to ''.
-            logarithm (float): decades of the logarithmic scale of the color ``|<S>|``. Defaults to 0.
+            logarithm (float): decades of the logarithmic scale of the color ``|<S>|``, and of the length of the arrows
+                with proportional=True. Defaults to 0.
             jupyter_backend (str, optional): as in draw. Defaults to None.
             **kwargs: num_arrows (approximate number along x, y, z, (8, 8, 16)), size_arrow (0.8, in units of the
-                separation), proportional (False); num_streamlines (100), seed_z (None), tube_radius (0.003 of the
-                diagonal); percentage_intensity (0.05), cmap ('plasma'), scale, camera_position, draw_borders,
+                separation), proportional (False); num_streamlines (100), seed_z (None), tube_radius (0.0015 of
+                the diagonal); opacity (1 for arrows, 0.4 for streamlines), percentage_intensity (0.05), cmap ('plasma'), scale, camera_position, draw_borders,
                 background_color, off_screen, show, window_size, title, colorbar. See utils_drawing3D.draw_vectors.
 
         Returns:
@@ -1282,9 +1285,10 @@ class Vector_field_XYZ:
             filename (str, optional): saves images: html, png or svg. Defaults to ''.
             logarithm (float): decades of the logarithmic scale of the intensity. Defaults to 0.
             jupyter_backend (str, optional): as in draw. Defaults to None.
-            **kwargs: num_ellipses (approximate number along x and y, (9, 9)), size_ellipse (0.8, largest semi-axis in
+            **kwargs: num_ellipses (approximate number along x and y, (21, 21)), size_ellipse (0.8, largest semi-axis in
                 units of half the separation), percentage_intensity (0.05), num_points (48), transverse (False),
-                x_limits, y_limits (region of the ellipses and of the drawing, to see a small focus), line_width (3),
+                x_limits, y_limits (region of the ellipses and of the drawing, to see a small focus),
+                line_width (None: 2 for 9 ellipses per side, down to 1.5 for 21 or more),
                 size_cone (0.5 of the semi-axis; 0: no cones), cmap, scale, camera_position, draw_borders,
                 background_color, off_screen, show, window_size, title, colorbar. See utils_drawing3D.draw_ellipses.
 

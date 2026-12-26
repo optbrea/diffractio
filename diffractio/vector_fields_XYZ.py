@@ -91,6 +91,7 @@ from .utils_math import (
     extend_field,
     grid_XYZ,
     get_k,
+    is_grazing,
     nearest,
     outside_padding,
     padded_coordinates,
@@ -1536,7 +1537,7 @@ def _BWPM_spectra(Exk, Eyk, n1, n2, k0, KX, KY, wavelength, dz, propagate, xp=np
 
     kz_r = xp.sqrt(complex(n1 * k0) ** 2 - K_perp2)
     kz_s = xp.sqrt(complex(n2 * k0) ** 2 - K_perp2)
-    grazing = (kz_r == 0) | (kz_s == 0)  # no flux along z: removed (B91)
+    grazing = is_grazing(kz_r, n1 * k0) | is_grazing(kz_s, n2 * k0)  # no flux along z: removed (B91)
 
     with np.errstate(invalid="ignore", divide="ignore"):
         _, _, r_TM, r_TE = fresnel_equations_kx(K_perp, wavelength, n1, n2, [0, 0, 1, 1], has_draw=False, xp=xp)
@@ -1667,7 +1668,7 @@ def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, KX, KY, wavelength, dz, damping, xp=np
 
     # a grazing plane wave (kz = 0, k_perp = n k0, e.g. a window of a whole number of wavelengths) carries
     # no flux along z: it is removed, instead of 0/0 and x/0, which the FFT spreads to the whole plane. B91
-    grazing = (kz_r == 0) | (kz_s == 0)
+    grazing = is_grazing(kz_r, kr) | is_grazing(kz_s, ks)
     kz_r = xp.where(grazing, 1, kz_r)
     kz_s = xp.where(grazing, 1, kz_s)
 

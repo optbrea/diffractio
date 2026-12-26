@@ -1114,6 +1114,22 @@ def laguerre_polynomial_nk(x: NDArrayFloat, n: int, k: int):
     return summation
 
 
+def is_grazing(kz, k):
+    """Plane waves with kz = 0 (k_perp = k), which carry no flux along z and give x / 0 in Ez and H (B91).
+
+    They are in the FFT when the window is a whole number of wavelengths. By rounding, kz may be about 1e-7 k
+    and not exactly 0 (B205), so a tolerance is used.
+
+    Args:
+        kz (array): component z of the wave vectors.
+        k (float or complex): modulus of the wave vectors, n k0.
+
+    Returns:
+        array of bool, in the device of kz.
+    """
+    return abs(kz) <= 1e-5 * abs(k)
+
+
 def get_k(x: NDArrayFloat, flavour: str = "+") -> NDArrayFloat:
     """Wave vector axis (kx) of the FFT of a field sampled at x.
 

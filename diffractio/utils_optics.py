@@ -19,7 +19,7 @@ from scipy.signal import argrelextrema
 
 from .__init__ import degrees, np, plt, um
 from .utils_common import import_optional, warn_user
-from .utils_math import fft_convolution1d, fft_convolution2d, find_extrema, nearest
+from .utils_math import fft_convolution1d, fft_convolution2d, find_extrema, is_grazing, nearest
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
@@ -1349,7 +1349,7 @@ def degree_of_paraxiality(
 
     kz = np.sqrt((k**2 - KX**2 - KY**2).astype(complex))
     propagating = (np.real(kz) > 0) & (np.imag(kz) == 0)
-    grazing = kz == 0  # no flux along z and an infinite Ez for a given transverse field (B91)
+    grazing = is_grazing(kz, k)  # no flux along z and an infinite Ez for a given transverse field (B91)
     weights = sum(np.abs(A) ** 2 for A in spectra)
     if vector:
         Az = -(KX * spectra[0] + KY * spectra[1]) / np.where(grazing, 1, kz)

@@ -10,6 +10,7 @@ import pytest
 
 from diffractio import degrees, um
 from diffractio.diffractio import Diffractio
+from diffractio.utils_math import is_grazing
 
 wavelength = 1 * um
 L = 80 * um  # 80 wavelengths: the bin m = 80 has kx = k0
@@ -75,3 +76,43 @@ def test_XYZ_finite():
     E.FPWPM(absorbing_edges=False, verbose=False)
     for name in ("Ex", "Ey", "Ez", "Hx", "Hy", "Hz"):
         assert np.isfinite(getattr(E, name)).all(), name
+
+
+def narrow_beam(num_points, frame):
+    """Gaussian beam of waist 1 wavelength, polarized along x, sampled with wavelength / 5."""
+    step = 0.127 * um
+    x = (np.arange(num_points) - num_points // 2) * step
+    axes = {"x": x} if frame == "XZ" else {"x": x, "y": x}
+    E = Diffractio("vector", "field", z=np.arange(5) * step, wavelength=5 * step, **axes)
+    E0 = Diffractio("vector", "field", wavelength=5 * step, **axes)
+    r2 = x**2 if frame == "XZ" else x**2 + x[:, None] ** 2
+    E0.Ex = np.exp(-r2 / (5 * step) ** 2).astype(complex)
+    E0.Ey = np.zeros_like(E0.Ex)
+    E.incident_field(E0)
+    return E
+
+
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
+@pytest.mark.parametrize("frame, num_points", [("XZ", 500), ("XYZ", 100)])
+def test_grazing_with_rounding(frame, num_points, method):
+    """B205: with dx = wavelength / 5 the window is a whole number of wavelengths, but by rounding kz is 1e-7 k0
+    and not 0: Ez was multiplied by 1e7. The field is that of a window slightly different."""
+    fields = []
+    for num in (num_points, num_points - 4):
+        E = narrow_beam(num, frame)
+        iz = len(E.z) // 2
+        E.n[iz] = 1.5
+        getattr(E, method)(absorbing_edges=False, verbose=False)
+        half = 10
+        center = slice(num // 2 - half, num // 2 + half + 1)
+        window = (slice(None), center) if frame == "XZ" else (slice(None), center, center)
+        fields.append([getattr(E, name)[window] for name in ("Ex", "Ey", "Ez", "Hx", "Hy", "Hz")])
+    for value, reference in zip(*fields):
+        scale = max(np.abs(reference).max(), 1e-3 * np.abs(fields[1][0]).max())
+        assert np.abs(value - reference).max() < 0.03 * scale
+
+
+def test_is_grazing():
+    k = 2 * np.pi / wavelength
+    kz = np.array([0, 1e-7, 1e-7j, 1e-3, 1e-3j, 1]) * k
+    np.testing.assert_array_equal(is_grazing(kz, k), [True, True, True, False, False, False])

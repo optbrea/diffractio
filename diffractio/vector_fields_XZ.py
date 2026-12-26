@@ -105,6 +105,7 @@ from .utils_math import (
     cut_resample_arrays,
     extend_field,
     get_k,
+    is_grazing,
     nearest,
     outside_padding,
     padded_coordinates,
@@ -2847,7 +2848,7 @@ def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, kx, wavelength, dz, damping, xp=np):
 
     # a grazing plane wave (kz = 0, k_perp = n k0, e.g. a window of a whole number of wavelengths) carries
     # no flux along z: it is removed, instead of 0/0 and x/0, which the FFT spreads to the whole plane. B91
-    grazing = (kz_r == 0) | (kz_s == 0)
+    grazing = is_grazing(kz_r, kr) | is_grazing(kz_s, ks)
     kz_r = xp.where(grazing, 1, kz_r)
     kz_s = xp.where(grazing, 1, kz_s)
 
@@ -3403,7 +3404,7 @@ def _BWPM_spectra(Exk, Eyk, n1, n2, k0, kx, wavelength, dz, propagate, xp=np, on
 
     # a grazing plane wave (kz = 0, k_perp = n k0, e.g. a window of a whole number of wavelengths) carries
     # no flux along z: it is removed, instead of 0/0 and x/0, which the FFT spreads to the whole plane. B91
-    grazing = (kz_r == 0) | (kz_s == 0)
+    grazing = is_grazing(kz_r, kr) | is_grazing(kz_s, ks)
     kz_r = xp.where(grazing, 1, kz_r)
     kz_s = xp.where(grazing, 1, kz_s)
 

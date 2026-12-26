@@ -47,6 +47,7 @@ History
   - CONF_DRAWING (B202): the vector drawings read the colors when diffractio was imported, so changes made after had no effect; the same with percentage_intensity, also in the scalar drawings. Now the values are read each time that a field is drawn.
   - 3D drawings in a separate window, jupyter_backend='window' (B204): when the window was closed it stayed in the screen, frozen, until the kernel was restarted. Now it disappears.
   - Refractive index of Scalar_field_XZ and Scalar_field_RZ (B203): it was always drawn in blue. Now it uses CONF_DRAWING['color_n'], and Scalar_field_RZ.draw('refractive_index', colormap_kind=...) uses the given colormap.
+  - FPWPM and BWPM of Vector_field_XZ and Vector_field_XYZ, and degree_of_paraxiality (B205): when the window is a whole number of wavelengths, as is usual with dx = wavelength / 5, kz of the grazing plane wave could be 1e-7 k0 by rounding, and not 0, so it was not removed (B91) and Ez and H were wrong (``|Ez|`` = 36 instead of 0.15 in a Gaussian beam). Now utils_math.is_grazing uses a tolerance, ``|kz| <= 1e-5 k``. tests/test_grazing_kz0.py.
 
 2.0.0 (2026-12-22)
 --------------------------------

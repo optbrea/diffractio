@@ -19,7 +19,7 @@ articles_scalar/dammann_grating.ipynb                            12         122
 articles_scalar/double_grating.ipynb                             13          53
 articles_scalar/hankel_WPM_diffractive_lens.ipynb                 9         134
 articles_scalar/photon_sieve.ipynb                                8          86
-articles_vector/FPWPM_microlens_vortex.ipynb                     11         229
+articles_vector/FPWPM_microlens_vortex.ipynb                     11         222
 articles_vector/VRS_paper.ipynb                                  25         139
 articles_vector/bwpm_catadioptric_system.ipynb                    7          92
 articles_vector/diffraction_scattering_shadows.ipynb             16         251
@@ -62,7 +62,7 @@ examples_vector/half_plane_metallic.ipynb                         5          44
 examples_vector/high_na_focusing.ipynb                           10         116
 examples_vector/malus_law.ipynb                                   7          54
 examples_vector/multiple_reflections.ipynb                       19         154
-examples_vector/rays_from_field.ipynb                             9         145
+examples_vector/rays_from_field.ipynb                            11         206
 examples_vector/reflection_refraction.ipynb                      18          51
 examples_vector/vector_double_slit_experiment.ipynb              15          65
 examples_vector/vector_grating_xy.ipynb                          27          71
@@ -133,7 +133,7 @@ tutorial_scalar/scalar_XZ/masks_xz_procedures.ipynb              25         264
 tutorial_scalar/scalar_XZ/tutorial_xz.ipynb                      54         351
 tutorial_scalar/scalar_Z/scalar_field_z.ipynb                    10          24
 tutorial_vector/algorithms/BWPM.ipynb                            14         302
-tutorial_vector/algorithms/FPWPM.ipynb                           13          59
+tutorial_vector/algorithms/FPWPM.ipynb                           19          89
 tutorial_vector/algorithms/VCZT.ipynb                            23          59
 tutorial_vector/algorithms/VFFT.ipynb                            11          28
 tutorial_vector/algorithms/VRS.ipynb                             12          35
@@ -145,5 +145,5 @@ tutorial_vector/vector_XY/tutorial_xy.ipynb                      37          79
 tutorial_vector/vector_XYZ/drawing_xyz.ipynb                     23          98
 tutorial_vector/vector_XYZ/tutorial_xyz.ipynb                    10          35
 tutorial_vector/vector_XZ/tutorial_xz.ipynb                      29          98
-**Total**                                                      2185       15068
+**Total**                                                      2193       15152
 =======================================================  ==========  ==========

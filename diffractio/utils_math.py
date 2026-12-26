@@ -1300,7 +1300,8 @@ def index_on_plane(value, shape: tuple[int, ...], name: str = "fn") -> NDArray:
     length 1 (as given by np.meshgrid(x, z) or np.meshgrid(x, y, z)). Any other shape raises ValueError: reshaping it
     would give an unclear error or, with the same number of points (e.g. transposed), a wrong index without warning.
     """
-    value = np.asarray(value)
+    if not type(value).__module__.startswith("cupy"):  # an array of the GPU stays there
+        value = np.asarray(value)
     if value.ndim == 0:
         return np.full(shape, value)
     if tuple(n for n in value.shape if n != 1) == tuple(n for n in shape if n != 1):

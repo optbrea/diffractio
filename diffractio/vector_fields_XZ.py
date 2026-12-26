@@ -48,6 +48,7 @@ Functions of the module: ``FP_PWD_kernel_simple``, ``FPWPM_schmidt_kernel``, ``B
 
 import cmath
 import copy
+import os
 import time
 import warnings
 from typing import get_args
@@ -2937,7 +2938,9 @@ def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, kx, wavelength, dz, damping, xp=np):
     return ex0, ey0, ez0, hx0, hy0, hz0
 
 
-def FPWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0, bk=None, cache=None):
+def FPWPM_schmidt_kernel(
+    Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0, bk=None, cache=None, num_outputs: int = 6
+):
     """
     One step dz of FPWPM: transmission between two planes (Fresnel) and propagation, for each pair of indexes.
 
@@ -2953,6 +2956,8 @@ def FPWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0, bk
         damping (np.array or float): factor of the propagator, from WPM_damping (kappa). Defaults to 1.
         bk (Backend): device of the arrays (None: CPU).
         cache (dict | None): coefficients of each pair of indexes, kept for the next steps (see schmidt_kernel).
+        num_outputs (int): fields computed, of Ex, Ey, Ez, Hx, Hy, Hz: 6, 3 (H is empty) or 2 (only Ex and Ey, which
+            are enough for the next step and 3 times faster).
 
     Returns:
         E  list(Ex, Ey, Ez): Field E(z+dz) at at distance dz from the incident field.
@@ -2969,13 +2974,40 @@ def FPWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0, bk
     def spectra(Exk, Eyk, n_r, n_s):  # without damping: it is the factor of schmidt_kernel
         return _FP_PWD_spectra(Exk, Eyk, n_r, n_s, k0, kx, wavelength, dz, 1.0, bk.xp)
 
-    Ex, Ey, Ez, Hx, Hy, Hz = schmidt_kernel(
-        Ex, Ey, n1, n2, spectra, bk.fft, bk.ifft, bk, cache=cache, cache_key=("FP", dz), factor=damping
+    outputs = schmidt_kernel(
+        Ex,
+        Ey,
+        n1,
+        n2,
+        spectra,
+        bk.fft,
+        bk.ifft,
+        bk,
+        cache=cache,
+        cache_key=("FP", dz),
+        factor=damping,
+        num_outputs=num_outputs,
     )
-    return (Ex, Ey, Ez), (Hx, Hy, Hz)
+    return tuple(outputs[:3]), tuple(outputs[3:])
 
 
-VECTOR_WPM_CACHE_BYTES = 256 * 2**20  # memory for the coefficients kept by schmidt_kernel in a propagation
+VECTOR_WPM_CACHE_BYTES = 256 * 2**20  # memory always allowed for the coefficients kept by schmidt_kernel
+VECTOR_WPM_CACHE_FRACTION = 1 / 16  # in the CPU, fraction of the memory of the computer allowed for them
+VECTOR_WPM_FREE_PLANES = 35  # in the GPU, planes that have to fit in the memory after keeping the coefficients
+
+
+def _fits_in_cache(size: int, bytes_per_plane: int, bk) -> bool:
+    """Internal: True if schmidt_kernel can keep size bytes of coefficients (those of the last pair of indexes, already
+    computed, included). In the GPU, all its memory except that of the arrays of a step."""
+    if size <= VECTOR_WPM_CACHE_BYTES:
+        return True
+    if bk.is_gpu:
+        return bk.available_memory() >= VECTOR_WPM_FREE_PLANES * bytes_per_plane
+    try:
+        total = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    except (AttributeError, ValueError, OSError):  # Windows
+        return False
+    return size <= VECTOR_WPM_CACHE_FRACTION * total
 
 
 def schmidt_kernel(
@@ -2992,6 +3024,7 @@ def schmidt_kernel(
     cache_key=None,
     factor=1.0,
     cache_bytes: int | None = None,
+    num_outputs: int | None = None,
 ):
     """Internal: step of WPM between two planes of indexes n1 and n2 (Schmidt 2016). For each pair of indexes
     (n_r, n_s) of the planes, the plane waves are spectra(Exk, Eyk, n_r, n_s) and the field they give is kept
@@ -3014,7 +3047,10 @@ def schmidt_kernel(
         cache_key (hashable): what spectra depends on besides the indexes (kind of kernel, dz...).
         factor (array or float): factor of the plane waves of the incident field (fftshift order), as the
             damping of WPM: spectra must be computed without it.
-        cache_bytes (int | None): memory of the cache. None: VECTOR_WPM_CACHE_BYTES.
+        cache_bytes (int | None): memory of the cache. None: according to the memory of the device (_fits_in_cache),
+            at least VECTOR_WPM_CACHE_BYTES. When it is full, the coefficients of the other pairs are computed at each
+            step, about 10 times slower.
+        num_outputs (int | None): only the first outputs are computed. None: all.
 
     Returns:
         list of arrays: the outputs.
@@ -3022,8 +3058,6 @@ def schmidt_kernel(
     xp = bk.xp
     if cache is None:
         cache = {}
-    if cache_bytes is None:
-        cache_bytes = VECTOR_WPM_CACHE_BYTES
     shape = Ex.shape
     Exk = fft(Ex)  # order of the FFT
     Eyk = fft(Ey)
@@ -3033,16 +3067,23 @@ def schmidt_kernel(
 
     def coefficients(n_r, n_s):
         key = (cache_key, n_r, n_s)
-        if key in cache:
-            return cache[key]
+        if key in cache and (cache[key][1] or len(cache[key][0]) >= (num_outputs or np.inf)):
+            return cache[key][0][:num_outputs]
+        previous = cache.pop(key, None)  # with fewer outputs than those needed now
+        del previous
         ones, zeros = xp.ones(shape, dtype=complex), xp.zeros(shape, dtype=complex)
         n_r, n_s = np.complex128(n_r), np.complex128(n_s)  # NumPy scalars, as the spectra expect
         pairs = zip(spectra(ones, zeros, n_r, n_s), spectra(zeros, ones, n_r, n_s))
-        coefs = [tuple(xp.fft.ifftshift(c) if bool(xp.any(c != 0)) else None for c in pair) for pair in pairs]
+        pairs = list(pairs)
+        complete = num_outputs is None or num_outputs >= len(pairs)
+        coefs = [
+            tuple(xp.fft.ifftshift(c) if bool(xp.any(c != 0)) else None for c in pair) for pair in pairs[:num_outputs]
+        ]
+        del pairs, ones, zeros
         size = sum(c.nbytes for pair in coefs for c in pair if c is not None)
-        used = sum(c.nbytes for value in cache.values() for pair in value for c in pair if c is not None)
-        if used + size <= cache_bytes:
-            cache[key] = coefs
+        size += sum(c.nbytes for value, _ in cache.values() for pair in value for c in pair if c is not None)
+        if size <= cache_bytes if cache_bytes is not None else _fits_in_cache(size, Exk.nbytes, bk):
+            cache[key] = coefs, complete
         return coefs
 
     def field(c_x, c_y):
@@ -3076,6 +3117,9 @@ def schmidt_kernel(
     if outputs is None:  # only when reflection and n1 == n2 (or all nan)
         outputs = [xp.zeros(shape, dtype=complex) for _ in range(2)]
     return outputs
+
+
+WPM_BLOCK_BYTES = 1e9  # memory of the planes that wpm_planes moves together to the device
 
 
 def wpm_planes(
@@ -3131,7 +3175,10 @@ def wpm_planes(
     interfaces = np.any(n[1:] != n[:-1], axis=tuple(range(1, n.ndim)))  # between the planes j - 1 and j
 
     if num_planes is None:  # n and the sources in, the fields out, and the temporary arrays of a step
-        num_planes = bk.group_size((3 + len(fields) + len(reflected)) * Ex[0].nbytes, num_z, 20 * Ex[0].nbytes)
+        bytes_per_plane = (3 + len(fields) + len(reflected)) * Ex[0].nbytes
+        num_planes = bk.group_size(bytes_per_plane, num_z, 20 * Ex[0].nbytes)
+        # larger blocks are not faster, and the memory is needed for the coefficients (schmidt_kernel)
+        num_planes = min(num_planes, max(1, int(WPM_BLOCK_BYTES // bytes_per_plane)))
 
     E = bk.asarray(Ex[0], dtype=complex), bk.asarray(Ey[0], dtype=complex)
     n1 = bk.asarray(n[0])
@@ -3163,7 +3210,7 @@ def wpm_planes(
                 sources[1][i] + E_step[1] * filter_edge * filter_edge,
             )
             sources[0][i], sources[1][i] = E
-            for block, value in zip(field_blocks, (E_step[2], *H_step)):
+            for block, value in zip(field_blocks, (*E_step[2:], *H_step)):
                 block[i] = value * filter_edge * filter_edge
 
             if reflected and interfaces[j - 1]:

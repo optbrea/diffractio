@@ -653,7 +653,10 @@ class Vector_field_XYZ:
         cache = {}  # coefficients of each pair of indexes, computed once
 
         def transmit(Ex, Ey, n1, n2, dz, damping):
-            return FPWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping, bk, cache=cache)
+            num_outputs = 6 if store_fields else 2
+            return FPWPM_schmidt_kernel(
+                Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping, bk, cache=cache, num_outputs=num_outputs
+            )
 
         def reflect_back(Ex, Ey, n1, n2, propagate):
             return BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate, bk, cache=cache)
@@ -1624,7 +1627,9 @@ def BWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, propagate: b
     return Ex_final, Ey_final
 
 
-def FPWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0, bk=None, cache=None):
+def FPWPM_schmidt_kernel(
+    Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0, bk=None, cache=None, num_outputs: int = 6
+):
     """
     One step dz of FPWPM: transmission between two planes (Fresnel) and propagation, for each pair of indexes.
 
@@ -1640,6 +1645,8 @@ def FPWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0
         damping (np.array or float): factor of the propagator, from WPM_damping (kappa). Defaults to 1.
         bk (Backend): device of the arrays (None: CPU).
         cache (dict | None): coefficients of each pair of indexes, kept for the next steps (see schmidt_kernel).
+        num_outputs (int): fields computed, of Ex, Ey, Ez, Hx, Hy, Hz: 6, 3 (H is empty) or 2 (only Ex and Ey, which
+            are enough for the next step and 3 times faster).
 
     Returns:
         E  list(Ex, Ey, Ez): Field E(z+dz) at at distance dz from the incident field.
@@ -1657,10 +1664,21 @@ def FPWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0
         KX, KY = bk.xp.meshgrid(kx, ky)
         return _FP_PWD_spectra(Exk, Eyk, n_r, n_s, k0, KX, KY, wavelength, dz, 1.0, bk.xp)
 
-    Ex, Ey, Ez, Hx, Hy, Hz = schmidt_kernel(
-        Ex, Ey, n1, n2, spectra, bk.fft2, bk.ifft2, bk, cache=cache, cache_key=("FP", dz), factor=damping
+    outputs = schmidt_kernel(
+        Ex,
+        Ey,
+        n1,
+        n2,
+        spectra,
+        bk.fft2,
+        bk.ifft2,
+        bk,
+        cache=cache,
+        cache_key=("FP", dz),
+        factor=damping,
+        num_outputs=num_outputs,
     )
-    return (Ex, Ey, Ez), (Hx, Hy, Hz)
+    return tuple(outputs[:3]), tuple(outputs[3:])
 
 
 def FP_PWD_kernel_simple(Ex, Ey, n1, n2, k0, kx, ky, wavelength, dz, damping=1.0, bk=None):

@@ -5,7 +5,7 @@ Python files
 Module                         Lines        Code
 ========================  ==========  ==========
 __init__.py                       83          47
-backend.py                       352         256
+backend.py                       358         261
 config.py                        135         105
 diffractio.py                    552         484
 quarantine.py                    519         366
@@ -30,21 +30,21 @@ utils_common.py                  772         610
 utils_drawing.py                 808         636
 utils_drawing3D.py              1869        1529
 utils_dxf.py                     162          88
-utils_math.py                   1855        1383
+utils_math.py                   1856        1384
 utils_multiprocessing.py         139          96
 utils_optics.py                 1598        1206
-utils_rays.py                    362         297
+utils_rays.py                    684         567
 utils_save.py                    498         367
 utils_tests.py                   165         111
 utils_typing.py                   57          26
 vector_fields_X.py               752         554
-vector_fields_XY.py             2118        1613
-vector_fields_XYZ.py            1763        1453
-vector_fields_XZ.py             3525        2908
+vector_fields_XY.py             2381        1849
+vector_fields_XYZ.py            1781        1471
+vector_fields_XZ.py             3572        2950
 vector_fields_Z.py               575         412
 vector_masks_XY.py               704         542
 vector_sources_XY.py             390         283
-**Total**                      39719       31062
+**Total**                      40376       31634
 ========================  ==========  ==========
 
 Tests
@@ -70,6 +70,7 @@ test_FPWPM_deprecated_name.py                     30          24
 test_FPWPM_evanescent.py                          79          64
 test_FPWPM_kernel.py                             117          93
 test_FPWPM_metal_screen.py                        82          66
+test_FPWPM_no_storage.py                         103          79
 test_IVFFT.py                                     53          43
 test_RS.py                                       213         176
 test_RS_minimum_z.py                              80          66
@@ -158,6 +159,7 @@ test_propagation_twice.py                        143         111
 test_quarantine.py                                26          18
 test_quick_fixes.py                              105          82
 test_rays.py                                     161         137
+test_rays_surfaces.py                            213         184
 test_roughness.py                                 67          50
 test_save_load.py                                273         210
 test_scalar_fields_RZ.py                         394         320
@@ -206,5 +208,5 @@ test_vector_sources_XY.py                        234         160
 test_video_webm.py                                81          61
 test_wpm_first_plane.py                          110          90
 test_wpm_step_fast.py                            117          94
-**Total**                                      22581       17227
+**Total**                                      22897       17490
 ========================================  ==========  ==========

@@ -47,7 +47,7 @@ Functions of the module: ``draw2D_XY``.
 import copy
 import time
 import warnings
-from typing import get_args
+from typing import NamedTuple, get_args
 
 from matplotlib import rcParams
 from py_pol.jones_matrix import Jones_matrix
@@ -60,7 +60,15 @@ from .config import CONF_DRAWING, Draw_Vector_XY_Options, bool_raise_exception, 
 from .scalar_fields_X import fft_axis
 from .scalar_fields_XY import CZT_planes, Scalar_field_XY
 from .scalar_masks_XY import Scalar_mask_XY
-from .utils_common import check_none, get_date, get_instance_size_MB, get_vector, is_empty, vector_to_scalar_fields
+from .utils_common import (
+    check_none,
+    get_date,
+    get_instance_size_MB,
+    get_vector,
+    is_empty,
+    print_progress,
+    vector_to_scalar_fields,
+)
 from .utils_drawing import (
     UNITS,
     add_colorbar,
@@ -76,13 +84,30 @@ from .utils_drawing import (
     subplots_adjust,
     tight_layout,
 )
-from .utils_math import cut_resample_arrays, spline_degree
+from .utils_math import (
+    WPM_POWER_TOLERANCE_VECTOR,
+    WPM_damping,
+    absorbing_edges_option,
+    cut_resample_arrays,
+    extend_field,
+    get_k,
+    index_on_plane,
+    nearest,
+    nearest2,
+    outside_padding,
+    padded_coordinates,
+    planes_with_edges,
+    spline_degree,
+    uniform_step,
+    warn_WPM_power,
+    warn_WPM_sampling,
+)
 from .utils_optics import degree_of_paraxiality, detect_surfaces
 from .utils_optics import encircled_energy as _encircled_energy
 from .utils_optics import radius_encircled_energy as _radius_encircled_energy
+from .utils_rays import Rays, rays_from_plane
 from .utils_save import load_into, save_object
-from .utils_typing import NDArrayFloat
-
+from .utils_typing import Any, NDArrayFloat
 
 
 def _aplanatic_lens(X, Y, pupil, radius: float, focal: float, xp=np):
@@ -116,6 +141,18 @@ def _aplanatic_lens(X, Y, pupil, radius: float, focal: float, xp=np):
     phi = xp.arctan2(Y, X)
     amplitude = xp.where(inside, xp.real(pupil) / xp.sqrt(cos_theta), 0)
     return cos_theta, sin_theta, xp.cos(phi), xp.sin(phi), amplitude
+
+
+class FPWPM_output(NamedTuple):
+    """Fields stored by Vector_field_XY.FPWPM. The parts that were not asked for are None."""
+
+    last: Any  # Vector_field_XY: last plane
+    global_view: Any  # Vector_field_XYZ, num_sampling
+    roi: Any  # Vector_field_XYZ, ROI
+    axis: Any  # Vector_field_Z: E along z at r_pos
+    plane: Any  # Vector_field_XY at z_pos
+    maximum: Any  # Vector_field_XY at the plane with the maximum intensity
+    z_max: float | None
 
 
 class Vector_field_XY:
@@ -929,6 +966,232 @@ class Vector_field_XY:
         # shape (num_z, num_y, num_x)
         E_out.Ex, E_out.Ey, E_out.Ez = Ex, Ey, Ez
         return E_out
+
+    @check_none("x", "y", "Ex", "Ey", raise_exception=bool_raise_exception)
+    def FPWPM(
+        self,
+        fn,
+        zs: NDArrayFloat,
+        num_sampling: tuple[int, int, int] | None = None,
+        ROI: tuple[NDArrayFloat, NDArrayFloat, NDArrayFloat] | None = None,
+        r_pos: tuple[float, float] | None = None,
+        z_pos: float | None = None,
+        get_maximum: bool = True,
+        absorbing_edges: bool = True,
+        pow_edge: int = 80,
+        verbose: bool = False,
+        kappa: float = 0.0,
+        device: str | None = None,
+    ) -> FPWPM_output:
+        """Fast Polarized Wave Propagation Method (FPWPM) without storing the volume, for windows and samplings that do
+        not fit in the memory, as Scalar_field_XY.WPM. It gives the same field as Vector_field_XYZ.FPWPM (see there the
+        method), but only the last plane and the parts asked for are kept.
+
+        Ez and H are computed only at the planes where they are stored: with get_maximum=False and r_pos=None each
+        step is up to 3 times faster.
+
+        Args:
+            fn (function): fn(x, y, z, wavelength) returns the refractive index at the plane z (an array of one
+                element): a number or an array with shape (len(y), len(x)), axes of length 1 allowed (as
+                np.meshgrid(x, y, z) or utils_math.grid_XYZ(x, y, z)). Arrays of CuPy are also valid with the GPU, and
+                avoid copies. The index at zs[j] is that of the interval between zs[j - 1] and zs[j].
+            zs (np.array): equispaced positions z. The field is at zs[0].
+            num_sampling (int, int, int) or None: (len_x, len_y, len_z) of the global view, a small Vector_field_XYZ.
+            ROI (np.array, np.array, np.array) or None: positions x, y and z of a region of interest, stored in a
+                Vector_field_XYZ (the nearest points of the simulation).
+            r_pos (float, float) or None: position (x, y) where E is stored along z. H is not computed.
+            z_pos (float or None): position of a plane that is stored.
+            get_maximum (bool): If True, the plane with the maximum intensity, ``|Ex|^2 + |Ey|^2 + |Ez|^2``, is stored.
+            absorbing_edges (bool, float, np.array or str): True (absorbing edges at all the planes), False (none),
+                the position z from which they are used, or 0 or 1 for each plane z. With True the absorbing
+                mask lies inside the window and the field near the edges is lost. 'outside': the window is
+                extended (by utils_math.OUTSIDE_FACTOR, 1.5 by default), with the refractive index given there by fn,
+                and the result is cut back to the window: the whole window is valid, at a higher cost.
+            pow_edge (float): If absorbing_edges, power of the supergaussian.
+            verbose (bool): If True prints information.
+            kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest refractive
+                index (see WPM_damping). With TM light and curved surfaces of high contrast use kappa ~ 0.05.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend). The field
+                stays in the device; only the stored parts are moved to the computer.
+
+        Returns:
+            FPWPM_output, a tuple with names: last (Vector_field_XY), global_view (Vector_field_XYZ), roi
+            (Vector_field_XYZ), axis (Vector_field_Z), plane (Vector_field_XY), maximum (Vector_field_XY) and z_max
+            (float). None: not asked for. The fields have E, H (except axis) and the refractive index n.
+
+        Example:
+            output = E0.FPWPM(fn, zs, z_pos=100 * um, get_maximum=False, device="gpu")
+            output.last.draw("EH")
+
+        References:
+            M. Wende et al., Opt. Express 30(22), 40161-40173 (2022). https://doi.org/10.1364/OE.469178
+        """
+        from .vector_fields_XYZ import FPWPM_schmidt_kernel, Vector_field_XYZ
+        from .vector_fields_XZ import _poynting_flux
+
+        absorbing_edges = absorbing_edges_option(absorbing_edges, None)
+        outside = isinstance(absorbing_edges, str) and absorbing_edges == "outside"
+        pad_x = outside_padding(len(self.x)) if outside else 0
+        pad_y = outside_padding(len(self.y)) if outside else 0
+        x = padded_coordinates(self.x, pad_x)
+        y = padded_coordinates(self.y, pad_y)
+        shape = len(y), len(x)
+        window = (slice(pad_y, pad_y + len(self.y)), slice(pad_x, pad_x + len(self.x)))
+        zs = np.asarray(zs, dtype=float)
+        dz = uniform_step(zs, "FPWPM")
+        num_z = len(zs)
+        k0 = 2 * np.pi / self.wavelength
+
+        bk = get_backend(device)
+        xp = bk.xp
+        kx, ky = bk.asarray(get_k(x, flavour="+")), bk.asarray(get_k(y, flavour="+"))
+        k_perp = xp.sqrt(kx[None, :] ** 2 + ky[:, None] ** 2) if kappa else None
+        has_filter = planes_with_edges(True if outside else absorbing_edges, zs)
+        edge_x, edge_y = (
+            np.exp(-((np.abs(axis - (axis[-1] + axis[0]) / 2) / (0.95 * (axis[-1] - axis[0]) / 2)) ** pow_edge))
+            for axis in (x, y)
+        )
+        filter_function = bk.asarray((edge_y[:, None] * edge_x[None, :]) ** 2)  # squared, as in Vector_field_XYZ
+        cache = {}  # coefficients of each pair of indexes, computed once
+
+        def step(E, n1, n2, num_outputs, has_edges):
+            damping = WPM_damping(k_perp, n2, k0, dz, kappa, xp)
+            E, H = FPWPM_schmidt_kernel(
+                *E, n1, n2, k0, kx, ky, self.wavelength, dz, damping, bk, cache=cache, num_outputs=num_outputs
+            )
+            return tuple(e * filter_function if has_edges else e for e in (*E, *H))
+
+        def index_at(z):
+            return index_on_plane(fn(x, y, np.array([z]), self.wavelength), shape, "fn(x, y, z, wavelength)")
+
+        names = ("Ex", "Ey", "Ez", "Hx", "Hy", "Hz")
+
+        def to_plane(field, n):
+            output = Vector_field_XY(self.x, self.y, self.wavelength, self.n_background)
+            for name, component in zip(names, field):
+                setattr(output, name, bk.to_numpy(component[window]))
+            output.n = bk.to_numpy(n[window]).astype(complex)
+            return output
+
+        # parts stored in volumes: (field, indexes along y and x, plane of each z). B69
+        def volume(x_out, y_out, z_out):
+            output = Vector_field_XYZ(
+                np.asarray(x_out), np.asarray(y_out), np.asarray(z_out), self.wavelength, self.n_background
+            )
+            for name in names:
+                setattr(output, name, np.zeros(output.Ex.shape, dtype=complex))
+            output.n = np.ones(output.Ex.shape, dtype=complex)
+            rows = bk.asarray(nearest2(y, y_out)[0])[:, None]
+            columns = bk.asarray(nearest2(x, x_out)[0])[None, :]
+            volumes.append((output, (rows, columns), nearest2(zs, z_out)[0]))
+            return output
+
+        volumes = []
+        global_view = roi = axis = plane = maximum = z_max = None
+        if num_sampling is not None:
+            ends = (self.x, self.y, zs)
+            global_view = volume(*(np.linspace(a[0], a[-1], num) for a, num in zip(ends, num_sampling)))
+        if ROI is not None:
+            roi = volume(*ROI)
+        if r_pos is not None:
+            from .vector_fields_Z import Vector_field_Z
+
+            axis = Vector_field_Z(zs, self.wavelength, self.n_background)
+            pixel = nearest(y, r_pos[1])[0], nearest(x, r_pos[0])[0]
+        j_plane = nearest(zs, z_pos)[0] if z_pos is not None else -1
+        complete = np.zeros(num_z, dtype=bool)  # planes where H is needed
+        complete[[0, -1]] = True
+        if z_pos is not None:
+            complete[j_plane] = True
+        for *_, planes in volumes:
+            complete[planes] = True
+
+        t1 = time.time()
+        E = tuple(bk.asarray(extend_field(e, (pad_y, pad_x))) for e in (self.Ex, self.Ey))
+        n2 = bk.asarray(index_at(zs[0]))
+        lines = np.zeros((num_z, len(x) + 1 + len(y)))  # index along two lines, to check the step dz
+        I_max, before_maximum = -1.0, None
+        fluxes, homogeneous, energies = [], [], []
+
+        for j in range(num_z):
+            if j == 0:  # Ez and H of the incident field, in the medium n[0]
+                field = FPWPM_schmidt_kernel(*E, n2, n2, k0, kx, ky, self.wavelength, 0, 1.0, bk)
+                field = *E, field[0][2], *field[1]
+            else:
+                n1, n2 = n2, bk.asarray(index_at(zs[j]))
+                num_outputs = 6 if complete[j] else 3 if (get_maximum or axis is not None) else 2
+                E_before = E
+                field = step(E, n1, n2, num_outputs, has_filter[j])
+                E = field[:2]
+
+            lines[j, : len(x)] = bk.to_numpy(n2[shape[0] // 2].real)
+            lines[j, len(x) + 1 :] = bk.to_numpy(n2[:, shape[1] // 2].real)
+            transverse = xp.abs(E[0]) ** 2 + xp.abs(E[1]) ** 2
+            energies.append(float(xp.sum(n2.real * transverse)))
+            if j in (0, num_z - 1):
+                fluxes.append(float(_poynting_flux(field[:2], field[3:5], axis=(0, 1))))
+                homogeneous.append(bool(xp.all(n2 == n2[0, 0])) and (j == 0 or bool(xp.all(n1 == n2))))
+
+            if axis is not None:
+                axis.Ex[j], axis.Ey[j], axis.Ez[j] = (complex(e[pixel]) for e in field[:3])
+            if j == j_plane:
+                plane = to_plane(field, n2)
+            for output, pixels, planes in volumes:
+                for i in np.flatnonzero(planes == j):
+                    for name, component in zip(names, field):
+                        getattr(output, name)[i] = bk.to_numpy(component[pixels])
+                    output.n[i] = bk.to_numpy(n2[pixels])
+            if get_maximum:
+                intensity = float(xp.max((transverse + xp.abs(field[2]) ** 2)[window]))
+                if intensity > I_max:
+                    I_max, z_max = intensity, float(zs[j])
+                    if len(field) == 6:
+                        maximum, before_maximum = to_plane(field, n2), None
+                    else:  # H is computed at the end, repeating the step only at this plane
+                        before_maximum = E_before, n1, n2, 6, has_filter[j]
+            if j == num_z - 1:
+                last = to_plane(field, n2)
+            if verbose and j > 0:
+                print_progress(j, num_z - 1)
+
+        if before_maximum is not None:
+            maximum = to_plane(step(*before_maximum), before_maximum[2])
+        cache.clear()
+        bk.free_memory()
+
+        if verbose:
+            t2 = time.time()
+            print(f"Time = {t2 - t1:2.2f} s, time/loop = {(t2 - t1) / num_z * 1000:2.4} ms")
+        warn_WPM_sampling(lines, self.wavelength, dz, axis_z=0, method="FPWPM", verbose=verbose)
+        growth = 0.0
+        if all(homogeneous):
+            growth = warn_WPM_power(np.array(fluxes[1:]), fluxes[0], WPM_POWER_TOLERANCE_VECTOR, "FPWPM")
+        if growth <= WPM_POWER_TOLERANCE_VECTOR:
+            warn_WPM_power(np.array(energies), energies[0], 1.0, "FPWPM")
+        return FPWPM_output(last, global_view, roi, axis, plane, maximum, z_max)
+
+    @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
+    def to_rays(
+        self,
+        z0: float = 0.0,
+        num_rays: int | tuple[int, int] = 400,
+        seeds: str = "power",
+        window: float | None = None,
+    ) -> Rays:
+        """Rays at this plane, as Vector_field_XYZ.to_rays, e.g. from the planes given by FPWPM. H is needed.
+
+        Args:
+            z0 (float): position z of the plane.
+            num_rays, seeds, window: see Vector_field_XYZ.to_rays.
+
+        Returns:
+            Rays
+        """
+        if self.Hx is None:
+            raise ValueError("to_rays needs the fields E and H: use FPWPM before")
+        E, H = (self.Ex, self.Ey, self.Ez), (self.Hx, self.Hy, self.Hz)
+        n = np.full(self.Ex.shape, self.n_background) if self.n is None else self.n
+        return rays_from_plane(E, H, n, self.x, self.y, z0, self.wavelength, num_rays, seeds, window)
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def normalize(self, kind: str = "amplitude"):

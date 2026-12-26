@@ -12,9 +12,10 @@ Functions: 0, 1 internal
 backend.py
 ----------
 
-Class **Backend**: 15 methods, 2 internal
+Class **Backend**: 16 methods, 2 internal
 
   - asarray
+  - available_memory
   - complex
   - compute_in_groups
   - fft
@@ -949,19 +950,39 @@ Functions: 27, 2 internal
 utils_rays.py
 -------------
 
-Class **Rays**: 9 methods, 2 internal
+Class **Rays**: 13 methods, 5 internal
 
   - E
+  - H
   - area
   - axes
   - draw
   - load
   - phase
   - propagate
+  - reflect
+  - refract
   - save_data
+  - to_field
   - to_table
 
-  Internal: __len__, __str__
+  Internal: __getitem__, __len__, __str__, _advance, _interact
+
+Class **Plane**: 2 methods, 0 internal
+
+  - distance
+  - normal_and_curvature
+
+Class **Sphere**: 3 methods, 1 internal
+
+  - distance
+  - from_vertex
+  - normal_and_curvature
+
+  Internal: __post_init__
+
+Class **Cylinder**: 0 methods, 0 internal
+
 
 Functions: 2, 2 internal
 
@@ -1021,8 +1042,12 @@ Class **Vector_field_X**: 14 methods, 10 internal
 vector_fields_XY.py
 -------------------
 
-Class **Vector_field_XY**: 22 methods, 15 internal
+Class **FPWPM_output**: 0 methods, 0 internal
 
+
+Class **Vector_field_XY**: 24 methods, 15 internal
+
+  - FPWPM
   - IVFFT
   - VCZT
   - VFFT
@@ -1045,6 +1070,7 @@ Class **Vector_field_XY**: 22 methods, 15 internal
   - size
   - surface_detection
   - to_py_pol
+  - to_rays
 
   Internal: __add__, __draw1__, __draw_E2H2__, __draw_EH__, __draw_ellipses__, __draw_fields__, __draw_intensities__, __draw_intensities_rz__, __draw_intensity__, __draw_param_ellipse__, __draw_phases__, __draw_stokes__, __init__, __rotate__, __str__
 
@@ -1131,7 +1157,7 @@ Class **Vector_field_XZ**: 23 methods, 30 internal
 
   Internal: __add__, __draw1__, __draw_E2H2__, __draw_EH__, __draw_E__, __draw_H__, __draw_S_background__, __draw_all__, __draw_arrows__, __draw_directions__, __draw_ellipses__, __draw_energy_density__, __draw_fields__, __draw_intensities__, __draw_intensity__, __draw_irradiance__, __draw_param_ellipse__, __draw_phases__, __draw_poynting_total__, __draw_poynting_vector__, __draw_poynting_vector_averaged__, __draw_refractive_index__, __draw_stokes__, __draw_streamlines__, __init__, __str__, _edge_filters, _propagate_outside, _restart_from_sources, _wpm_pass
 
-Functions: 7, 7 internal
+Functions: 7, 8 internal
 
   - BWPM_kernel_simple
   - BWPM_schmidt_kernel
@@ -1141,7 +1167,7 @@ Functions: 7, 7 internal
   - schmidt_kernel
   - wpm_planes
 
-  Internal: _BWPM_spectra, _FP_PWD_spectra, _gmres_of_reflections, _poynting_flux, _propagate_in_layer, _series_of_reflections, _warn_WPM_flux
+  Internal: _BWPM_spectra, _FP_PWD_spectra, _fits_in_cache, _gmres_of_reflections, _poynting_flux, _propagate_in_layer, _series_of_reflections, _warn_WPM_flux
 
 vector_fields_Z.py
 ------------------
@@ -1221,7 +1247,7 @@ Summary
 Module                     Classes   Methods  Functions
 ========================  ========  ========  =========
 __init__.py                      0         0          1
-backend.py                       1        17         16
+backend.py                       1        18         16
 diffractio.py                    1        26          0
 quarantine.py                    0         0         17
 scalar_fields_R.py               2        38          7
@@ -1248,15 +1274,15 @@ utils_dxf.py                     0         0          3
 utils_math.py                    0         0         65
 utils_multiprocessing.py         1         3          2
 utils_optics.py                  0         0         29
-utils_rays.py                    1        11          4
+utils_rays.py                    4        24          4
 utils_save.py                    0         0         25
 utils_tests.py                   0         0          6
 vector_fields_X.py               1        24          0
-vector_fields_XY.py              1        37          2
+vector_fields_XY.py              2        39          2
 vector_fields_XYZ.py             1        38          7
-vector_fields_XZ.py              1        53         14
+vector_fields_XZ.py              1        53         15
 vector_fields_Z.py               1        19          0
 vector_masks_XY.py               1        27          1
 vector_sources_XY.py             1        10          1
-**Total**                       28       787        337
+**Total**                       32       803        338
 ========================  ========  ========  =========

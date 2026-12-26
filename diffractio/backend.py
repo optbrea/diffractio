@@ -206,6 +206,12 @@ class Backend:
             return self.cp.cuda.runtime.memGetInfo()
         return None
 
+    def available_memory(self):
+        """Bytes that can be used in the GPU, free or kept by CuPy for reuse; None in the CPU."""
+        if self.is_gpu:
+            return self.memory_info()[0] + self.cp.get_default_memory_pool().free_bytes()
+        return None
+
     # FFT: in the CPU, scipy.fft with several threads ---------------------------------------------
 
     def fft(self, a, n=None, axis=-1, overwrite_x=False):

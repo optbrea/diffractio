@@ -1,4 +1,4 @@
-"""Inputs of the methods that advance plane by plane (BPM, WPM, FP_WPM). B72, B75
+"""Inputs of the methods that advance plane by plane (BPM, WPM, FPWPM). B72, B75
 
 B72: absorbing_edges as a number (the position z where the absorbing edges start) only worked in XZ; in
 Scalar_field_X.WPM, Scalar_field_XY.WPM and Scalar_field_XYZ.BPM/WPM it gave an error (or 1 was taken as True).
@@ -87,14 +87,14 @@ def test_absorbing_edges_number_XYZ(method):
     np.testing.assert_allclose(u_number.u, u_array.u)
 
 
-def run_FP_WPM(z):
+def run_FPWPM(z):
     u = mask_XZ(z)
     E0 = Diffractio("vector", "field", x=u.x, wavelength=wavelength)
     E0.Ex, E0.Ey = u.u0.u, 0 * u.u0.u
     E = Diffractio("vector", "field", x=u.x, z=z, wavelength=wavelength)
     E.incident_field(E0)
     E.refractive_index_from_scalarXZ(u)
-    E.FP_WPM(verbose=False)
+    E.FPWPM(verbose=False)
 
 
 runs = {
@@ -104,7 +104,7 @@ runs = {
     "XZ.BPM": lambda z: mask_XZ(z).BPM(verbose=False),
     "XYZ.WPM": lambda z: mask_XYZ(z).WPM(verbose=False),
     "XYZ.BPM": lambda z: mask_XYZ(z).BPM(verbose=False),
-    "vector XZ.FP_WPM": run_FP_WPM,
+    "vector XZ.FPWPM": run_FPWPM,
 }
 
 

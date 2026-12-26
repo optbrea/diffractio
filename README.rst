@@ -60,9 +60,9 @@ teaching optics. For the vector calculations, it integrates with the `Py_pol`_ p
 
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme_3D_EH.gif
    :width: 720
-   :alt: Electric and magnetic fields of the light focused by a glass sphere, computed with FP_WPM in 3D
+   :alt: Electric and magnetic fields of the light focused by a glass sphere, computed with FPWPM in 3D
 
-*Electric and magnetic fields of a plane wave, polarized along x, focused by a glass sphere (FP_WPM in 3D). The light
+*Electric and magnetic fields of a plane wave, polarized along x, focused by a glass sphere (FPWPM in 3D). The light
 comes from the left. The sliders move the planes of the six drawings, which also rotate together:*
 ``EM.draw(kind='EH', drawing='slices', sliders=True)``.
 
@@ -73,7 +73,7 @@ Highlights
 * **One entry point**: ``Diffractio('scalar' | 'vector', 'source' | 'mask' | 'field', x=..., y=..., z=...)``
   creates the right object; the frame (X, Z, R, XY, XZ, RZ, XYZ) is deduced from the axes.
 * **Many propagation algorithms**: FFT, Rayleigh-Sommerfeld, Chirped Z-Transform, Plane Wave
-  Decomposition, BPM and WPM for scalar fields; VFFT, VRS, VCZT, FP_WPM and bidirectional BWPM
+  Decomposition, BPM and WPM for scalar fields; VFFT, VRS, VCZT, FPWPM and bidirectional BWPM
   (with multiple reflections) for vector fields.
 * **Large libraries of sources and masks**: Gaussian, Bessel, vortex, Laguerre and Hermite beams,
   lenses, gratings, axicons, rough surfaces, masks from images, DXF and STL files...
@@ -278,7 +278,7 @@ Vector propagation algorithms
 
 * **Vector Chirped Z-Transform (VCZT)** [Light: Science and Applications 9, 119 (2020)].
 
-* **Fast Polarized Wave Propagation Method (FP_WPM)** [Opt. Express 30(22), 40161-40173 (2022)]:
+* **Fast Polarized Wave Propagation Method (FPWPM)** [Opt. Express 30(22), 40161-40173 (2022)]:
   vector WPM through microoptical elements, in XZ and XYZ, with the electric and magnetic fields.
 
 * **Bidirectional Wave Propagation Method (BWPM)** [Opt. Express 31, 28874-28890 (2023)]: vector

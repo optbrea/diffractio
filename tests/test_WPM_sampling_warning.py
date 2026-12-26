@@ -4,7 +4,7 @@
 
 WPM takes the refractive index constant in each step dz: an inclined or curved surface becomes a staircase, and with
 dz not small compared with wavelength / delta_n the result is wrong without any warning (a glass lens in air with
-dz = 1 um and wavelength 0.555 um had no focus). Now WPM, FP_WPM and BWPM warn when dz > wavelength / (10 delta_n),
+dz = 1 um and wavelength 0.555 um had no focus). Now WPM, FPWPM and BWPM warn when dz > wavelength / (10 delta_n),
 with delta_n the jump of the index at the inclined or curved surfaces, where the edge of the jump moves laterally
 from one plane to the next. Surfaces perpendicular to z (slabs, walls along z, thin masks of one plane) and
 structures that do not change along z give no warning.
@@ -94,8 +94,8 @@ def test_walls_along_z_give_no_warning():
     assert warn_WPM_sampling(n, wavelength, dz=1 * um, axis_z=0, method="WPM")["delta_n"] == 0
 
 
-def test_sphere_XYZ_FP_WPM():
-    """A sphere sampled with dz = 2 um in Vector_field_XYZ.FP_WPM."""
+def test_sphere_XYZ_FPWPM():
+    """A sphere sampled with dz = 2 um in Vector_field_XYZ.FPWPM."""
     x = np.linspace(-15 * um, 15 * um, 32)
     z = np.arange(0, 30 * um, 2 * um)
     t = Diffractio("scalar", "mask", x=x, y=x, z=z, wavelength=wavelength)
@@ -107,8 +107,8 @@ def test_sphere_XYZ_FP_WPM():
     E = Diffractio("vector", "field", x=x, y=x, z=z, wavelength=wavelength)
     E.n = t.n
     E.incident_field(E0)
-    messages = sampling_warnings(lambda: E.FP_WPM(verbose=False))
-    assert any("FP_WPM: dz = 2 um" in m for m in messages)
+    messages = sampling_warnings(lambda: E.FPWPM(verbose=False))
+    assert any("FPWPM: dz = 2 um" in m for m in messages)
 
 
 def test_delta_n_of_a_wedge():

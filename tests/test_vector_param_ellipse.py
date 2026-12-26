@@ -29,7 +29,7 @@ def field_XZ():
     E0.Ex, E0.Ey = u0.u, 0.5j * u0.u
     E = Diffractio("vector", "field", x=x, z=np.linspace(0, 10 * um, 8), wavelength=wavelength)
     E.incident_field(E0)
-    E.FP_WPM(verbose=False)
+    E.FPWPM(verbose=False)
     return E
 
 

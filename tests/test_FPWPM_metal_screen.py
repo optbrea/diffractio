@@ -1,4 +1,4 @@
-"""B112: FP_WPM and BWPM lit the geometrical shadow of a metallic screen (n = 0.01 + 50j).
+"""B112: FPWPM and BWPM lit the geometrical shadow of a metallic screen (n = 0.01 + 50j).
 
 Since B103, a plane wave evanescent in the medium of a pixel (k_perp > Re(n1) k0) is not transmitted as a
 propagating wave. In a metal Re(n1) ~ 0, so at the exit plane of the screen every propagating wave was removed
@@ -44,7 +44,7 @@ def _shadow_XZ(method, pol):
     return I[shadow].mean() / I[lit].mean()
 
 
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 @pytest.mark.parametrize("pol", ["TE", "TM"])
 def test_metal_screen_shadow_XZ(method, pol):
     # Fresnel integrals at z - z_screen = 24.5 um, x = 5..10 um: 0.012
@@ -71,7 +71,7 @@ def test_metal_screen_shadow_XYZ():
     E.refractive_index_from_scalarXYZ(m)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        E.FP_WPM(absorbing_edges=True, verbose=False)
+        E.FPWPM(absorbing_edges=True, verbose=False)
 
     I = np.abs(E.Ex) ** 2 + np.abs(E.Ey) ** 2
     iz = np.argmin(np.abs(z - 18 * um))

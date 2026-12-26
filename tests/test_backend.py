@@ -607,19 +607,19 @@ def assert_same_vector_fields(gpu, cpu, rtol=1e-10):
 @needs_gpu
 @pytest.mark.parametrize("absorbing_edges", [True, False, 60 * um])
 @pytest.mark.parametrize("kappa", [0.0, 0.3])
-def test_FP_WPM_XZ(absorbing_edges, kappa):
+def test_FPWPM_XZ(absorbing_edges, kappa):
     cpu, gpu = vector_lens_XZ(), vector_lens_XZ()
-    cpu.FP_WPM(absorbing_edges=absorbing_edges, kappa=kappa, device="cpu")
-    gpu.FP_WPM(absorbing_edges=absorbing_edges, kappa=kappa, device="gpu")
+    cpu.FPWPM(absorbing_edges=absorbing_edges, kappa=kappa, device="cpu")
+    gpu.FPWPM(absorbing_edges=absorbing_edges, kappa=kappa, device="gpu")
     assert_same_vector_fields(gpu, cpu)
 
 
 @needs_gpu
 @pytest.mark.parametrize("kappa", [0.0, 0.3])
-def test_FP_WPM_XYZ(kappa):
+def test_FPWPM_XYZ(kappa):
     cpu, gpu = vector_lens_XYZ(), vector_lens_XYZ()
-    cpu.FP_WPM(kappa=kappa, device="cpu")
-    gpu.FP_WPM(kappa=kappa, device="gpu")
+    cpu.FPWPM(kappa=kappa, device="cpu")
+    gpu.FPWPM(kappa=kappa, device="gpu")
     assert_same_vector_fields(gpu, cpu)
 
 
@@ -646,11 +646,11 @@ def test_BWPM_XYZ(solver, num_iterations):
 
 
 @pytest.mark.parametrize("num_planes", [1, 7, None])
-def test_FP_WPM_BWPM_blocks_same_result(num_planes):
+def test_FPWPM_BWPM_blocks_same_result(num_planes):
     for make in (vector_lens_XZ, vector_lens_XYZ):
         reference, E = make(), make()
-        reference.FP_WPM(num_planes=1, device="cpu")
-        E.FP_WPM(num_planes=num_planes, device="cpu")
+        reference.FPWPM(num_planes=1, device="cpu")
+        E.FPWPM(num_planes=num_planes, device="cpu")
         assert_same_vector_fields(E, reference, rtol=1e-12)
 
         reference, E = make(), make()

@@ -37,12 +37,12 @@ Main methods:
 
     * Field and data: ``duplicate``, ``clear_field``, ``normalize``, ``cut_resample``, ``apply_mask``,
       ``refractive_index_from_scalarXZ``, ``get``, ``size``, ``save_data``, ``load_data``
-    * Propagation: ``incident_field``, ``FP_WPM``, ``BWPM``, ``final_field``
+    * Propagation: ``incident_field``, ``FPWPM``, ``BWPM``, ``final_field``
     * Parameters: ``intensity``, ``check_energy``, ``encircled_energy``, ``radius_encircled_energy``,
       ``degree_of_paraxiality``, ``surface_detection``
     * Drawing: ``draw``
 
-Functions of the module: ``FP_PWD_kernel_simple``, ``FP_WPM_schmidt_kernel``, ``BWPM_kernel_simple``,
+Functions of the module: ``FP_PWD_kernel_simple``, ``FPWPM_schmidt_kernel``, ``BWPM_kernel_simple``,
 ``BWPM_schmidt_kernel``, ``schmidt_kernel``, ``wpm_planes`` (also used by Vector_field_XYZ), ``draw2D_xz``.
 """
 
@@ -379,7 +379,7 @@ class Vector_field_XZ:
             iz, _, _ = nearest(self.z, z0)
             self.Ex[iz, :] = self.Ex[iz, :] + E0.Ex
             self.Ey[iz, :] = self.Ey[iz, :] + E0.Ey
-            # FP_WPM and BWPM start from these sources (B71)
+            # FPWPM and BWPM start from these sources (B71)
             if getattr(self, "E_sources", None) is None or self.E_sources[0].shape != self.Ex.shape:
                 self.E_sources = (np.zeros_like(self.Ex), np.zeros_like(self.Ey))
             self.E_sources[0][iz, :] = self.E_sources[0][iz, :] + E0.Ex
@@ -564,7 +564,7 @@ class Vector_field_XZ:
         return None
 
     def _restart_from_sources(self):
-        """Internal: before FP_WPM and BWPM, Ex and Ey only have the sources placed with
+        """Internal: before FPWPM and BWPM, Ex and Ey only have the sources placed with
         incident_field(E0, z0=z0). Otherwise a second propagation is added to the first one (B71).
         """
         sources = getattr(self, "E_sources", None)
@@ -578,7 +578,7 @@ class Vector_field_XZ:
             self.Ey = sources[1].copy()
 
     @check_none("x", "z", raise_exception=bool_raise_exception)
-    def FP_WPM(
+    def FPWPM(
         self,
         absorbing_edges: bool = True,
         pow_edge: int = 80,
@@ -590,7 +590,16 @@ class Vector_field_XZ:
         has_edges=None,
     ):
         """
-        WPM Method. 'schmidt methodTrue is very fast, only needs discrete number of refractive indexes'
+        Fast Polarized Wave Propagation Method (FPWPM): propagation along z of the electric and magnetic fields
+        through the refractive index n, including polarization (Wende 2022).
+
+        At each step dz, the field of a plane is decomposed into plane waves (FFT). For each pair of refractive
+        indexes (n_r, n_s) found at the same pixel of this plane and the next one, the plane waves are transmitted
+        from n_r to n_s with the Fresnel coefficients (TE and TM) and propagated a distance dz in n_s. The result
+        is kept only at the pixels with that pair of indexes. Ez and H are obtained from Ex and Ey.
+
+        The time grows with the number of different pairs of indexes: it is fast with a few homogeneous materials,
+        and slow when the index varies continuously. The reflected light is not computed: use BWPM for it.
 
         Args:
             absorbing_edges (bool, float, np.array or str): True (absorbing edges at all the planes), False (none),
@@ -600,8 +609,8 @@ class Vector_field_XZ:
                 at the edges, the absorbing mask is in the added part, and the result is cut back to the
                 window: the whole window is valid, at a higher cost.
             has_edges: deprecated name of absorbing_edges (removed in 2.2).
-            pow_edge (float): If absorbing_edges, power of the supergaussian
-            matrix (bool): if True returns a matrix else
+            pow_edge (float): If absorbing_edges, power of the supergaussian.
+            matrix (bool): If True, also returns the fields, as (Ex, Ey, Ez), (Hx, Hy, Hz).
             verbose (bool): If True prints information
             kappa (float): damping, in units of k0, of the plane waves close to the cut-off of the lowest
                 refractive index, which removes a spurious mode of WPM in structures of high contrast narrower
@@ -615,16 +624,17 @@ class Vector_field_XZ:
         can still grow some tens of percent, by waves close to grazing incidence: use kappa ~ 0.05 then.
 
         References:
-            - 1. M. W. Fertig and K.-H. Brenner, “Vector wave propagation method,” J. Opt. Soc. Am. A, vol. 27, no. 4, p. 709, 2010.
-            - 2. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
+            - 1. M. Wende et al., “Fast algorithm for the simulation of 3D-printed microoptics based on the vector wave propagation method,” Opt. Express, vol. 30, no. 22, pp. 40161-40173, 2022. https://doi.org/10.1364/OE.469178
+            - 2. M. W. Fertig and K.-H. Brenner, “Vector wave propagation method,” J. Opt. Soc. Am. A, vol. 27, no. 4, p. 709, 2010.
+            - 3. S. Schmidt et al., “Wave-optical modeling beyond the thin-element-approximation,” Opt. Express, vol. 24, no. 26, p. 30188, 2016.
         """
         absorbing_edges = absorbing_edges_option(absorbing_edges, has_edges)
         if isinstance(absorbing_edges, str) and absorbing_edges == "outside":
             return self._propagate_outside(
-                "FP_WPM", matrix, pow_edge=pow_edge, verbose=verbose, kappa=kappa, device=device, num_planes=num_planes
+                "FPWPM", matrix, pow_edge=pow_edge, verbose=verbose, kappa=kappa, device=device, num_planes=num_planes
             )
-        dz = uniform_step(self.z, "FP_WPM")
-        warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=0, method="FP_WPM", verbose=verbose)
+        dz = uniform_step(self.z, "FPWPM")
+        warn_WPM_sampling(self.n, self.wavelength, dz, axis_z=0, method="FPWPM", verbose=verbose)
         t1 = time.time_ns()
         self._restart_from_sources()
         self.Ex[0, :] = self.Ex0
@@ -651,10 +661,19 @@ class Vector_field_XZ:
             print(f"Time = {(t2 - t1) / 1e9:2.2f} s, time/loop = {(t2 - t1) / len(self.z) / 1e6:2.4} ms")
 
         if not has_sources:  # sources inside add power
-            _warn_WPM_flux((self.Ex, self.Ey), (self.Hx, self.Hy), self.n, 0, "FP_WPM")
+            _warn_WPM_flux((self.Ex, self.Ey), (self.Hx, self.Hy), self.n, 0, "FPWPM")
 
         if matrix is True:
             return (self.Ex, self.Ey, self.Ez), (self.Hx, self.Hy, self.Hz)
+
+    def FP_WPM(self, *args, **kwargs):
+        """Deprecated: use FPWPM. It will be removed in version 2.2."""
+        warnings.warn(
+            "Vector_field_XZ.FP_WPM is deprecated and will be removed in diffractio 2.2: use FPWPM",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.FPWPM(*args, **kwargs)
 
     def _edge_filters(self, absorbing_edges, pow_edge: int):
         """Internal: for each plane z, 0 (no filter) or 1 (absorbing edges), and the supergaussian filter in x."""
@@ -694,7 +713,7 @@ class Vector_field_XZ:
         cache = {}  # coefficients of each pair of indexes, computed once
 
         def transmit(Ex, Ey, n1, n2, dz, damping):
-            return FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping, bk, cache=cache)
+            return FPWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping, bk, cache=cache)
 
         def reflect_back(Ex, Ey, n1, n2, propagate):
             return BWPM_schmidt_kernel(
@@ -749,7 +768,7 @@ class Vector_field_XZ:
             matrix (bool, optional): If True returns ((Ex, Ey, Ez), (Hx, Hy, Hz)) of the whole field.
             num_iterations (int, optional): maximum number of forward and backward passes K. 1 (default): one
                 reflection at each interface, without the reflections of the reflected waves: the transmitted light
-                is that of FP_WPM and R + T is not 1 (0.88 at a resonance of a slab n = 1.65). With more
+                is that of FPWPM and R + T is not 1 (0.88 at a resonance of a slab n = 1.65). With more
                 iterations flat interfaces (slabs, multilayers) are exact, while for curved ones (lenses, cylinders,
                 spheres) the reflections of the reflections have approximate directions and may move the field away
                 from the exact solution (see the example Diffraction and scattering shadows).
@@ -867,7 +886,7 @@ class Vector_field_XZ:
             k0 = 2 * np.pi / self.wavelength
             kx = get_k(self.x, flavour="+")
             dz = uniform_step(self.z, "WPM")
-            E1, H1 = FP_WPM_schmidt_kernel(self.Ex0, self.Ey0, self.n[0], self.n[1], k0, kx, self.wavelength, dz)
+            E1, H1 = FPWPM_schmidt_kernel(self.Ex0, self.Ey0, self.n[0], self.n[1], k0, kx, self.wavelength, dz)
             reference = _poynting_flux(E1, H1)
             fields = (self.Ex, self.Ey), (self.Hx, self.Hy)
             _warn_WPM_flux(*fields, self.n, 0, "BWPM", reference, check_energy=False)
@@ -2882,9 +2901,9 @@ def _FP_PWD_spectra(Exk, Eyk, n1, n2, k0, kx, wavelength, dz, damping, xp=np):
     return ex0, ey0, ez0, hx0, hy0, hz0
 
 
-def FP_WPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0, bk=None, cache=None):
+def FPWPM_schmidt_kernel(Ex, Ey, n1, n2, k0, kx, wavelength, dz, damping=1.0, bk=None, cache=None):
     """
-    Kernel for fast propagation of WPM method
+    One step dz of FPWPM: transmission between two planes (Fresnel) and propagation, for each pair of indexes.
 
     Args:
         Ex (np.array): field Ex

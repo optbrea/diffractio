@@ -42,7 +42,7 @@ def field():
     E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
     E.incident_field(E0)
     E.refractive_index_from_scalarXZ(mask)
-    E.FP_WPM(absorbing_edges=False, verbose=False)
+    E.FPWPM(absorbing_edges=False, verbose=False)
     yield E
     plt.close("all")
 
@@ -317,7 +317,7 @@ def test_streamlines_of_a_plane_wave_are_straight():
     E0.Ey = 0 * u0.u
     E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
     E.incident_field(E0)
-    E.FP_WPM(absorbing_edges=False, verbose=False)
+    E.FPWPM(absorbing_edges=False, verbose=False)
     fig, ax, lines = E.draw("streamlines", num_streamlines=7, seeds="uniform")
     segments = lines_of(fig)
     plt.close("all")

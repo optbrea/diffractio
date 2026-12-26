@@ -1,4 +1,4 @@
-"""FP_WPM and BWPM with cached coefficients for each pair of indexes give the same fields as before.
+"""FPWPM and BWPM with cached coefficients for each pair of indexes give the same fields as before.
 
 The reference is the step before the cache (one call of the spectra for each pair of indexes and plane, with
 fftshift), copied here and put in the modules with monkeypatch.
@@ -95,26 +95,26 @@ def vector_XZ_three_indexes():
     return E
 
 
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 @pytest.mark.parametrize("kappa", [0.0, 0.3])
 def test_XZ(monkeypatch, method, kappa):
     E_new = vector_XZ_three_indexes()
     getattr(E_new, method)(kappa=kappa, verbose=False)
 
     E_ref = vector_XZ_three_indexes()
-    monkeypatch.setattr(vector_fields_XZ, "FP_WPM_schmidt_kernel", FP_XZ_reference)
+    monkeypatch.setattr(vector_fields_XZ, "FPWPM_schmidt_kernel", FP_XZ_reference)
     monkeypatch.setattr(vector_fields_XZ, "BWPM_schmidt_kernel", BWPM_XZ_reference)
     getattr(E_ref, method)(kappa=kappa, verbose=False)
     assert_same(E_new, E_ref)
 
 
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 def test_XYZ(monkeypatch, method):
     E_new = vector_lens_XYZ()
     getattr(E_new, method)(kappa=0.3, verbose=False)
 
     E_ref = vector_lens_XYZ()
-    monkeypatch.setattr(vector_fields_XYZ, "FP_WPM_schmidt_kernel", FP_XYZ_reference)
+    monkeypatch.setattr(vector_fields_XYZ, "FPWPM_schmidt_kernel", FP_XYZ_reference)
     monkeypatch.setattr(vector_fields_XYZ, "BWPM_schmidt_kernel", BWPM_XYZ_reference)
     getattr(E_ref, method)(kappa=0.3, verbose=False)
     assert_same(E_new, E_ref)

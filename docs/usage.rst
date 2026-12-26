@@ -330,7 +330,7 @@ three planes: behind the sphere, the components Ez and Hz appear.
   EH_xyz.refractive_index_from_scalarXYZ(t0)
   EH_xyz.incident_field(EM0)
 
-  EH_xyz.FP_WPM(kappa=0.5)
+  EH_xyz.FPWPM(kappa=0.5)
 
   EH_xyz.draw(kind='EH', drawing='slices', draw_borders=True, scale='scaled',
       slice_center=(0*um, 0*um, 1.6*um), filename='usage19.png')
@@ -374,7 +374,7 @@ zero, since the polarization is linear.
   EH_xyz.refractive_index_from_scalarXYZ(t0)
   EH_xyz.incident_field(EM0)
 
-  EH_xyz.FP_WPM()
+  EH_xyz.FPWPM()
 
   EH_xyz.draw(kind='stokes', drawing='volume', logarithm=2, draw_borders=True, layout=(2, 2),
       scale='scaled', filename='usage18.png')

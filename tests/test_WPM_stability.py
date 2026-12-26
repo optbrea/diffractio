@@ -37,7 +37,7 @@ def scalar_xz(n_rod=1.5, width=2 * um, **kwargs):
     return u, u0
 
 
-def vector_xz(n_rod=1.5, width=2 * um, method="FP_WPM", **kwargs):
+def vector_xz(n_rod=1.5, width=2 * um, method="FPWPM", **kwargs):
     x, z, n = rod_xz(n_rod, width)
     u0 = Diffractio("scalar", "source", x=x, wavelength=wavelength)
     u0.gauss_beam(x0=0, z0=0, w0=1 * um)
@@ -124,13 +124,13 @@ def flux(E, iz):
     return np.sum(np.real(E.Ex[iz] * np.conj(E.Hy[iz]) - E.Ey[iz] * np.conj(E.Hx[iz])))
 
 
-def test_vector_XZ_FP_WPM_narrow_rod_warns():
+def test_vector_XZ_FPWPM_narrow_rod_warns():
     with pytest.warns(UserWarning, match=GROWS):
         E, _ = vector_xz()
     assert flux(E, np.argmin(np.abs(E.z - 35 * um))) > 1.5 * flux(E, 1)
 
 
-def test_vector_XZ_FP_WPM_stable():
+def test_vector_XZ_FPWPM_stable():
     E, _ = no_power_warning(vector_xz, 1.5, 8 * um)
     assert 0 < flux(E, np.argmin(np.abs(E.z - 35 * um))) < flux(E, 1)
     no_power_warning(vector_xz, kappa=0.2)
@@ -153,7 +153,7 @@ def test_vector_XZ_oblique_plate_no_warning():
     for Ex, Ey in ((u0.u, 0 * u0.u), (0 * u0.u, u0.u)):
         E0 = Diffractio("vector", "field", x=x, wavelength=wavelength)
         E0.Ex, E0.Ey = Ex, Ey
-        for method in ("FP_WPM", "BWPM"):
+        for method in ("FPWPM", "BWPM"):
             E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
             E.incident_field(E0)
             E.n = np.where((Z > 10 * um) & (Z < 20 * um), 1.5, 1.0).astype(complex)
@@ -186,7 +186,7 @@ def test_scalar_XYZ_narrow_rod_warns():
             no_power_warning(u.WPM, absorbing_edges=True, kappa=kappa)
 
 
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 def test_vector_XYZ_narrow_rod_warns(method):
     x, z, n = rod_xyz()
     u0 = Diffractio("scalar", "source", x=x, y=x, wavelength=wavelength)

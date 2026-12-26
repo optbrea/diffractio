@@ -1,4 +1,4 @@
-"""B71: calling WPM, BPM or FP_WPM twice gives the same field (it was added to the previous one).
+"""B71: calling WPM, BPM or FPWPM twice gives the same field (it was added to the previous one).
 
 The sources placed inside the volume with incident_field(u0, z0) are still propagated.
 """
@@ -71,7 +71,7 @@ def test_scalar_twice(make, method, kwargs):
     np.testing.assert_allclose(u.u, first, rtol=1e-12, atol=1e-12)
 
 
-@pytest.mark.parametrize("make, method", [(vector_XZ, "FP_WPM"), (vector_XZ, "BWPM"), (vector_XYZ, "FP_WPM")])
+@pytest.mark.parametrize("make, method", [(vector_XZ, "FPWPM"), (vector_XZ, "BWPM"), (vector_XYZ, "FPWPM")])
 def test_vector_twice(make, method):
     E = make()
     getattr(E, method)(absorbing_edges=False, verbose=False)
@@ -125,9 +125,9 @@ def half_space_BWPM(theta):
 
 
 def test_BWPM_keeps_reflected_field():
-    """B71 regression: BWPM propagates the reflected field with FP_WPM from inner sources.
+    """B71 regression: BWPM propagates the reflected field with FPWPM from inner sources.
 
-    With the reset of FP_WPM the reflected field was lost (it was zero everywhere).
+    With the reset of FPWPM the reflected field was lost (it was zero everywhere).
     """
     theta = np.arcsin(2 * wavelength / (40 * um))  # a plane wave of the FFT grid
     E, back, before = half_space_BWPM(theta)

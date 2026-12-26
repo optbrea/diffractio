@@ -44,10 +44,10 @@ def test_scalar_XYZ(method):
     assert_edges_absorbed(u.u[-1])
 
 
-def test_FP_WPM_XYZ():
+def test_FPWPM_XYZ():
     u0 = Diffractio("vector", "source", x=x, y=y, wavelength=wavelength)
     u0.constant_polarization(u=1, v=(1, 0))
     E = Diffractio("vector", "field", x=x, y=y, z=z, wavelength=wavelength)
     E.incident_field(u0)
-    E.FP_WPM(absorbing_edges=True, verbose=False)
+    E.FPWPM(absorbing_edges=True, verbose=False)
     assert_edges_absorbed(E.Ex[-1])

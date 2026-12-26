@@ -1031,7 +1031,7 @@ vector_fields_XYZ.py
 Class **Vector_field_XYZ**: 27 methods, 9 internal
 
   - BWPM
-  - FP_WPM
+  - FPWPM
   - clear_field
   - degree_of_paraxiality
   - draw
@@ -1065,7 +1065,7 @@ Functions: 4, 3 internal
   - BWPM_kernel_simple
   - BWPM_schmidt_kernel
   - FP_PWD_kernel_simple
-  - FP_WPM_schmidt_kernel
+  - FPWPM_schmidt_kernel
 
   Internal: _BWPM_spectra, _FP_PWD_spectra, _propagate_in_layer
 
@@ -1075,7 +1075,7 @@ vector_fields_XZ.py
 Class **Vector_field_XZ**: 21 methods, 29 internal
 
   - BWPM
-  - FP_WPM
+  - FPWPM
   - apply_mask
   - check_energy
   - clear_field
@@ -1103,7 +1103,7 @@ Functions: 7, 7 internal
   - BWPM_kernel_simple
   - BWPM_schmidt_kernel
   - FP_PWD_kernel_simple
-  - FP_WPM_schmidt_kernel
+  - FPWPM_schmidt_kernel
   - draw2D_xz
   - schmidt_kernel
   - wpm_planes

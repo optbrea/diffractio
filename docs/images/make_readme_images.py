@@ -3,7 +3,7 @@
     python docs/images/make_readme_images.py                  # all the figures
     python docs/images/make_readme_images.py fields star_rgb  # only some of them
 
-- readme_3D_EH.gif: fields E and H of a plane wave focused by a glass sphere (FP_WPM in 3D); the sliders move the
+- readme_3D_EH.gif: fields E and H of a plane wave focused by a glass sphere (FPWPM in 3D); the sliders move the
   planes of the six drawings, which rotate together. About 10 seconds.
 - readme_3D_slices.gif (not in README.rst now; the pages of the old versions in PyPI use it): a plane wave through a glass sphere (WPM in 3D); the XY plane moves along z
   (Scalar_field_XYZ.video_slices). About 30 seconds.
@@ -82,7 +82,7 @@ def make_fields(width: int = 720):
     EM = Diffractio("vector", "field", x=x, y=x, z=z, wavelength=wavelength)
     EM.refractive_index_from_scalarXYZ(mask)
     EM.incident_field(E0)
-    EM.FP_WPM(absorbing_edges=False, kappa=0.05, verbose=False)
+    EM.FPWPM(absorbing_edges=False, kappa=0.05, verbose=False)
 
     start = (0 * um, 0 * um, 1.6 * um)
     pl = EM.draw(

@@ -1,6 +1,6 @@
 # !/usr/bin/env python3
 
-"""Ez and H at the first plane z0 of FP_WPM and BWPM (Vector_field_XZ and Vector_field_XYZ) (B133).
+"""Ez and H at the first plane z0 of FPWPM and BWPM (Vector_field_XZ and Vector_field_XYZ) (B133).
 
 They were copied from the second plane, while Ex and Ey of the first plane are the incident field: the phase
 exp(i k dz) between both planes changed <S> = 1/2 Re(E x H*) at z0 by cos(k dz), which could be negative (the energy
@@ -44,7 +44,7 @@ def first_planes(frame, array):
     return array[0], array[1]
 
 
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 @pytest.mark.parametrize("frame", ["XZ", "XYZ"])
 def test_poynting_at_the_first_plane(frame, method):
     """In vacuum, <S> at z0 is the same as at z1 (the beam hardly changes in dz), along the beam."""
@@ -63,7 +63,7 @@ def test_poynting_at_the_first_plane(frame, method):
 def test_H_at_the_first_plane_is_in_phase_with_E(frame):
     """Ez and H at z0 have the phase of the incident field at z0, as at the other planes: H z1 / H z0 = E z1 / E z0."""
     EM = field(frame)
-    EM.FP_WPM(verbose=False)
+    EM.FPWPM(verbose=False)
     Ey0, Ey1 = first_planes(frame, EM.Ey)
     center = np.unravel_index(np.argmax(np.abs(Ey0)), Ey0.shape)
     ratio_E = Ey1[center] / Ey0[center]
@@ -72,7 +72,7 @@ def test_H_at_the_first_plane_is_in_phase_with_E(frame):
         assert H1[center] / H0[center] == pytest.approx(ratio_E, rel=0.02)
 
 
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 @pytest.mark.parametrize("frame", ["XZ", "XYZ"])
 def test_E_at_the_first_plane_is_the_incident_field(frame, method):
     """Vector_field_XZ copied also Ex and Ey from the second plane: the plane z0 was not the incident field."""
@@ -85,7 +85,7 @@ def test_E_at_the_first_plane_is_the_incident_field(frame, method):
 
 
 @pytest.mark.parametrize("frame", ["XZ", "XYZ"])
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 def test_no_power_warning_with_absorbing_edges(frame, method):
     """B136: a plane wave that fills the window loses some light at the absorbing edges of the first step. The
     reference of the power warning was the second plane (z0 was not the incident field before B133), so the

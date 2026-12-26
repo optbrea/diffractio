@@ -142,7 +142,7 @@ def check(field, reference):
     assert error < 1e-5, error
 
 
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 def test_outside_vector_XZ(method, factor_2):
     def run(x_, edges):
         u0 = beam_X(x_)
@@ -178,7 +178,7 @@ def test_outside_scalar_XYZ(method, factor_2):
     check(u.u, big.u[:, wy, wx])
 
 
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 def test_outside_vector_XYZ(method, factor_2):
     def run(x_, y_, edges):
         u0 = beam_XY(x_, y_)

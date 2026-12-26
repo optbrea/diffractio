@@ -134,7 +134,7 @@ def test_check_energy_lateral_losses():
     E = Diffractio("vector", "field", x=xs, z=zs, wavelength=wavelength)
     E.incident_field(u0=u0, j0=Jones_vector().linear_light(azimuth=0))
     E.n = np.ones((len(zs), len(xs)), dtype=complex)
-    E.FP_WPM(absorbing_edges=True)
+    E.FPWPM(absorbing_edges=True)
     flux, lateral = E.check_energy(has_draw=False)
     assert flux[-1] < 0.05  # the beam has left the window
     assert lateral[-1] > 0.9

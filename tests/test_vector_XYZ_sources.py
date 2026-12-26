@@ -1,7 +1,7 @@
 # !/usr/bin/env python3
-"""B188: Vector_field_XYZ.FP_WPM and BWPM with a source placed at z0 gave NaN at every plane.
+"""B188: Vector_field_XYZ.FPWPM and BWPM with a source placed at z0 gave NaN at every plane.
 
-incident_field(E0, z0) set the incident field Ex0, Ey0 to None, and FP_WPM and BWPM wrote it at the first plane:
+incident_field(E0, z0) set the incident field Ex0, Ey0 to None, and FPWPM and BWPM wrote it at the first plane:
 None in a complex array is NaN. Without incident field (Ex0 = None from the start) the same happened. Now, as in
 Vector_field_XZ, the incident field is zero by default and a source at z0 does not remove it.
 """
@@ -33,20 +33,20 @@ def new_field():
     return E
 
 
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 def test_source_at_z0(method):
-    """A source at z0: finite field, zero before z0 (FP_WPM, which does not reflect) and the source at z0."""
+    """A source at z0: finite field, zero before z0 (FPWPM, which does not reflect) and the source at z0."""
     E = new_field()
     E.incident_field(source(), z0=z[iz0])
     getattr(E, method)(verbose=False)
     for c in (E.Ex, E.Ey, E.Ez, E.Hx, E.Hy, E.Hz):
         assert np.all(np.isfinite(c))
     assert np.abs(E.Ex[iz0 + 1]).max() > 0.1
-    if method == "FP_WPM":
+    if method == "FPWPM":
         assert not np.any(E.Ex[:iz0])
 
 
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 def test_without_incident_field(method):
     """Without incident field and without sources the field is zero, not NaN."""
     E = new_field()
@@ -61,15 +61,15 @@ def test_incident_field_and_source_at_z0():
     both = new_field()
     both.incident_field(E0)
     both.incident_field(E0, z0=z[iz0])
-    both.FP_WPM(verbose=False)
+    both.FPWPM(verbose=False)
 
     first = new_field()
     first.incident_field(E0)
-    first.FP_WPM(verbose=False)
+    first.FPWPM(verbose=False)
 
     second = new_field()
     second.incident_field(E0, z0=z[iz0])
-    second.FP_WPM(verbose=False)
+    second.FPWPM(verbose=False)
 
     assert np.all(np.isfinite(both.Ex)) and np.abs(both.Ex[iz0 + 1]).max() > 0.1
     np.testing.assert_allclose(both.Ex, first.Ex + second.Ex, atol=1e-12)

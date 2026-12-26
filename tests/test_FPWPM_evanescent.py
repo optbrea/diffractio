@@ -1,6 +1,6 @@
-"""FP_WPM: a plane wave that is evanescent in the first medium is not transmitted as a propagating wave. B103
+"""FPWPM: a plane wave that is evanescent in the first medium is not transmitted as a propagating wave. B103
 
-At each step, FP_WPM decomposes the field in plane waves in the medium n_r of each pixel and transmits them
+At each step, FPWPM decomposes the field in plane waves in the medium n_r of each pixel and transmits them
 to the medium n_s of the next plane with the Fresnel coefficients. A plane wave with k_perp > Re(n_r) k0 is
 evanescent in n_r: it does not reach the interface, and it carries no flux. Before, it was transmitted as a
 propagating wave in n_s, which carries flux, with |t_TM a| close to 2 near the cut-off (a = k_r kz_s / (k_s
@@ -73,7 +73,7 @@ def test_TM_power_through_cylindrical_lens_does_not_explode():
     E.refractive_index_from_scalarXZ(m)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        E.FP_WPM(verbose=False)
+        E.FPWPM(verbose=False)
 
     Sz = np.real(E.Ex * np.conj(E.Hy) - E.Ey * np.conj(E.Hx)).sum(axis=1)
     assert Sz.max() / Sz[0] < 1.5

@@ -99,14 +99,14 @@ def test_slab_oblique_mixed(solver):
     assert E2.mean() / (power_TM + power_TE) == pytest.approx(expected, abs=2e-3)
 
 
-def test_without_interfaces_same_as_FP_WPM():
-    """In a homogeneous medium there is nothing to reflect: BWPM gives the FP_WPM field."""
+def test_without_interfaces_same_as_FPWPM():
+    """In a homogeneous medium there is nothing to reflect: BWPM gives the FPWPM field."""
     u0 = Diffractio("scalar", "source", x=xs, y=xs, wavelength=wavelength)
     u0.gauss_beam(r0=(0, 0), w0=(3 * um, 3 * um), z0=0)
     E0 = Diffractio("vector", "field", x=xs, y=xs, wavelength=wavelength)
     E0.Ex, E0.Ey = u0.u, 0.5j * u0.u
     fields = []
-    for method in ("FP_WPM", "BWPM"):
+    for method in ("FPWPM", "BWPM"):
         E = Diffractio("vector", "field", x=xs, y=xs, z=zs[:60], wavelength=wavelength, n_background=1.3)
         E.incident_field(E0)
         getattr(E, method)(absorbing_edges=True)

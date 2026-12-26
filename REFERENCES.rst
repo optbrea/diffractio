@@ -56,7 +56,7 @@ Vector algorithms
 
 * Fertig, M. W. & Brenner, K.-H. "Vector wave propagation method," J. Opt. Soc. Am. A 27(4), 709–717 (2010). https://doi.org/10.1364/JOSAA.27.000709
 
-* Wende, M. et al. "Fast algorithm for the simulation of 3D-printed microoptics based on the vector wave propagation method," Opt. Express 30(22), 40161–40173 (2022).
+* Wende, M. et al. "Fast algorithm for the simulation of 3D-printed microoptics based on the vector wave propagation method," Opt. Express 30(22), 40161–40173 (2022). https://doi.org/10.1364/OE.469178
 
 * Wende, M. et al. "Fast vector wave optical simulation methods for application on 3D-printed microoptics," J. Opt. Microsyst. 4(2), 024501 (2024).
 

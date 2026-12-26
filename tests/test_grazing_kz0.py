@@ -38,7 +38,7 @@ def flux(E):
 
 
 @pytest.mark.parametrize("polarization", ["x", "y"])
-@pytest.mark.parametrize("method", ["FP_WPM", "BWPM"])
+@pytest.mark.parametrize("method", ["FPWPM", "BWPM"])
 def test_XZ_finite(polarization, method):
     E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
     E.incident_field(incident(polarization))
@@ -55,7 +55,7 @@ def test_XZ_plane_wave_flux(polarization):
 
     E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
     E.incident_field(incident(polarization))
-    E.FP_WPM(absorbing_edges=False, verbose=False)
+    E.FPWPM(absorbing_edges=False, verbose=False)
     F = flux(E)
     np.testing.assert_allclose(F, F[0], rtol=1e-6)
     U = E.get("energy_density").sum(axis=1)
@@ -72,6 +72,6 @@ def test_XYZ_finite():
     E0.Ey = np.zeros_like(u0.u)
     E = Diffractio("vector", "field", x=xs, y=y, z=z[:6], wavelength=wavelength)
     E.incident_field(E0)
-    E.FP_WPM(absorbing_edges=False, verbose=False)
+    E.FPWPM(absorbing_edges=False, verbose=False)
     for name in ("Ex", "Ey", "Ez", "Hx", "Hy", "Hz"):
         assert np.isfinite(getattr(E, name)).all(), name

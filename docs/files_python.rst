@@ -65,9 +65,9 @@ test_CZT_negative_z.py                            37          25
 test_CZT_to_Z.py                                  24          18
 test_CZT_vs_RS.py                                150         112
 test_EM_quantities.py                            149         121
-test_FP_WPM_evanescent.py                         79          64
-test_FP_WPM_kernel.py                            117          93
-test_FP_WPM_metal_screen.py                       82          66
+test_FPWPM_evanescent.py                         79          64
+test_FPWPM_kernel.py                            117          93
+test_FPWPM_metal_screen.py                       82          66
 test_IVFFT.py                                     53          43
 test_RS.py                                       213         176
 test_RS_minimum_z.py                              80          66
@@ -116,7 +116,7 @@ test_fft_axes.py                                 152         120
 test_fft_focal.py                                 91          69
 test_fft_normalization.py                         91          68
 test_filter_edge.py                               27          19
-test_fp_wpm_fast.py                              144         107
+test_fpwpm_fast.py                              144         107
 test_gauss_beam.py                               140         110
 test_gray_scale.py                                60          43
 test_grazing_kz0.py                               77          62

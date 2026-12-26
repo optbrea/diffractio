@@ -1,4 +1,4 @@
-"""has_edges is now absorbing_edges in BPM, WPM, FP_WPM and BWPM; has_edges still works with a DeprecationWarning
+"""has_edges is now absorbing_edges in BPM, WPM, FPWPM and BWPM; has_edges still works with a DeprecationWarning
 (removed in 2.2) and gives the same result."""
 
 import warnings
@@ -68,9 +68,9 @@ CASES = [
     (scalar_XZ, "WPM", {}),
     (scalar_XYZ, "BPM", {}),
     (scalar_XYZ, "WPM", {}),
-    (vector_XZ, "FP_WPM", {}),
+    (vector_XZ, "FPWPM", {}),
     (vector_XZ, "BWPM", {}),
-    (vector_XYZ, "FP_WPM", {}),
+    (vector_XYZ, "FPWPM", {}),
     (vector_XYZ, "BWPM", {}),
     (scalar_X, "WPM", {"fn": lambda x, z, wavelength: np.ones_like(x), "zs": z}),
     (scalar_XY, "WPM", {"fn": lambda x, y, z, wavelength: np.ones((len(y), len(x))), "zs": z}),

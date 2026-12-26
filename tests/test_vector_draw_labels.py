@@ -36,7 +36,7 @@ def field_XZ():
     E0.Ex, E0.Ey = -u0.u, 0.5j * u0.u  # E_x mostly negative at z = 0
     E = Diffractio("vector", "field", x=x, z=z, wavelength=wavelength)
     E.incident_field(E0)
-    E.FP_WPM(verbose=False)
+    E.FPWPM(verbose=False)
     E.Ex = -np.abs(E.Ex)  # E_x negative everywhere
     return E
 
@@ -124,7 +124,7 @@ def test_phase_y_masked_with_its_own_intensity():
     E0.Ex, E0.Ey = u_left.u, np.exp(1j) * u_right.u
     E = Diffractio("vector", "field", x=x, z=z[:2], wavelength=wavelength)
     E.incident_field(E0)
-    E.FP_WPM(verbose=False)
+    E.FPWPM(verbose=False)
     E.draw(kind="phases")
     phase_y = np.asarray(images_of(plt.gcf())[1].get_array())  # (x, z)
     ix = np.argmin(np.abs(x - 10 * um))

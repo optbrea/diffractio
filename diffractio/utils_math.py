@@ -1491,7 +1491,7 @@ def gray_levels(num_points: int, num_levels: int, level_min: float, level_max: f
 
 
 def absorbing_edges_option(absorbing_edges, has_edges=None):
-    """absorbing_edges of BPM, WPM, FP_WPM and BWPM; has_edges is its old name, deprecated (removed in 2.2).
+    """absorbing_edges of BPM, WPM, FPWPM and BWPM; has_edges is its old name, deprecated (removed in 2.2).
 
     Args:
         absorbing_edges (bool, float or array): value given with the new name.

@@ -102,7 +102,7 @@ from .utils_math import (
     warn_WPM_power,
     warn_WPM_sampling,
 )
-from .utils_optics import degree_of_paraxiality, detect_surfaces
+from .utils_optics import degree_of_paraxiality, detect_surfaces, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy
 from .utils_optics import radius_encircled_energy as _radius_encircled_energy
 from .utils_rays import Rays, rays_from_plane
@@ -1194,21 +1194,15 @@ class Vector_field_XY:
         return rays_from_plane(E, H, n, self.x, self.y, z0, self.wavelength, num_rays, seeds, window)
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
-    def normalize(self, kind: str = "amplitude"):
-        """Normalizes the field, to the maximum intensity.
+    def normalize(self, kind: str = "amplitude", new_field: bool = False):
+        """Normalizes the field, to the maximum intensity. H, if it exists, is divided by the same number as E.
 
         Args:
-            kind (str): 'amplitude' or 'intensity'.
+            kind (str): 'amplitude' or 'intensity': the result is the same.
+            new_field (bool): If True returns a new field, else the field is changed.
         """
 
-        if kind == "amplitude":
-            maximum = np.sqrt(np.abs(self.Ex) ** 2 + np.abs(self.Ey) ** 2 + np.abs(self.Ez) ** 2).max()
-        elif kind == "intensity":
-            maximum = (np.abs(self.Ex) ** 2 + np.abs(self.Ey) ** 2 + np.abs(self.Ez) ** 2).max()
-
-        self.Ex = self.Ex / maximum
-        self.Ey = self.Ey / maximum
-        self.Ez = self.Ez / maximum
+        return normalize_field(self, kind, new_field)
 
     @check_none("x", "y", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
     def cut_resample(

@@ -605,7 +605,7 @@ class Scalar_field_X:
         from .scalar_masks_X import Scalar_mask_X  # Do not write up
 
         slit = Scalar_mask_X(self.x, self.wavelength, self.n_background)
-        slit.slit(x0=0, size=size)
+        slit.slit(x0=(self.x[0] + self.x[-1]) / 2, size=size)  # at the center of the array
         self.u = fft_filter(self.u, slit.u)
 
     @check_none("x", "u", raise_exception=bool_raise_exception)

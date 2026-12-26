@@ -50,7 +50,7 @@ from .config import CONF_DRAWING, Draw_Vector_X_Options, bool_raise_exception, g
 from .scalar_fields_X import CZT_planes, Scalar_field_X
 from .utils_common import check_none, get_date, get_instance_size_MB, get_vector, vector_to_scalar_fields
 from .utils_drawing import normalize_draw, normalize_draw_group
-from .utils_optics import degree_of_paraxiality
+from .utils_optics import degree_of_paraxiality, normalize_field
 from .utils_optics import encircled_energy as _encircled_energy
 from .utils_optics import radius_encircled_energy as _radius_encircled_energy
 from .utils_save import load_into, save_object
@@ -296,21 +296,15 @@ class Vector_field_X:
         return intensity
 
     @check_none("Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
-    def normalize(self, kind: str = "amplitude"):
-        """Normalizes the field, to the maximum intensity.
+    def normalize(self, kind: str = "amplitude", new_field: bool = False):
+        """Normalizes the field, to the maximum intensity. H, if it exists, is divided by the same number as E.
 
         Args:
-            kind (str): 'amplitude' or 'intensity'.
+            kind (str): 'amplitude' or 'intensity': the result is the same.
+            new_field (bool): If True returns a new field, else the field is changed.
         """
 
-        if kind == "amplitude":
-            maximum = np.sqrt(np.abs(self.Ex) ** 2 + np.abs(self.Ey) ** 2 + np.abs(self.Ez) ** 2).max()
-        elif kind == "intensity":
-            maximum = (np.abs(self.Ex) ** 2 + np.abs(self.Ey) ** 2 + np.abs(self.Ez) ** 2).max()
-
-        self.Ex = self.Ex / maximum
-        self.Ey = self.Ey / maximum
-        self.Ez = self.Ez / maximum
+        return normalize_field(self, kind, new_field)
 
     def VCZT(self, z, xout=None, verbose: bool = False, device: str | None = None, check: bool = False):
         """Vector Z Chirped Transform algorithm (VCZT): vector Rayleigh-Sommerfeld propagation (as VRS, Ye 2013)

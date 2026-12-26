@@ -53,6 +53,20 @@ History
   - 3D drawings in a separate window, jupyter_backend='window' (B204): when the window was closed it stayed in the screen, frozen, until the kernel was restarted. Now it disappears.
   - Refractive index of Scalar_field_XZ and Scalar_field_RZ (B203): it was always drawn in blue. Now it uses CONF_DRAWING['color_n'], and Scalar_field_RZ.draw('refractive_index', colormap_kind=...) uses the given colormap.
   - FPWPM and BWPM of Vector_field_XZ and Vector_field_XYZ, and degree_of_paraxiality (B205): when the window is a whole number of wavelengths, as is usual with dx = wavelength / 5, kz of the grazing plane wave could be 1e-7 k0 by rounding, and not 0, so it was not removed (B91) and Ez and H were wrong (``|Ez|`` = 36 instead of 0.15 in a Gaussian beam). Now utils_math.is_grazing uses a tolerance, ``|kz| <= 1e-5 k``. tests/test_grazing_kz0.py.
+  - FWHM2D, and Scalar_field_XYZ.beam_widths(kind='FWHM2D') (B206): it returned the widths along x and y swapped, and with other number of points in x and y it was wrong or it gave IndexError.
+  - FWHM1D (B207): the interpolation went in the wrong direction when the nearest point was at the other side of the level: up to 10 % of error with few points in the peak. It takes now the crossings nearest to the maximum, so the side lobes do not count, and it works with a peak cut by the window.
+  - normalize(kind='intensity') (B208): it divided the field by the maximum intensity, so the new maximum was 1/I_max and not 1. In the vector fields, normalize changed E but not H (wrong Poynting vector): now both are divided by the same number.
+  - transmitances_reflectances and transmitances_reflectances_kx (B209): T_TM was wrong with absorbing materials (metals): T + R was not 1.
+  - Drawings of fresnel_equations and fresnel_equations_kx (B210): the phase of the reflected waves was always 0, and with kind='real_imag' the imaginary part was divided by degrees.
+  - beam_width_1D(remove_background=True) and get_MTF_frequency (B211): the first one gave always TypeError. The second one took the nearest point: now it interpolates, and it gives None if the MTF does not cross the level, as its documentation said.
+  - load_dxf (B212): it wrote temp.png in the working folder, and it left a figure open. Now it works in memory. A file with errors that cannot be repaired gives a clear ValueError.
+  - reduce_to_1 (B213): it did not reduce the amplitudes greater than 1 with other phase than 0, or it removed their phase. Now the amplitude is 1 and the phase is kept.
+  - Scalar_field_XY.rotate (rotate_image) (B214): the image was moved up to one pixel, it was deformed when the steps of x and y are different, and with the center of rotation in the first row or column the result was empty.
+  - Scalar_field_X.filter and Scalar_field_XY.apodization (B215): filter divided the field by its average (it did not keep the amplitude) and moved it if x = 0 is not at the center. apodization replaced the field by the apodizer, instead of multiplying it.
+  - get_edges, cut_function and find_local_extrema (B216): get_edges gave IndexError with more falling than raising edges. cut_function (chirped_grating with length) lost the last point and changed the input array. find_local_extrema lost the last extremum; now the ends of the interval are not extrema.
+  - divergence, curl, discretize(kind='amplitude') and get_amplitude(sign=True) of utils_math (B217): divergence and curl were wrong and gave TypeError: now they take (Ex, Ey, Ez) with the arrays of Vector_field_XYZ. discretize returned None, and get_amplitude gave 0 for the positive values.
+  - New tests of utils_optics, utils_dxf and utils_math against known results: tests/test_utils_optics.py, tests/test_utils_dxf.py and tests/test_utils_math_functions.py.
+
 
 2.0.0 (2026-12-22)
 --------------------------------

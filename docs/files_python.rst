@@ -12,7 +12,7 @@ quarantine.py                    519         366
 scalar_fields_R.py               922         784
 scalar_fields_RZ.py              656         579
 scalar_fields_X.py              2230        1726
-scalar_fields_XY.py             3275        2617
+scalar_fields_XY.py             3277        2619
 scalar_fields_XYZ.py            1758        1410
 scalar_fields_XZ.py             2240        1779
 scalar_fields_Z.py               492         367
@@ -29,22 +29,22 @@ utils_benchmark.py               227         164
 utils_common.py                  772         610
 utils_drawing.py                 808         636
 utils_drawing3D.py              1869        1529
-utils_dxf.py                     162          88
-utils_math.py                   1856        1384
+utils_dxf.py                     106          68
+utils_math.py                   1848        1384
 utils_multiprocessing.py         139          96
-utils_optics.py                 1598        1206
+utils_optics.py                 1586        1197
 utils_rays.py                    684         567
 utils_save.py                    498         367
 utils_tests.py                   165         111
 utils_typing.py                   57          26
-vector_fields_X.py               752         554
-vector_fields_XY.py             2381        1849
+vector_fields_X.py               746         549
+vector_fields_XY.py             2375        1844
 vector_fields_XYZ.py            1781        1471
 vector_fields_XZ.py             3572        2950
 vector_fields_Z.py               575         412
 vector_masks_XY.py               704         542
 vector_sources_XY.py             390         283
-**Total**                      40376       31634
+**Total**                      40290       31597
 ========================  ==========  ==========
 
 Tests
@@ -185,8 +185,11 @@ test_surface_detection.py                        122          87
 test_thick_lens.py                               164         134
 test_thin_mask_rounding.py                        41          29
 test_to_Scalar_field_Z_XYZ.py                     18          13
+test_utils_dxf.py                                112          86
 test_utils_math.py                               169         123
+test_utils_math_functions.py                     291         209
 test_utils_multiprocessing.py                    127          77
+test_utils_optics.py                             363         260
 test_vector_H_not_computed.py                     89          64
 test_vector_XYZ_sources.py                        76          58
 test_vector_circular_polarizers.py                78          54
@@ -208,5 +211,5 @@ test_vector_sources_XY.py                        234         160
 test_video_webm.py                                81          61
 test_wpm_first_plane.py                          110          90
 test_wpm_step_fast.py                            117          94
-**Total**                                      22897       17490
+**Total**                                      23663       18045
 ========================================  ==========  ==========

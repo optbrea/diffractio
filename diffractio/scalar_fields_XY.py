@@ -423,8 +423,10 @@ class Scalar_field_XY:
         center_x = (self.x[-1] + self.x[0]) / 2
         center_y = (self.y[-1] + self.y[0]) / 2
 
-        t = np.exp(-(((self.X - center_x) / width_x) ** power) - ((self.Y - center_y) / width_y) ** power)
-        self.u = t
+        t = np.exp(
+            -(np.abs((self.X - center_x) / width_x) ** power) - np.abs((self.Y - center_y) / width_y) ** power
+        )
+        self.u = self.u * t
 
     @check_none("u", raise_exception=bool_raise_exception)
     def clear_field(self):

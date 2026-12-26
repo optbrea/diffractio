@@ -136,15 +136,18 @@ def chirp_z_sum(v, x_in: NDArrayFloat, x_out: NDArrayFloat, alpha, bk, axis: int
 
 
 def find_local_extrema(kind: str, y: NDArrayFloat, x: NDArrayFloat, pixels_interpolation: float = 0.0):
-    """Determine local minima in a numpy np.array.
+    """Determine the local minima or maxima of y inside the interval: the first and the last points, which have only
+    one neighbour, are not taken.
 
     Args:
         kind (str): 'maxima', 'minima'
         y (numpy.ndarray): variable with local minima.
         x (numpy.ndarray): x position
-        pixels_interpolation (float):
+        pixels_interpolation (int): points at each side used to fit a parabola. 0: without interpolation.
     Returns:
-        (numpy.ndarray): i positions of local minima.
+        (numpy.ndarray): positions x of the extrema
+        (numpy.ndarray): values y of the extrema
+        (numpy.ndarray): indexes of the extrema (integers, without interpolation)
 
     Todo:
         Add a filter to remove noise.
@@ -159,8 +162,9 @@ def find_local_extrema(kind: str, y: NDArrayFloat, x: NDArrayFloat, pixels_inter
     else:
         raise ValueError(f"find_local_extrema: kind must be 'maxima' or 'minima', not {kind!r}")
 
-    i_pos_integer = np.where(Trues == True)[0]
-    i_pos_integer = i_pos_integer[0:-1]
+    flat = rank_filter(y, 0, size=3) == rank_filter(y, -1, size=3)  # constant zones are not extrema
+    i_pos_integer = np.flatnonzero(Trues & ~flat)
+    i_pos_integer = i_pos_integer[(i_pos_integer > 0) & (i_pos_integer < len(y) - 1)]
     x_minima = x[i_pos_integer]
     y_minima = y[i_pos_integer]
 
@@ -171,7 +175,7 @@ def find_local_extrema(kind: str, y: NDArrayFloat, x: NDArrayFloat, pixels_inter
         x_minima_frac = np.zeros_like(x_minima, dtype=float)
         y_minima_frac = np.zeros_like(x_minima, dtype=float)
         for i_j, j in enumerate(i_pos_integer):
-            js = np.array(np.arange(j - pixels_interpolation, j + pixels_interpolation + 1))
+            js = np.arange(max(0, j - int(pixels_interpolation)), min(len(y), j + int(pixels_interpolation) + 1))
             p_j = np.polyfit(x[js], y[js], 2)
             y_minima_interp = np.poly1d(p_j)
             x_minima_frac[i_j] = -p_j[1] / (2 * p_j[0])
@@ -181,12 +185,15 @@ def find_local_extrema(kind: str, y: NDArrayFloat, x: NDArrayFloat, pixels_inter
 
 
 def reduce_to_1(class_diffractio):
-    """All the values greater than 1 pass to 1. This is used for Scalar_masks when we add two masks.
+    """The amplitudes greater than 1 pass to 1, and the phase is kept. This is used for Scalar_masks when we add two
+    masks.
+
     Args:
         class (class): Scalar_field_X, XY ,....
 
     """
-    class_diffractio.u[np.abs(class_diffractio.u > 1)] = 1
+    u = class_diffractio.u
+    class_diffractio.u = u / np.maximum(np.abs(u), 1)
 
     return class_diffractio
 
@@ -506,7 +513,7 @@ def get_amplitude(u: NDArrayComplex, sign: bool = False):
 
     Args:
         u (numpy.np.array): Field.
-        sign (bool): If True, sign is kept, else, it is removed
+        sign (bool): If True, the amplitude has the sign of the real part of u, else it is always positive
 
     Returns:
         (numpy.np.array): numpy.np.array
@@ -515,8 +522,7 @@ def get_amplitude(u: NDArrayComplex, sign: bool = False):
     amplitude = np.abs(u)
 
     if sign is True:
-        phase = np.angle(u)
-        amplitude = np.sign(phase) * amplitude
+        amplitude = np.where(np.real(u) < 0, -amplitude, amplitude)
 
     return amplitude
 
@@ -627,12 +633,15 @@ def discretize(
         num_levels (int): number of levels for the discretization
         factor (float): from the level, how area is binarized. if 1 everything is binarized,
         phase0 (float): *
-        new_field (bool): if True returns new field
-        matrix (bool): if True it returns a matrix
+        new_field (bool): not used
+        matrix (bool): not used
 
     Returns:
-        scalar_fields_XY: if new_field is True returns scalar_fields_XY
+        np.array: discretized field
     """
+
+    if kind not in ("amplitude", "phase"):
+        raise ValueError(f"discretize: kind must be 'amplitude' or 'phase', not {kind!r}")
 
     if kind == "amplitude":
         heights = np.linspace(0, 1, num_levels)
@@ -682,7 +691,7 @@ def discretize(
 
         discretized_field = amplitude * discretized_image
 
-        return discretized_field
+    return discretized_field
 
 
 def delta_kronecker(a: float, b: float):
@@ -736,42 +745,34 @@ def dot_product(A: NDArrayFloat, B: NDArrayFloat):
 
 
 def divergence(E: NDArrayFloat, r: NDArrayFloat):
-    """Returns the divergence of a field a given point (x0,y0,z0).
+    """Divergence of a vector field in a XYZ frame: dEx/dx + dEy/dy + dEz/dz.
 
     Args:
-        E (numpy.np.array): complex field
-        r (numpy.np.array): 3x1 np.array with position r=(x,y,z).
+        E (tuple or np.array): (Ex, Ey, Ez), arrays with shape (len(z), len(y), len(x)), as in Vector_field_XYZ
+        r (tuple): (x, y, z), positions along each axis, equispaced.
 
     Returns:
-        (float): Divergence of the field at (x0,y0,z0)
+        (np.array): divergence at each point, with the shape of Ex.
     """
 
-    x0, y0, z0 = r
-
-    dEx, dEy, dEz = np.gradient(E, x0[1] - x0[0], y0[1] - y0[0], z0[1] - z0[0])
-
-    return dEx + dEy + dEz
+    return sum(np.gradient(E[i], r[i][1] - r[i][0], axis=2 - i) for i in range(3))
 
 
 def curl(E: NDArrayFloat, r: NDArrayFloat):
-    """Returns the Curl of a field a given point (x0,y0,z0)
+    """Curl of a vector field in a XYZ frame.
 
     Args:
-        E (numpy.np.array): complex field
-        r (numpy.np.array): 3x1 np.array with position r=(x,y,z).
+        E (tuple or np.array): (Ex, Ey, Ez), arrays with shape (len(z), len(y), len(x)), as in Vector_field_XYZ
+        r (tuple): (x, y, z), positions along each axis, equispaced.
 
     Returns:
-        (numpy.np.array): Curl of the field at (x0,y0,z0)
+        (np.array, np.array, np.array): components x, y and z of the curl at each point.
     """
 
-    x0, y0, z0 = r
+    def d(component, axis):  # derivative of a component along x, y or z (0, 1, 2)
+        return np.gradient(E[component], r[axis][1] - r[axis][0], axis=2 - axis)
 
-    dEx, dEy, dEz = np.gradient(E, x0[1] - x0[0], y0[1] - y0[0], z0[1] - z0[0])
-    curl_X = E[2] * dEy - E[1] * dEz
-    curl_Y = E[0] * dEz - E[2] * dEx
-    curl_Z = E[1] * dEx - E[0] * dEy
-
-    return curl_X, curl_Y, curl_Z
+    return d(2, 1) - d(1, 2), d(0, 2) - d(2, 0), d(1, 0) - d(0, 1)
 
 
 def get_edges(
@@ -793,8 +794,8 @@ def get_edges(
         filename (str): If not '', saves the data on files. filename is the file name.
 
     Returns:
-        type_transition (numpy.np.array): np.array with +1, -1 with raising or falling edges
         pos_transition (numpy.np.array): positions x of transitions
+        type_transition (numpy.np.array): np.array with +1, -1 with raising or falling edges
         raising (numpy.np.array): positions of raising
         falling (numpy.np.array): positions of falling
     """
@@ -811,7 +812,7 @@ def get_edges(
     falling = x[t < -min_step] + 0.5 * incr_x
 
     ones_raising = np.ones_like(raising)
-    ones_falling = -np.ones_like(raising)
+    ones_falling = -np.ones_like(falling)
 
     pos_transitions = np.concatenate((raising, falling))
     type_transitions = np.concatenate((ones_raising, ones_falling))
@@ -827,7 +828,8 @@ def get_edges(
         print("\n\n")
         print("raising         falling:")
         print("_______________________")
-        print(np.array([raising, falling]).T)
+        print(raising)
+        print(falling)
 
     if filename != "":
         np.savetxt(f"{filename}_pos_transitions.txt", pos_transitions, fmt="%10.6f")
@@ -839,34 +841,28 @@ def get_edges(
 
 
 def cut_function(x: NDArrayFloat, y: NDArrayFloat, length: float, x_center: float | None = None):
-    """Takes values of function inside (x_center+length/2: x_center+length/2)
-
+    """Function with the values inside (x_center - length/2, x_center + length/2), both included, and 0 outside.
 
     Args:
         x (np.array): x of function
         y (np.array): y of function
         length (float): range of data to keep
-        x_center (float or None, optional): position of center of Range. If None, the center is x_center.
+        x_center (float or None, optional): position of center of Range. If None, the center of x.
 
     Returns:
-        y cut (np.array): values in range.
+        (np.array): new array. y is not changed.
     """
 
-    if x_center in ("", None, []):
+    if x_center is None or (isinstance(x_center, (str, list)) and len(x_center) == 0):
         x_center = (x[0] + x[-1]) / 2
 
-    incr = length / 2
-    left = x_center - incr
-    right = x_center + incr
+    i_min, _, _ = nearest(x, x_center - length / 2)
+    i_max, _, _ = nearest(x, x_center + length / 2)
 
-    i_min, _, _ = nearest(x, left)
-    i_max, _, _ = nearest(x, right)
+    y_cut = np.zeros_like(y)
+    y_cut[i_min : i_max + 1] = y[i_min : i_max + 1]
 
-    y[0:i_min] = 0
-    y[i_max::] = 0
-    y[-1] = y[-2]
-
-    return y
+    return y_cut
 
 
 def fft_convolution2d(x: NDArrayFloat, y: NDArrayFloat):
@@ -896,20 +892,25 @@ def fft_convolution1d(x: NDArrayFloat, y: NDArrayFloat):
     return fftconvolve(x, y, mode="same")
 
 
-def fft_filter(x: NDArrayFloat, y: NDArrayFloat, normalize: bool = False):
-    """1D convolution, using FFT
+def fft_filter(x: NDArrayFloat, y: NDArrayFloat, normalize: bool = True):
+    """Weighted average of x with the weights y (1D convolution, using FFT).
 
     Args:
-        x (numpy.np.array): np.array 1 to convolve
-        y (numpy.np.array): np.array 2 to convolve
+        x (numpy.np.array): function to filter
+        y (numpy.np.array): weights, centered in the array. They are divided by their sum.
+        normalize (bool): if True, near the edges the average is only over the points inside the array, so a constant
+            function does not change. If False, x is 0 outside.
 
     Returns:
-        convolved function
+        filtered function
     """
 
     y = y / y.sum()
+    filtered = fftconvolve(x, y, mode="same")
+    if normalize:
+        filtered = filtered / fftconvolve(np.ones(len(x)), y, mode="same")
 
-    return fftconvolve(x, y, mode="same") / fftconvolve(x, np.ones_like(y) / sum(y), mode="same")
+    return filtered
 
 
 def fft_correlation1d(x: NDArrayFloat, y: NDArrayFloat):
@@ -940,36 +941,27 @@ def fft_correlation2d(x: NDArrayFloat, y: NDArrayFloat):
 
 
 def rotate_image(x: NDArrayFloat, z: NDArrayFloat, img: NDArrayFloat, angle: float, pivot_point: tuple[float, float]):
-    """similar to rotate image, but not from the center but from the given
+    """Rotates an image around a point, in the coordinates x and z (their steps may be different).
 
     Args:
-        x (np.array): x of image
-        z (np.array): z of image
-        img (np.array): image to rotate
-        angle (float): np.angle to rotate
-        pivot_point (float, float): (z,x) position for rotation
+        x (np.array): x of image (columns), equispaced
+        z (np.array): z of image (rows), equispaced
+        img (np.array): real image to rotate, with shape (len(z), len(x))
+        angle (float): angle to rotate, in degrees. Positive: from +x to -z
+        pivot_point (float, float): (z,x) position for rotation. It does not need to be a point of the image
 
     Returns:
-        rotated image
-
-    Reference:
-        https://stackoverflow.com/questions/25458442/rotate-a-2d-image-around-specified-origin-in-python point
-
+        rotated image: 0 at the points that come from outside the image
     """
 
-    # first get (i,j) pixel of rotation
-    ipivotz, _, _ = nearest(z, pivot_point[0])
-    ipivotx, _, _ = nearest(x, pivot_point[1])
+    z0, x0 = pivot_point
+    c, s = np.cos(np.radians(angle)), np.sin(np.radians(angle))
+    X, Z = np.meshgrid(x - x0, z - z0)
+    # row and column of the point of the image that is seen at each point
+    rows = (z0 + X * s + Z * c - z[0]) / (z[1] - z[0])
+    columns = (x0 + X * c - Z * s - x[0]) / (x[1] - x[0])
 
-    ipivot = [ipivotx, ipivotz]
-
-    # rotates
-    padX = [img.shape[1] - ipivot[0], ipivot[0]]
-    padZ = [img.shape[0] - ipivot[1], ipivot[1]]
-    imgP = np.pad(img, [padZ, padX], "constant")
-    imgR = ndimage.rotate(imgP, angle, reshape=False)
-
-    return imgR[padZ[0] : -padZ[1], padX[0] : -padX[1]]
+    return ndimage.map_coordinates(np.asarray(img, dtype=float), (rows, columns), order=3, mode="grid-constant")
 
 
 def cart2pol(x: NDArrayFloat, y: NDArrayFloat):

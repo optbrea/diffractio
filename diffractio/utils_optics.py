@@ -19,8 +19,8 @@ from scipy.signal import argrelextrema
 
 from .__init__ import degrees, np, plt, um
 from .utils_common import import_optional, warn_user
-from .utils_math import fft_convolution1d, fft_convolution2d, find_extrema, is_grazing, nearest
-from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
+from .utils_math import fft_convolution1d, fft_convolution2d, is_grazing, nearest
+from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat
 
 
 def roughness_1D(x: NDArrayFloat, t: float, s: float, kind: str = "normal"):
@@ -139,7 +139,7 @@ def beam_width_1D(u: NDArrayComplex, x: NDArrayFloat, remove_background: bool = 
     intensity = np.abs(u) ** 2
 
     if remove_background is True:
-        intensity = intensity - intensity - min()
+        intensity = intensity - intensity.min()
 
     P = (intensity).sum()
     x_mean = (intensity * x).sum() / P
@@ -232,7 +232,7 @@ def beam_width_2D(
     return dx, dy, principal_axis, (x_mean, y_mean, x2_mean, y2_mean, xy_mean)
 
 
-def refractive_index(filename: str, wavelength: float, raw: bool = False, has_draw: bool = bool):
+def refractive_index(filename: str, wavelength: float, raw: bool = False, has_draw: bool = False):
     """gets refractive index from https://refractiveindex.info .
 
     * Files has to be converted to xlsx format.
@@ -290,9 +290,8 @@ def FWHM1D(
     remove_background: str | None = None,
     has_draw: bool = False,
 ):
-    """FWHM
-
-    remove_background =
+    """Full width at half maximum (or at other height): distance between the points at each side of the maximum where
+    the intensity crosses percentage * maximum. If it does not cross it, the limit of x is taken.
 
     Args:
         x (NDArrayFloat): x array
@@ -317,24 +316,21 @@ def FWHM1D(
     if type(remove_background) is float:
         intensity[intensity < remove_background * intensity.max()] = 0
 
-    delta_x = x[1] - x[0]
     amp_max = intensity.max()
     amp_med = amp_max * percentage
-    i_max = np.where(intensity == amp_max)
-    i_max = int(i_max[0][0])
-    left = intensity[0:i_max]
-    right = intensity[i_max::]
+    i_max = int(np.argmax(intensity))
 
-    i_left, _, distance_left = nearest(left, percentage * amp_max)
-    slope_left = (intensity[i_left + 1] - intensity[i_left]) / delta_x
+    # at each side, the crossing of the level nearest to the maximum, with linear interpolation
+    def crossing(i_out, i_in):
+        fraction = (amp_med - intensity[i_out]) / (intensity[i_in] - intensity[i_out])
+        return x[i_out] + fraction * (x[i_in] - x[i_out])
 
-    i_right, _, distance_right = nearest(right, percentage * amp_max)
-    slope_right = (intensity[i_max + i_right] - intensity[i_max + i_right - 1]) / delta_x
-
-    i_right = i_right + i_max
-
-    x_right = i_right * delta_x - distance_right / slope_right
-    x_left = i_left * delta_x - distance_left / slope_left
+    below_left = np.flatnonzero(intensity[:i_max] < amp_med)
+    below_right = np.flatnonzero(intensity[i_max:] < amp_med)
+    i_left = int(below_left[-1]) if below_left.size else 0
+    i_right = i_max + int(below_right[0]) if below_right.size else len(x) - 1
+    x_left = crossing(i_left, i_left + 1) if below_left.size else x[0]  # the peak is cut by the window
+    x_right = crossing(i_right, i_right - 1) if below_right.size else x[-1]
 
     FWHM_x = x_right - x_left
 
@@ -353,8 +349,8 @@ def FWHM1D(
         plt.plot([x[0], x[-1]], [amp_med, amp_med], "r--")
 
         plt.plot(x[i_max], intensity[i_max], "ro", ms=8)
-        plt.plot(x[int(i_right)], intensity[int(i_left)], "ro", ms=8)
-        plt.plot(x[int(i_left)], intensity[int(i_right)], "ro", ms=8)
+        plt.plot(x[i_right], intensity[i_right], "ro", ms=8)
+        plt.plot(x[i_left], intensity[i_left], "ro", ms=8)
         plt.ylim(ymin=0)
         plt.xlim(x[0], x[-1])
 
@@ -370,13 +366,13 @@ def FWHM2D(
     has_draw: bool = False,
     xlim: tuple[float] | None = None,
 ):
-    """Get FWHM2D  in x and i direction
+    """FWHM in the directions x and y, through the maximum of the intensity.
 
 
     Args:
         x (NDArrayFloat): x array
         y (NDArrayFloat): y array
-        intensity (NDArrayFloat): intensity
+        intensity (NDArrayFloat): intensity, with shape (len(y), len(x))
         percentage (float, optional): height of peak to measure. Defaults to 0.5.
         remove_background (bool, optional): 'min', 'mean', None. Defaults to False.
         has_draw (bool, optional): if True it draws. Defaults to False.
@@ -388,10 +384,9 @@ def FWHM2D(
     TODO: perform profiles at several angles and fit to a ellipse.
     """
 
-    i_pos, _, I_max = find_extrema(intensity.transpose(), x, y, kind="max")
-
-    Ix = intensity[:, i_pos[0, 1]]
-    Iy = intensity[i_pos[0, 0], :]
+    iy_max, ix_max = np.unravel_index(np.argmax(intensity), intensity.shape)  # the arrays are (y, x)
+    Ix = intensity[iy_max, :]
+    Iy = intensity[:, ix_max]
 
     # print(x.shape, Iy.shape)
     FWHM_x = FWHM1D(x, Ix, percentage, remove_background, has_draw=has_draw)
@@ -488,20 +483,27 @@ def DOF(
 def get_MTF_frequency(freqs, MTF, level: float = 0.5, has_draw: bool = True, verbose: bool = True) -> float:
     """Get frequency at which MTF crosses specified level (e.g., 0.5 for cutoff).
     Uses linear interpolation between points.
-    Returns frequency or None if level not crossed."""
+    Returns the first frequency, or None if level not crossed."""
 
-    nearest_idx = np.argmin(np.abs(MTF - level))
+    freqs, MTF = np.asarray(freqs), np.asarray(MTF)
+    crossings = np.flatnonzero((MTF[:-1] >= level) & (MTF[1:] < level))
+    if crossings.size > 0:
+        i = crossings[0]
+        freq_MTF = freqs[i] + (MTF[i] - level) / (MTF[i] - MTF[i + 1]) * (freqs[i + 1] - freqs[i])  # in cycles/mm
+    else:
+        freq_MTF = None
 
-    freq_MTF = freqs[nearest_idx]  # in cycles/mm
-
-    if verbose:
+    if verbose and freq_MTF is None:
+        print(f"the MTF does not cross the level {level}")
+    elif verbose:
         print(rf"frequency at MTF = {level}: {freq_MTF:2.4f} cycles/mm")
 
     if has_draw:
         plt.figure()
         plt.plot(freqs, MTF, "b", label="MTF")
         plt.axhline(level, color="r", linestyle="--", label=f"Level {level}")
-        plt.axvline(freq_MTF, color="k", linestyle="--", label=f"Freq at level: {freq_MTF:.2f} cycles/mm")
+        if freq_MTF is not None:
+            plt.axvline(freq_MTF, color="k", linestyle="--", label=f"Freq at level: {freq_MTF:.2f} cycles/mm")
         plt.xlabel("Frequency (cycles/mm)")
         plt.ylabel("MTF")
         plt.xlim(0, freqs[-1])
@@ -679,45 +681,30 @@ def uniform_spectrum(wavelengths: NDArrayFloat, normalize: bool = True):
 
 
 def normalize_field(self, kind="amplitude", new_field: bool = False):
-    """Normalize the field to maximum intensity.
+    """Normalize the field: the maximum of the intensity, and of the amplitude, is 1.
+
+    In vector fields E and H are divided by the same number, so the relation between them is kept.
 
     Args:
-        kind (str): 'amplitude', or 'intensity'
-        new_field (bool): If True returns a field, else returns a matrix
+        kind (str): 'amplitude', or 'intensity': the result is the same.
+        new_field (bool): If True returns a new field, else the field is changed
 
     Returns:
-        (np.array): normalized field.
+        normalized field, if new_field is True.
     """
 
-    if self.type[0:6] == "Scalar":
-        if kind == "amplitude":
-            maximum = np.sqrt(np.abs(self.u) ** 2).max()
-        elif kind == "intensity":
-            maximum = (np.abs(self.u) ** 2).max()
+    if kind not in ("amplitude", "intensity"):
+        raise ValueError(f"normalize: kind must be 'amplitude' or 'intensity', not {kind!r}")
 
-        if new_field is False:
-            self.u = self.u / maximum
-        else:
-            field_new = self.duplicate()
-            field_new.u = self.u / maximum
-            return field_new
+    names = ("u",) if self.type[0:6] == "Scalar" else ("Ex", "Ey", "Ez", "Hx", "Hy", "Hz")
+    maximum = np.sqrt(sum(np.abs(getattr(self, name)) ** 2 for name in names[:3]).max())
 
-    elif self.type[0:6] == "Vector":
-        if kind == "amplitude":
-            maximum = np.sqrt(np.abs(self.Ex) ** 2 + np.abs(self.Ey) ** 2 + np.abs(self.Ez) ** 2).max()
-        elif kind == "intensity":
-            maximum = (np.abs(self.Ex) ** 2 + np.abs(self.Ey) ** 2 + np.abs(self.Ez) ** 2).max()
-
-        if new_field is False:
-            self.Ex = self.Ex / maximum
-            self.Ey = self.Ey / maximum
-            self.Ez = self.Ez / maximum
-        else:
-            field_new = self.duplicate()
-            field_new.Ex = self.Ex / maximum
-            field_new.Ey = self.Ey / maximum
-            field_new.Ez = self.Ez / maximum
-            return field_new
+    field = self.duplicate() if new_field else self
+    for name in names:
+        if getattr(field, name, None) is not None:
+            setattr(field, name, getattr(field, name) / maximum)
+    if new_field:
+        return field
 
 
 def field_parameters(u: NDArrayComplex, has_amplitude_sign: bool = False):
@@ -875,13 +862,13 @@ def fresnel_equations_kx(
             axs[0].set_title("real")
 
             if outputs[0]:
-                axs[1].plot(kx, np.imag(t_TM) / degrees, "r", label=r"$t_{\parallel, TM}$")
+                axs[1].plot(kx, np.imag(t_TM), "r", label=r"$t_{\parallel, TM}$")
             if outputs[1]:
-                axs[1].plot(kx, np.imag(t_TE) / degrees, "b", label=r"$t_{\perp, TE}$")
+                axs[1].plot(kx, np.imag(t_TE), "b", label=r"$t_{\perp, TE}$")
             if outputs[2]:
-                axs[1].plot(kx, np.imag(r_TM) / degrees, "r-.", label=r"$r_{\parallel, TM}$")
+                axs[1].plot(kx, np.imag(r_TM), "r-.", label=r"$r_{\parallel, TM}$")
             if outputs[3]:
-                axs[1].plot(kx, np.imag(r_TE) / degrees, "b-.", label=r"$r_{\perp, TE}$")
+                axs[1].plot(kx, np.imag(r_TE), "b-.", label=r"$r_{\perp, TE}$")
 
             axs[1].legend()
             axs[1].grid()
@@ -943,7 +930,8 @@ def transmitances_reflectances_kx(
     T_TM, T_TE, R_TM, R_TE = None, None, None, None
 
     if outputs[0]:
-        T_TM = np.real(kz_2 / kz_1 * np.abs(t_TM**2))
+        # flux of Hy = n E, with Re(kz / n^2): also valid when n2 is complex (metals)
+        T_TM = np.real(kz_2 / n2**2) / np.real(kz_1 / n1**2) * np.abs(n2 / n1 * t_TM) ** 2
     if outputs[1]:
         T_TE = np.real(kz_2 / kz_1 * np.abs(t_TE) ** 2)
     if outputs[2]:
@@ -1027,9 +1015,9 @@ def fresnel_equations(
             if outputs[1]:
                 axs[1].plot(theta / degrees, np.angle(t_TE) / degrees, "b", label=r"$t_{\perp, TE}$")
             if outputs[2]:
-                axs[1].plot(theta / degrees, np.angle(np.abs(r_TM)) / degrees, "r-.", label=r"$r_{\parallel, TM}$")
+                axs[1].plot(theta / degrees, np.angle(r_TM) / degrees, "r-.", label=r"$r_{\parallel, TM}$")
             if outputs[3]:
-                axs[1].plot(theta / degrees, np.angle(np.abs(r_TE)) / degrees, "b-.", label=r"$r_{\perp, TE}$")
+                axs[1].plot(theta / degrees, np.angle(r_TE) / degrees, "b-.", label=r"$r_{\perp, TE}$")
 
             axs[1].legend()
             axs[1].grid()
@@ -1056,13 +1044,13 @@ def fresnel_equations(
             axs[0].set_title("real")
 
             if outputs[0]:
-                axs[1].plot(theta / degrees, np.imag(t_TM) / degrees, "r", label=r"$t_{\parallel, TM}$")
+                axs[1].plot(theta / degrees, np.imag(t_TM), "r", label=r"$t_{\parallel, TM}$")
             if outputs[1]:
-                axs[1].plot(theta / degrees, np.imag(t_TE) / degrees, "b", label=r"$t_{\perp, TE}$")
+                axs[1].plot(theta / degrees, np.imag(t_TE), "b", label=r"$t_{\perp, TE}$")
             if outputs[2]:
-                axs[1].plot(theta / degrees, np.imag(r_TM) / degrees, "r-.", label=r"$r_{\parallel, TM}$")
+                axs[1].plot(theta / degrees, np.imag(r_TM), "r-.", label=r"$r_{\parallel, TM}$")
             if outputs[3]:
-                axs[1].plot(theta / degrees, np.imag(r_TE) / degrees, "b-.", label=r"$r_{\perp, TE}$")
+                axs[1].plot(theta / degrees, np.imag(r_TE), "b-.", label=r"$r_{\perp, TE}$")
 
             axs[1].legend()
             axs[1].grid()

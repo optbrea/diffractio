@@ -133,7 +133,7 @@ tutorial_scalar/scalar_XZ/masks_xz_procedures.ipynb              25         264
 tutorial_scalar/scalar_XZ/tutorial_xz.ipynb                      54         351
 tutorial_scalar/scalar_Z/scalar_field_z.ipynb                    10          24
 tutorial_vector/algorithms/BWPM.ipynb                            14         302
-tutorial_vector/algorithms/FPWPM.ipynb                           19          89
+tutorial_vector/algorithms/FPWPM.ipynb                           20          94
 tutorial_vector/algorithms/VCZT.ipynb                            23          59
 tutorial_vector/algorithms/VFFT.ipynb                            11          28
 tutorial_vector/algorithms/VRS.ipynb                             12          35
@@ -145,5 +145,5 @@ tutorial_vector/vector_XY/tutorial_xy.ipynb                      37          79
 tutorial_vector/vector_XYZ/drawing_xyz.ipynb                     23          98
 tutorial_vector/vector_XYZ/tutorial_xyz.ipynb                    10          35
 tutorial_vector/vector_XZ/tutorial_xz.ipynb                      29          98
-**Total**                                                      2193       15152
+**Total**                                                      2194       15157
 =======================================================  ==========  ==========

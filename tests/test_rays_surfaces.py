@@ -1,9 +1,11 @@
 """Refraction and reflection of utils_rays.Rays at planes, spheres and cylinders, and the field of the rays."""
 
+import warnings
+
 import numpy as np
 import pytest
 
-from diffractio import Diffractio, degrees, um
+from diffractio import Diffractio, degrees
 from diffractio.utils_rays import Cylinder, Plane, Rays, Sphere, ray_axes
 from tests.test_rays import converging, grid, k, wavelength
 
@@ -175,6 +177,30 @@ def test_to_field(frame, num_rays, tolerance):
             exact, new = (np.stack([getattr(a, name) for name in names]) for a in (E, F))
             exact = exact[:, -1]
             assert np.linalg.norm(new - exact) < tolerance * np.linalg.norm(exact)
+
+
+@pytest.mark.parametrize("frame, num_rays, tolerance", [("XZ", 30, 0.015), ("XYZ", 400, 0.03), ("XYZ", 1600, 0.006)])
+def test_to_field_power(frame, num_rays, tolerance):
+    """The interpolation between the rays does not reduce the maximum nor the power of a Gaussian beam."""
+    x = grid(80, 512) if frame == "XZ" else grid(60, 400)
+    y = None if frame == "XZ" else x
+    r2 = x**2 if frame == "XZ" else x**2 + x[:, None] ** 2
+    u = np.exp(-r2 / 9**2) + 0j
+    if frame == "XZ":
+        E = Diffractio("vector", "field", x=x, z=np.array([0, 0.05, 0.1]), wavelength=wavelength)
+        E0 = Diffractio("vector", "field", x=x, wavelength=wavelength)
+    else:
+        E = Diffractio("vector", "field", x=x, y=x, z=np.array([0, 0.05, 0.1]), wavelength=wavelength)
+        E0 = Diffractio("vector", "field", x=x, y=x, wavelength=wavelength)
+    E0.Ex, E0.Ey = u, 0.5j * u
+    E.incident_field(E0)
+    E.FPWPM(absorbing_edges=False)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # the amplitude changes between neighbouring rays, but their phases agree
+        F = E.to_rays(num_rays=num_rays, seeds="uniform").to_field(x, y)
+    wave = E.intensity()[-1]
+    assert np.sum(F.intensity()) / np.sum(wave) == pytest.approx(1, abs=tolerance)
+    assert np.max(F.intensity()) / np.max(wave) == pytest.approx(1, abs=tolerance)
 
 
 def test_to_field_warnings():

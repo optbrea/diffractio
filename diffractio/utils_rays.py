@@ -262,11 +262,11 @@ class Rays:
         method (FPWPM, VRS...), e.g. near a focus or after a border.
 
         Around each ray the wave has the phase given by its direction and its curvature. At each point, the waves of
-        the nearest rays, without the difference of phase, are interpolated (local linear fit). The field is zero at the
-        points outside the area that the rays represent: with to_rays(seeds="uniform") it reaches the weak light around the
-        beam, where seeds="power" puts few rays. At each point there has to be only one wave: a warning is given
-        when the rays cross (after a caustic of an aberrated lens) or when they are too separated. With several sets of
-        rays (reflected by two surfaces...), add their fields.
+        the nearest rays, without the difference of phase, are interpolated (local fit of second degree). The field is
+        zero at the points outside the area that the rays represent: with to_rays(seeds="uniform") it reaches the weak
+        light around the beam, where seeds="power" puts few rays. At each point there has to be only one wave: a
+        warning is given when the rays cross (after a caustic of an aberrated lens) or when they are too separated.
+        With several sets of rays (reflected by two surfaces...), add their fields.
 
         Args:
             x (np.array): positions x of the field, with a step smaller than half a wavelength / sin(angle).
@@ -291,11 +291,11 @@ class Rays:
         num_axes = 1 if y is None else 2
         if y is None:
             points = x[:, None]
-            cell, num_neighbours, beside = 0.5 * rays.area, 4, 2
+            cell, num_neighbours, beside = 0.5 * rays.area, 5, 2
         else:
             y = np.asarray(y, dtype=float)
             points = np.column_stack([a.ravel() for a in np.meshgrid(x, y)])
-            cell, num_neighbours, beside = np.sqrt(rays.area), 12, 6
+            cell, num_neighbours, beside = np.sqrt(rays.area), 16, 6
         for i, axis in enumerate((x, y)[:num_axes]):
             if len(axis) > 1 and np.max(np.abs(rays.direction[:, i])) * k * (axis[1] - axis[0]) > np.pi:
                 warnings.warn(
@@ -311,7 +311,7 @@ class Rays:
         if len(rays) > beside:  # also as far as its neighbours: the rays are not in the middle of their areas
             cell = np.maximum(cell, 0.75 * tree.query(tree.data, k=beside + 1)[0][:, -1])
         result = np.zeros((len(points), 6), dtype=complex)
-        energy = coherent = 0.0
+        energy = residue = 0.0
         for start in range(0, len(points), 100_000):
             block = points[start : start + 100_000]
             distance, near = tree.query(block, k=num_neighbours, workers=-1)
@@ -329,18 +329,19 @@ class Rays:
 
             size = 1.01 * distance.max(axis=1, keepdims=True) + 1e-12
             weight = (1 - (distance / size) ** 2) ** 2
-            basis = np.concatenate((np.ones((*near.shape, 1)), shift / size[..., None]), axis=-1)
+            u = shift / size[..., None]
+            squares = [u[..., i] * u[..., j] for i in range(num_axes) for j in range(i, num_axes)]
+            basis = np.stack([np.ones(near.shape), *(u[..., i] for i in range(num_axes)), *squares], axis=-1)
+            num_terms = basis.shape[-1]
             matrix = np.einsum("mj,mja,mjb->mab", weight, basis, basis)
-            matrix[:, range(1, num_axes + 1), range(1, num_axes + 1)] += 1e-3 * weight.sum(axis=1)[:, None]
-            unit = np.zeros((len(lit), num_axes + 1, 1))
-            unit[:, 0] = 1
-            coefs = np.einsum("mj,mja,ma->mj", weight, basis, np.linalg.solve(matrix, unit)[..., 0])
-            result[start + lit] = np.einsum("mj,mjc->mc", coefs, local)
+            matrix[:, range(1, num_terms), range(1, num_terms)] += 1e-3 * weight.sum(axis=1)[:, None]
+            coefs = np.linalg.solve(matrix, np.einsum("mj,mja,mjc->mac", weight, basis, local))
+            result[start + lit] = coefs[:, 0]
 
             weight = weight / weight.sum(axis=1, keepdims=True)
             energy += np.einsum("mj,mjc->", weight, np.abs(local) ** 2)
-            coherent += np.sum(np.abs(np.einsum("mj,mjc->mc", weight, local)) ** 2)
-        if energy > 0 and coherent < 0.8 * energy:
+            residue += np.einsum("mj,mjc->", weight, np.abs(local - np.einsum("mja,mac->mjc", basis, coefs)) ** 2)
+        if residue > 0.025 * energy:  # with less, the error of the field is about 10 % or lower
             warnings.warn(
                 f"to_field: the waves of the neighbouring rays do not agree at z = {z:.4g} um: the rays cross there, or "
                 "they are too separated. Use another plane, or more rays",

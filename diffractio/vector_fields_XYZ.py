@@ -39,7 +39,7 @@ Main methods:
 
     * Field and data: ``duplicate``, ``clear_field``, ``normalize``, ``refractive_index_from_scalarXYZ``,
       ``get``, ``size``, ``save_data``, ``load_data``
-    * Propagation: ``incident_field``, ``FPWPM``, ``BWPM``
+    * Propagation: ``incident_field``, ``FPWPM``, ``BWPM``, ``to_rays``
     * Cuts: ``to_Vector_field_XY``, ``to_Vector_field_XZ``, ``to_Vector_field_YZ``, ``to_Vector_field_Z``
     * Parameters: ``intensity``, ``encircled_energy``, ``radius_encircled_energy``, ``degree_of_paraxiality``
     * Drawing: ``draw_XY``, ``draw_XZ``, ``draw_YZ``
@@ -102,6 +102,7 @@ from .utils_math import (
 from .utils_optics import encircled_energy as _encircled_energy
 from .utils_optics import fresnel_equations_kx, normalize_field
 from .utils_optics import radius_encircled_energy as _radius_encircled_energy
+from .utils_rays import Rays, rays_from_plane
 from .utils_save import load_into, save_object
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 from .vector_fields_XY import Vector_field_XY
@@ -899,6 +900,44 @@ class Vector_field_XYZ:
         return field_output
 
     @check_none("x", "y", "z", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)
+    def to_rays(
+        self,
+        z0: float | None = None,
+        num_rays: int | tuple[int, int] = 400,
+        seeds: str = "power",
+        window: float | None = None,
+    ) -> Rays:
+        """Rays at a plane z, to continue the propagation with geometrical methods (ray tracing, GTD, UTD...).
+
+        The direction of each ray is that of the time averaged Poynting vector. There is only one ray at each point,
+        so the light has to be locally a plane wave: beams, light after a lens, far from the focus... Where several
+        waves cross (interference, a focus, the orders of a grating before they separate) the direction is only an
+        average: Rays.spread is then large, and a warning is given above 15 degrees (it may not be reached at a focus
+        of small aperture). H is needed: use FPWPM or BWPM before.
+
+        Args:
+            z0 (float | None): position of the plane. None: the last one. The medium after it is taken as homogeneous.
+            num_rays (int or (int, int)): number of rays, or number in x and in y.
+            seeds (str): 'power': the same power in each ray, so they are closer where there is more light;
+                'uniform': equally spaced, where the flux is larger than 0.1 % of its maximum.
+            window (float | None): size (standard deviation, um) of the region around each ray where the direction,
+                its curvature and the spread are obtained, by a linear fit weighted with the energy. A larger window
+                detects waves that cross with small angles, and removes the ripples of diffraction and of the
+                staircase of the surfaces, with less resolution. None: two wavelengths. 0: the neighbouring pixels.
+
+        Returns:
+            Rays: position, direction, power, irradiance, jones (polarization and phase), curvature, spread, n. See
+            utils_rays.Rays: propagate, save_data, draw...
+        """
+        if self.Hx is None or self.Ez is None:
+            raise ValueError("to_rays needs the fields E and H: use FPWPM or BWPM before")
+        iz = len(self.z) - 1 if z0 is None else nearest(self.z, z0)[0]
+        E = self.Ex[iz], self.Ey[iz], self.Ez[iz]
+        H = self.Hx[iz], self.Hy[iz], self.Hz[iz]
+        return rays_from_plane(
+            E, H, self.n[iz], self.x, self.y, self.z[iz], self.wavelength, num_rays, seeds, window
+        )
+
     def to_Vector_field_XZ(self, iy0: int | None = None, y0: float | None = None):
         """pass results to Vector_field_XZ. Only one of the first two variables (iy0,y0) should be used
 

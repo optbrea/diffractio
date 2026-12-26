@@ -102,6 +102,7 @@ Configuration and utilities
    api/diffractio.backend
    api/diffractio.utils_optics
    api/diffractio.utils_math
+   api/diffractio.utils_rays
    api/diffractio.utils_common
    api/diffractio.utils_drawing
    api/diffractio.utils_drawing3D

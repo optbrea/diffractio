@@ -62,6 +62,7 @@ examples_vector/half_plane_metallic.ipynb                         5          44
 examples_vector/high_na_focusing.ipynb                           10         116
 examples_vector/malus_law.ipynb                                   7          54
 examples_vector/multiple_reflections.ipynb                       19         154
+examples_vector/rays_from_field.ipynb                             9         145
 examples_vector/reflection_refraction.ipynb                      18          51
 examples_vector/vector_double_slit_experiment.ipynb              15          65
 examples_vector/vector_grating_xy.ipynb                          27          71
@@ -144,5 +145,5 @@ tutorial_vector/vector_XY/tutorial_xy.ipynb                      37          79
 tutorial_vector/vector_XYZ/drawing_xyz.ipynb                     23          98
 tutorial_vector/vector_XYZ/tutorial_xyz.ipynb                    10          35
 tutorial_vector/vector_XZ/tutorial_xz.ipynb                      29          98
-**Total**                                                      2176       14923
+**Total**                                                      2185       15068
 =======================================================  ==========  ==========

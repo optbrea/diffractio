@@ -30,20 +30,21 @@ utils_common.py                  772         610
 utils_drawing.py                 808         636
 utils_drawing3D.py              1869        1529
 utils_dxf.py                     162          88
-utils_math.py                   1839        1372
+utils_math.py                   1855        1383
 utils_multiprocessing.py         139          96
 utils_optics.py                 1598        1206
+utils_rays.py                    362         297
 utils_save.py                    498         367
 utils_tests.py                   165         111
 utils_typing.py                   57          26
 vector_fields_X.py               752         554
 vector_fields_XY.py             2118        1613
-vector_fields_XYZ.py            1723        1417
-vector_fields_XZ.py             3489        2876
+vector_fields_XYZ.py            1763        1453
+vector_fields_XZ.py             3525        2908
 vector_fields_Z.py               575         412
 vector_masks_XY.py               704         542
 vector_sources_XY.py             390         283
-**Total**                      39265       30686
+**Total**                      39719       31062
 ========================  ==========  ==========
 
 Tests
@@ -124,7 +125,7 @@ test_filter_edge.py                               27          19
 test_fpwpm_fast.py                               144         107
 test_gauss_beam.py                               140         110
 test_gray_scale.py                                60          43
-test_grazing_kz0.py                               77          62
+test_grazing_kz0.py                              118          97
 test_hermite_laguerre_propagation.py              70          53
 test_import_diffractio.py                         29          19
 test_incident_field_XYZ.py                        64          48
@@ -156,6 +157,7 @@ test_prints_excepts.py                           164         130
 test_propagation_twice.py                        143         111
 test_quarantine.py                                26          18
 test_quick_fixes.py                              105          82
+test_rays.py                                     161         137
 test_roughness.py                                 67          50
 test_save_load.py                                273         210
 test_scalar_fields_RZ.py                         394         320
@@ -204,5 +206,5 @@ test_vector_sources_XY.py                        234         160
 test_video_webm.py                                81          61
 test_wpm_first_plane.py                          110          90
 test_wpm_step_fast.py                            117          94
-**Total**                                      22379       17055
+**Total**                                      22581       17227
 ========================================  ==========  ==========

@@ -19,6 +19,7 @@ Examples
    source/examples_vector/converging_lens.ipynb
    source/examples_vector/half_cylinder.ipynb
    source/examples_vector/high_na_focusing.ipynb
+   source/examples_vector/rays_from_field.ipynb
    source/examples_vector/vector_double_slit_experiment.ipynb
    source/examples_vector/malus_law.ipynb
    source/examples_vector/fpz_lens.ipynb

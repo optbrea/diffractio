@@ -22,10 +22,12 @@ articles_scalar/photon_sieve.ipynb                                8          86
 articles_vector/FPWPM_microlens_vortex.ipynb                     11         222
 articles_vector/VRS_paper.ipynb                                  25         139
 articles_vector/bwpm_catadioptric_system.ipynb                    7          92
+articles_vector/cylinder_diameter_polarization.ipynb              9         168
 articles_vector/diffraction_scattering_shadows.ipynb             16         251
 articles_vector/half_plane_born_wolf.ipynb                        9         137
 articles_vector/microlens_cmos_pixels.ipynb                       9         200
 articles_vector/q_plate_segmented.ipynb                          10         207
+articles_vector/vectorial_beam_shaping_DOE.ipynb                  9         159
 examples_scalar/angular_far_field.ipynb                           7          25
 examples_scalar/arago_point.ipynb                                23          47
 examples_scalar/babinet_principle.ipynb                          10         195
@@ -145,5 +147,5 @@ tutorial_vector/vector_XY/tutorial_xy.ipynb                      37          79
 tutorial_vector/vector_XYZ/drawing_xyz.ipynb                     23          98
 tutorial_vector/vector_XYZ/tutorial_xyz.ipynb                    10          35
 tutorial_vector/vector_XZ/tutorial_xz.ipynb                      29          98
-**Total**                                                      2196       15176
+**Total**                                                      2214       15503
 =======================================================  ==========  ==========

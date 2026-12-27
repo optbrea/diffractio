@@ -1754,8 +1754,8 @@ class Scalar_field_XZ:
         if kind == "all":
             n_draw = np.abs(self.n)
         elif kind == "real":
-            n_draw = np.real(self.n)
-            n_draw[np.abs(np.imag(self.n)) > 0] = self.n_background
+            n_draw = np.real(self.n).copy()  # np.real gives a view: without copy, self.n is modified. B230
+            n_draw[np.abs(np.imag(self.n)) > 0] = np.real(self.n_background)
         elif kind == "imag":
             n_draw = np.imag(self.n)
 
@@ -1851,7 +1851,7 @@ class Scalar_field_XZ:
 
         u_inc = Scalar_field_X(x=self.x, wavelength=self.wavelength, n_background=1, info="incident_field")
         u_inc.u = self.u0.u
-        u_inc.draw(kind, logarithm, normalize, None, filename)
+        u_inc.draw(kind, logarithm, normalize, filename=filename)
 
     @check_none("x", "z", "u")
     def profile_longitudinal(

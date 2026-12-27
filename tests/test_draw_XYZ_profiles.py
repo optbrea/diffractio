@@ -82,7 +82,6 @@ def test_vector_profile_passes_arguments_by_name(method, position, tmp_path, mon
     assert received["logarithm"] == 1
     assert received["normalize"] is True
     assert received["draw_borders"] is False
-    assert received.get("cut_value") is None
     assert filename.exists()
     plt.close("all")
 

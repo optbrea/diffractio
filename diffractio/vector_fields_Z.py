@@ -237,7 +237,6 @@ class Vector_field_Z(Draw_vector_1D):
         kind: str = "intensity",
         logarithm: float = 0,
         normalize: bool = False,
-        cut_value: float = None,
         filename: str = "",
         draw: bool = True,
         **kwargs,
@@ -248,28 +247,27 @@ class Vector_field_Z(Draw_vector_1D):
             kind (str):  'intensity', 'intensities', 'phases', 'fields', 'stokes', 'param_ellipses'
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
-            cut_value (float): If not None, cuts the maximum intensity to this value
             filename (str): if not '' stores drawing in file,
 
         """
 
         if draw is True:
             if kind == "intensity":
-                id_fig = self.__draw_intensity__(logarithm, normalize, cut_value, **kwargs)
+                id_fig = self.__draw_intensity__(logarithm, normalize, **kwargs)
             elif kind == "intensities":
-                id_fig = self.__draw_intensities__(logarithm, normalize, cut_value, **kwargs)
+                id_fig = self.__draw_intensities__(logarithm, normalize, **kwargs)
 
             elif kind == "phases":
                 id_fig = self.__draw_phases__(**kwargs)
 
             elif kind == "fields":
-                id_fig = self.__draw_fields__(logarithm, normalize, cut_value, **kwargs)
+                id_fig = self.__draw_fields__(logarithm, normalize, **kwargs)
 
             elif kind == "stokes":
-                id_fig = self.__draw_stokes__(logarithm, normalize, cut_value, **kwargs)
+                id_fig = self.__draw_stokes__(logarithm, normalize, **kwargs)
 
             elif kind == "param_ellipses":
-                id_fig = self.__draw_param_ellipse__(logarithm, normalize, cut_value, **kwargs)
+                id_fig = self.__draw_param_ellipse__(logarithm, normalize, **kwargs)
 
             else:
                 raise ValueError(f"draw: kind must be 'intensity', 'intensities', 'phases', 'fields', 'stokes' or 'param_ellipses', not {kind!r}")

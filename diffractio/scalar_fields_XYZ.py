@@ -1360,7 +1360,6 @@ class Scalar_field_XYZ:
         normalize: str = "maximum",
         title: str = "",
         filename: str = "",
-        cut_value: float or None = None,
         colorbar: bool | str | None = False,
         reduce_matrix="",
         has_colorbar: str | None = None,
@@ -1375,7 +1374,6 @@ class Scalar_field_XYZ:
             normalize (str):  False, 'maximum', 'area', 'intensity'
             title (str): title for the drawing
             filename (str): if not '' stores drawing in file,
-            cut_value (float): if provided, maximum value to show
             colorbar (bool, str or None): False or None: without colorbar; True or 'vertical': vertical colorbar;
                 'horizontal'. Defaults to False.
             reduce_matrix ()
@@ -1391,7 +1389,6 @@ class Scalar_field_XYZ:
             normalize=normalize,
             title=title,
             filename=filename,
-            cut_value=cut_value,
             colorbar=orientation or False,
             reduce_matrix=reduce_matrix,
             **kwargs,

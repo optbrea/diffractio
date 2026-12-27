@@ -515,6 +515,95 @@ def draw2D_axes(
     return id_fig, ax, IDimage
 
 
+def phase_with_light(E, intensity, percentage_intensity: float | None = None):
+    """Phase of a field for the drawings, in degrees, and nan (CONF_DRAWING['color_no_light']) where there is no light.
+
+    Args:
+        E (numpy.array): complex field
+        intensity (numpy.array): intensity, or amplitude, compared with its maximum
+        percentage_intensity (float | None): minimum, relative to the maximum. If None, that of CONF_DRAWING
+    """
+    if percentage_intensity is None:
+        percentage_intensity = CONF_DRAWING["percentage_intensity"]
+    phase = np.angle(E) / degrees
+    phase[intensity < percentage_intensity * intensity.max()] = np.nan
+    return phase
+
+
+def row_of_field(field, name: str, logarithm, normalize, draw_z: bool = True, squared: bool = False):
+    """Row of draw_components with the components of E or H.
+
+    Args:
+        field (Vector_field_XY | Vector_field_XZ): field
+        name (str): 'E' or 'H'
+        logarithm, normalize
+        draw_z (bool): if False, only the components x and y. The limits are always those of the three components
+        squared (bool): if True, ``|E|^2``, else the real part, with symmetric limits (B117)
+    """
+    components = [getattr(field, name + c) for c in "xyz"]
+    components = [np.abs(F) ** 2 if squared else np.real(F) for F in components]
+    components = normalize_draw_group(components, logarithm, normalize)
+    maximum = np.max(np.abs(components))
+
+    if squared:
+        titles = [f"{name}$_{c}^2$" for c in "xyz"]
+        label = colorbar_label(f"$|{name}_i|^2$", UNITS[name + "2"], logarithm, normalize)
+    else:
+        titles = [f"{name}$_{c}$" for c in "xyz"]
+        label = colorbar_label(f"Re(${name}_i$)", UNITS[name], logarithm, normalize)
+    num = 3 if draw_z is True else 2
+    return components[:num], titles[:num], 0 if squared else -maximum, maximum, label
+
+
+def draw_components(
+    field, rows: list, x, y, xlabel: str, ylabel: str, cmap: str, figsize: tuple, draw_borders: bool, scale: str, **kwargs
+):
+    """Drawings of the components of E and H of Vector_field_XY and Vector_field_XZ: a row for each field, with the
+    same limits and one colorbar for each row, since they have different units (B85).
+
+    Args:
+        field (Vector_field_XY | Vector_field_XZ): field, to draw its borders
+        rows (list): (components, titles, minimum, maximum, label of the colorbar) of each row. The components are
+            real arrays with shape (len(x), len(y))
+        x, y (numpy.array): positions of the horizontal and vertical axes
+        xlabel, ylabel (str): labels, only in the panels of the bottom and of the left
+        cmap (str): colormap
+        figsize (tuple): size of the figure, in units of rcParams["figure.figsize"]
+        draw_borders (bool): draws the borders of the objects. kwargs: options of draw_edges
+        scale (str): see set_scale
+
+    Returns:
+        fig, axs: axs is an array of one or two dimensions, as in plt.subplots
+    """
+    tx, ty = rcParams["figure.figsize"]
+    fig, axs = plt.subplots(
+        layout="constrained",
+        nrows=len(rows),
+        ncols=len(rows[0][0]),
+        sharex=True,
+        sharey=True,
+        squeeze=False,
+        figsize=(figsize[0] * tx, figsize[1] * ty),
+    )
+    for i, (components, titles, minimum, maximum, label) in enumerate(rows):
+        for j, (component, title) in enumerate(zip(components, titles)):
+            _, _, id_image = draw2D_axes(
+                component,
+                x,
+                y,
+                ax=axs[i, j],
+                xlabel=xlabel if i == len(rows) - 1 else "",
+                ylabel=ylabel if j == 0 else "",
+                title=title,
+                cmap=cmap,
+                scale=scale,
+            )
+            draw_edges(field, axs[i, j], draw_borders, **kwargs)
+            id_image.set_clim(minimum, maximum)
+        add_colorbar(id_image, axs[i, :], label=label)
+    return fig, axs[0] if len(rows) == 1 else axs
+
+
 def draw_several_fields(
     fields: list,
     titles: tuple[str] = "",
@@ -583,11 +672,9 @@ def draw_several_fields(
             colormap = CONF_DRAWING["color_amplitude"]
         elif kind == "real":
             percentage_intensity = CONF_DRAWING["percentage_intensity"]
-            rf = np.real(c.u)
+            image = np.real(c.u).copy()  # np.real gives a view: without copy the field is modified. B230
             intensity = np.abs(c.u) ** 2
-            rf[intensity < percentage_intensity * (intensity.max())] = 0
-
-            image = np.real(c.u)
+            image[intensity < percentage_intensity * (intensity.max())] = 0
             colormap = CONF_DRAWING["color_real"]
 
         if logarithm[i] != 0 and kind in ("intensity", "amplitude", "real"):
@@ -648,7 +735,6 @@ def normalize_draw(
     u,
     logarithm: float | bool = False,
     normalize: bool = False,
-    cut_value: float | None = None,
     reference: float | None = None,
 ):
     """
@@ -658,7 +744,6 @@ def normalize_draw(
         u (field): field
         logarithm (float): if > 0, logarithmic scale with this number of decades (see log_scale)
         normalize (str or bool): False, True or 'maximum' (maximum 1), 'mean'
-        cut_value (float | None): if not None, values above it are cut
         reference (float | None): value drawn as 1 by the logarithm. If None, ``max|u|`` (see log_scale)
     """
 
@@ -674,14 +759,11 @@ def normalize_draw(
     elif normalize == "mean":
         u = u / u.mean()
 
-    if not is_empty(cut_value, zero=True):
-        u[u > cut_value] = cut_value
-
     return u
 
 
 def normalize_draw_group(
-    components: tuple, logarithm: float | bool = False, normalize: bool = False, cut_value: float | None = None
+    components: tuple, logarithm: float | bool = False, normalize: bool = False
 ) -> list:
     """normalize_draw of components drawn together (Ix, Iy, Iz; S0, S1, S2, S3; Ex, Ey, Ez), with a common
     maximum for the logarithm and for normalize: a weak component is drawn weak and not normalized to its own maximum.
@@ -690,7 +772,6 @@ def normalize_draw_group(
         components (tuple): real or complex arrays (the real part is drawn)
         logarithm (float): if > 0, decades of the logarithmic scale (see log_scale)
         normalize (str or bool): False, True or 'maximum' (the common maximum is 1), 'mean'
-        cut_value (float | None): if not None, values above it are cut
 
     Returns:
         list: the components prepared for drawing
@@ -699,15 +780,15 @@ def normalize_draw_group(
     if normalize is True or normalize == "maximum":
         components = [normalize_draw(component, logarithm, reference=reference) for component in components]
         maximum = max(np.abs(component).max() for component in components) or 1
-        return [normalize_draw(component / maximum, cut_value=cut_value) for component in components]
-    return [normalize_draw(component, logarithm, normalize, cut_value, reference) for component in components]
+        return [normalize_draw(component / maximum) for component in components]
+    return [normalize_draw(component, logarithm, normalize, reference) for component in components]
 
 
 class Draw_vector_1D:
     """Drawings of the vector fields along a line, common to Vector_field_X and Vector_field_Z.
 
     The class that inherits has the fields Ex, Ey, Ez, the method get, and _draw_axis: "x" or "z", the name of its axis.
-    In all the functions, logarithm, normalize and cut_value are those of normalize_draw.
+    In all the functions, logarithm and normalize are those of normalize_draw.
     """
 
     _draw_axis = "x"
@@ -752,10 +833,10 @@ class Draw_vector_1D:
         plt.tight_layout()
         return tuple(axes)
 
-    def __draw_intensity__(self, logarithm: float, normalize: bool, cut_value: float):
+    def __draw_intensity__(self, logarithm: float, normalize: bool):
         """Draws the intensity."""
         axis = getattr(self, self._draw_axis)
-        intensity = normalize_draw(self.get("intensity"), logarithm, normalize, cut_value)
+        intensity = normalize_draw(self.get("intensity"), logarithm, normalize)
 
         plt.figure()
         h1 = plt.subplot(1, 1, 1)
@@ -766,10 +847,10 @@ class Draw_vector_1D:
         plt.ylabel(f"I({self._draw_axis})", fontsize=16)
         return h1
 
-    def __draw_intensities__(self, logarithm: float, normalize: bool, cut_value: float):
+    def __draw_intensities__(self, logarithm: float, normalize: bool):
         """Draws the intensities of Ex, Ey and Ez. If that of Ez is less than 1 % of the maximum, it is not drawn."""
         intensities = [np.abs(E) ** 2 for E in (self.Ex, self.Ey, self.Ez)]
-        intensities = normalize_draw_group(intensities, logarithm, normalize, cut_value)
+        intensities = normalize_draw_group(intensities, logarithm, normalize)
         maximum = np.max([intensity.max() for intensity in intensities])
 
         panels = [(I, rf"$I_{c}$", (0, maximum)) for I, c in zip(intensities, "xyz")]
@@ -794,12 +875,12 @@ class Draw_vector_1D:
             panels = panels[:2]
         return self._draw_panels(panels, 1, len(panels))
 
-    def __draw_fields__(self, logarithm: float, normalize: bool, cut_value: float):
+    def __draw_fields__(self, logarithm: float, normalize: bool):
         """Draws the intensities and the phases of Ex and Ey."""
         percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
         intensities = [np.abs(E) ** 2 for E in (self.Ex, self.Ey)]
-        intensities = normalize_draw_group(intensities, logarithm, normalize, cut_value)
+        intensities = normalize_draw_group(intensities, logarithm, normalize)
         maximum = np.max([intensity.max() for intensity in intensities])
 
         panels = [(I, rf"$I_{c}$", (0, maximum)) for I, c in zip(intensities, "xy")]
@@ -809,15 +890,15 @@ class Draw_vector_1D:
             panels.append((phase / degrees, rf"$\phi_{c}$", (-180, 180)))
         return self._draw_panels(panels, 2, 2)
 
-    def __draw_stokes__(self, logarithm: float, normalize: bool, cut_value: float):
+    def __draw_stokes__(self, logarithm: float, normalize: bool):
         """Draws the Stokes parameters S0, S1, S2 and S3."""
-        stokes = normalize_draw_group(self.get("stokes"), logarithm, normalize, cut_value)
+        stokes = normalize_draw_group(self.get("stokes"), logarithm, normalize)
         maximum = stokes[0].max()
 
         panels = [(S, rf"$S_{i}$", (0 if i == 0 else -maximum, maximum)) for i, S in enumerate(stokes)]
         return self._draw_panels(panels, 2, 2)
 
-    def __draw_param_ellipse__(self, logarithm: float, normalize: bool, cut_value: float):
+    def __draw_param_ellipse__(self, logarithm: float, normalize: bool):
         """Draws the parameters of the polarization ellipses: semiaxes A and B, angle and handedness."""
         A, B, theta, h = self.get("params_ellipse")
         maximum = max(A.max(), B.max())
@@ -880,13 +961,11 @@ def reduce_matrix_size(
     if is_empty(reduce_matrix):
         pass
     elif reduce_matrix == "standard":
-        num_x = len(x)
-        num_y = len(y)
-        reduction_x = int(num_x / 500)
-        reduction_y = int(num_y / 500)
+        # each axis with its own number of points: the rows of image are y. B228
+        steps = [num // 500 for num in image.shape]
 
-        if reduction_x > 2 and reduction_y > 2:
-            image = image[::reduction_x, ::reduction_y]
+        if min(steps) > 2:
+            image = image[:: steps[0], :: steps[1]]
         else:
             pass
     else:

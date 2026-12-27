@@ -117,11 +117,6 @@ def test_components_normalized_with_their_common_maximum(normalize, logarithm):
     assert 0 < b.max() < 0.99
 
 
-def test_cut_value_after_the_normalization():
-    a, _ = normalize_draw_group((np.array([0.0, 8.0]), np.array([0.0, 2.0])), 0, True, cut_value=0.5)
-    assert a.max() == pytest.approx(0.5)
-
-
 def test_draw_intensity_normalized():
     E = vector_field("XY", 20 * um)
     E.draw("intensity", normalize=True)

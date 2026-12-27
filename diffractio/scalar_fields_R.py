@@ -866,7 +866,6 @@ class Scalar_field_R:
         kind: str = "intensity",
         logarithm: float = 0.0,
         normalize: bool = False,
-        cut_value: float | None = None,
         filename: str = "",
         mirror: bool = False,
     ):
@@ -876,7 +875,6 @@ class Scalar_field_R:
             kind (str): 'intensity', 'amplitude', 'phase' or 'field' (amplitude and phase).
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale).
             normalize (bool): If True, max(intensity) = 1.
-            cut_value (float): If not None, cuts the maximum intensity to this value.
             mirror (bool): If True, draws also -r, as a cut of the field along x (phase + m pi at -r).
             filename (str): if not '' stores drawing in file.
 
@@ -896,7 +894,7 @@ class Scalar_field_R:
         fig = plt.figure()
         if kind == "field":
             ax1 = fig.add_subplot(211)
-            ax1.plot(r, normalize_draw(amplitude, logarithm, normalize, cut_value), "k")
+            ax1.plot(r, normalize_draw(amplitude, logarithm, normalize), "k")
             ax1.set_ylabel("amplitude")
             ax1.set_ylim(bottom=0)
             ax2 = fig.add_subplot(212, sharex=ax1)
@@ -912,7 +910,7 @@ class Scalar_field_R:
                 ax.set_ylim(-np.pi, np.pi)
             else:
                 y = amplitude**2 if kind == "intensity" else amplitude
-                ax.plot(r, normalize_draw(y, logarithm, normalize, cut_value), "k")
+                ax.plot(r, normalize_draw(y, logarithm, normalize), "k")
                 ax.set_ylim(bottom=0)
             ax.set_xlim(r[0], r[-1])
             ax.set_xlabel(r"$r\,(\mu m)$")

@@ -1651,7 +1651,6 @@ class Scalar_field_X:
         kind: Draw_X_Options = "intensity",
         logarithm: float = 0.0,
         normalize: bool = False,
-        cut_value: float | None = None,
         filename: str = "",
         scale: str = "",
     ):
@@ -1661,7 +1660,6 @@ class Scalar_field_X:
             kind (str): type of drawing: 'amplitude', 'intensity', 'field', 'phase'
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
-            cut_value (float): If not None, cuts the maximum intensity to this value
             filename (str): if not '' stores drawing in file,
             scale (str): '', 'scaled', 'equal', scales the XY drawing
         """
@@ -1684,7 +1682,7 @@ class Scalar_field_X:
             y = amplitude
 
         if kind in ("intensity", "amplitude", "field"):
-            y = normalize_draw(y, logarithm, normalize, cut_value)
+            y = normalize_draw(y, logarithm, normalize)
 
         if kind == "field":
             plt.subplot(211)

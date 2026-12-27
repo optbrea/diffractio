@@ -2434,7 +2434,6 @@ class Scalar_field_XY:
         normalize: bool = False,
         title: str = "",
         filename: str = "",
-        cut_value: float | None = None,
         colorbar: bool | str | None = None,
         colormap_kind: str = "",
         reduce_matrix: str = "standard",
@@ -2450,7 +2449,6 @@ class Scalar_field_XY:
             normalize (str):  False, 'maximum', 'area', 'intensity'
             title (str): title for the drawing
             filename (str): if not '' stores drawing in file,
-            cut_value (float): if provided, maximum value to show
             colorbar (bool, str or None): None: the default of the drawing (without colorbar, except kind
                 'field', with a horizontal colorbar under each image); False: without colorbar; True: the usual
                 orientation (vertical, horizontal for 'field'); 'vertical' or 'horizontal'.
@@ -2475,25 +2473,25 @@ class Scalar_field_XY:
 
         if kind == "intensity":
             id_fig, IDax, IDimage = self.__draw_intensity__(
-                logarithm, normalize, title, cut_value, colormap_kind, **kwargs
+                logarithm, normalize, title, colormap_kind, **kwargs
             )
         elif kind == "amplitude":
             id_fig, IDax, IDimage = self.__draw_amplitude__(
-                logarithm, normalize, title, cut_value, colormap_kind, **kwargs
+                logarithm, normalize, title, colormap_kind, **kwargs
             )
         elif kind == "phase":
             id_fig, IDax, IDimage = self.__draw_phase__(title, colormap_kind, percentage_intensity, **kwargs)
         elif kind == "field":
             id_fig = self.__draw_field__(
-                logarithm, normalize, title, cut_value, colormap_kind, percentage_intensity, orientation, **kwargs
+                logarithm, normalize, title, colormap_kind, percentage_intensity, orientation, **kwargs
             )
             IDax = None
             IDimage = None
         elif kind == "real_field":
-            id_fig, IDax, IDimage = self.__draw_real_field__(logarithm, normalize, title, cut_value, **kwargs)
+            id_fig, IDax, IDimage = self.__draw_real_field__(logarithm, normalize, title, **kwargs)
 
         elif kind == "refractive_index":
-            id_fig, IDax, IDimage = self.__draw_refractive_index__(title, cut_value, **kwargs)
+            id_fig, IDax, IDimage = self.__draw_refractive_index__(title, **kwargs)
         else:
             raise ValueError(f"draw: kind must be 'intensity', 'amplitude', 'phase', 'field', 'real_field' or 'refractive_index', not {kind!r}")
 
@@ -2512,7 +2510,6 @@ class Scalar_field_XY:
         logarithm: float = 0.0,
         normalize="maximum",
         title: str = "",
-        cut_value: float | None = None,
         colormap_kind: str = "",
         **kwargs,
     ):
@@ -2522,13 +2519,12 @@ class Scalar_field_XY:
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'area', 'intensity'
             title (str): title for the drawing
-            cut_value (float): if provided, maximum value to show
         """
 
         amplitude, intensity, phase = field_parameters(self.u, has_amplitude_sign=True)
         if colormap_kind in ["", None, []]:
             colormap_kind = self.CONF_DRAWING["color_intensity"]
-        intensity = normalize_draw(intensity, logarithm, normalize, cut_value)
+        intensity = normalize_draw(intensity, logarithm, normalize)
         id_fig, IDax, IDimage = draw2D(
             intensity,
             self.x,
@@ -2552,7 +2548,6 @@ class Scalar_field_XY:
         logarithm: float = 0.0,
         normalize="maximum",
         title="intensity",
-        cut_value=1,
         colormap_kind: str = "",
         **kwargs,
     ):
@@ -2562,11 +2557,10 @@ class Scalar_field_XY:
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'area', 'intensity'
             title (str): title for the drawing
-            cut_value (float): if provided, maximum value to show
         """
 
         amplitude, intensity, phase = field_parameters(self.u, has_amplitude_sign=True)
-        amplitude = normalize_draw(amplitude, logarithm, normalize, cut_value)
+        amplitude = normalize_draw(amplitude, logarithm, normalize)
         max_amplitude = np.abs(amplitude).max()
         if colormap_kind in ["", None, []]:
             colormap_kind = self.CONF_DRAWING["color_amplitude"]
@@ -2625,7 +2619,6 @@ class Scalar_field_XY:
         logarithm: float = 0.0,
         normalize: str = "maximum",
         title: str = "",
-        cut_value: float = 0.0,
         colormap_kind: str = "",
         percentage_intensity: float = 0.0,
         orientation: str | None = "horizontal",
@@ -2638,7 +2631,6 @@ class Scalar_field_XY:
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize(str):  False, 'maximum', 'area', 'intensity'
             title(str): title for the drawing
-            cut_value(float): if provided, maximum value to show
             orientation (str | None): orientation of the colorbars ('horizontal', 'vertical'); None: without
             scale (str): aspect of the axes: 'scaled' (default), 'auto', 'equal'... (before, always 'scaled', B179)
         """
@@ -2661,7 +2653,7 @@ class Scalar_field_XY:
         plt.suptitle(title)
         extension = [self.x[0], self.x[-1], self.y[0], self.y[-1]]
 
-        intensity = normalize_draw(intensity, logarithm, normalize, cut_value)
+        intensity = normalize_draw(intensity, logarithm, normalize)
 
         plt.subplot(1, 2, 1)
 
@@ -2701,7 +2693,6 @@ class Scalar_field_XY:
         self,
         logarithm: float = 0.0,
         normalize: str = "maximum",
-        cut_value: float | None = 1,
         title: str = "",
         colormap_kind: str = "",
         percentage_intensity: float | None = None,
@@ -2713,12 +2704,11 @@ class Scalar_field_XY:
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize(str):  False, 'maximum', 'area', 'intensity'
             title(str): title for the drawing
-            cut_value(float): if provided, maximum value to show
         """
         if percentage_intensity is None:
             percentage_intensity = CONF_DRAWING["percentage_intensity"]
 
-        rf = np.real(self.u)
+        rf = np.real(self.u).copy()  # np.real gives a view: without copy the field is modified. B230
         intensity = np.abs(self.u) ** 2
         rf[intensity < percentage_intensity * (intensity.max())] = 0
 
@@ -2741,7 +2731,7 @@ class Scalar_field_XY:
 
     @check_none("x", "y", "n", raise_exception=bool_raise_exception)
     def __draw_refractive_index__(
-        self, title: str = "", cut_value: float | None = None, colormap_kind: str = "", **kwargs
+        self, title: str = "", colormap_kind: str = "", **kwargs
     ):
         """Draws refractive index, normally coming from  XYZ field.
 
@@ -2749,7 +2739,6 @@ class Scalar_field_XY:
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (str):  False, 'maximum', 'area', 'intensity'
             title (str): title for the drawing
-            cut_value (float): if provided, maximum value to show
         """
 
         if colormap_kind in ["", None, []]:

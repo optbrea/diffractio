@@ -416,7 +416,6 @@ class Scalar_field_Z:
         kind: Draw_Z_Options = "intensity",
         logarithm: float = 0.0,
         normalize: bool = False,
-        cut_value: float | None = None,
         z_scale: str = "um",
         unwrap: bool = False,
         filename: str = "",
@@ -427,7 +426,6 @@ class Scalar_field_Z:
             kind (str): type of drawing: 'amplitude', 'intensity', 'field', 'phase'
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
-            cut_value (float): If not None, cuts the maximum intensity to this value
             unwrap (bool): If True, unwraps the phase.
             filename (str): if not '' stores drawing in file,
         """
@@ -459,7 +457,7 @@ class Scalar_field_Z:
             y = amplitude
 
         if kind in ("intensity", "amplitude", "field"):
-            y = normalize_draw(y, logarithm, normalize, cut_value)
+            y = normalize_draw(y, logarithm, normalize)
 
         if kind == "field":
             plt.subplot(211)

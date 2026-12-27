@@ -1066,7 +1066,6 @@ class Vector_field_XYZ:
         kind: Draw_Vector_XY_Options = "intensity",
         logarithm: float = 0,
         normalize: bool = False,
-        cut_value: float | None = None,
         filename: str = "",
         **kwargs,
     ):
@@ -1078,7 +1077,6 @@ class Vector_field_XYZ:
                 'fields', 'EH', 'stokes', 'ellipses'...
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
-            cut_value (float): if provided, maximum value to show
             filename (str): if not '' stores drawing in file
             **kwargs: options of Vector_field_XY.draw
         """
@@ -1086,7 +1084,7 @@ class Vector_field_XYZ:
         ufield = self.to_Vector_field_XY(z0=z0)
         # by name: the order of the arguments of Vector_field_XY.draw is different (B124)
         return ufield.draw(
-            kind=kind, logarithm=logarithm, normalize=normalize, cut_value=cut_value, filename=filename, **kwargs
+            kind=kind, logarithm=logarithm, normalize=normalize, filename=filename, **kwargs
         )
 
     @check_none("x", "y", "z", "Ex", "Ey", "Ez", raise_exception=bool_raise_exception)

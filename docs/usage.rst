@@ -293,8 +293,11 @@ perpendicular one.
   utils_math.OUTSIDE_FACTOR = 3   # wider absorbing zone outside the window (1.5 by default)
   EH_xz.BWPM(absorbing_edges='outside', kappa=0.1)
 
-  EH_xz.draw('intensities', draw_z=False, cut_value=1.8, draw_borders=True, scale='scaled',
-      filename='usage17.png')
+  EH_xz.draw('intensities', draw_z=False, draw_borders=True, scale='scaled')
+  for ax in plt.gcf().axes:
+      for image in ax.images:
+          image.set_clim(0, 1.8)   # saturated colors
+  plt.savefig('usage17.png')
 
 .. figure:: images/usage17.png
   :width: 800

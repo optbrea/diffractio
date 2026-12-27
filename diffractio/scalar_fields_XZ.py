@@ -1016,7 +1016,8 @@ class Scalar_field_XZ:
         # A plain Riemann sum, as in Scalar_field_X.RS: every plane is the X.RS field.
         xext = concatenate((self.x[0] - self.x[:0:-1], self.x - self.x[0]))
 
-        self.quality = RS_quality(np.abs(xext).max(), np.abs(self.z).min(), self.wavelength / self.n_background, dx)
+        z_min = np.abs(self.z[self.z != 0]).min(initial=np.inf)  # z = 0 is the incident field
+        self.quality = RS_quality(np.abs(xext).max(), z_min, self.wavelength / self.n_background, dx)
 
         warn_RS_quality(self.quality, verbose)
 

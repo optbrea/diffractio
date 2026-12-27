@@ -70,7 +70,7 @@ from .config import (
     get_scalar_options,
     options_pupil,
 )
-from .scalar_fields_X import RS_minimum_z, RS_quality, Scalar_field_X, WPM_step, fft_axis, fft_focal
+from .scalar_fields_X import RS_minimum_z, RS_quality, Scalar_field_X, WPM_step, delta_kernel, fft_axis, fft_focal
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
 from .utils_common import (
@@ -2832,11 +2832,19 @@ def RS_planes(U_fft, xext: NDArrayFloat, yext: NDArrayFloat, zs, wavelength: flo
     # z stays in float64 (one number per plane), for the phase k z
     X = bk.real(xext)[None, None, :]
     Y = bk.real(yext)[None, :, None]
-    Z = bk.asarray(np.asarray(zs, dtype=float))[:, None, None]
+    zs = np.asarray(zs, dtype=float)
+    # at z = 0 the kernel 'z' is singular: it is a Dirac delta (B235)
+    in_plane = np.flatnonzero(zs == 0) if kind == "z" else []
+    if len(in_plane) > 0:
+        zs = np.where(zs == 0, -wavelength, zs)  # any distance: this kernel is not used
+    Z = bk.asarray(zs)[:, None, None]
     if zs[0] > 0:
         kernel = kernelRS(X, Y, wavelength, Z, n, kind=kind, xp=xp)
     else:
         kernel = kernelRSinverse(X, Y, wavelength, Z, n, kind=kind, xp=xp)
+
+    if len(in_plane) > 0:
+        kernel[in_plane] = bk.real(delta_kernel(yext)[:, None] * delta_kernel(xext))
 
     # padded with zeros, and the FFTs computed on the same array: fewer large arrays at the same time
     H = xp.zeros((len(zs), *shape), dtype=complex_dtype())

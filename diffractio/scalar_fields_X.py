@@ -1730,8 +1730,11 @@ def RS_quality(rho_max: float, z: float, wavelength: float, dx: float) -> float:
         dx (float): sampling step (the largest one in 2D)
 
     Returns:
-        float: quality = Delta rho / (2 dx). Values > 1 mean that the sampling is fine enough.
+        float: quality = Delta rho / (2 dx). Values > 1 mean that the sampling is fine enough. At z = 0 it is
+            infinite, as the result is the incident field.
     """
+    if z == 0:
+        return np.inf
     d_rho = sqrt(wavelength**2 + rho_max**2 + 2 * wavelength * sqrt(rho_max**2 + z**2)) - rho_max
     return float(d_rho / (2 * dx))
 
@@ -1753,6 +1756,13 @@ def RS_minimum_z(rho_max: float, wavelength: float, dx: float, quality: float = 
     if r <= rho_max:
         return 0.0
     return float(np.sqrt(r**2 - rho_max**2))
+
+
+def delta_kernel(xext: NDArrayFloat) -> NDArrayFloat:
+    """Kernel of RS at z = 0, a Dirac delta sampled at the distances xext: the result is the incident field at the
+    same positions, its linear interpolation between them, and 0 outside the window."""
+    dx = xext[1] - xext[0]
+    return np.maximum(1 - np.abs(xext) / dx, 0) / dx
 
 
 def RS_planes(U_fft, xext: NDArrayFloat, zs, wavelength: float, n: float, kind: str, fast: bool, bk):
@@ -1781,11 +1791,19 @@ def RS_planes(U_fft, xext: NDArrayFloat, zs, wavelength: float, n: float, kind: 
 
     # a row of x and a column of z: the kernel of all the distances is built by broadcasting
     X = bk.asarray(xext)[None, :]
-    Z = bk.asarray(np.asarray(zs, dtype=float))[:, None]
+    zs = np.asarray(zs, dtype=float)
+    # at z = 0 the kernel 'z' is singular: it is a Dirac delta (B235)
+    in_plane = np.flatnonzero(zs == 0) if kind == "z" else []
+    if len(in_plane) > 0:
+        zs = np.where(zs == 0, -wavelength, zs)  # any distance: this kernel is not used
+    Z = bk.asarray(zs)[:, None]
     if zs[0] > 0:
         kernel = kernelRS(X, wavelength, Z, n, kind=kind, fast=fast, xp=xp)
     else:
         kernel = kernelRSinverse(X, wavelength, Z, n, kind=kind, fast=fast, xp=xp)
+
+    if len(in_plane) > 0:
+        kernel[in_plane] = bk.asarray(delta_kernel(xext))
 
     # padded with zeros, and the FFTs computed on the same array: fewer large arrays at the same time
     H = xp.zeros((len(zs), U_fft.shape[-1]), dtype=complex)

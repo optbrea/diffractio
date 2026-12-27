@@ -52,7 +52,7 @@ import warnings
 
 from numpy import angle, concatenate, pi, shape, sqrt
 from numpy.lib.scimath import sqrt as csqrt
-from scipy.fftpack import fft, fftshift, ifft, ifftshift
+from scipy.fft import fft, fftshift, ifft, ifftshift
 from scipy.interpolate import interp1d
 
 from typing import get_args

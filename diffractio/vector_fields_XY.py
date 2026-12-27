@@ -52,7 +52,6 @@ from typing import NamedTuple, get_args
 from matplotlib import rcParams
 from py_pol.jones_matrix import Jones_matrix
 from py_pol.jones_vector import Jones_vector
-from scipy.fftpack import fft2, fftshift, ifft2
 
 from .__init__ import degrees, mm, np, plt, um
 from .backend import get_backend

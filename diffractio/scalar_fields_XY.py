@@ -57,7 +57,7 @@ from typing import Tuple
 import scipy.ndimage
 from matplotlib import animation, rcParams
 from numpy.lib.scimath import sqrt as csqrt
-from scipy.fftpack import fft2, fftshift, ifft2, ifftshift
+from scipy.fft import fft2, fftshift, ifft2, ifftshift
 from scipy.signal import czt
 
 from .__init__ import degrees, mm, np, plt, seconds, um

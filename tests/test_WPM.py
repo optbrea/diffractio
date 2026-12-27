@@ -11,7 +11,7 @@ import warnings
 import numpy as np
 import pytest
 from numpy.lib.scimath import sqrt as csqrt
-from scipy.fftpack import fft, fft2, fftshift, ifft, ifft2, ifftshift
+from scipy.fft import fft, fft2, fftshift, ifft, ifft2, ifftshift
 
 from diffractio import um, utils_math
 from diffractio.diffractio import Diffractio

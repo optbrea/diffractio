@@ -55,7 +55,7 @@ from copy import deepcopy
 from matplotlib import animation, cm
 from numpy import concatenate, pi
 from numpy.lib.scimath import sqrt as csqrt
-from scipy.fftpack import fft, fftshift
+from scipy.fft import fft, fftshift
 from scipy.ndimage import gaussian_filter1d, uniform_filter1d
 
 from .__init__ import degrees, mm, np, num_threads_default, plt, seconds, um

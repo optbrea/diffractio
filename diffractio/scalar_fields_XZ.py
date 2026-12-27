@@ -101,6 +101,7 @@ from .utils_math import (
     rotate_image,
     spline_degree,
     uniform_step,
+    warn_BPM_reference,
     warn_RS_quality,
     warn_WPM_cost,
     warn_WPM_power,
@@ -809,8 +810,8 @@ class Scalar_field_XZ:
         has_filter, filter_function = self._BPM_filters(absorbing_edges, pow_edge)
 
         bk = get_backend(device)
-        # paraxial transfer function of free space for one step dz
-        transfer = bk.asarray(np.exp(-1j * dz * kx**2 / (2 * k0)))
+        # paraxial transfer function of the medium of reference (n_background) for one step dz
+        transfer = bk.asarray(np.exp(-1j * dz * kx**2 / (2 * k0 * np.real(self.n_background))))
 
         def step(field, n):
             if phase_first:
@@ -838,7 +839,9 @@ class Scalar_field_XZ:
     ):
         """Beam propagation method (BPM).
 
-        Paraxial split-step method, with free space as reference for the diffraction step.
+        Paraxial split-step method, with n_background as reference index for the diffraction step. In a medium
+        (a fiber, a graded index), n_background has to be close to its mean refractive index: a warning is given
+        if it is not. For elements in air, n_background = 1.
         u[0] is the incident field u0. Fields already in u (incident_field with z0) are added at
         their planes and propagated, as in WPM.
 
@@ -870,6 +873,7 @@ class Scalar_field_XZ:
                 return self.u
             return
 
+        warn_BPM_reference(self.n, self.n_background)
         t1 = time.time()
 
         if division is False:

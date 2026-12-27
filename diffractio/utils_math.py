@@ -1659,6 +1659,34 @@ def warn_RS_quality(quality: float, verbose: bool = False) -> None:
         print(f"Good result: factor {quality:2.2f}")
 
 
+def warn_BPM_reference(n: NDArray, n_background: float, tolerance: float = 0.1) -> float:
+    """Warns if most of the medium is far from the reference index of BPM (n_background).
+
+    BPM is paraxial and uses only one refractive index in the diffraction step. With n_background = 1 in a medium
+    of index 1.5, the light diffracts 1.5 times more than it should (B232).
+
+    Args:
+        n (np.array): refractive index, with the planes z along the first axis.
+        n_background (float): reference index.
+        tolerance (float): relative difference allowed.
+
+    Returns:
+        float: fraction of the planes that have more than half of their points far from the reference.
+    """
+    index = np.real(n).reshape(len(n), -1)
+    reference = float(np.real(n_background))
+    points_far = np.abs(index - reference) > tolerance * reference
+    far = np.mean(points_far.mean(axis=1) > 0.5)
+    if far > 0.5:
+        warnings.warn(
+            f"BPM: the diffraction is computed in a medium of index n_background = {reference:.3g}, but the refractive "
+            f"index is between {index.min():.3g} and {index.max():.3g}: the angles and the focal distances will be "
+            "wrong. Use n_background close to the mean refractive index, or WPM.",
+            stacklevel=_stacklevel_outside_diffractio(),
+        )
+    return float(far)
+
+
 def _stacklevel_outside_diffractio() -> int:
     """stacklevel for warnings.warn, called from this function's caller, that points to the first
     line outside the diffractio package (the user's code), whatever the decorators in between."""

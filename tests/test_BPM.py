@@ -2,7 +2,8 @@
 
 """Tests for the beam propagation method (BPM) in scalar XZ and XYZ.
 
-BPM is paraxial and takes free space (n = 1) as reference for the diffraction step:
+BPM is paraxial and takes n_background (here, vacuum) as reference for the diffraction step (see
+test_BPM_reference_index.py for other media):
     u(z + dz) = ifft(fft(u(z)) exp(-i dz kx^2 / (2 k0))) exp(i n(z) k0 dz)
 so a tilted plane wave in vacuum, periodic in the window, has the exact solution
     exp(i kx x) exp(i (k0 - kx^2 / (2 k0)) z).

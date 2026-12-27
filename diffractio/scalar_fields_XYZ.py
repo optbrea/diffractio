@@ -105,6 +105,7 @@ from .utils_math import (
     reduce_to_1,
     uniform_step,
     warn_RS_quality,
+    warn_BPM_reference,
     warn_WPM_cost,
     warn_WPM_power,
     warn_WPM_sampling,
@@ -901,7 +902,9 @@ class Scalar_field_XYZ:
     ):
         """3D Beam propagation method (BPM).
 
-        Paraxial split-step method, with free space as reference for the diffraction step.
+        Paraxial split-step method, with n_background as reference index for the diffraction step. In a medium
+        (a fiber, a graded index), n_background has to be close to its mean refractive index: a warning is given
+        if it is not. For elements in air, n_background = 1.
         u[0] is the incident field u0. Fields already in u (incident_field with z0) are added at
         their planes and propagated, as in WPM. See scalar_fields_XZ.step_by_step.
 
@@ -926,6 +929,8 @@ class Scalar_field_XYZ:
         if isinstance(absorbing_edges, str) and absorbing_edges == "outside":
             return self._propagate_outside("BPM", pow_edge=pow_edge, verbose=verbose, device=device, num_planes=num_planes)
 
+        warn_BPM_reference(self.n, self.n_background)
+
         k0 = 2 * np.pi / self.wavelength
         dz = uniform_step(self.z, "BPM")
 
@@ -934,8 +939,9 @@ class Scalar_field_XYZ:
         ky = get_k(self.y, flavour="-")
 
         bk = get_backend(device)
-        # paraxial transfer function of free space for one step dz
-        transfer = bk.asarray(np.exp(-1j * dz * (kx[None, :] ** 2 + ky[:, None] ** 2) / (2 * k0)))
+        # paraxial transfer function of the medium of reference (n_background) for one step dz
+        k_reference = k0 * np.real(self.n_background)
+        transfer = bk.asarray(np.exp(-1j * dz * (kx[None, :] ** 2 + ky[:, None] ** 2) / (2 * k_reference)))
 
         def step(field, n):
             return bk.ifft2(bk.fft2(field) * transfer) * bk.xp.exp(1j * k0 * dz * n)

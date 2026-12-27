@@ -558,7 +558,7 @@ def MTF_ideal(
         MTF[fx_norm > 1] = 0
 
     elif kind == "2D":
-        fx2 = np.arccos(fx_norm)
+        fx2 = np.arccos(np.minimum(fx_norm, 1))
         MTF = np.abs(2 / np.pi * (fx2 - np.cos(fx2) * np.sin(fx2)))
         MTF[fx_norm > 1] = 0
 

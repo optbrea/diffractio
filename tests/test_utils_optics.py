@@ -1,5 +1,7 @@
 """utils_optics: each function against a result known from the theory."""
 
+import warnings
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
@@ -175,6 +177,14 @@ def test_MTF_ideal(kind, capsys):
     assert MTF == pytest.approx([middle, 1, middle, 0, 0], abs=1e-12)
     assert "200" in capsys.readouterr().out
     assert len(uo.MTF_ideal(0.5, 10, 100, kind=kind)[0]) == 1000
+
+
+def test_MTF_ideal_without_warnings():
+    """arccos was calculated also above the cut-off frequency."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        MTF = uo.MTF_ideal(0.5, 10, 100, np.array([0.0, 100.0, 1e4]), kind="2D")[0]
+    assert MTF[0] == pytest.approx(1) and 0 < MTF[1] < 1 and MTF[2] == 0
 
 
 def test_MTF_ideal_kind():

@@ -606,94 +606,144 @@ def draw_components(
 
 def draw_several_fields(
     fields: list,
-    titles: tuple[str] = "",
+    titles: tuple[str] | str = "",
     title: str = "",
     figsize: tuple[float, float] | None = None,
-    kinds: tuple[str] = "",
+    kinds: tuple[str] | str = "",
     logarithm: tuple[float] | float = False,
-    normalize: bool = False,
+    normalize: bool | str = False,
     colorbar: bool | str | None = True,
+    layout: tuple[int, int] | str | None = None,
 ):
-    """Draws several fields in subplots
+    """Draws several fields in subplots, to compare them. Each one has its own color scale.
 
     Args:
-        fields (tuple): list with several scalar_fields_XY
+        fields (tuple): list with several scalar fields, masks or sources: XY, XZ, RZ (images, z is horizontal and
+            the axes of XZ and RZ do not have the same scale), X, Z or R (lines). They can be of different kinds.
         titles (tuple): list with titles
         title (str): suptitle
-        kinds (tuple): list with kinds of figures (amplitude', 'intensity', 'phase', 'real_field', 'contour')
+        figsize (tuple or None): size of the figure. If None, according to the number of fields.
+        kinds (tuple or str): kind of each drawing, or one for all: 'intensity' (default), 'amplitude', 'phase',
+            'real_field' (or 'real'). The phase is in degrees.
         logarithm (float | tuple): if > 0, decades of the logarithmic scale (see log_scale), one for all the
             fields or one for each field
-        normalize (bool): If True, max(intensity)=1
+        normalize (bool or str): False, True or 'maximum' (maximum of each field = 1), 'mean'. Not for 'phase'.
         colorbar (bool, str or None): False: without colorbars; True: one horizontal colorbar under each
             field; 'vertical' or 'horizontal'.
+        layout (tuple, str or None): (rows, columns), or a text as '2x2'. None: according to the number of fields,
+            with 3 columns at most.
+
+    Returns:
+        tuple: figure, list with the axes of the fields
     """
     orientation = colorbar_option(colorbar, "horizontal", "draw_several_fields")
 
-    order = [[1, 1], [2, 1], [3, 1], [2, 2], [3, 2], [3, 2]]
-    length = [(10, 8), (10, 5), (11, 5), (9, 7), (12, 9), (12, 9)]
+    def axes_of(u):
+        return "".join(name for name in "rxyz" if hasattr(u, name))
 
     num_fields = len(fields)
-    num_columns = order[num_fields - 1][0]
-    num_rows = order[num_fields - 1][1]
+    if num_fields == 0:
+        raise ValueError("draw_several_fields: there are no fields to draw")
+    for u in fields:
+        if not hasattr(u, "u") or axes_of(u) not in ("x", "z", "r", "xy", "xz", "rz"):
+            raise TypeError(
+                f"draw_several_fields: the fields must be scalar in X, Z, R, XY, XZ or RZ, not {type(u).__name__}"
+            )
 
-    if figsize == None:
-        figsize = length[num_fields - 1]
+    def one_for_each(values, name):
+        if isinstance(values, str) or np.isscalar(values):
+            return [values] * num_fields
+        if len(values) < num_fields:
+            raise ValueError(f"draw_several_fields: {len(values)} {name} for {num_fields} fields")
+        return values
 
-    id_fig = plt.figure(figsize=figsize, facecolor="w", edgecolor="k")
-    num_fields = len(fields)
+    titles = one_for_each(titles, "titles")
+    kinds = one_for_each("intensity" if is_empty(kinds) else kinds, "kinds")
+    logarithm = one_for_each(logarithm, "logarithm")
 
-    percentage_intensity = CONF_DRAWING["percentage_intensity"]
+    colormaps = {
+        "intensity": CONF_DRAWING["color_intensity"],
+        "amplitude": CONF_DRAWING["color_amplitude"],
+        "phase": phase_colormap(CONF_DRAWING["color_phase"]),
+        "real_field": CONF_DRAWING["color_real"],
+        "real": CONF_DRAWING["color_real"],
+    }
+    for kind in kinds:
+        if kind not in colormaps:
+            raise ValueError(
+                f"draw_several_fields: kind must be 'intensity', 'amplitude', 'phase' or 'real_field', not {kind!r}"
+            )
 
-    if type(logarithm) in (int, float, bool):
-        logarithm = logarithm * np.ones_like(fields)
+    if layout is None:
+        num_columns = 2 if num_fields == 4 else min(num_fields, 3)
+        num_rows = -(-num_fields // num_columns)
+        sizes = {1: (10, 8), 2: (10, 5), 3: (11, 5), 4: (9, 7)}
+        size = sizes.get(num_fields, (12, 4.5 * num_rows))
+    else:
+        num_rows, num_columns = panels_layout(layout, num_fields)
+        size = (4 * num_columns, 4.5 * num_rows)
 
-    for i in sorted(range(num_fields)):
-        c = fields[i]
-        id_fig.add_subplot(num_rows, num_columns, i + 1)
-        extension = (c.x.min(), c.x.max(), c.y.min(), c.y.max())
-        amplitude, intensity, phase = field_parameters(c.u, has_amplitude_sign=True)
+    fig = plt.figure(figsize=size if figsize is None else figsize, facecolor="w", edgecolor="k")
+    axes = []
+    for i, (u, kind) in enumerate(zip(fields, kinds)):
+        axes.append(fig.add_subplot(num_rows, num_columns, i + 1))
+        names = axes_of(u)
+        amplitude, intensity, phase = field_parameters(u.u, has_amplitude_sign=len(names) == 2)
+        dark = intensity < CONF_DRAWING["percentage_intensity"] * intensity.max()
 
-        if kinds == "":
-            image = intensity
-            colormap = CONF_DRAWING["color_intensity"]
-            kind = "intensity"
+        if kind == "phase":
+            data = phase / degrees
+            data[dark] = np.nan  # no light
         else:
-            kind = kinds[i]
-        if kind == "intensity":
-            image = intensity
-            colormap = CONF_DRAWING["color_intensity"]
-        elif kind == "phase":
-            phase = phase / degrees
-            phase[intensity < percentage_intensity * (intensity.max())] = np.nan  # no light
-            colormap = phase_colormap(CONF_DRAWING["color_phase"])
-            image = phase
-        elif kind == "amplitude":
-            image = amplitude
-            colormap = CONF_DRAWING["color_amplitude"]
-        elif kind == "real":
-            percentage_intensity = CONF_DRAWING["percentage_intensity"]
-            image = np.real(c.u).copy()  # np.real gives a view: without copy the field is modified. B230
-            intensity = np.abs(c.u) ** 2
-            image[intensity < percentage_intensity * (intensity.max())] = 0
-            colormap = CONF_DRAWING["color_real"]
+            if kind == "intensity":
+                data = intensity
+            elif kind == "amplitude":
+                data = amplitude
+            else:
+                data = np.where(dark, 0, np.real(u.u))
+            data = normalize_draw(data, logarithm[i], normalize)
 
-        if logarithm[i] != 0 and kind in ("intensity", "amplitude", "real"):
-            image = log_scale(image, logarithm[i])
-
-        if normalize == "maximum" and kind in ("intensity", "amplitude", "real"):
-            image = image / image.max()
-
-        plt.imshow(image, interpolation="bilinear", aspect="auto", origin="lower", extent=extension, cmap=colormap)
-        if titles != "":
+        if titles[i] != "":
             plt.title(titles[i], fontsize=24)
 
-        plt.suptitle(title, fontsize=26)
-        plt.axis("scaled")
+        if len(names) == 1:
+            position = getattr(u, names)
+            plt.plot(position, data, "k")
+            plt.xlim(position[0], position[-1])
+            plt.xlabel(rf"{names} ($\mu m$)")
+            if kind == "phase":
+                plt.ylim(-180, 180)
+            elif kind in ("intensity", "amplitude"):
+                plt.ylim(bottom=0)
+            continue
+
+        horizontal, vertical = (u.x, u.y) if names == "xy" else (u.z, getattr(u, names[0]))
+        extension = (horizontal.min(), horizontal.max(), vertical.min(), vertical.max())
+        plt.imshow(
+            data if names == "xy" else data.T,
+            interpolation="bilinear",
+            aspect="auto",
+            origin="lower",
+            extent=extension,
+            cmap=colormaps[kind],
+        )
+        if names == "xy":
+            plt.axis("scaled")
+        else:
+            plt.xlabel(r"z ($\mu m$)")
+            plt.ylabel(rf"{names[0]} ($\mu m$)")
         plt.axis(extension)
         if orientation is not None:
-            plt.colorbar(orientation=orientation, fraction=0.046)
+            # under the label of z in XZ and RZ
+            place = {"pad": 0.2} if names != "xy" and orientation == "horizontal" else {}
+            plt.colorbar(orientation=orientation, fraction=0.046, **place)
         if kind == "phase":
             plt.clim(-180, 180)
+
+    plt.suptitle(title, fontsize=26)
+    if any(axes_of(u) != "xy" for u in fields):  # place for the labels
+        fig.tight_layout()
+    return fig, axes
 
 
 def log_scale(u, logarithm: float, reference: float | None = None):

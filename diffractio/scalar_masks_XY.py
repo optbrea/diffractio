@@ -445,34 +445,33 @@ class Scalar_mask_XY(Scalar_field_XY):
         invert: bool = False,
         verbose: bool = False,
     ):
-        """Loads a dxf file. Internally it has the extension of the drawing, so it is not required to generate x,y spaces. It is possible with extent, but then the file is scaled. Warning: Dxf files are usually in mm. and diffractio works in um. To generate .u, a temporal .png file is generated.
-        If x and y arrays are given, then num_pixels and extent are not used.
+        """Loads a DXF file. The drawing is converted to an image of 0 and 1, with the pixels of the mask.
 
-        msp.units = 13 # 0 - sin ,  4 mm,   12 nm,  13 um,
+        - If the mask has positions x and y, the drawing is at its own coordinates (see units), and it does not
+          depend on the number of pixels. num_pixels and extent are not used.
+        - If it does not, the positions are those of the drawing or, with extent, the drawing is scaled to fill it.
 
         Args:
-            filename_dxf (str): DXF filename .dxf
-            num_pixels (tuple[int, int] | None, optional): If . Defaults to None.
-            extent (_type_, optional): _description_. Defaults to None.
-            units (str, optional): _description_. Defaults to 'mm'.
-            invert (bool, optional): _description_. Defaults to False.
-            verbose (bool, optional): _description_. Defaults to True.
+            filename_dxf (str): name of the file .dxf
+            num_pixels (tuple[int, int] | None): pixels (x, y), only for a mask without positions.
+            extent (tuple[float] | None): (x_min, x_max, y_min, y_max), in um, only for a mask without positions.
+            units (str): units of the coordinates of the file: 'um', 'mm' or 'inches'. Files are usually in mm.
+            invert (bool): if True, the drawing is 0 and the background 1.
+            verbose (bool): if True, prints the size of the drawing.
         """
         import_optional("ezdxf", "dxf")
-        from .utils_dxf import load_dxf
+        from .utils_dxf import load_dxf, units_to_um
 
+        factor = units_to_um(units)
+        axes = None
         if self.x is not None:
             num_pixels = len(self.x), len(self.y)
+            axes = self.x / factor, self.y / factor
 
-        image_new, p_min, p_max, msp = load_dxf(filename_dxf, num_pixels, verbose)
+        image_new, p_min, p_max, msp = load_dxf(filename_dxf, num_pixels, verbose, axes)
         image_new = np.flipud(image_new)
 
-        if units == "mm":
-            p_min = p_min * 1000
-            p_max = p_max * 1000
-        elif units == "inches":
-            p_min = p_min * 25400
-            p_max = p_max * 25400
+        p_min, p_max = p_min * factor, p_max * factor
 
         if self.x is None:
             if extent is None:

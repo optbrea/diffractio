@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import io
+import warnings
 
 import ezdxf
 from ezdxf import bbox, recover
@@ -42,6 +43,20 @@ def set_pixel_size(fig: plt.Figure, size: tuple[int, int]):
     return fig
 
 
+def pixel_borders(positions) -> tuple[float, float]:
+    """Borders of an image whose pixels have their centers at these (equispaced) positions."""
+    half = (positions[-1] - positions[0]) / (len(positions) - 1) / 2
+    return positions[0] - half, positions[-1] + half
+
+
+def units_to_um(units: str) -> float:
+    """Size in um of the unit of a DXF file: 'um', 'mm' or 'inches'."""
+    factors = {"um": 1, "mm": 1000, "inches": 25400}
+    if units not in factors:
+        raise ValueError(f"dxf: units must be 'um', 'mm' or 'inches', not {units!r}")
+    return factors[units]
+
+
 def binarize(image, center_level=128):
     """Image with only 0 and 1.
 
@@ -56,13 +71,21 @@ def binarize(image, center_level=128):
     return (np.asarray(image) > center_level).astype(np.asarray(image).dtype)
 
 
-def load_dxf(filename_dxf: str, num_pixels: tuple[int, int], verbose: bool = False):
+def load_dxf(
+    filename_dxf: str,
+    num_pixels: tuple[int, int],
+    verbose: bool = False,
+    axes: tuple | None = None,
+):
     """Draws the model space of a DXF file, and returns it as an image of 0 and 1.
 
     Args:
         filename_dxf (str): name of the file
         num_pixels (tuple[int, int]): pixels (horizontal, vertical)
         verbose (bool, optional): if True, prints the size of the drawing. Defaults to False.
+        axes (tuple[np.array, np.array] | None): positions of the pixels (horizontal, vertical), in the units of the
+            file: the drawing is at its coordinates, whatever the number of pixels is. If None, the drawing fills
+            the image.
 
     Returns:
         (np.array): image, with shape (vertical, horizontal). The first row is the top of the drawing
@@ -89,14 +112,33 @@ def load_dxf(filename_dxf: str, num_pixels: tuple[int, int], verbose: bool = Fal
     Frontend(ctx, MatplotlibBackend(ax)).draw_layout(msp, finalize=True)
     ax.margins(0)
     set_pixel_size(fig, num_pixels)
+
+    bounding_box = bbox.extents(msp, cache=bbox.Cache())
+    if not bounding_box.has_data:
+        plt.close(fig)
+        raise ValueError(f"load_dxf: {filename_dxf} has nothing to draw")
+    p_min = np.array(bounding_box.extmin)[:2]
+    p_max = np.array(bounding_box.extmax)[:2]
+
+    # the scale is that of the coordinates, not that of the pixels, which are not always square (B236)
+    ax.set_aspect("auto")
+    if axes is None:
+        limits = [(p_min[0], p_max[0]), (p_min[1], p_max[1])]
+    else:
+        limits = [pixel_borders(positions) for positions in axes]
+        if any(low > p_max[i] or high < p_min[i] for i, (low, high) in enumerate(limits)):
+            warnings.warn(
+                f"load_dxf: the drawing, from {p_min} to {p_max} in the units of the file, is out of the window. "
+                "Check units and the positions of the mask.",
+                stacklevel=3,
+            )
+    ax.set_xlim(*limits[0])
+    ax.set_ylim(*limits[1])
+
     with io.BytesIO() as file:  # in memory: nothing is written in the working folder
         fig.savefig(file, format="png", facecolor="#000000", edgecolor="#FFFFFF")
         image = np.array(Image.open(file).convert("RGB"))[:, :, 0].astype(int)
     plt.close(fig)
-
-    bounding_box = bbox.extents(msp, cache=bbox.Cache())
-    p_min = np.array(bounding_box.extmin)[:2]
-    p_max = np.array(bounding_box.extmax)[:2]
 
     if verbose:
         print("p_min = ", p_min)

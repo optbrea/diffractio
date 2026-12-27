@@ -79,7 +79,7 @@ def test_mask_XY(filename, units, factor):
 
 
 def test_mask_XY_with_axes_extent_and_invert(filename):
-    x, y = np.linspace(-10, 10, 200), np.linspace(-5, 5, 100)
+    x, y = np.linspace(0, 40, 200), np.linspace(0, 20, 100)
     t = Diffractio("scalar", "mask", x=x, y=y, wavelength=0.6 * um)
     t.dxf(filename)
     assert is_lower_left(np.real(t.u))
@@ -110,3 +110,68 @@ def test_mask_XZ_without_axes(filename, extent):
     limits = (0, 20, 0, 40) if extent is None else extent
     assert (t.x[0], t.x[-1], t.z[0], t.z[-1]) == pytest.approx(limits)
     assert is_lower_left((np.real(t.n).T - 1) / 0.5)
+
+
+# With the positions of the mask, the drawing is at its coordinates (B236) ------------------------------------------
+
+
+@pytest.fixture
+def rectangle(tmp_path):
+    """Only a filled rectangle, x from 0 to 20, y from 0 to 10."""
+    doc = ezdxf.new()
+    doc.modelspace().add_solid([(0, 0), (20, 0), (0, 10), (20, 10)], dxfattribs={"color": 7})
+    path = tmp_path / "only_rectangle.dxf"
+    doc.saveas(path)
+    return str(path)
+
+
+def limits(positions, inside):
+    """First and last positions inside the object."""
+    return positions[inside][0], positions[inside][-1]
+
+
+@pytest.mark.parametrize("num_x, num_y", [(121, 61), (601, 61), (121, 601)])
+def test_XY_real_coordinates(rectangle, num_x, num_y):
+    x, y = np.linspace(-10, 50, num_x), np.linspace(-20, 40, num_y)
+    t = Diffractio("scalar", "mask", x=x, y=y, wavelength=0.6 * um)
+    t.dxf(rectangle)
+    inside = np.real(t.u) > 0.5
+    dx, dy = x[1] - x[0], y[1] - y[0]
+    assert limits(x, inside.any(axis=0)) == pytest.approx((0, 20), abs=1.5 * dx)
+    assert limits(y, inside.any(axis=1)) == pytest.approx((0, 10), abs=1.5 * dy)
+    assert inside.sum() * dx * dy == pytest.approx(200, abs=60 * max(dx, dy))
+
+
+@pytest.mark.parametrize("num_z", [101, 401, 1601])
+def test_XZ_does_not_depend_on_the_number_of_planes(rectangle, num_z):
+    """The object was narrower in z with more planes."""
+    x, z = np.linspace(-20, 20, 161), np.linspace(-10, 90, num_z)
+    t = Diffractio("scalar", "mask", x=x, z=z, wavelength=0.6 * um)
+    t.dxf(rectangle, n_max=1.5, n_min=1)
+    inside = np.real(t.n) > 1.25
+    assert limits(z, inside.any(axis=1)) == pytest.approx((0, 20), abs=1.5 * (z[1] - z[0]))
+    assert limits(x, inside.any(axis=0)) == pytest.approx((0, 10), abs=1.5 * (x[1] - x[0]))
+
+
+def test_units_with_positions(filename):
+    x, y = np.linspace(0, 40, 200) * 1000, np.linspace(0, 20, 100) * 1000
+    t = Diffractio("scalar", "mask", x=x, y=y, wavelength=0.6 * um)
+    t.dxf(filename, units="mm")
+    assert is_lower_left(np.real(t.u))
+    with pytest.raises(ValueError, match="units"):
+        t.dxf(filename, units="cm")
+
+
+def test_out_of_the_window(filename):
+    x = np.linspace(100, 200, 50)
+    t = Diffractio("scalar", "mask", x=x, y=x, wavelength=0.6 * um)
+    with pytest.warns(UserWarning, match="out of the window"):
+        t.dxf(filename)
+    assert not np.any(t.u)
+
+
+def test_pixels_that_are_not_square(filename):
+    """Without positions the drawing fills the image, also with another proportion of pixels."""
+    t = Diffractio("scalar", "mask", axes="XY", wavelength=0.6 * um)
+    t.dxf(filename, num_pixels=(100, 300))
+    assert is_lower_left(np.real(t.u))

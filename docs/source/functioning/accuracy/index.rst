@@ -12,3 +12,4 @@ Accuracy of the propagation
    artifacts_wpm_ez.ipynb
    limits_bwpm.ipynb
    backpropagation.ipynb
+   rigorous_methods.ipynb

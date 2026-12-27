@@ -194,3 +194,25 @@ def test_other_fields(kind, axes):
     with pytest.raises(TypeError, match=type(u).__name__):
         draw_several_fields((u,))
     assert not plt.get_fignums()
+
+
+@pytest.mark.parametrize("scale, aspect_XZ", [("", "auto"), ("scaled", 1), ("equal", 1)])
+def test_scale(scale, aspect_XZ):
+    # the images XZ fill the panel, or have real proportions; XY always has them, and the lines never
+    x, z = np.linspace(-5, 5, 32), np.linspace(0, 50, 40)
+    fields = [
+        Diffractio("scalar", "field", x=x, z=z, wavelength=0.5),
+        Diffractio("scalar", "field", x=x, y=x, wavelength=0.5),
+        Diffractio("scalar", "field", x=x, wavelength=0.5),
+    ]
+    for u in fields:
+        u.u = np.ones_like(u.u)
+    _, axes = draw_several_fields(fields, scale=scale)
+    assert [ax.get_aspect() for ax in axes] == [aspect_XZ, 1, "auto"]
+    assert axes[0].get_xlim() == (0, 50)
+    assert axes[0].get_ylim() == (-5, 5)
+
+
+def test_unknown_scale():
+    with pytest.raises(ValueError, match="scale"):
+        draw_several_fields([field()], scale="real")

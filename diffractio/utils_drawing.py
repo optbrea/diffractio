@@ -614,12 +614,13 @@ def draw_several_fields(
     normalize: bool | str = False,
     colorbar: bool | str | None = True,
     layout: tuple[int, int] | str | None = None,
+    scale: str = "",
 ):
     """Draws several fields in subplots, to compare them. Each one has its own color scale.
 
     Args:
-        fields (tuple): list with several scalar fields, masks or sources: XY, XZ, RZ (images, z is horizontal and
-            the axes of XZ and RZ do not have the same scale), X, Z or R (lines). They can be of different kinds.
+        fields (tuple): list with several scalar fields, masks or sources: XY, XZ, RZ (images, z is horizontal),
+            X, Z or R (lines). They can be of different kinds.
         titles (tuple): list with titles
         title (str): suptitle
         figsize (tuple or None): size of the figure. If None, according to the number of fields.
@@ -632,6 +633,8 @@ def draw_several_fields(
             field; 'vertical' or 'horizontal'.
         layout (tuple, str or None): (rows, columns), or a text as '2x2'. None: according to the number of fields,
             with 3 columns at most.
+        scale (str): 'scaled' or 'equal' (the same): real proportions in the images XZ and RZ, as in their draw.
+            '' (default): they fill the panel. The images XY always have real proportions, and the lines do not use it.
 
     Returns:
         tuple: figure, list with the axes of the fields
@@ -640,6 +643,9 @@ def draw_several_fields(
 
     def axes_of(u):
         return "".join(name for name in "rxyz" if hasattr(u, name))
+
+    if scale not in ("", "scaled", "equal"):
+        raise ValueError(f"draw_several_fields: scale must be '', 'scaled' or 'equal', not {scale!r}")
 
     num_fields = len(fields)
     if num_fields == 0:
@@ -732,6 +738,8 @@ def draw_several_fields(
         else:
             plt.xlabel(r"z ($\mu m$)")
             plt.ylabel(rf"{names[0]} ($\mu m$)")
+            if scale != "":
+                plt.axis("scaled")  # 'equal' of matplotlib changes the limits
         plt.axis(extension)
         if orientation is not None:
             # under the label of z in XZ and RZ

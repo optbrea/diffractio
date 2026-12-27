@@ -23,6 +23,7 @@ from contextlib import contextmanager
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib import rcParams
 from matplotlib.layout_engine import ConstrainedLayoutEngine, PlaceHolderLayoutEngine
 
 from .__init__ import degrees, mm
@@ -386,25 +387,8 @@ def draw2D(
         IDax: handle of axis
         IDimage: handle of image
     """
-    if is_empty(reduce_matrix):
-        pass
-    elif reduce_matrix == "standard":
-        num_x = len(x)
-        num_y = len(y)
-        reduction_x = int(num_x / 500)
-        reduction_y = int(num_y / 500)
-
-        if reduction_x == 0:
-            reduction_x = 1
-        if reduction_y == 0:
-            reduction_y = 1
-
-        image = image[::reduction_x, ::reduction_y]
-    else:
-        image = image[:: reduce_matrix[0], :: reduce_matrix[1]]
-
-    if verbose is True:
-        print(f"image size {image.shape}")
+    # the rows of image are y
+    image = _reduce_image(image, reduce_matrix, verbose)
 
     id_fig = plt.figure()
     IDax = id_fig.add_subplot(111)
@@ -421,11 +405,114 @@ def draw2D(
     plt.ylabel(ylabel)
     plt.suptitle(title)
     plt.axis(extension)
-    if scale not in ("", None, []):
-        plt.axis(scale)
+    set_scale(IDax, scale)
     IDimage.set_cmap(color)
     plt.tight_layout()
     return id_fig, IDax, IDimage
+
+
+def set_scale(ax, scale: str | None):
+    """Scale of the axes of a drawing. B227
+
+    Args:
+        ax: axes of matplotlib
+        scale (str): 'scaled' (same scale in both axes, the box changes), 'equal' (same scale, the limits change),
+            'auto'... '' or None: it does not change. In subplots that share both axes, the limits cannot change, and
+            'equal' is drawn as 'scaled'.
+    """
+    if is_empty(scale):
+        return
+    if scale == "equal":
+        shared = [group.get_siblings(ax) for group in (ax.get_shared_x_axes(), ax.get_shared_y_axes())]
+        if all(len(siblings) > 1 for siblings in shared):
+            scale = "scaled"
+    ax.axis(scale)
+
+
+def _reduce_image(image, reduce_matrix="standard", verbose: bool = False):
+    """Takes less points of large images, to draw them faster.
+
+    Args:
+        image (numpy.array): 2D image
+        reduce_matrix (str or (int, int)): 'standard': between 500 and 1000 points in each axis, if it has more.
+            (int, int): steps in the first and in the second axis of image. "" or None: all the points
+        verbose (bool): if True prints the size
+    """
+    if is_empty(reduce_matrix):
+        steps = 1, 1
+    elif reduce_matrix == "standard":
+        # each axis with its own number of points. B226
+        steps = [max(1, num // 500) for num in image.shape]
+    else:
+        steps = reduce_matrix
+    image = image[:: steps[0], :: steps[1]]
+
+    if verbose is True:
+        print(f"image size {image.shape}")
+    return image
+
+
+def draw2D_axes(
+    image,
+    x,
+    y,
+    ax=None,
+    xlabel=r"x ($\mu$m)",
+    ylabel=r"y ($\mu$m)",
+    title="",
+    cmap="YlGnBu",  # YlGnBu  seismic
+    interpolation="bilinear",  # 'bilinear', 'nearest'
+    scale="scaled",
+    reduce_matrix="standard",
+    range_scale="um",
+    verbose=False,
+):
+    """Draws an image in the given axes. Used by the vector fields: it is draw2D_XY and draw2D_xz.
+
+    Args:
+        image (numpy.array): image to draw, with shape (len(x), len(y))
+        x (numpy.array): positions of the horizontal axis (x in XY, z in XZ)
+        y (numpy.array): positions of the vertical axis (y in XY, x in XZ)
+        ax (): axis. If None, in a new figure
+        xlabel (str): label for x
+        ylabel (str): label for y
+        title (str): title
+        cmap (str): colormap
+        interpolation (str): 'bilinear', 'nearest'
+        scale (str): kind of axis ('', 'equal', 'scaled', etc.)
+        reduce_matrix (str or (int, int)): see _reduce_image
+        range_scale (str): 'um' o 'mm'
+        verbose (bool): if True prints information
+
+    Returns:
+        id_fig: handle of figure
+        IDax: handle of axis
+        IDimage: handle of image
+    """
+    image = _reduce_image(image, reduce_matrix, verbose)
+
+    if ax is None:
+        id_fig = plt.figure()
+        ax = id_fig.add_subplot(111)
+    else:
+        id_fig = None
+
+    if range_scale == "um":
+        extension = (x[0], x[-1], y[0], y[-1])
+    else:
+        extension = (x[0] / mm, x[-1] / mm, y[0] / mm, y[-1] / mm)
+        xlabel = "x (mm)"
+        ylabel = "y (mm)"
+
+    IDimage = ax.imshow(image.transpose(), interpolation=interpolation, aspect="auto", origin="lower", extent=extension)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    set_scale(ax, scale)
+
+    IDimage.set_cmap(cmap)
+
+    return id_fig, ax, IDimage
 
 
 def draw_several_fields(
@@ -614,6 +701,134 @@ def normalize_draw_group(
         maximum = max(np.abs(component).max() for component in components) or 1
         return [normalize_draw(component / maximum, cut_value=cut_value) for component in components]
     return [normalize_draw(component, logarithm, normalize, cut_value, reference) for component in components]
+
+
+class Draw_vector_1D:
+    """Drawings of the vector fields along a line, common to Vector_field_X and Vector_field_Z.
+
+    The class that inherits has the fields Ex, Ey, Ez, the method get, and _draw_axis: "x" or "z", the name of its axis.
+    In all the functions, logarithm, normalize and cut_value are those of normalize_draw.
+    """
+
+    _draw_axis = "x"
+
+    def __draw1__(self, data: NDArrayFloat, ylabel: str = "", title: str = ""):
+        """Draws data along the axis, in the current subplot.
+
+        Args:
+            data (numpy.array): array with drawing
+            ylabel (str): ylabel
+            title (str): title of drawing
+        """
+        axis = getattr(self, self._draw_axis)
+        plt.plot(axis, data, "k", lw=2)
+        plt.xlim(axis[0], axis[-1])
+        plt.ylim(ymin=0)
+        plt.xlabel(rf"{self._draw_axis} ($\mu$m)")
+        plt.ylabel(ylabel)
+        plt.title(title)
+
+    def _draw_panels(self, panels: list, num_rows: int, num_columns: int) -> tuple:
+        """Draws several magnitudes in a new figure.
+
+        Args:
+            panels (list): (data, ylabel, (minimum, maximum)) of each subplot
+            num_rows (int): rows of subplots
+            num_columns (int): columns of subplots
+
+        Returns:
+            tuple: axes of the subplots
+        """
+        tx, ty = rcParams["figure.figsize"]
+        plt.figure(figsize=(num_columns * tx, num_rows * ty))
+
+        axes = []
+        for i, (data, ylabel, limits) in enumerate(panels):
+            axes.append(plt.subplot(num_rows, num_columns, i + 1))
+            self.__draw1__(data, ylabel)
+            plt.ylim(*limits)
+
+        plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
+        plt.tight_layout()
+        return tuple(axes)
+
+    def __draw_intensity__(self, logarithm: float, normalize: bool, cut_value: float):
+        """Draws the intensity."""
+        axis = getattr(self, self._draw_axis)
+        intensity = normalize_draw(self.get("intensity"), logarithm, normalize, cut_value)
+
+        plt.figure()
+        h1 = plt.subplot(1, 1, 1)
+        plt.plot(axis, intensity, "k", lw=2)
+        plt.xlim(axis[0], axis[-1])
+        plt.ylim(ymin=0)
+        plt.xlabel(rf"{self._draw_axis} ($\mu$m)", fontsize=16)
+        plt.ylabel(f"I({self._draw_axis})", fontsize=16)
+        return h1
+
+    def __draw_intensities__(self, logarithm: float, normalize: bool, cut_value: float):
+        """Draws the intensities of Ex, Ey and Ez. If that of Ez is less than 1 % of the maximum, it is not drawn."""
+        intensities = [np.abs(E) ** 2 for E in (self.Ex, self.Ey, self.Ez)]
+        intensities = normalize_draw_group(intensities, logarithm, normalize, cut_value)
+        maximum = np.max([intensity.max() for intensity in intensities])
+
+        panels = [(I, rf"$I_{c}$", (0, maximum)) for I, c in zip(intensities, "xyz")]
+        if intensities[2].max() < 0.01 * maximum:
+            return (*self._draw_panels(panels[:2], 1, 2), None)
+        return self._draw_panels(panels, 1, 3)
+
+    def __draw_phases__(self):
+        """Draws the phases of Ex, Ey and Ez, 0 where there is almost no light. If the intensity of Ez is less than 1 %
+        of the maximum, it is not drawn."""
+        percentage_intensity = CONF_DRAWING["percentage_intensity"]
+
+        panels, maxima = [], []
+        for E, c in zip((self.Ex, self.Ey, self.Ez), "xyz"):
+            intensity = np.abs(E) ** 2
+            phase = np.angle(E)
+            phase[intensity < percentage_intensity * intensity.max()] = 0
+            panels.append((phase / degrees, rf"$\phi_{c}$", (-180, 180)))
+            maxima.append(intensity.max())
+
+        if maxima[2] < 0.01 * max(maxima):
+            panels = panels[:2]
+        return self._draw_panels(panels, 1, len(panels))
+
+    def __draw_fields__(self, logarithm: float, normalize: bool, cut_value: float):
+        """Draws the intensities and the phases of Ex and Ey."""
+        percentage_intensity = CONF_DRAWING["percentage_intensity"]
+
+        intensities = [np.abs(E) ** 2 for E in (self.Ex, self.Ey)]
+        intensities = normalize_draw_group(intensities, logarithm, normalize, cut_value)
+        maximum = np.max([intensity.max() for intensity in intensities])
+
+        panels = [(I, rf"$I_{c}$", (0, maximum)) for I, c in zip(intensities, "xy")]
+        for E, intensity, c in zip((self.Ex, self.Ey), intensities, "xy"):
+            phase = np.angle(E)
+            phase[intensity < percentage_intensity * intensity.max()] = 0
+            panels.append((phase / degrees, rf"$\phi_{c}$", (-180, 180)))
+        return self._draw_panels(panels, 2, 2)
+
+    def __draw_stokes__(self, logarithm: float, normalize: bool, cut_value: float):
+        """Draws the Stokes parameters S0, S1, S2 and S3."""
+        stokes = normalize_draw_group(self.get("stokes"), logarithm, normalize, cut_value)
+        maximum = stokes[0].max()
+
+        panels = [(S, rf"$S_{i}$", (0 if i == 0 else -maximum, maximum)) for i, S in enumerate(stokes)]
+        return self._draw_panels(panels, 2, 2)
+
+    def __draw_param_ellipse__(self, logarithm: float, normalize: bool, cut_value: float):
+        """Draws the parameters of the polarization ellipses: semiaxes A and B, angle and handedness."""
+        A, B, theta, h = self.get("params_ellipse")
+        maximum = max(A.max(), B.max())
+
+        panels = [
+            (A, "$A$", (0, maximum)),
+            (B, "$B$", (0, maximum)),
+            (theta / degrees, r"$\phi$", (-180, 180)),
+            (h, "$h$", (-1.1, 1.1)),  # handedness: -1, 0 or 1
+        ]
+        return self._draw_panels(panels, 2, 2)
 
 
 def prepare_drawing(u, kind: str = "intensity", logarithm: float | bool = False, normalize: bool = False):

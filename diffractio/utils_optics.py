@@ -219,7 +219,10 @@ def beam_width_2D(
         u0 = Scalar_field_XY(x, y, 1)
         u0.u = np.sqrt(intensity)
         u0.draw()
-        ellipse = Ellipse(xy=(x_mean, y_mean), width=dy, height=dx, angle=-principal_axis / degrees)
+        # principal_axis is the direction of the largest width. B225
+        ellipse = Ellipse(
+            xy=(x_mean, y_mean), width=max(dx, dy), height=min(dx, dy), angle=principal_axis / degrees
+        )
 
         ax = plt.gca()
         ax.add_artist(ellipse)

@@ -39,9 +39,8 @@ Main methods:
 
 import copy
 
-from matplotlib import rcParams
 
-from .__init__ import degrees, eps, mm, np, plt
+from .__init__ import eps, mm, np, plt
 from .config import CONF_DRAWING, Draw_Z_Options, bool_raise_exception, get_vector_options
 from .scalar_fields_Z import Scalar_field_Z
 from .utils_common import (
@@ -52,15 +51,14 @@ from .utils_common import (
     get_vector_options,
     vector_to_scalar_fields,
 )
-from .utils_drawing import normalize_draw, normalize_draw_group
+from .utils_drawing import Draw_vector_1D
 from .utils_math import nearest
 from .utils_optics import normalize_field
 from .utils_save import load_into, save_object
 from .utils_typing import Any, NDArray, NDArrayComplex, NDArrayFloat, npt
 
 
-
-class Vector_field_Z:
+class Vector_field_Z(Draw_vector_1D):
     """Class for vectorial fields.
 
     Args:
@@ -75,6 +73,8 @@ class Vector_field_Z:
         self.Ey (numpy.array): Electric_y field
         self.Ez (numpy.array): Electric_z field
     """
+
+    _draw_axis = "z"  # axis of the drawings of Draw_vector_1D
 
     def __init__(
         self, z: NDArrayFloat | None = None, wavelength: float | None = None, n_background: float = 1.0, info: str = ""
@@ -278,298 +278,3 @@ class Vector_field_Z:
                 plt.savefig(filename, dpi=100, bbox_inches="tight", pad_inches=0.1)
 
             return id_fig
-
-    def __draw_intensity__(self, logarithm: float, normalize: bool, cut_value: float):
-        """Draws the intensity
-
-        Args:
-            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
-            normalize (bool): If True, max(intensity)=1
-            cut_value (float): If not None, cuts the maximum intensity to this value
-        """
-
-        intensity = self.get("intensity")
-        intensity = normalize_draw(intensity, logarithm, normalize, cut_value)
-
-        plt.figure()
-        h1 = plt.subplot(1, 1, 1)
-        plt.plot(self.z, intensity, "k", lw=2)
-        plt.xlim(self.z[0], self.z[-1])
-        plt.ylim(ymin=0)
-        plt.xlabel(r"z ($\mu$m)", fontsize=16)
-        plt.ylabel("I(z)", fontsize=16)
-
-        return h1
-
-    def __draw_intensities__(self, logarithm, normalize, cut_value):
-        """internal function: draws phase
-
-        Args:
-            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
-            normalize (bool): If True, max(intensity)=1
-            cut_value (float): If not None, cuts the maximum intensity to this value
-        """
-
-        tx, ty = rcParams["figure.figsize"]
-
-        intensity1 = np.abs(self.Ex) ** 2
-
-        intensity2 = np.abs(self.Ey) ** 2
-
-        intensity3 = np.abs(self.Ez) ** 2
-        intensity1, intensity2, intensity3 = normalize_draw_group(
-            (intensity1, intensity2, intensity3), logarithm, normalize, cut_value
-        )
-
-        intensity_max = np.max((intensity1.max(), intensity2.max(), intensity3.max()))
-
-        percentage_z = 0.01
-
-        if intensity3.max() < percentage_z * intensity_max:
-            plt.figure(figsize=(2 * tx, ty))
-
-            h1 = plt.subplot(1, 2, 1)
-            self.__draw1__(intensity1, ylabel=r"$I_x$", title="")
-            plt.ylim(0, intensity_max)
-
-            h2 = plt.subplot(1, 2, 2)
-            self.__draw1__(intensity2, ylabel=r"$I_y$", title="")
-            plt.ylim(0, intensity_max)
-
-            plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-            plt.tight_layout()
-
-            return h1, h2, None
-        else:
-            plt.figure(figsize=(3 * tx, ty))
-
-            h1 = plt.subplot(1, 3, 1)
-            self.__draw1__(intensity1, ylabel=r"$I_x$", title="")
-            plt.ylim(0, intensity_max)
-
-            h2 = plt.subplot(1, 3, 2)
-            self.__draw1__(intensity2, ylabel=r"$I_y$", title="")
-            plt.ylim(0, intensity_max)
-
-            h3 = plt.subplot(1, 3, 3)
-            self.__draw1__(intensity3, ylabel=r"$I_z$", title="")
-            plt.ylim(0, intensity_max)
-
-            plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-            plt.tight_layout()
-
-            return h1, h2, h3
-
-    def __draw_phases__(self):
-        """internal function: draws phase
-
-        Args:
-            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
-            normalize (bool): If True, max(intensity)=1
-            cut_value (float): If not None, cuts the maximum intensity to this value
-        """
-        percentage_intensity = CONF_DRAWING["percentage_intensity"]
-
-        tx, ty = rcParams["figure.figsize"]
-
-        logarithm = 0
-        normalize = False
-        cut_value = None
-
-        intensity1 = np.abs(self.Ex) ** 2
-
-        intensity2 = np.abs(self.Ey) ** 2
-
-        intensity3 = np.abs(self.Ez) ** 2
-        intensity1, intensity2, intensity3 = normalize_draw_group(
-            (intensity1, intensity2, intensity3), logarithm, normalize, cut_value
-        )
-
-        intensity_max = np.max((intensity1.max(), intensity2.max(), intensity3.max()))
-
-        percentage_z = 0.01
-
-        if intensity3.max() < percentage_z * intensity_max:
-            plt.figure(figsize=(2 * tx, ty))
-
-            h1 = plt.subplot(1, 2, 1)
-            phase = np.angle(self.Ex)
-            intensity = np.abs(self.Ex) ** 2
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
-
-            self.__draw1__(phase / degrees, ylabel=r"$\phi_x$", title="")
-            plt.ylim(-180, 180)
-
-            h2 = plt.subplot(1, 2, 2)
-            phase = np.angle(self.Ey)
-            intensity = np.abs(self.Ey) ** 2
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
-
-            self.__draw1__(phase / degrees, ylabel=r"$\phi_y$", title="")
-            plt.ylim(-180, 180)
-
-            plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-            plt.tight_layout()
-
-            return h1, h2
-        else:
-            plt.figure(figsize=(3 * tx, ty))
-
-            h1 = plt.subplot(1, 3, 1)
-            phase = np.angle(self.Ex)
-            intensity = np.abs(self.Ex) ** 2
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
-
-            self.__draw1__(phase / degrees, ylabel=r"$\phi_x$", title="")
-            plt.ylim(-180, 180)
-
-            h2 = plt.subplot(1, 3, 2)
-            phase = np.angle(self.Ey)
-            intensity = np.abs(self.Ey) ** 2
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
-
-            self.__draw1__(phase / degrees, ylabel=r"$\phi_y$", title="")
-            plt.ylim(-180, 180)
-
-            h3 = plt.subplot(1, 3, 3)
-            phase = np.angle(self.Ez)
-            intensity = np.abs(self.Ez) ** 2
-            phase[intensity < percentage_intensity * (intensity.max())] = 0
-
-            self.__draw1__(phase / degrees, ylabel=r"$\phi_z$", title="")
-            plt.ylim(-180, 180)
-
-            plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-            plt.tight_layout()
-
-            return h1, h2, h3
-
-    def __draw_fields__(
-        self,
-        logarithm: float,
-        normalize: bool,
-        cut_value: float,
-    ):
-        """__internal__: draws amplitude and phase in 2x2 drawing
-
-        Args:
-            logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
-            normalize (bool): If True, max(intensity)=1
-            title (str): title of figure
-            cut_value (float): If not None, cuts the maximum intensity to this value
-
-        """
-        percentage_intensity = CONF_DRAWING["percentage_intensity"]
-
-        intensity_x = np.abs(self.Ex) ** 2
-
-        intensity_y = np.abs(self.Ey) ** 2
-        intensity_x, intensity_y = normalize_draw_group((intensity_x, intensity_y), logarithm, normalize, cut_value)
-
-        intensity_max = np.max((intensity_x.max(), intensity_y.max()))
-        tx, ty = rcParams["figure.figsize"]
-
-        plt.figure(figsize=(2 * tx, 2 * ty))
-
-        h1 = plt.subplot(2, 2, 1)
-
-        self.__draw1__(intensity_x, r"$I_x$")
-        plt.ylim(0, intensity_max)
-
-        h2 = plt.subplot(2, 2, 2)
-        self.__draw1__(intensity_y, r"$I_y$")
-        plt.ylim(0, intensity_max)
-
-        h3 = plt.subplot(2, 2, 3)
-        phase = np.angle(self.Ex)
-        phase[intensity_x < percentage_intensity * (intensity_x.max())] = 0
-
-        self.__draw1__(phase / degrees, r"$\phi_x$")
-        plt.ylim(-180, 180)
-
-        h4 = plt.subplot(2, 2, 4)
-        phase = np.angle(self.Ey)
-        phase[intensity_y < percentage_intensity * (intensity_y.max())] = 0
-
-        self.__draw1__(phase / degrees, r"$\phi_y$")
-        plt.ylim(-180, 180)
-        h4 = plt.gca()
-        plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-        plt.tight_layout()
-        return h1, h2, h3, h4
-
-    def __draw_stokes__(self, logarithm: float, normalize: bool, cut_value: float):
-        """__internal__: computes and draws CI, CQ, CU, CV parameters"""
-
-        tx, ty = rcParams["figure.figsize"]
-
-        S0, S1, S2, S3 = self.get("stokes")
-        S0, S1, S2, S3 = normalize_draw_group((S0, S1, S2, S3), logarithm, normalize, cut_value)
-
-        intensity_max = S0.max()
-
-        plt.figure(figsize=(2 * tx, 2 * ty))
-        h1 = plt.subplot(2, 2, 1)
-        self.__draw1__(S0, r"$S_0$")
-        plt.ylim(0, intensity_max)
-
-        h2 = plt.subplot(2, 2, 2)
-        self.__draw1__(S1, r"$S_1$")
-        plt.ylim(-intensity_max, intensity_max)
-
-        h3 = plt.subplot(2, 2, 3)
-        self.__draw1__(S2, r"$S_2$")
-        plt.ylim(-intensity_max, intensity_max)
-
-        h4 = plt.subplot(2, 2, 4)
-        self.__draw1__(S3, r"$S_3$")
-        plt.ylim(-intensity_max, intensity_max)
-
-        plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-        plt.tight_layout()
-        return (h1, h2, h3, h4)
-
-    def __draw_param_ellipse__(self, logarithm: float, normalize: bool, cut_value: float):
-        """__internal__: computes and draws polariations ellipses"""
-        A, B, theta, h = self.get("params_ellipse")
-
-        tx, ty = rcParams["figure.figsize"]
-
-        plt.figure(figsize=(2 * tx, 2 * ty))
-
-        max_intensity = max(A.max(), B.max())
-
-        h1 = plt.subplot(2, 2, 1)
-        self.__draw1__(A, "$A$")
-        plt.ylim(0, max_intensity)
-        h2 = plt.subplot(2, 2, 2)
-        self.__draw1__(B, "$B$")
-        plt.ylim(0, max_intensity)
-
-        h3 = plt.subplot(2, 2, 3)
-        self.__draw1__(theta / degrees, r"$\phi$")
-        plt.ylim(-180, 180)
-
-        h4 = plt.subplot(2, 2, 4)
-        self.__draw1__(h, "$h$")
-        plt.ylim(-1.1, 1.1)  # handedness: -1, 0 or 1
-
-        plt.subplots_adjust(left=0, bottom=0, right=1, top=1, wspace=0.05, hspace=0)
-        plt.tight_layout()
-
-        return (h1, h2, h3, h4)
-
-    def __draw1__(self, data: NDArrayFloat, ylabel: str = "", title: str = ""):
-        """Draws image
-
-        Args:
-            image (numpy.array): array with drawing
-            title (str): title of drawing
-        """
-
-        plt.plot(self.z, data, "k", lw=2)
-        plt.xlim(self.z[0], self.z[-1])
-        plt.ylim(ymin=0)
-        plt.xlabel(r"z ($\mu$m)")
-        plt.ylabel(ylabel)
-        plt.title(title)

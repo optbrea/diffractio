@@ -95,6 +95,7 @@ from .utils_drawing import (
     reduce_matrix_size,
     tight_layout,
     video_writer,
+    set_scale,
 )
 from .utils_math import (
     WPM_POWER_TOLERANCE_SCALAR,
@@ -1571,12 +1572,6 @@ class Scalar_field_XY:
 
         vals = _bilinear_interpolate(image, x_coords, y_coords, self.x, self.y, fill_value=fill_value)
 
-        from scipy import ndimage
-
-        mask = ~np.isnan(vals)
-        nearest_indices = ndimage.distance_transform_edt(~mask, return_distances=False, return_indices=True)[0]
-        vals = vals[nearest_indices]
-
         if has_draw == True or has_draw == 1:
             plt.figure(figsize=(8, 4))
             plt.subplot(1, 2, 1)
@@ -1810,7 +1805,8 @@ class Scalar_field_XY:
             fx (np.ndarray): Frequency coordinates in x (cycles/mm).
             fy (np.ndarray): Frequency coordinates in y (cycles/mm).
             angle (float, optional): Angle in radians for the profile direction. Defaults to 0.0.
-            length (float | None, optional): Length of the profile in cycles/mm. If None, uses full range. Defaults to None.
+            length (float | None, optional): Maximum frequency of the profile, from -length to length, in cycles/mm.
+                If None, up to the border of fx and fy. Out of fx and fy the MTF is nan. Defaults to None.
             npixels (int, optional): Number of pixels in the profile. Defaults to 1024.
             incoherent (bool, optional): Whether to compute incoherent MTF. Defaults to False.
             has_draw (bool | list, optional): Whether to plot the profile. Defaults to False.
@@ -1829,8 +1825,11 @@ class Scalar_field_XY:
         u_mtf = Diffractio("scalar", "field", x=fx, y=fy, wavelength=self.wavelength)
         u_mtf.u = mtf2d
 
-        if length is not None:
-            length = length * 2
+        if length is None:
+            # up to the border of the frequencies, in the direction of the profile. B224
+            cos, sin = np.abs(np.cos(angle)), np.abs(np.sin(angle))
+            length = min(np.abs(fx).max() / max(cos, 1e-12), np.abs(fy).max() / max(sin, 1e-12))
+        length = length * 2
 
         x_coords, y_coords, freqs_profile, mtf_profile = u_mtf.profile_angle(
             r0=(0, 0), angle=angle, kind="amplitude", length=length, npixels=npixels, has_draw=False
@@ -1901,12 +1900,11 @@ class Scalar_field_XY:
             else:
                 mtf_rad[i] = np.nan
 
-        if np.isnan(mtf_rad[0]):
-            mtf_rad[0] = mtf_rad[1]
+        # rings without frequencies: interpolated from the others. B223
+        empty = np.isnan(mtf_rad)
+        mtf_rad[empty] = np.interp(frad[empty], frad[~empty], mtf_rad[~empty])
 
-        mtf_rad = np.nan_to_num(mtf_rad)
-
-        if has_draw is not None:
+        if has_draw:
             plt.figure()
             plt.plot(frad, mtf_rad, "b-", label="radial average")
             if mtf_ideal is not None:
@@ -1938,7 +1936,8 @@ class Scalar_field_XY:
             fx (np.ndarray): 1D array of spatial frequencies in x (cycles/mm).
             fy (np.ndarray): 1D array of spatial frequencies in y (cycles/mm).
             angles (list | np.ndarray): List or array of angles (in radians) at which to compute MTF profiles.
-            length (float | None, optional): Length of the profile line (in cycles/mm). If None, uses full range. Defaults to None.
+            length (float | None, optional): Maximum frequency of the profiles, from -length to length, in cycles/mm.
+                If None, up to the border of fx and fy. Out of fx and fy the MTF is nan. Defaults to None.
             npixels (int, optional): Number of pixels in the profile. Defaults to 1024.
             incoherent (bool, optional): Whether to compute incoherent MTF. Defaults to False.
             has_draw (bool | list, optional): Whether to plot the MTF profiles. Defaults to False.
@@ -2013,10 +2012,11 @@ class Scalar_field_XY:
             from matplotlib.patches import Ellipse
 
             self.draw()
-            ellipse = Ellipse(xy=(x_mean, y_mean), width=dy, height=dx, angle=-principal_axis / degrees)
-            ellipse2 = Ellipse(xy=(x_mean, y_mean), width=dy / 2, height=dx / 2, angle=-principal_axis / degrees)
-
-            ellipse3 = Ellipse(xy=(x_mean, y_mean), width=dy / 4, height=dx / 4, angle=-principal_axis / degrees)
+            # principal_axis is the direction of the largest width. B225
+            major, minor, angle = max(dx, dy), min(dx, dy), principal_axis / degrees
+            ellipse = Ellipse(xy=(x_mean, y_mean), width=major, height=minor, angle=angle)
+            ellipse2 = Ellipse(xy=(x_mean, y_mean), width=major / 2, height=minor / 2, angle=angle)
+            ellipse3 = Ellipse(xy=(x_mean, y_mean), width=major / 4, height=minor / 4, angle=angle)
 
             ax = plt.gca()
             ax.add_artist(ellipse)
@@ -2671,7 +2671,7 @@ class Scalar_field_XY:
         if orientation is not None:
             plt.colorbar(orientation=orientation, shrink=0.66, pad=pad)
 
-        plt.axis(scale)
+        set_scale(plt.gca(), scale)
         plt.axis(extension)
         plt.title("intensity")
         h1.set_cmap(self.CONF_DRAWING["color_intensity"] if colormap_kind in ("", None) else colormap_kind)
@@ -2688,7 +2688,7 @@ class Scalar_field_XY:
         if orientation is not None:
             plt.colorbar(orientation=orientation, shrink=0.66, pad=pad)
 
-        plt.axis(scale)
+        set_scale(plt.gca(), scale)
         plt.axis(extension)
         plt.title("phase")
         plt.clim(-180, 180)
@@ -3243,8 +3243,17 @@ def _bilinear_interpolate(image, x_coords, y_coords, x, y, fill_value=np.nan):
     """
     nx = x.size
     ny = y.size
+    # the points at the borders, also with rounding errors, are inside. B224
+    tol_x, tol_y = 1e-6 * (x[1] - x[0]), 1e-6 * (y[1] - y[0])
+    x_coords = np.where((x_coords < x[0]) & (x_coords > x[0] - tol_x), x[0], x_coords)
+    x_coords = np.where((x_coords > x[-1]) & (x_coords < x[-1] + tol_x), x[-1], x_coords)
+    y_coords = np.where((y_coords < y[0]) & (y_coords > y[0] - tol_y), y[0], y_coords)
+    y_coords = np.where((y_coords > y[-1]) & (y_coords < y[-1] + tol_y), y[-1], y_coords)
+
     xi = np.searchsorted(x, x_coords) - 1
     yi = np.searchsorted(y, y_coords) - 1
+    xi[x_coords == x[0]] = 0
+    yi[y_coords == y[0]] = 0
 
     vals = np.full_like(x_coords, fill_value, dtype=float)
 

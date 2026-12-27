@@ -75,12 +75,14 @@ from .utils_drawing import (
     colorbar_label,
     colorbar_option,
     colorbar_setting,
+    draw2D_axes,
     draw_edges,
     normalize_draw,
     normalize_draw_group,
     panels_layout,
     phase_colormap,
     reduce_matrix_size,
+    set_scale,
     subplots_adjust,
     tight_layout,
 )
@@ -2255,7 +2257,7 @@ class Vector_field_XY:
 
         h = plt.imshow(image, interpolation="bilinear", aspect="auto", origin="lower", extent=extension)
         h.set_cmap(colormap)
-        plt.axis(scale)
+        set_scale(plt.gca(), scale)
         plt.axis(extension)
 
         if only_image is True:
@@ -2295,81 +2297,7 @@ class Vector_field_XY:
 
 
 def draw2D_XY(
-    image,
-    x,
-    y,
-    ax=None,
-    xlabel=r"x ($\mu$m)",
-    ylabel=r"y ($\mu$m)",
-    title="",
-    color="YlGnBu",  # YlGnBu  seismic
-    interpolation="bilinear",  # 'bilinear', 'nearest'
-    scale="scaled",
-    reduce_matrix="standard",
-    range_scale="um",
-    verbose=False,
+    image, x, y, ax=None, xlabel=r"x ($\mu$m)", ylabel=r"y ($\mu$m)", title="", color="YlGnBu", *args, **kwargs
 ):
-    """makes a drawing of XY
-
-    Args:
-        image (numpy.array): image to draw
-        x (numpy.array): positions x
-        y (numpy.array): positions y
-        ax (): axis
-        xlabel (str): label for x
-        ylabel (str): label for y
-        title (str): title
-        color (str): color
-        interpolation (str): 'bilinear', 'nearest'
-        scale (str): kind of axis (None, 'equal', 'scaled', etc.)
-        range_scale (str): 'um' o 'mm'
-        verbose (bool): if True prints information
-
-    Returns:
-        id_fig: handle of figure
-        IDax: handle of axis
-        IDimage: handle of image
-    """
-    if is_empty(reduce_matrix):
-        pass
-    elif reduce_matrix == "standard":
-        num_x = len(x)
-        num_y = len(y)
-        reduction_x = int(num_x / 500)
-        reduction_y = int(num_y / 500)
-
-        if reduction_x == 0:
-            reduction_x = 1
-        if reduction_y == 0:
-            reduction_y = 1
-
-        image = image[::reduction_x, ::reduction_y]
-    else:
-        image = image[:: reduce_matrix[0], :: reduce_matrix[1]]
-
-    if verbose is True:
-        print(f"image size {image.shape}")
-
-    if ax is None:
-        id_fig = plt.figure()
-        ax = id_fig.add_subplot(111)
-    else:
-        id_fig = None
-
-    if range_scale == "um":
-        extension = (x[0], x[-1], y[0], y[-1])
-    else:
-        extension = (x[0] / mm, x[-1] / mm, y[0] / mm, y[-1] / mm)
-        xlabel = "x (mm)"
-        ylabel = "y (mm)"
-
-    IDimage = ax.imshow(image.transpose(), interpolation=interpolation, aspect="auto", origin="lower", extent=extension)
-    ax.set_xlabel(xlabel)
-    ax.set_ylabel(ylabel)
-    ax.set_title(title)
-    if scale != "":
-        ax.axis(scale)
-
-    IDimage.set_cmap(color)
-
-    return id_fig, ax, IDimage
+    """utils_drawing.draw2D_axes, with the name color for the colormap."""
+    return draw2D_axes(image, x, y, ax, xlabel, ylabel, title, color, *args, **kwargs)

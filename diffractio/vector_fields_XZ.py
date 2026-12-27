@@ -88,6 +88,7 @@ from .utils_drawing import (
     colorbar_option,
     colorbar_setting,
     draw2D,
+    draw2D_axes as draw2D_xz,
     draw_edges,
     draw_streamlines,
     normalize_draw,
@@ -96,6 +97,7 @@ from .utils_drawing import (
     panels_layout,
     phase_colormap,
     reduce_matrix_size,
+    set_scale,
     subplots_adjust,
     tight_layout,
 )
@@ -1233,7 +1235,7 @@ class Vector_field_XZ:
             cmap=cmap,
             title=r"$I$",
         )
-        plt.axis(scale)
+        set_scale(plt.gca(), scale)
         draw_edges(self, plt, draw_borders, **kwargs)
 
         IDimage.set_clim(vmin=0)
@@ -1285,7 +1287,7 @@ class Vector_field_XZ:
             id_fig, ax, IDimage = draw2D_xz(
                 intensity1, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$I_x$", cmap=cmap
             )
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(0, intensity_max)
 
@@ -1293,7 +1295,7 @@ class Vector_field_XZ:
             id_fig, ax, IDimage = draw2D_xz(
                 intensity2, z0, x0, axs[1], xlabel=r"z ($\mu$m)", ylabel="", title=r"$I_y$", cmap=cmap
             )
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(0, intensity_max)
 
@@ -1305,7 +1307,7 @@ class Vector_field_XZ:
             id_fig, ax, IDimage = draw2D_xz(
                 intensity1, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$I_x$", cmap=cmap
             )
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(0, intensity_max)
 
@@ -1313,7 +1315,7 @@ class Vector_field_XZ:
             id_fig, ax, IDimage = draw2D_xz(
                 intensity2, z0, x0, axs[1], xlabel=r"z ($\mu$m)", ylabel="", title=r"$I_y$", cmap=cmap
             )
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(0, intensity_max)
 
@@ -1321,7 +1323,7 @@ class Vector_field_XZ:
             id_fig, ax, IDimage = draw2D_xz(
                 intensity3, z0, x0, axs[2], xlabel=r"z ($\mu$m)", ylabel="", title=r"$I_z$", cmap=cmap
             )
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(0, intensity_max)
 
@@ -1384,7 +1386,7 @@ class Vector_field_XZ:
             id_fig, ax, IDimage = draw2D_xz(
                 phase_x, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$\phi_x$", cmap=phase_colormap(cmap)
             )
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(-180, 180)
 
@@ -1392,7 +1394,7 @@ class Vector_field_XZ:
             id_fig, ax, IDimage = draw2D_xz(
                 phase_y, z0, x0, axs[1], xlabel=r"z ($\mu$m)", ylabel="", title=r"$\phi_y$", cmap=phase_colormap(cmap)
             )
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(-180, 180)
 
@@ -1404,7 +1406,7 @@ class Vector_field_XZ:
             id_fig, ax, IDimage = draw2D_xz(
                 phase_x, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$\phi_x$", cmap=phase_colormap(cmap)
             )
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(-180, 180)
 
@@ -1412,7 +1414,7 @@ class Vector_field_XZ:
             id_fig, ax, IDimage = draw2D_xz(
                 phase_y, z0, x0, axs[1], xlabel=r"z ($\mu$m)", ylabel="", title=r"$\phi_y$", cmap=phase_colormap(cmap)
             )
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(-180, 180)
 
@@ -1420,7 +1422,7 @@ class Vector_field_XZ:
             id_fig, ax, IDimage = draw2D_xz(
                 phase_z, z0, x0, axs[2], xlabel=r"z ($\mu$m)", ylabel="", title=r"$\phi_z$", cmap=phase_colormap(cmap)
             )
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
             draw_edges(self, plt, draw_borders, **kwargs)
             IDimage.set_clim(-180, 180)
 
@@ -1471,13 +1473,13 @@ class Vector_field_XZ:
         h1 = plt.subplot(2, 2, 1)
 
         self.__draw1__(intensity_x, color_intensity, r"$I_x$", label=colorbar_label(r"$|E_x|^2$", UNITS["E2"], logarithm, normalize))
-        plt.axis(scale)
+        set_scale(plt.gca(), scale)
         draw_edges(self, plt, draw_borders, **kwargs)
         plt.clim(0, intensity_max)
 
         h2 = plt.subplot(2, 2, 2)
         self.__draw1__(intensity_y, color_intensity, "$I_y$", label=colorbar_label(r"$|E_y|^2$", UNITS["E2"], logarithm, normalize))
-        plt.axis(scale)
+        set_scale(plt.gca(), scale)
         draw_edges(self, plt, draw_borders, **kwargs)
         plt.clim(0, intensity_max)
 
@@ -1486,7 +1488,7 @@ class Vector_field_XZ:
         phase[intensity_x < percentage_intensity * (intensity_x.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
         self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_x$", label=colorbar_label("phase", UNITS["angle"]))
-        plt.axis(scale)
+        set_scale(plt.gca(), scale)
         draw_edges(self, plt, draw_borders, **kwargs)
         plt.clim(-180, 180)
 
@@ -1495,7 +1497,7 @@ class Vector_field_XZ:
         phase[intensity_y < percentage_intensity * (intensity_y.max())] = np.nan  # no light: CONF_DRAWING['color_no_light']
 
         self.__draw1__(phase / degrees, phase_colormap(color_phase), r"$\phi_y$", label=colorbar_label("phase", UNITS["angle"]))
-        plt.axis(scale)
+        set_scale(plt.gca(), scale)
         draw_edges(self, plt, draw_borders, **kwargs)
         plt.clim(-180, 180)
 
@@ -1921,6 +1923,60 @@ class Vector_field_XZ:
 
         return fig, axs
 
+    def _draw_scalar_map(
+        self, data, title, label, unit, logarithm, normalize, cut_value, draw_borders, scale, cmap, **kwargs
+    ):
+        """Draws a positive magnitude (energy density, irradiance, modulus of the Poynting vector) with its colorbar.
+
+        Args:
+            data (numpy.array): (z, x) values
+            title (str): title of the drawing
+            label (str): symbol in the colorbar
+            unit (str): key of UNITS
+            logarithm, normalize, cut_value: see normalize_draw
+            draw_borders (bool): draws the borders of the objects. kwargs: options of draw_edges
+            scale (str): scale of the axes
+            cmap (str): colormap. If None, CONF_DRAWING["color_intensity"]
+        """
+        if cmap is None:
+            cmap = CONF_DRAWING["color_intensity"]
+        data = normalize_draw(data, logarithm, normalize, cut_value)
+
+        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=1)
+        _, _, IDimage = draw2D_xz(
+            data, self.z, self.x, ax=axs, xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", cmap=cmap, title=title
+        )
+        set_scale(plt.gca(), scale)
+        draw_edges(self, plt, draw_borders, **kwargs)
+        IDimage.set_clim(vmin=0)
+        add_colorbar(IDimage, axs, label=colorbar_label(label, UNITS[unit], logarithm, normalize))
+        return fig, axs
+
+    def _draw_poynting_components(
+        self, components, label, logarithm, normalize, cut_value, draw_borders, scale, cmap, **kwargs
+    ):
+        """Draws Sx, Sy and Sz, with sign and the same limits. Arguments: see _draw_scalar_map."""
+        if cmap is None:
+            cmap = CONF_DRAWING["color_amplitude_sign"]
+        tx, ty = rcParams["figure.figsize"]
+
+        components = normalize_draw_group(components, logarithm, normalize, cut_value)
+        S_lim = np.max(np.abs(components))
+
+        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
+        for i, (S, c) in enumerate(zip(components, "xyz")):
+            plt.subplot(1, 3, i + 1)
+            ylabel = r"x ($\mu$m)" if i == 0 else ""
+            _, _, IDimage = draw2D_xz(
+                S, self.z, self.x, axs[i], xlabel=r"z ($\mu$m)", ylabel=ylabel, title=rf"$S_{c}$", cmap=cmap
+            )
+            set_scale(plt.gca(), scale)
+            draw_edges(self, plt, draw_borders, **kwargs)
+            IDimage.set_clim(-S_lim, S_lim)
+
+        add_colorbar(IDimage, axs, label=colorbar_label(label, UNITS["S"], logarithm, normalize))
+        return fig, axs
+
     def __draw_poynting_vector_averaged__(
         self,
         logarithm,
@@ -1932,50 +1988,11 @@ class Vector_field_XZ:
         edge=None,
         **kwargs,
     ):
-
-        if cmap is None:
-            cmap = CONF_DRAWING["color_amplitude_sign"]
-        z0 = self.z
-        x0 = self.x
-
-        tx, ty = rcParams["figure.figsize"]
-
-        Sx, Sy, Sz = self.get("poynting_vector_averaged", matrix=True)
-        Sx, Sy, Sz = normalize_draw_group((Sx, Sy, Sz), logarithm, normalize, cut_value)
-
-        S_max = np.max((Sx, Sy, Sz))
-        S_min = np.min((Sx, Sy, Sz))
-        S_lim = np.max((abs(S_max), np.abs(S_min)))
-
-        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
-        plt.subplot(1, 3, 1)
-        plt.title(r"$S_x$")
-        id_fig, ax, IDimage = draw2D_xz(
-            Sx, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$S_x$", cmap=cmap
+        """Draws the time average of the Poynting vector: Sx, Sy and Sz."""
+        S = self.get("poynting_vector_averaged", matrix=True)
+        return self._draw_poynting_components(
+            S, r"$\langle S_i \rangle$", logarithm, normalize, cut_value, draw_borders, scale, cmap, **kwargs
         )
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, **kwargs)
-        IDimage.set_clim(-S_lim, S_lim)
-        # axes[0].set_axis_off()
-
-        plt.subplot(1, 3, 2)
-        plt.title(r"$S_y$")
-        id_fig, ax, IDimage = draw2D_xz(Sy, z0, x0, axs[1], xlabel=r"z ($\mu$m)", ylabel="", title=r"$S_y$", cmap=cmap)
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, **kwargs)
-        IDimage.set_clim(-S_lim, S_lim)
-        # axes[1].set_axis_off()
-
-        plt.subplot(1, 3, 3)
-        id_fig, ax, IDimage = draw2D_xz(Sz, z0, x0, axs[2], xlabel=r"z ($\mu$m)", ylabel="", title=r"$S_z$", cmap=cmap)
-        plt.title(r"$S_z$")
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, **kwargs)
-        IDimage.set_clim(-S_lim, S_lim)
-        # axes[2].set_axis_off()
-
-        add_colorbar(IDimage, axs, label=colorbar_label(r"$\langle S_i \rangle$", UNITS["S"], logarithm, normalize))
-        return fig, axs
 
     def __draw_poynting_vector__(
         self,
@@ -1988,61 +2005,11 @@ class Vector_field_XZ:
         edge=None,
         **kwargs,
     ):
-        """Draws the poynting vector.
-
-        Args:
-            logarithm (_type_): _description_
-            normalize (_type_): _description_
-            cut_value (_type_): _description_
-            draw_borders (bool, optional): _description_. Defaults to False.
-            scale (str, optional): _description_. Defaults to 'scaled'.
-            cmap (_type_, optional): _description_. Defaults to CONF_DRAWING["color_amplitude_sign"].
-            edge (_type_, optional): _description_. Defaults to None.
-        """
-        if cmap is None:
-            cmap = CONF_DRAWING["color_amplitude_sign"]
-
-        z0 = self.z
-        x0 = self.x
-
-        tx, ty = rcParams["figure.figsize"]
-
-        Sx, Sy, Sz = self.get("poynting_vector", matrix=True)
-        Sx, Sy, Sz = normalize_draw_group((Sx, Sy, Sz), logarithm, normalize, cut_value)
-
-        S_max = np.max((Sx, Sy, Sz))
-        S_min = np.min((Sx, Sy, Sz))
-        S_lim = np.max((abs(S_max), np.abs(S_min)))
-
-        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=3, sharex=True, figsize=(2 * tx, 1 * ty))
-        plt.subplot(1, 3, 1)
-        plt.title(r"$S_z$")
-        id_fig, ax, IDimage = draw2D_xz(
-            Sx, z0, x0, axs[0], xlabel=r"z ($\mu$m)", ylabel=r"x ($\mu$m)", title=r"$S_x$", cmap=cmap
+        """Draws the Poynting vector at t = 0: Sx, Sy and Sz."""
+        S = self.get("poynting_vector", matrix=True)
+        return self._draw_poynting_components(
+            S, r"$S_i$ (t = 0)", logarithm, normalize, cut_value, draw_borders, scale, cmap, **kwargs
         )
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, **kwargs)
-        IDimage.set_clim(-S_lim, S_lim)
-        # axes[0].set_axis_off()
-
-        plt.subplot(1, 3, 2)
-        plt.title(r"$S_y$")
-        id_fig, ax, IDimage = draw2D_xz(Sy, z0, x0, axs[1], xlabel=r"z ($\mu$m)", ylabel="", title=r"$S_y$", cmap=cmap)
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, **kwargs)
-        IDimage.set_clim(-S_lim, S_lim)
-        # axes[1].set_axis_off()
-
-        plt.subplot(1, 3, 3)
-        id_fig, ax, IDimage = draw2D_xz(Sz, z0, x0, axs[2], xlabel=r"z ($\mu$m)", ylabel="", title=r"$S_z$", cmap=cmap)
-        plt.title(r"$S_z$")
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, **kwargs)
-        IDimage.set_clim(-S_lim, S_lim)
-        # axes[2].set_axis_off()
-
-        add_colorbar(IDimage, axs, label=colorbar_label(r"$S_i$ (t = 0)", UNITS["S"], logarithm, normalize))
-        return fig, axs
 
     def __draw_poynting_total__(
         self,
@@ -2055,35 +2022,11 @@ class Vector_field_XZ:
         edge=None,
         **kwargs,
     ):
-
-        if cmap is None:
-            cmap = CONF_DRAWING["color_intensity"]
-        z0 = self.z
-        x0 = self.x
-
-        tx, ty = rcParams["figure.figsize"]
-
+        """Draws the modulus of the time average of the Poynting vector."""
         S = self.get("poynting_total", matrix=True)
-        S = normalize_draw(S, logarithm, normalize, cut_value)
-
-        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=1)
-
-        id_fig, ax, IDimage = draw2D_xz(
-            S,
-            self.z,
-            self.x,
-            ax=axs,
-            xlabel=r"z ($\mu$m)",
-            ylabel=r"x ($\mu$m)",
-            cmap=cmap,
-            title=r"$S_{total}$",
+        return self._draw_scalar_map(
+            S, r"$S_{total}$", r"$|\langle S \rangle|$", "S", logarithm, normalize, cut_value, draw_borders, scale, cmap, **kwargs
         )
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, **kwargs)
-
-        IDimage.set_clim(vmin=0)
-        add_colorbar(IDimage, axs, label=colorbar_label(r"$|\langle S \rangle|$", UNITS["S"], logarithm, normalize))
-        return fig, axs
 
     def __draw_energy_density__(
         self,
@@ -2096,36 +2039,11 @@ class Vector_field_XZ:
         edge=None,
         **kwargs,
     ):
-
-        if cmap is None:
-            cmap = CONF_DRAWING["color_intensity"]
-        z0 = self.z
-        x0 = self.x
-
-        tx, ty = rcParams["figure.figsize"]
-
-        S = self.get("energy_density", matrix=True)
-        S = np.real(S)
-        S = normalize_draw(S, logarithm, normalize, cut_value)
-
-        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=1)
-
-        id_fig, ax, IDimage = draw2D_xz(
-            S,
-            self.z,
-            self.x,
-            ax=axs,
-            xlabel=r"z ($\mu$m)",
-            ylabel=r"x ($\mu$m)",
-            cmap=cmap,
-            title=r"energy density",
+        """Draws the density of energy."""
+        S = np.real(self.get("energy_density", matrix=True))
+        return self._draw_scalar_map(
+            S, "energy density", r"$\langle u \rangle$", "u", logarithm, normalize, cut_value, draw_borders, scale, cmap, **kwargs
         )
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, **kwargs)
-
-        IDimage.set_clim(vmin=0)
-        add_colorbar(IDimage, axs, label=colorbar_label(r"$\langle u \rangle$", UNITS["u"], logarithm, normalize))
-        return fig, axs
 
     def __draw_irradiance__(
         self,
@@ -2139,36 +2057,11 @@ class Vector_field_XZ:
         mode="modulus",
         **kwargs,
     ):
-
-        if cmap is None:
-            cmap = CONF_DRAWING["color_intensity"]
-        z0 = self.z
-        x0 = self.x
-
-        tx, ty = rcParams["figure.figsize"]
-
-        S = self.get("irradiance", mode=mode, matrix=True)
-        S = np.real(S)
-        S = normalize_draw(S, logarithm, normalize, cut_value)
-
-        fig, axs = plt.subplots(layout="constrained", nrows=1, ncols=1)
-
-        id_fig, ax, IDimage = draw2D_xz(
-            S,
-            self.z,
-            self.x,
-            ax=axs,
-            xlabel=r"z ($\mu$m)",
-            ylabel=r"x ($\mu$m)",
-            cmap=cmap,
-            title=r"irradiance",
+        """Draws the irradiance. mode: see get."""
+        S = np.real(self.get("irradiance", mode=mode, matrix=True))
+        return self._draw_scalar_map(
+            S, "irradiance", "irradiance", "S", logarithm, normalize, cut_value, draw_borders, scale, cmap, **kwargs
         )
-        plt.axis(scale)
-        draw_edges(self, plt, draw_borders, **kwargs)
-
-        IDimage.set_clim(vmin=0)
-        add_colorbar(IDimage, axs, label=colorbar_label("irradiance", UNITS["S"], logarithm, normalize))
-        return fig, axs
 
     def __draw_stokes__(
         self,
@@ -2216,7 +2109,7 @@ class Vector_field_XZ:
             color, minimum, color_edges = (color_intensity, 0, "w.") if i == 0 else (color_stokes, -intensity_max, "k.")
             name = f"$S_{i}$"
             self.__draw1__(S, color, name, label=colorbar_label(name, UNITS["E2"], logarithm, normalize))
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
             draw_edges(self, plt, draw_borders, color=color_edges)
             plt.clim(minimum, intensity_max)
 
@@ -2599,7 +2492,7 @@ class Vector_field_XZ:
         )
         IDimage.set_clim(vmin=0)
         if scale not in ("", None, []):
-            ax.axis(scale)  # before the colorbar, which is placed from the size of the image
+            set_scale(ax, scale)  # before the colorbar, which is placed from the size of the image
         add_colorbar(IDimage, ax, label=colorbar_label(r"$|\langle S \rangle|$", UNITS["S"], logarithm, normalize))
         return fig, ax
 
@@ -2776,7 +2669,7 @@ class Vector_field_XZ:
         add_colorbar(h1, plt.gca(), label="|n|")
 
         if scale != "":
-            plt.axis(scale)
+            set_scale(plt.gca(), scale)
 
         if draw_borders is True:
             if self.borders is None or edge_matrix is None:
@@ -3225,87 +3118,6 @@ def wpm_planes(
         for array, block in zip(reflected, reflected_blocks):
             array[start - 1 : stop - 1] = bk.to_numpy(block)
     bk.free_memory()
-
-
-def draw2D_xz(
-    image,
-    x,
-    y,
-    ax=None,
-    xlabel=r"x ($\mu$m)",
-    ylabel=r"y ($\mu$m)",
-    title="",
-    cmap="YlGnBu",  # YlGnBu  seismic
-    interpolation="bilinear",  # 'bilinear', 'nearest'
-    scale="scaled",
-    reduce_matrix="standard",
-    range_scale="um",
-    verbose=False,
-):
-    """makes a drawing of XY
-
-    Args:
-        image (numpy.array): image to draw
-        x (numpy.array): positions x
-        y (numpy.array): positions y
-        ax (): axis
-        xlabel (str): label for x
-        ylabel (str): label for y
-        title (str): title
-        color (str): color
-        interpolation (str): 'bilinear', 'nearest'
-        scale (str): kind of axis (None, 'equal', 'scaled', etc.)
-        range_scale (str): 'um' o 'mm'
-        verbose (bool): if True prints information
-
-    Returns:
-        id_fig: handle of figure
-        IDax: handle of axis
-        IDimage: handle of image
-    """
-    if is_empty(reduce_matrix):
-        pass
-    elif reduce_matrix == "standard":
-        num_x = len(x)
-        num_y = len(y)
-        reduction_x = int(num_x / 500)
-        reduction_y = int(num_x / 500)
-
-        if reduction_x == 0:
-            reduction_x = 1
-        if reduction_y == 0:
-            reduction_y = 1
-
-        image = image[::reduction_x, ::reduction_y]
-    else:
-        image = image[:: reduce_matrix[0], :: reduce_matrix[1]]
-
-    if verbose is True:
-        print(f"image size {image.shape}")
-
-    if ax is None:
-        id_fig = plt.figure()
-        ax = id_fig.add_subplot(111)
-    else:
-        id_fig = None
-
-    if range_scale == "um":
-        extension = (x[0], x[-1], y[0], y[-1])
-    else:
-        extension = (x[0] / mm, x[-1] / mm, y[0] / mm, y[-1] / mm)
-        xlabel = "x (mm)"
-        ylabel = "y (mm)"
-
-    IDimage = ax.imshow(image.transpose(), interpolation=interpolation, aspect="auto", origin="lower", extent=extension)
-    ax.set_xlabel(xlabel)
-    ax.set_ylabel(ylabel)
-    ax.set_title(title)
-    if scale != "":
-        ax.axis(scale)
-
-    IDimage.set_cmap(cmap)
-
-    return id_fig, ax, IDimage
 
 
 def _poynting_flux(E, H, axis=-1):

@@ -65,6 +65,11 @@ History
   - Scalar_field_X.filter and Scalar_field_XY.apodization (B215): filter divided the field by its average (it did not keep the amplitude) and moved it if x = 0 is not at the center. apodization replaced the field by the apodizer, instead of multiplying it.
   - get_edges, cut_function and find_local_extrema (B216): get_edges gave IndexError with more falling than raising edges. cut_function (chirped_grating with length) lost the last point and changed the input array. find_local_extrema lost the last extremum; now the ends of the interval are not extrema.
   - divergence, curl, discretize(kind='amplitude') and get_amplitude(sign=True) of utils_math (B217): divergence and curl were wrong and gave TypeError: now they take (Ex, Ey, Ez) with the arrays of Vector_field_XYZ. discretize returned None, and get_amplitude gave 0 for the positive values.
+  - Scalar_mask_XY.set_amplitude(q=False, positive=False) (B218): the positive real values were changed to 0, and the negative ones were positive. Now the amplitude has the sign of the real part of the mask.
+  - Scalar_mask_XZ.mask_from_array (B219): angle did not rotate the surfaces. Now they rotate around r0.
+  - Scalar_mask_XZ.dots (B220): the indexes of x and z were swapped, so the points were in other positions or it gave IndexError, and the refractive index of the rest was 0. Now it is n_background.
+  - Scalar_mask_XY (B221): bullseye without num_rings, circular_sector with an integer radius and hammer with only one size gave TypeError. The documentation of laguerre_gauss_binary asked for two widths, but w0 is only one number.
+  - Scalar_mask_XY.dots_regular (B222): the indexes of x and y were swapped, so the points were in other positions or it gave IndexError.
   - New tests of utils_optics, utils_dxf and utils_math against known results: tests/test_utils_optics.py, tests/test_utils_dxf.py and tests/test_utils_math_functions.py.
 
 

@@ -59,6 +59,7 @@ from .utils_math import (
     cart2pol,
     exp_i,
     fft_convolution2d,
+    get_amplitude,
     gray_levels,
     laguerre_polynomial_nk,
     make_edge,
@@ -106,7 +107,8 @@ class Scalar_mask_XY(Scalar_field_XY):
         Args:
             q (int): 0 - amplitude as it is and phase is removed. 1 - take phase and convert to amplitude
 
-            positive (int): 0 - value may be positive or negative. 1 - value is only positive
+            positive (int): 0 - value may be positive or negative (sign of the real part of the mask, if q=0).
+                1 - value is only positive
         """
 
         amplitude = np.abs(self.u)
@@ -114,7 +116,8 @@ class Scalar_mask_XY(Scalar_field_XY):
 
         if q == False:
             if positive is False:
-                self.u = amp_min + (amp_max - amp_min) * amplitude * np.sign(phase)
+                # sign of the real part, as utils_math.get_amplitude. B218
+                self.u = amp_min + (amp_max - amp_min) * get_amplitude(self.u, sign=True)
             elif positive is True:
                 self.u = amp_min + (amp_max - amp_min) * amplitude
         else:
@@ -799,7 +802,9 @@ class Scalar_mask_XY(Scalar_field_XY):
         self.u = u
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
-    def dots_regular(self, xlim: tuple[float], ylim: tuple[float], num_data: int, verbose: bool = False):
+    def dots_regular(
+        self, xlim: tuple[float, float], ylim: tuple[float, float], num_data: tuple[int, int], verbose: bool = False
+    ):
         """Generates n x m or several point masks.
 
         Args:
@@ -821,7 +826,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             print(i_y0)
 
         iX, iY = np.meshgrid(i_x0, i_y0)
-        u[iX, iY] = 1
+        u[iY, iX] = 1  # (y, x). B222
 
         self.u = u
 
@@ -1162,7 +1167,7 @@ class Scalar_mask_XY(Scalar_field_XY):
             angles (float, float): initial and final angle in radians.
         """
 
-        if isinstance(radii, float):
+        if np.ndim(radii) == 0:
             radii = (0, radii)
 
         # Shift the grid to the center
@@ -1279,7 +1284,7 @@ class Scalar_mask_XY(Scalar_field_XY):
         fill_factor: float,
         first_radius=0,
         radius: float = 0,
-        num_rings=int,
+        num_rings: int = 0,
     ):
         """Bullseye: A structure based on multiple concentric rings of equal thickness (angular skeleton).
                     It may include a central circle and a set of radial arms (radial skeleton).
@@ -1293,7 +1298,7 @@ class Scalar_mask_XY(Scalar_field_XY):
                                 It defines the proportion of each period that is filled with material.
             first_radius (int, optional): radius of the first radius of th agular skeleton. Defaults to 0.
             radius (float, optional): radius of the central circle of the radial skeleton. Defaults to 0.
-            num_rings (_type_, optional): number of rings of the angular skeleton. Defaults to int.
+            num_rings (int, optional): number of rings of the angular skeleton. If 0, they fill the window. Defaults to 0.
 
         Returns:
             angular skeleton mask + radial skeleton mask.
@@ -2109,12 +2114,14 @@ class Scalar_mask_XY(Scalar_field_XY):
         self.u = u * t
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
-    def hammer(self, r0: tuple[float, float], size: float, hammer_width: float, angle: float = 0 * degrees):
+    def hammer(
+        self, r0: tuple[float, float], size: tuple[float, float] | float, hammer_width: float, angle: float = 0 * degrees
+    ):
         """Square with hammer (like in lithography). Not very useful, an example
 
         Args:
             r0 (float, float): (x0,y0) - center of square
-            size (float, float): size of the square
+            size (float, float) or (float): size of the square
             hammer_width (float): width of hammer
             angle (float): angle of the grating in radians
 
@@ -2123,8 +2130,8 @@ class Scalar_mask_XY(Scalar_field_XY):
                     hammer_width=5*um, angle=0*degrees)
         """
 
-        if len(size) == 1:
-            size = (size[0], size[0])
+        if np.size(size) == 1:
+            size = (np.ravel(size)[0], np.ravel(size)[0])
 
         t1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
         th1 = Scalar_mask_XY(self.x, self.y, self.wavelength, self.n_background)
@@ -2890,12 +2897,12 @@ class Scalar_mask_XY(Scalar_field_XY):
         self.u = exp_i(phase)
 
     @check_none("X", "Y", raise_exception=bool_raise_exception)
-    def laguerre_gauss_binary(self, r0: tuple[float, float], w0: tuple[float], n: float, l: float):
-        """Binary phase mask to generate an Hermite Gauss beam.
+    def laguerre_gauss_binary(self, r0: tuple[float, float], w0: float, n: int, l: int):
+        """Binary phase mask to generate a Laguerre Gauss beam.
 
         Args:
             r0 (float, float): (x,y) position of source.
-            w0 (float, float): width of the beam.
+            w0 (float): width of the beam (only one value, since the beam is circular).
             n (int): radial order.
             l (int): angular order.
 

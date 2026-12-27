@@ -300,7 +300,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             array1 (numpy.array): array (x,z) that delimits the first surface
             array2 (numpy.array): array (x,z) that delimits the second surface
             x_sides (float, float): limiting upper and lower values in x,
-            angle (float): angle of rotation (radians): TODO -> not working
+            angle (float): angle of rotation around r0 (radians)
             v_globals (dict): dict with global variables -> TODO perhaps it is not necessary
             interp_kind: 'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic'
         """
@@ -334,11 +334,15 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Xrot, Zrot = self.__rotate__(angle, r0)
 
-        i_z1, _, _ = nearest2(self.z, F1)
-        i_z2, _, _ = nearest2(self.z, F2)
-        inside1 = np.zeros_like(self.n, dtype=bool)
-        for i, xi in enumerate(self.x):
-            inside1[i_z1[i] : i_z2[i], i] = True
+        if angle == 0:
+            i_z1, _, _ = nearest2(self.z, F1)
+            i_z2, _, _ = nearest2(self.z, F2)
+            inside1 = np.zeros_like(self.n, dtype=bool)
+            for i, xi in enumerate(self.x):
+                inside1[i_z1[i] : i_z2[i], i] = True
+        else:
+            # the surfaces are evaluated in the rotated coordinates. B219
+            inside1 = (Zrot >= f1_interp(Xrot)) & (Zrot < f2_interp(Xrot))
 
         if x_sides is None:
             self.n[inside1] = refractive_index
@@ -808,21 +812,21 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         """Generates 1 or several point masks at positions r0
 
         Args:
-            positions (float, float) or (np.array, np.array): (x,z) point or points where mask is 1
-            refractive_index (float): refractive index
+            positions (float, float) or (np.array, np.array): (x,z) point or points with the refractive index
+            refractive_index (float): refractive index of the points. The rest is n_background
         """
         x0, z0 = positions
-        n = np.zeros_like(self.X)
+        n = np.full(self.X.shape, self.n_background, dtype=complex)  # (z, x). B220
 
         if type(positions[0]) in (int, float):
             i_x0, _, _ = nearest(self.x, x0)
             i_z0, _, _ = nearest(self.z, z0)
-            n[i_x0, i_z0] = refractive_index
+            n[i_z0, i_x0] = refractive_index
         else:
             i_x0s, _, _ = nearest2(self.x, x0)
             i_z0s, _, _ = nearest2(self.z, z0)
             for i_x0, i_z0 in zip(i_x0s, i_z0s):
-                n[i_x0, i_z0] = refractive_index
+                n[i_z0, i_x0] = refractive_index
 
         self.n = n
         return self

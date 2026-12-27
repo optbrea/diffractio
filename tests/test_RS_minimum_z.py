@@ -38,6 +38,7 @@ def test_XY_minimum_z_is_the_limit_of_RS(quality):
     assert RS_quality(rho_max, z_min, wavelength, dx) == pytest.approx(quality, rel=1e-9)
     if quality == 1.0:
         assert z_min == pytest.approx(1056.5, rel=1e-3)
+        assert not rs_warns(u, z_min)  # it warned by rounding: 'quality 1.00 < 1'
         assert not rs_warns(u, 1.01 * z_min)
         assert rs_warns(u, 0.95 * z_min)
     function = get_RS_minimum_z_XY(
@@ -55,10 +56,20 @@ def test_X_minimum_z_is_the_limit_of_RS(quality):
     dx = x[1] - x[0]
     assert RS_quality(x[-1] - x[0], z_min, wavelength, dx) == pytest.approx(quality, rel=1e-9)
     if quality == 1.0:
+        assert not rs_warns(u, z_min)  # it warned by rounding: 'quality 1.00 < 1'
         assert not rs_warns(u, 1.01 * z_min)
         assert rs_warns(u, 0.95 * z_min)
     function = get_RS_minimum_z_X(x[-1] - x[0], len(x), wavelength, quality=quality, verbose=False)
     assert function == pytest.approx(z_min, rel=1e-9)
+
+
+def test_no_warning_at_minimum_z():
+    """At z_min the quality can be 1 - 1e-16: RS warned 'quality 1.00 < 1' in the notebook quality_factor."""
+    for num_x in range(100, 200):
+        x = np.linspace(-500 * um, 500 * um, num_x)
+        u = Scalar_source_X(x=x, wavelength=0.5 * um)
+        u.plane_wave()
+        assert not rs_warns(u, u.get_RS_minimum_z(verbose=False))
 
 
 def test_minimum_z_zero_when_always_good():

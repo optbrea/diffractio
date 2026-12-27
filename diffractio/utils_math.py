@@ -1649,7 +1649,7 @@ def warn_RS_quality(quality: float, verbose: bool = False) -> None:
         quality (float): the lowest quality of the propagation (RS_quality).
         verbose (bool): if True, prints the quality when it is good.
     """
-    if quality < 1:
+    if quality < 1 - 1e-6:  # at get_RS_minimum_z the quality is 1 but for the rounding
         warnings.warn(
             f"RS: the sampling is too coarse (quality {quality:.2f} < 1) and the result may be wrong. Use a "
             "smaller step dx, a smaller window or a larger distance z (see get_RS_minimum_z).",

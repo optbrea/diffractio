@@ -901,6 +901,8 @@ def transmitances_reflectances_kx(
 ):
     """Transmitances and reflectances, where input are kx part of wavevector.
 
+    With absorbing n1, T + R is not 1 (the incident and reflected waves interfere) and T can be greater than 1.
+
     Args:
         kx (np.array): kx
         wavelength (float): wavelength
@@ -936,7 +938,8 @@ def transmitances_reflectances_kx(
         # flux of Hy = n E, with Re(kz / n^2): also valid when n2 is complex (metals)
         T_TM = np.real(kz_2 / n2**2) / np.real(kz_1 / n1**2) * np.abs(n2 / n1 * t_TM) ** 2
     if outputs[1]:
-        T_TE = np.real(kz_2 / kz_1 * np.abs(t_TE) ** 2)
+        # flux of E, with Re(kz): also valid when n1 is complex (B237)
+        T_TE = np.real(kz_2) / np.real(kz_1) * np.abs(t_TE) ** 2
     if outputs[2]:
         R_TM = np.abs(r_TM) ** 2
     if outputs[3]:
@@ -945,13 +948,13 @@ def transmitances_reflectances_kx(
     if has_draw:
         plt.figure()
         if outputs[0]:
-            plt.plot(kx, T_TM, "r", label=r"$t_{\parallel, TM}$")
+            plt.plot(kx, T_TM, "r", label=r"$T_{\parallel, TM}$")
         if outputs[1]:
-            plt.plot(kx, T_TE, "b", label=r"$t_{\perp, TE}$")
+            plt.plot(kx, T_TE, "b", label=r"$T_{\perp, TE}$")
         if outputs[2]:
-            plt.plot(kx, R_TM, "r-.", label=r"$r_{\parallel, TM}$")
+            plt.plot(kx, R_TM, "r-.", label=r"$R_{\parallel, TM}$")
         if outputs[3]:
-            plt.plot(kx, R_TE, "b-.", label=r"$r_{\perp, TE}$")
+            plt.plot(kx, R_TE, "b-.", label=r"$R_{\perp, TE}$")
 
         plt.xlabel(r"$k_x$")
         plt.legend()
@@ -1074,6 +1077,8 @@ def transmitances_reflectances(
 ):
     """Transmitances and reflectances, where input are angles of incidence.
 
+    With absorbing n1, T + R is not 1 (the incident and reflected waves interfere) and T can be greater than 1.
+
     Args:
         theta (np.array): angles
         wavelength (float): wavelength
@@ -1095,13 +1100,13 @@ def transmitances_reflectances(
     if has_draw:
         plt.figure()
         if outputs[0]:
-            plt.plot(theta / degrees, T_TM, "r", label=r"$t_{\parallel, TM}$")
+            plt.plot(theta / degrees, T_TM, "r", label=r"$T_{\parallel, TM}$")
         if outputs[1]:
-            plt.plot(theta / degrees, T_TE, "b", label=r"$t_{\perp, TE}$")
+            plt.plot(theta / degrees, T_TE, "b", label=r"$T_{\perp, TE}$")
         if outputs[2]:
-            plt.plot(theta / degrees, R_TM, "r-.", label=r"$r_{\parallel, TM}$")
+            plt.plot(theta / degrees, R_TM, "r-.", label=r"$R_{\parallel, TM}$")
         if outputs[3]:
-            plt.plot(theta / degrees, R_TE, "b-.", label=r"$r_{\perp, TE}$")
+            plt.plot(theta / degrees, R_TE, "b-.", label=r"$R_{\perp, TE}$")
 
         plt.xlim(theta[0] / degrees, theta[-1] / degrees)
         plt.xlabel(r"$\theta \, (^{\circ})$")

@@ -283,6 +283,21 @@ def test_energy_is_conserved(n1, n2):
     assert np.array(from_kx) == pytest.approx(np.array([T_TM, T_TE, R_TM, R_TE]))
 
 
+@pytest.mark.parametrize("n1, n2", [(1 + 1j, 1), (1 + 1j, 1.5), (1.5 + 0.1j, silver)])
+def test_transmittance_from_absorbing_medium(n1, n2):
+    """T is the ratio of the fluxes Re(E x H*) along z of the transmitted and incident waves. T_TE was wrong. B237"""
+    T_TM, T_TE, _, _ = uo.transmitances_reflectances(theta, 0.6, n1, n2)
+    t_TM, t_TE, _, _ = uo.fresnel_equations(theta, 0.6, n1, n2, has_draw=False)
+    cos_1 = np.cos(theta)
+    cos_2 = np.sqrt(1 - (n1 / n2 * np.sin(theta)) ** 2 + 0j)
+    # TE: H = n cos E;  TM: Ex = cos E, H = n E
+    assert T_TE == pytest.approx(np.real(n2 * cos_2) * abs(t_TE) ** 2 / np.real(n1 * cos_1))
+    assert T_TM == pytest.approx(np.real(np.conj(n2) * cos_2) * abs(t_TM) ** 2 / np.real(np.conj(n1) * cos_1))
+    # at normal incidence there is no difference between TE and TM
+    T_TM, T_TE, _, _ = uo.transmitances_reflectances(np.array([0.0]), 0.6, n1, n2)
+    assert T_TE == pytest.approx(T_TM)
+
+
 def test_brewster_and_total_reflection():
     brewster = np.array([np.arctan(1.5)])
     assert uo.transmitances_reflectances(brewster, 0.6, 1, 1.5)[2] == pytest.approx(0, abs=1e-12)
@@ -316,6 +331,7 @@ def test_transmitances_drawings(function):
     results = function(theta, 0.6, 1, 1.5, has_draw=True)
     for line, value in zip(plt.gca().lines, results):
         assert line.get_ydata() == pytest.approx(value)
+    assert [line.get_label()[1] for line in plt.gca().lines] == ["T", "T", "R", "R"]  # they were t and r
 
 
 # Extrema and envelopes ---------------------------------------------------------------------------

@@ -49,6 +49,7 @@ def test_repeat_structure_new_field_false():
     assert len(m.x) == 42
 
 
+@pytest.mark.skipif(not (root / "setup.py").exists(), reason="needs the source tree")
 def test_setup_has_no_console_script_to_a_missing_module():
     """B13: setup.py declared diffractio=diffractio.cli:main, and diffractio/cli.py does not exist."""
     text = (root / "setup.py").read_text()

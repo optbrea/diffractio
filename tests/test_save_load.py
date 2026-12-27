@@ -6,6 +6,7 @@ shape, type and values (round trip). Also: paths with dots, unknown extensions, 
 when loading, files without pickle and files written by the old save_data.
 """
 
+import importlib.util
 import os
 import sys
 
@@ -23,7 +24,9 @@ from diffractio.scalar_sources_XY import Scalar_source_XY
 from diffractio.vector_fields_XY import Vector_field_XY
 from diffractio.vector_fields_XZ import Vector_field_XZ
 
-FORMATS = ["npz", "mat", "h5"]
+# h5py is optional: the tests of .h5 are skipped without it
+without_h5py = pytest.mark.skipif(importlib.util.find_spec("h5py") is None, reason="needs h5py")
+FORMATS = ["npz", "mat", pytest.param("h5", marks=without_h5py)]
 
 # drawing configuration: it is not saved, the loaded object takes the current one
 NOT_SAVED = {"CONF_DRAWING"}

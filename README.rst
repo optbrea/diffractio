@@ -56,7 +56,8 @@ teaching optics. For the vector calculations, it integrates with the `Py_pol`_ p
 * Manual in PDF: https://diffractio.readthedocs.io/_/downloads/en/latest/pdf/
 * Source code: https://github.com/optbrea/diffractio/
 * Package: https://pypi.org/project/diffractio/
-* Free software: GPLv3 license
+* Free software: GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later).
+  Copyright (c) 2019-2026, Luis Miguel Sanchez Brea
 
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme_3D_EH.gif
    :width: 720

@@ -68,7 +68,8 @@ def test_symmetric_limits_XZ_E():
 KINDS_XY = ["intensity", "intensities", "intensities_rz", "phases", "EH", "E2H2", "fields", "stokes",
             "param_ellipses", "ellipses"]
 KINDS_XZ = ["intensity", "intensities", "phases", "fields", "E", "H", "EH", "E2H2", "poynting_vector",
-            "poynting_vector_averaged", "poynting_total", "energy_density", "irradiance", "stokes", "ellipses",
+            "poynting_vector_averaged", "poynting_total", "energy_density", "irradiance", "current",
+            "current_total", "absorption", "stokes", "ellipses",
             "param_ellipses", "refractive_index", "directions", "arrows"]
 AXIS_LABELS = {"", r"x ($\mu$m)", r"y ($\mu$m)", r"z ($\mu$m)"}
 

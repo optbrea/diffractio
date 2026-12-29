@@ -7,6 +7,7 @@ History
 
 * Improvements:
 
+  - Vector_field_XZ and Vector_field_XYZ, get and draw: new kinds 'current' (Jx, Jy, Jz, current in the objects, J = -i w eps0 (n^2 - n_b^2) E, in A/m^2), 'current_total' (its modulus) and 'absorption' (power absorbed in each point, 1/2 w eps0 Im(n^2) ``|E|^2``, in W/m^3). They only need E and the refractive index. The absorption added up in a gold film and in a metallic cylinder agrees with the exact one of diffractio.rigorous. New notebook examples_vector/currents_absorption, and drawings of the current in tutorial_xz, drawing_xyz and half_plane_metallic.
   - utils_drawing.draw_several_fields: new option scale='scaled' (or 'equal'), real proportions in the images XZ and RZ, as in Scalar_field_XZ.draw. By default they fill the panel, as before.
   - LICENSE has the complete text of the GPLv3 (before, only the notice, so GitHub did not recognize the license). The license does not change: GPL-3.0-or-later. It is also in CITATION.cff.
   - Internal: scipy.fft instead of scipy.fftpack, which is legacy in SciPy, in the functions that still used it (kernels of WPM and PWD, BPM). The results are the same.

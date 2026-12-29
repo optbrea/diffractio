@@ -24,6 +24,7 @@ import warnings
 from typing import get_args
 
 import numpy as np
+from scipy.constants import c as c_light
 from scipy.constants import epsilon_0, mu_0
 from scipy.ndimage import center_of_mass
 
@@ -153,7 +154,8 @@ def get_vector(cls, kind: get_vector_options, mode="modulus", **kwargs):
 
     Args:
         kind (str): 'fields', 'intensity', 'intensities', 'phases', 'poynting_vector', 'poynting_vector_averaged',
-        'poynting_total', 'energy_density', 'irradiance', 'stokes', 'params_ellipse', 'directions'
+        'poynting_total', 'energy_density', 'irradiance', 'current', 'current_total', 'absorption', 'stokes',
+        'params_ellipse', 'directions'. The currents and the absorption are only in XZ and XYZ
 
     Returns:
         The matrices of the kind requested. 'E' and 'H': (Ex, Ey, Ez) and (Hx, Hy, Hz).
@@ -246,6 +248,24 @@ def get_vector(cls, kind: get_vector_options, mode="modulus", **kwargs):
         else:
             raise ValueError(f"irradiance: mode must be 'modulus', 'Sz' or a direction (3 values), not {mode!r}")
         return irradiance
+
+    elif kind in ("current", "current_total", "absorption"):
+        if not all(isinstance(getattr(cls, axis, None), np.ndarray) for axis in ("x", "z")):
+            raise ValueError(f"get({kind!r}): it needs the refractive index of a volume, only in the frames XZ and XYZ.")
+
+        # w eps0, with the wavelength in meters (the lengths of diffractio are in um)
+        omega_epsilon_0 = 2 * np.pi * c_light / (cls.wavelength * 1e-6) * epsilon_0
+
+        if kind == "absorption":
+            # time average of the power absorbed by the material: q = 1/2 w eps0 Im(n^2) |E|^2 (W/m^3)
+            return 0.5 * omega_epsilon_0 * np.imag(cls.n**2) * cls.get("intensity")
+
+        # current of the charges of the object (free and bound), J = -i w eps0 (n^2 - n_b^2) E (A/m^2), with the
+        # phasors e^{-i w t}. It is the source of the scattered light: curl H = -i w eps0 n_b^2 E + J
+        factor = -1j * omega_epsilon_0 * (cls.n**2 - cls.n_background**2)
+        if kind == "current_total":
+            return np.abs(factor) * np.sqrt(cls.get("intensity"))
+        return factor * cls.Ex, factor * cls.Ey, factor * cls.Ez
 
     elif kind == "stokes":
         # S0, S1, S2, S3

@@ -235,6 +235,9 @@ KINDS_COLORBAR_BELOW = [
     "poynting_total",
     "energy_density",
     "irradiance",
+    "current",
+    "current_total",
+    "absorption",
     "param_ellipses",
 ]
 

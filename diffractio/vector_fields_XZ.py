@@ -538,6 +538,8 @@ class Vector_field_XZ:
         Args:
             kind (str): 'E', 'H', 'EH', 'fields', 'intensity', 'intensities', 'phases', 'poynting_vector',
                         'poynting_vector_averaged', 'poynting_total', 'energy_density', 'irradiance',
+                        'current' (Jx, Jy, Jz: current in the objects, A/m^2), 'current_total' (its modulus),
+                        'absorption' (power absorbed in each point, W/m^3),
                         'stokes', 'params_ellipse'
             mode (str): 'modulus', 'real', 'imag', 'phase', 'dB'
             is_matrix (bool): If True returns matrices. If False, each matrix is returned as a
@@ -1046,7 +1048,7 @@ class Vector_field_XZ:
         """Draws electromagnetic field
 
         Args:
-            kind (str):  'intensity', 'intensities', 'phases', 'fields', 'stokes', 'E', 'H', 'EH', 'E2H2', 'poynting_vector', 'poynting_vector_averaged',  'poynting_total',  'energy_density', 'irradiance', 'ellipses', 'param_ellipses', 'refractive_index', 'directions', 'arrows', 'streamlines', 'all'
+            kind (str):  'intensity', 'intensities', 'phases', 'fields', 'stokes', 'E', 'H', 'EH', 'E2H2', 'poynting_vector', 'poynting_vector_averaged',  'poynting_total',  'energy_density', 'irradiance', 'current', 'current_total', 'absorption', 'ellipses', 'param_ellipses', 'refractive_index', 'directions', 'arrows', 'streamlines', 'all'
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
             normalize (bool): If True, max(intensity)=1
             draw_borders (bool): If True, draws the borders of the structure
@@ -1118,6 +1120,15 @@ class Vector_field_XZ:
 
                 elif kind == "irradiance":
                     id_fig = self.__draw_irradiance__(logarithm, normalize, draw_borders, scale, **kwargs)
+
+                elif kind == "current":
+                    id_fig = self.__draw_current__(logarithm, normalize, draw_borders, scale, **kwargs)
+
+                elif kind == "current_total":
+                    id_fig = self.__draw_current_total__(logarithm, normalize, draw_borders, scale, **kwargs)
+
+                elif kind == "absorption":
+                    id_fig = self.__draw_absorption__(logarithm, normalize, draw_borders, scale, **kwargs)
 
                 elif kind == "stokes":
                     id_fig = self.__draw_stokes__(logarithm, normalize, draw_borders, scale, **kwargs)
@@ -1613,6 +1624,35 @@ class Vector_field_XZ:
         S = np.real(self.get("irradiance", mode=mode, matrix=True))
         return self._draw_scalar_map(
             S, "irradiance", "irradiance", "S", logarithm, normalize, draw_borders, scale, cmap, **kwargs
+        )
+
+    def __draw_current__(
+        self, logarithm, normalize, draw_borders=False, scale="scaled", cmap=None, edge=None, **kwargs
+    ):
+        """Draws the current in the objects at t = 0: real part of Jx, Jy and Jz, as 'E' for the electric field."""
+        if cmap is None:
+            cmap = CONF_DRAWING["color_amplitude_sign"]
+        J = normalize_draw_group([np.real(J_i) for J_i in self.get("current")], logarithm, normalize)
+        J_lim = np.max(np.abs(J))
+        label = colorbar_label(r"Re($J_i$)", UNITS["J"], logarithm, normalize)
+        return self._draw_row(J, "J", (-J_lim, J_lim), label, cmap, draw_borders, scale, **kwargs)
+
+    def __draw_current_total__(
+        self, logarithm, normalize, draw_borders=False, scale="scaled", cmap=None, edge=None, **kwargs
+    ):
+        """Draws the modulus of the current in the objects."""
+        J = self.get("current_total")
+        return self._draw_scalar_map(
+            J, "current", r"$|J|$", "J", logarithm, normalize, draw_borders, scale, cmap, **kwargs
+        )
+
+    def __draw_absorption__(
+        self, logarithm, normalize, draw_borders=False, scale="scaled", cmap=None, edge=None, **kwargs
+    ):
+        """Draws the power absorbed by the materials in each point."""
+        q = self.get("absorption")
+        return self._draw_scalar_map(
+            q, "absorption", "absorbed power", "q", logarithm, normalize, draw_borders, scale, cmap, **kwargs
         )
 
     def __draw_stokes__(

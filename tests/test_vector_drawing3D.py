@@ -27,6 +27,8 @@ MAGNITUDES = {
     "poynting_total": lambda E: E.get("poynting_total"),
     "energy_density": lambda E: E.get("energy_density"),
     "irradiance": lambda E: E.get("irradiance"),
+    "current_total": lambda E: E.get("current_total"),
+    "absorption": lambda E: E.get("absorption"),
 }
 
 
@@ -39,7 +41,7 @@ def vector_field(with_H: bool = True):
     E.Ez = 0.2j * beam * E.X / x[-1]
     if with_H:
         E.Hx, E.Hy, E.Hz = -0.002 * E.Ey, 0.002 * E.Ex, 0.001 * E.Ez
-    E.n[(E.X**2 + E.Y**2 + (E.Z - 15 * um) ** 2) < (4 * um) ** 2] = 1.5
+    E.n[(E.X**2 + E.Y**2 + (E.Z - 15 * um) ** 2) < (4 * um) ** 2] = 1.5 + 0.1j
     return E
 
 

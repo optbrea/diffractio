@@ -118,7 +118,7 @@ from .vector_masks_XY import Vector_mask_XY
 
 
 # kinds of Vector_field_XYZ.draw with several panels
-PANEL_KINDS = ("intensities", "E", "H", "EH", "stokes", "poynting_vector", "poynting_vector_averaged")
+PANEL_KINDS = ("intensities", "E", "H", "EH", "stokes", "poynting_vector", "poynting_vector_averaged", "current")
 
 
 class Vector_field_XYZ:
@@ -368,6 +368,8 @@ class Vector_field_XYZ:
         Args:
             kind (str): 'E', 'H', 'EH', 'fields', 'intensity', 'intensities', 'phases', 'poynting_vector',
                         'poynting_vector_averaged', 'poynting_total', 'energy_density', 'irradiance',
+                        'current' (Jx, Jy, Jz: current in the objects, A/m^2), 'current_total' (its modulus),
+                        'absorption' (power absorbed in each point, W/m^3),
                         'stokes', 'params_ellipse'
             mode (str): 'modulus', 'real', 'imag', 'phase', 'dB'
             is_matrix (bool): If True returns matrices. If False, each matrix is returned as a
@@ -1188,6 +1190,10 @@ class Vector_field_XYZ:
                 'energy_density': time average of the energy density, 1/4 (eps0 Re(n^2) ``|E|^2`` + mu0 ``|H|^2``)
                 (needs H),
                 'irradiance': modulus of the time average of the Poynting vector, ``|1/2 Re(E x H*)|`` (needs H),
+                'current': Jx, Jy and Jz, real part of the current in the objects, in three panels, with sign, divided
+                by their common maximum; only drawing 'slices' or 'volume',
+                'current_total': modulus of the current,
+                'absorption': power absorbed by the materials in each point,
                 'refractive_index': n.
                 Defaults to 'intensity'.
             drawing (str, optional): 'volume', 'clip', 'slices', 'projections', 'slider', 'isovalue'.
@@ -1241,6 +1247,9 @@ class Vector_field_XYZ:
             elif kind in ("poynting_vector", "poynting_vector_averaged"):
                 components = list(self.get(kind))
                 titles, signed = ["Sx", "Sy", "Sz"], [True] * 3
+            elif kind == "current":
+                components = [np.real(J_i) for J_i in self.get("current")]
+                titles, signed = ["Jx", "Jy", "Jz"], [True] * 3
             else:
                 components = list(self.get("stokes"))
                 titles, signed = ["S0", "S1", "S2", "S3"], [False, True, True, True]
@@ -1389,7 +1398,7 @@ class Vector_field_XYZ:
 
         Args:
             kind (str): 'intensity', 'intensity_x', 'intensity_y', 'intensity_z', 'poynting_total',
-                'energy_density', 'irradiance' or 'refractive_index' (see draw).
+                'energy_density', 'irradiance', 'current_total', 'absorption' or 'refractive_index' (see draw).
 
         Returns:
             (Scalar_field_XYZ, str): the scalar field and the kind of its 3D drawing ('intensity' or 'refractive_index').
@@ -1410,7 +1419,7 @@ class Vector_field_XYZ:
             magnitude = np.abs(self.Ey) ** 2
         elif kind == "intensity_z":
             magnitude = np.abs(self.Ez) ** 2
-        else:  # 'intensity', 'poynting_total', 'energy_density', 'irradiance' (modulus)
+        else:  # 'intensity', 'poynting_total', 'energy_density', 'irradiance' (modulus), 'current_total', 'absorption'
             magnitude = self.get(kind)
 
         field = vector_to_scalar_fields(self, np.sqrt(np.real(magnitude)))

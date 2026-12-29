@@ -14,6 +14,7 @@ Examples
    source/examples_vector/elliptical_rod_3D.ipynb
    source/examples_vector/diffraction_slit.ipynb
    source/examples_vector/half_plane_metallic.ipynb
+   source/examples_vector/currents_absorption.ipynb
    source/examples_vector/biprism_vector_effects.ipynb
    source/examples_vector/degree_of_paraxiality.ipynb
    source/examples_vector/converging_lens.ipynb

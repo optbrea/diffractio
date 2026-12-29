@@ -60,7 +60,7 @@ from numpy.lib.scimath import sqrt as csqrt
 from scipy.fft import fft2, fftshift, ifft2, ifftshift
 from scipy.signal import czt
 
-from .__init__ import degrees, mm, np, plt, seconds, um
+from .__init__ import degrees, mm, np, num_threads_default, plt, seconds, um
 from .backend import complex_dtype, fast_len, get_backend
 from .config import (
     CONF_DRAWING,
@@ -1368,16 +1368,17 @@ class Scalar_field_XY:
         vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
 
         However, the convolution Kernel has been changed to Rayleigh-Sommerfeld. The distance between the points
-        is R ~ R(x, y) + R(x', y') - ``|z|`` - (x x' + y y') / z, so the RS kernel G is approximately
+        is R ~ R(x, y) + R(x', y') - ``|z|`` - (x x' + y y') / R(x, y), so the RS kernel G is approximately
 
-            G(x - x', y - y', z) ~ C(z) G(x, y, z) G(x', y', z) exp(-i k (x x' + y y') / z),    C(z) = i lambda ``|z|`` exp(-i k z)
+            G(x - x', y - y', z) ~ C(z) G(x, y, z) G(x', y', z) exp(-i k (x x' + y y') / R(x, y)),    C(z) = i lambda ``|z|`` exp(-i k z)
 
-        (C(z) removes the phase kz and the amplitude of one of the two kernels). The sums in x' and y' are computed
-        with the chirp z-transform (utils_math.chirp_z_sum). Good approximation far enough from the mask (as Fresnel).
+        (C(z) removes the phase kz and the amplitude of one of the two kernels). x / R and y / R are the direction
+        cosines of the output point. The sums in x' and y' are computed with the chirp z-transform
+        (utils_math.chirp_z_sum). Good approximation far enough from the mask (as Fresnel), also at large angles.
 
-        Large angles: far from the mask the right phase is k (x x' + y y') / R, not k (x x' + y y') / z. The light of
-        the angle theta is then found at tan(theta') = sin(theta), at any distance. For an object of half-width a, it is
-        negligible if k a theta**3 / 2 << 1. check=True detects it. In X, CZT uses R and does not have this limit.
+        With large angles, the directions of the output points are not equispaced: the sum is computed at equispaced
+        directions and it is interpolated (relative error of about 1e-7), which takes several
+        times longer (0.3 s for 1024 x 1024 points in the CPU).
 
         Args:
             z (float): diffraction distance
@@ -2923,18 +2924,29 @@ def CZT_planes(u, x, y, wavelength: float, zs, xs, ys, bk, check: bool = False):
         Z = bk.asarray(zs[group])[:, None, None]
         sign = 1 if zs[group[0]] > 0 else -1
         S = U * _kernel_RS(X_in, Y_in, wavelength, Z, 1, "z", xp, sign)
-        S = chirp_z_sum(S, x, xs, k / Z, bk, axis=-1)  # sum in x'
-        S = chirp_z_sum(S, y, ys, k / Z, bk, axis=-2)  # sum in y'
+        if small_angles[group[0]]:  # R = z: equispaced directions
+            S = chirp_z_sum(S, x, xs, k / Z, bk, axis=-1)  # sum in x'
+            S = chirp_z_sum(S, y, ys, k / Z, bk, axis=-2)  # sum in y'
+        else:
+            S = xp.stack([_sum_directions(S[i], x, y, zs[iz], xs, ys, k, bk) for i, iz in enumerate(group)])
         C = sign * 1j * wavelength * xp.abs(Z) * xp.exp(-1j * k * Z)
         S *= C * dx * dy * _kernel_RS(X_out, Y_out, wavelength, Z, 1, "z", xp, sign)
         u_zs[group] = bk.to_numpy(S)
+
+    # largest difference between the phases k (x x' + y y') / R and k (x x' + y y') / z
+    x_max, y_max = np.abs(xs).max(), np.abs(ys).max()
+    distance = np.maximum(np.abs(zs), 1e-15)
+    difference = 1 / distance - 1 / np.sqrt(x_max**2 + y_max**2 + distance**2)
+    small_angles = k * (np.abs(x).max() * x_max + np.abs(y).max() * y_max) * difference < 1e-4
+    small_angles |= zs == 0  # no direction
 
     # each plane needs about 4 arrays of the size of the FFTs
     size_x = fast_len(len(x) + num_x - 1)
     size_y = fast_len(len(y) + num_y - 1)
     num_planes = bk.group_size(4 * 16 * max(len(y), num_y) * max(size_x, size_y), num_z)
-    for indexes in (np.flatnonzero(zs > 0), np.flatnonzero(zs <= 0)):
-        bk.compute_in_groups(compute, indexes, num_planes)
+    for same_sign in (zs > 0, zs <= 0):
+        for same_method in (small_angles, ~small_angles):
+            bk.compute_in_groups(compute, np.flatnonzero(same_sign & same_method), num_planes)
 
     if check is True:
         i = np.argmin(np.abs(zs))
@@ -2946,6 +2958,78 @@ def CZT_planes(u, x, y, wavelength: float, zs, xs, ys, bk, check: bool = False):
             )
     bk.free_memory()
     return u_zs
+
+
+def _sum_directions(v, x, y, z: float, xs, ys, k: float, bk):
+    r"""Internal: sum of CZT for each output position (x_out, y_out) of the plane z,
+
+        S = sum_x' sum_y' v(x', y') exp(-i k (x' sx + y' sy)),    sx = sign(z) x_out / R,    sy = sign(z) y_out / R
+
+    with R = sqrt(x_out**2 + y_out**2 + z**2). The directions (sx, sy) are not equispaced, as chirp_z_sum needs. S is
+    computed at equispaced directions and interpolated with 8 x 8 points, as in the non-uniform FFTs: the
+    interpolation function is exp(beta (sqrt(1 - t**2) - 1)), and v is divided before by its Fourier transform.
+    The relative error is about 1e-7.
+
+    Args:
+        v (array): values in the device, shape (len(y), len(x)).
+        x, y (np.array): input positions.
+        z (float): output plane.
+        xs, ys (np.array): output positions.
+        k (float): wavenumber in the medium.
+        bk (Backend): device of the computation.
+
+    Returns:
+        array in the device, of shape (len(ys), len(xs)).
+
+    Reference:
+        - Barnett, A. H., Magland, J., af Klinteberg, L. (2019). "A parallel nonuniform fast Fourier transform library based on an exponential of semicircle kernel". SIAM J. Sci. Comput. 41(5), C479-C504.
+    """
+    xp = bk.xp
+    width = 8  # points of the interpolation in each axis
+    beta = 2.3 * width
+    window = lambda t, xp: xp.exp(beta * (xp.sqrt(xp.maximum(1 - t**2, 0)) - 1))
+    nodes, weights = np.polynomial.legendre.leggauss(64)  # integral for the Fourier transform of window
+
+    X, Y = np.meshgrid(xs, ys)
+    R = np.sign(z) * np.sqrt(X**2 + Y**2 + z**2)
+
+    def equispaced(positions, s):
+        """Equispaced directions that include all the s, and factor for v, in one axis."""
+        center = (positions[0] + positions[-1]) / 2  # S changes more slowly if x' is measured from the centre
+        step = np.pi / (k * (positions[-1] - positions[0]))  # half of the largest step (Nyquist)
+        num = int(np.ceil((s.max() - s.min()) / step)) + width + 2
+        directions = s.min() + step * (np.arange(num) - width // 2)
+        phases = k * (positions - center)[:, None] * step * width / 2 * nodes[None, :]
+        transform = width / 2 * (np.cos(phases) * window(nodes, np) * weights).sum(axis=1)
+        return center, step, directions, 1 / transform
+
+    x_center, step_x, directions_x, factor_x = equispaced(x, X / R)
+    y_center, step_y, directions_y, factor_y = equispaced(y, Y / R)
+
+    S = v * bk.asarray(factor_x)[None, :] * bk.asarray(factor_y)[:, None]
+    S = chirp_z_sum(S, x - x_center, directions_x, k, bk, axis=-1)
+    S = chirp_z_sum(S, y - y_center, directions_y, k, bk, axis=-2).ravel()
+    num_x = len(directions_x)
+
+    def interpolate(rows):
+        """Values of S at the output positions of some rows."""
+        sx, sy = bk.asarray(X[rows] / R[rows]), bk.asarray(Y[rows] / R[rows])
+        position_x, position_y = (sx - directions_x[0]) / step_x, (sy - directions_y[0]) / step_y
+        ix = xp.ceil(position_x - width / 2).astype(np.int64)  # first of the points
+        iy = xp.ceil(position_y - width / 2).astype(np.int64)
+        windows_x = [window((ix + i - position_x) * 2 / width, xp) for i in range(width)]
+        result = xp.zeros(sx.shape, dtype=complex)
+        for j in range(width):
+            index = (iy + j) * num_x + ix
+            line = sum(windows_x[i] * S[index + i] for i in range(width))
+            result += window((iy + j - position_y) * 2 / width, xp) * line
+        return result * xp.exp(-1j * k * (sx * x_center + sy * y_center))
+
+    if bk.is_gpu:
+        return interpolate(slice(None))
+    num_blocks = min(len(ys), X.size // 16384 + 1)  # small blocks of rows, in several threads
+    with ThreadPoolExecutor(num_threads_default) as executor:
+        return np.concatenate(list(executor.map(interpolate, np.array_split(np.arange(len(ys)), num_blocks))))
 
 
 def CZT_error(u, x, y, wavelength: float, z: float, xs, ys, u_czt, bk, num_points: int = 5) -> float:

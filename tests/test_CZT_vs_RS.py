@@ -5,15 +5,20 @@ B100: CZT had an extra global phase, exp(i (kz - 3 pi / 4)) in X and exp(ikz) in
 was in the two RS factors (input and output) of the kernel.
 B238: CZT in X used the phase k x x' / z, instead of k x x' / R(x): the light of the angle theta was at
 tan(theta') = sin(theta), at any distance.
+B241: the same in XY, with (x x' + y y') / z instead of (x x' + y y') / R(x, y). Also in VCZT.
 """
 
 import numpy as np
 import pytest
 
 from diffractio import degrees, mm, um
+from diffractio.backend import gpu_available
 from diffractio.scalar_fields_X import kernelRS, kernelRSinverse
+from diffractio.scalar_fields_XY import kernelRS as kernelRS_XY
+from diffractio.scalar_fields_XY import kernelRSinverse as kernelRSinverse_XY
 from diffractio.scalar_masks_X import Scalar_mask_X
 from diffractio.scalar_masks_XY import Scalar_mask_XY
+from diffractio.vector_fields_XY import Vector_field_XY
 
 wavelength = 0.6328 * um
 
@@ -115,15 +120,83 @@ def test_CZT_XY_same_as_RS(z):
     assert relative_difference(u_czt, u_rs) < 1e-2
 
 
+# large angles in XY (B241)
+
+
+def two_squares_XY():
+    """Two squares of 1 um, not centred, with different windows in x and y: light until 90 degrees."""
+    x = np.linspace(-5 * um, 5 * um, 201)
+    y = np.linspace(-3 * um, 4 * um, 141)
+    t = Scalar_mask_XY(x, y, wavelength)
+    X, Y = np.meshgrid(x, y)
+    square = lambda x0, y0: (np.abs(X - x0) < 0.5 * um) & (np.abs(Y - y0) < 0.5 * um)
+    t.u = np.where(square(1 * um, 0) | square(-3 * um, 2 * um), 1.0, 0.0).astype(complex)
+    return t
+
+
+def RS_direct_XY(t, z, x_points, y_points, kind="z", u=None):
+    """Sum of RS with the exact kernel at the points, without approximations in the distance."""
+    kernel = kernelRS_XY if z > 0 else kernelRSinverse_XY
+    u = t.u if u is None else u
+    area = (t.x[1] - t.x[0]) * (t.y[1] - t.y[0])
+    G = lambda x, y: kernel(x - t.x[None, :], y - t.y[:, None], wavelength, z, n=1, kind=kind)
+    return np.array([(G(x, y) * u).sum() * area for x, y in zip(x_points, y_points)])
+
+
+devices = ["cpu", pytest.param("gpu", marks=pytest.mark.skipif(not gpu_available(), reason="no GPU"))]
+
+
+@pytest.mark.parametrize("device", devices)
+@pytest.mark.parametrize("z", [1 * mm, -1 * mm, 100 * mm])
+def test_CZT_XY_large_angles(z, device):
+    """Until 60 degrees in x and in y (68 degrees in the corners). Before, the error did not decrease with z."""
+    t = two_squares_XY()
+    window = np.abs(z) * np.tan(60 * degrees)
+    xout, yout = np.linspace(-window, window, 301), np.linspace(-0.2 * window, window, 241)
+    u = t.CZT(z, xout, yout, device=device).u
+    j, i = [index.ravel() for index in np.meshgrid(np.arange(0, 241, 20), np.arange(0, 301, 20))]
+    assert relative_difference(u[j, i], RS_direct_XY(t, z, xout[i], yout[j])) < 1e-2
+
+
+def test_CZT_XY_large_angles_lines_points_and_several_z():
+    """Lines, points and several planes give the same as one plane."""
+    t = two_squares_XY()
+    zs = np.array([1 * mm, 2 * mm, -5 * mm])
+    xout, yout = np.linspace(-0.2 * mm, 3 * mm, 81), np.linspace(-1 * mm, 1 * mm, 61)
+    u_xyz = t.CZT(zs, xout, yout).u
+    u_line = t.CZT(zs, xout, yout[10]).u
+    for n, z in enumerate(zs):
+        plane = t.CZT(float(z), xout, yout).u
+        atol = 1e-6 * np.abs(plane).max()
+        np.testing.assert_allclose(u_xyz[n], plane, atol=atol)
+        np.testing.assert_allclose(u_line[n], plane[10], atol=atol)
+        np.testing.assert_allclose(t.CZT(float(z), xout[70], yout[10]), plane[10, 70], atol=atol)
+
+
+def test_VCZT_XY_large_angles():
+    """The three components, with Ez from the exact kernels of the derivatives in x and y."""
+    t = two_squares_XY()
+    z = 2 * mm
+    E0 = Vector_field_XY(t.x, t.y, wavelength)
+    E0.Ex, E0.Ey = t.u, 0.5j * t.u
+    xout = np.linspace(-1, 1, 101) * z * np.tan(60 * degrees)
+    E = E0.VCZT(z, xout, xout)
+    j, i = [index.ravel() for index in np.meshgrid(np.arange(0, 101, 10), np.arange(0, 101, 10))]
+    points = xout[i], xout[j]
+    Ez = -RS_direct_XY(t, z, *points, kind="x", u=E0.Ex) - RS_direct_XY(t, z, *points, kind="y", u=E0.Ey)
+    assert relative_difference(E.Ex[j, i], RS_direct_XY(t, z, *points)) < 1e-2
+    assert relative_difference(E.Ez[j, i], Ez) < 1e-2
+
+
 def test_CZT_XY_lines_and_point_same_as_plane():
     x = np.linspace(-250 * um, 250 * um, 257)
     t = square_XY(x)
     z = 10 * mm
     plane = t.CZT(z, x, x).u
     i0 = 128  # x[i0] = 0
-    np.testing.assert_allclose(t.CZT(z, x, 0.0).u, plane[i0, :], rtol=1e-10, atol=1e-14)
-    np.testing.assert_allclose(t.CZT(z, 0.0, x).u, plane[:, i0], rtol=1e-10, atol=1e-14)
-    np.testing.assert_allclose(t.CZT(z, 0.0, 0.0), plane[i0, i0], rtol=1e-10)
+    np.testing.assert_allclose(t.CZT(z, x, 0.0).u, plane[i0, :], atol=1e-6 * np.abs(plane).max())
+    np.testing.assert_allclose(t.CZT(z, 0.0, x).u, plane[:, i0], atol=1e-6 * np.abs(plane).max())
+    np.testing.assert_allclose(t.CZT(z, 0.0, 0.0), plane[i0, i0], rtol=1e-6)
 
 
 def test_CZT_XY_several_z_same_as_one_z():
@@ -134,8 +207,8 @@ def test_CZT_XY_several_z_same_as_one_z():
     u_xz = t.CZT(z, x, 0.0).u
     for i, z_now in enumerate(z):
         plane = t.CZT(float(z_now), x, x).u
-        np.testing.assert_allclose(u_xyz[i], plane, rtol=1e-10, atol=1e-14)
-        np.testing.assert_allclose(u_xz[i, :], plane[64, :], rtol=1e-10, atol=1e-14)
+        np.testing.assert_allclose(u_xyz[i], plane, atol=1e-6 * np.abs(plane).max())
+        np.testing.assert_allclose(u_xz[i, :], plane[64, :], atol=1e-6 * np.abs(plane).max())
 
 
 # warning when the distance is too short for the approximation of CZT --------------------------------

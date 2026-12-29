@@ -54,6 +54,7 @@ teaching optics. For the vector calculations, it integrates with the `Py_pol`_ p
 
 * Documentation: https://diffractio.readthedocs.io/en/latest/
 * Manual in PDF: https://diffractio.readthedocs.io/_/downloads/en/latest/pdf/
+* Notebooks in Google Colab, without installing anything: https://diffractio.readthedocs.io/en/latest/readme.html#try-it-in-google-colab
 * Source code: https://github.com/optbrea/diffractio/
 * Package: https://pypi.org/project/diffractio/
 * Free software: GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later).
@@ -151,7 +152,12 @@ Diffraction by a circular aperture (Rayleigh-Sommerfeld), and focusing by a lens
 
 The GPU is used by adding ``device="gpu"``, for example ``(u0 * t).RS(z=50 * mm, device="gpu")``.
 
-**Without installing anything**, these notebooks can be executed in the browser with Google Colab:
+
+Try it in Google Colab
+----------------------
+
+These notebooks can be executed in the browser, **without installing anything**. Each notebook of the list has the
+button *Open in Colab*, also in the documentation:
 
 * Classical experiments:
 
@@ -175,6 +181,10 @@ The GPU is used by adding ``device="gpu"``, for example ``(u0 * t).RS(z=50 * mm,
   * `Radial, azimuthal and other vector beams <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/tutorial_vector/vector_XY/sources_xy.ipynb>`_
   * `Focusing with a high numerical aperture <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_vector/high_na_focusing.ipynb>`_
   * `Segmented q-plate <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/articles_vector/q_plate_segmented.ipynb>`_
+
+
+More notebooks
+----------------------
 
 The `documentation <https://diffractio.readthedocs.io/en/latest/>`_ has many Jupyter notebooks:
 `scalar tutorials <https://diffractio.readthedocs.io/en/latest/tutorials_scalar.html>`_,

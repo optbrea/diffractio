@@ -3,12 +3,15 @@
 B10: the centre of CZT was shifted one pixel (Bluestein took the output one position later).
 B100: CZT had an extra global phase, exp(i (kz - 3 pi / 4)) in X and exp(ikz) in XY, because the phase kz
 was in the two RS factors (input and output) of the kernel.
+B238: CZT in X used the phase k x x' / z, instead of k x x' / R(x): the light of the angle theta was at
+tan(theta') = sin(theta), at any distance.
 """
 
 import numpy as np
 import pytest
 
-from diffractio import mm, um
+from diffractio import degrees, mm, um
+from diffractio.scalar_fields_X import kernelRS, kernelRSinverse
 from diffractio.scalar_masks_X import Scalar_mask_X
 from diffractio.scalar_masks_XY import Scalar_mask_XY
 
@@ -63,6 +66,46 @@ def test_CZT_X_points_same_as_CZT():
         np.testing.assert_allclose(u_points[i], np.squeeze(u_one), rtol=1e-10)
 
 
+# large angles (B238) ---------------------------------------------------------------------------------
+
+
+def two_slits_X():
+    """Two slits of 1 um separated 4 um, not centred: light until 90 degrees."""
+    x = np.linspace(-5 * um, 5 * um, 501)
+    t = Scalar_mask_X(x, wavelength)
+    t.u = np.where((np.abs(x - 1 * um) < 0.5 * um) | (np.abs(x + 3 * um) < 0.5 * um), 1.0, 0.0).astype(complex)
+    return t
+
+
+def RS_direct_X(t, z, xout):
+    """Sum of RS with the exact kernel (Hankel function), without approximations in the distance."""
+    kernel = kernelRS if z > 0 else kernelRSinverse
+    G = kernel(xout[:, None] - t.x[None, :], wavelength, z, n=1, kind="z", fast=False)
+    return (G * t.u).sum(axis=1) * (t.x[1] - t.x[0])
+
+
+@pytest.mark.parametrize("z", [1 * mm, -1 * mm, 100 * mm])
+def test_CZT_X_large_angles(z):
+    """Until 60 degrees. Before, the error did not decrease with z."""
+    t = two_slits_X()
+    xout = np.linspace(-1, 1, 2001) * np.abs(z) * np.tan(60 * degrees)
+    assert relative_difference(t.CZT(z, xout).u, RS_direct_X(t, z, xout)) < 1e-2
+
+
+def test_CZT_X_large_angles_several_z_and_points():
+    """Several planes, a window that is not centred and separate points give the same as one plane."""
+    t = two_slits_X()
+    z = np.array([1 * mm, 2 * mm, -5 * mm])
+    xout = np.linspace(-0.2 * mm, 3 * mm, 801)
+    u_xz = t.CZT(z, xout).u
+    for i, z_now in enumerate(z):
+        plane = t.CZT(float(z_now), xout).u
+        assert relative_difference(plane, RS_direct_X(t, z_now, xout)) < 1e-2
+        np.testing.assert_allclose(u_xz[i], plane, atol=1e-7 * np.abs(plane).max())
+        points = t.CZT_points(np.full(5, z_now), xout[::200])
+        np.testing.assert_allclose(points, plane[::200], atol=1e-7 * np.abs(plane).max())
+
+
 @pytest.mark.parametrize("z", [5 * mm, 20 * mm, -5 * mm])
 def test_CZT_XY_same_as_RS(z):
     x = np.linspace(-250 * um, 250 * um, 513)
@@ -105,12 +148,12 @@ def lens_XY(x, focal):
 
 
 def test_CZT_X_warns_if_too_close():
-    """At 1 mm, a slit of 20 um seen in +-500 um: CZT has an error of 12 % (RS as reference)."""
+    """At 2 mm, a slit of 500 um seen in +-500 um: CZT has an error of 39 % (RS as reference)."""
     x = np.linspace(-500 * um, 500 * um, 4097)
     t = Scalar_mask_X(x, wavelength)
-    t.slit(x0=0, size=20 * um)
+    t.slit(x0=0, size=500 * um)
     with pytest.warns(UserWarning, match="CZT"):
-        t.CZT(1 * mm, x, check=True)
+        t.CZT(2 * mm, x, check=True)
 
 
 def test_CZT_XY_warns_if_too_close():

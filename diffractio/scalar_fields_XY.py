@@ -1375,6 +1375,10 @@ class Scalar_field_XY:
         (C(z) removes the phase kz and the amplitude of one of the two kernels). The sums in x' and y' are computed
         with the chirp z-transform (utils_math.chirp_z_sum). Good approximation far enough from the mask (as Fresnel).
 
+        Large angles: far from the mask the right phase is k (x x' + y y') / R, not k (x x' + y y') / z. The light of
+        the angle theta is then found at tan(theta') = sin(theta), at any distance. For an object of half-width a, it is
+        negligible if k a theta**3 / 2 << 1. check=True detects it. In X, CZT uses R and does not have this limit.
+
         Args:
             z (float): diffraction distance
             xout (np.array): x np.array with positions of the output plane (equispaced)

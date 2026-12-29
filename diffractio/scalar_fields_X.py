@@ -53,7 +53,7 @@ import warnings
 from numpy import angle, concatenate, pi, shape, sqrt
 from numpy.lib.scimath import sqrt as csqrt
 from scipy.fft import fft, fftshift, ifft, ifftshift
-from scipy.interpolate import interp1d
+from scipy.interpolate import interp1d, make_interp_spline
 
 from typing import get_args
 
@@ -1045,12 +1045,13 @@ class Scalar_field_X:
         vector diffraction using the Bluestein method." Light: Science & Applications 9.1 (2020): 119."
 
         However, the convolution Kernel has been changed to Rayleigh-Sommerfeld. The distance between the points
-        is R(x - x') ~ R(x) + R(x') - z - x x' / z, so the RS kernel G is approximately
+        is R(x - x') ~ R(x) + R(x') - z - x x' / R(x), so the RS kernel G is approximately
 
-            G(x - x', z) ~ C(z) G(x, z) G(x', z) exp(-i k x x' / z),    C(z) = -i sqrt(lambda ``|z|``) exp(-i k z + sign(z) 3 pi i / 4)
+            G(x - x', z) ~ C(z) G(x, z) G(x', z) exp(-i k x x' / R(x)),    C(z) = -i sqrt(lambda ``|z|``) exp(-i k z + sign(z) 3 pi i / 4)
 
-        (C(z) removes the phase kz and the amplitude of one of the two kernels). The sum in x' is computed with the
-        chirp z-transform (utils_math.chirp_z_sum). Good approximation far enough from the mask (as Fresnel).
+        (C(z) removes the phase kz and the amplitude of one of the two kernels). x / R(x) is the sine of the angle of
+        the output point. The sum in x' is computed with the chirp z-transform (utils_math.chirp_z_sum).
+        Good approximation far enough from the mask, at any angle.
 
         Args:
             z (float or np.array): diffraction distance
@@ -1154,7 +1155,8 @@ class Scalar_field_X:
             X_out = bk.asarray(xs[group])[:, None]
             sign = 1 if zs[group[0]] > 0 else -1
             v = U * _kernel_RS(X_in, wavelength, Z, 1, "z", False, xp, sign)
-            S = (v * xp.exp(-1j * k / Z * X_in * X_out)).sum(axis=-1)
+            R_out = sign * xp.sqrt(X_out**2 + Z**2)
+            S = (v * xp.exp(-1j * k * X_in * X_out / R_out)).sum(axis=-1)
             C = -1j * xp.sqrt(wavelength * xp.abs(Z)) * xp.exp(-1j * k * Z + sign * 0.75j * np.pi)
             u_point = C * dx * _kernel_RS(X_out, wavelength, Z, 1, "z", False, xp, sign)
             u_out[group] = bk.to_numpy(u_point[:, 0] * S)
@@ -1880,7 +1882,7 @@ def CZT_planes(u, x, wavelength: float, zs, xs, bk, check: bool = False):
         """CZT to the planes zs[group] (all with the same sign of z)."""
         Z = bk.asarray(zs[group])[:, None]
         sign = 1 if zs[group[0]] > 0 else -1
-        S = chirp_z_sum(U * _kernel_RS(X_in, wavelength, Z, 1, "z", False, xp, sign), x, xs, k / Z, bk)
+        S = _sum_directions(U * _kernel_RS(X_in, wavelength, Z, 1, "z", False, xp, sign), x, zs[group], xs, k, bk)
         C = -1j * xp.sqrt(wavelength * xp.abs(Z)) * xp.exp(-1j * k * Z + sign * 0.75j * np.pi)
         u_zs[group, :] = bk.to_numpy(C * dx * _kernel_RS(X_out, wavelength, Z, 1, "z", False, xp, sign) * S)
 
@@ -1899,6 +1901,46 @@ def CZT_planes(u, x, wavelength: float, zs, xs, bk, check: bool = False):
             )
     bk.free_memory()
     return u_zs
+
+
+def _sum_directions(v, x, zs, xs, k: float, bk):
+    r"""Internal: sum of CZT for each plane z and each output position x_out,
+
+        S = sum_x' v(x') exp(-i k x' s),    s = sign(z) x_out / R = sin(theta),    R = sqrt(x_out**2 + z**2)
+
+    The positions s are not equispaced, as chirp_z_sum needs. As S is a smooth function of s, it is computed at
+    equispaced values of s, close enough, and interpolated (splines of order 5, relative error about 1e-7 or less).
+
+    Args:
+        v (array): values in the device, shape (len(zs), len(x)).
+        x, zs, xs (np.array): input positions, planes (all with the same sign) and output positions.
+        k (float): wavenumber in the medium.
+        bk (Backend): device of the computation.
+
+    Returns:
+        array in the device, of shape (len(zs), len(xs)).
+    """
+    sines = np.sign(zs)[:, None] * xs[None, :] / np.hypot(xs[None, :], zs[:, None])  # one row for each plane
+    if len(xs) == 1:
+        return (v * bk.xp.exp(-1j * k * bk.asarray(sines) * bk.asarray(x)[None, :])).sum(axis=-1, keepdims=True)
+
+    # x' is measured from the centre of the input window: S changes more slowly with s, and fewer points are needed
+    x_center = (x[0] + x[-1]) / 2
+    x_half = (x[-1] - x[0]) / 2
+    s_center = (sines.max(axis=1) + sines.min(axis=1)) / 2
+    s_half = np.maximum((sines.max(axis=1) - sines.min(axis=1)) / 2, 1e-15)  # not 0 if all the xs are equal
+
+    # phase of 0.2 rad between two points, at the border of the input window. t = (s - s_center) / s_half
+    num = int(np.ceil(2 * k * x_half * s_half.max() / 0.2)) + 12
+    t = np.linspace(-1, 1, num)
+
+    offset = bk.asarray(np.exp(-1j * k * s_center[:, None] * (x - x_center)[None, :]))
+    S = bk.to_numpy(chirp_z_sum(v * offset, x - x_center, t, bk.asarray(k * s_half[:, None]), bk))
+
+    result = np.zeros(sines.shape, dtype=complex)
+    for i in range(len(zs)):
+        result[i] = make_interp_spline(t, S[i], k=5)((sines[i] - s_center[i]) / s_half[i])
+    return bk.asarray(result * np.exp(-1j * k * sines * x_center))
 
 
 def CZT_error(u, x, wavelength: float, z: float, xs, u_czt, bk, num_points: int = 32) -> float:

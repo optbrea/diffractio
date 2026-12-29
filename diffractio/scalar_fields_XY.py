@@ -101,7 +101,9 @@ from .utils_math import (
     WPM_POWER_TOLERANCE_SCALAR,
     WPM_damping,
     absorbing_edges_option,
+    ExactAxis,
     chirp_z_sum,
+    czt_phase_error,
     cut_resample_arrays,
     evaluate,
     extend_field,
@@ -1375,6 +1377,11 @@ class Scalar_field_XY:
         (C(z) removes the phase kz and the amplitude of one of the two kernels). x / R and y / R are the direction
         cosines of the output point. The sums in x' and y' are computed with the chirp z-transform
         (utils_math.chirp_z_sum). Good approximation far enough from the mask (as Fresnel), also at large angles.
+
+        Near the mask (as in the focus of a lens with a high aperture), when the error of this phase is larger than
+        0.1 rad, the sum of RS is computed without approximations, also with FFTs, if the output window is not
+        too large (up to 20 times the points of the input or of the output). Then, as in RS, the steps of x and y must
+        be small enough for the field.
 
         With large angles, the directions of the output points are not equispaced: the sum is computed at equispaced
         directions and it is interpolated (relative error of about 1e-7), which takes several
@@ -2944,9 +2951,12 @@ def CZT_planes(u, x, y, wavelength: float, zs, xs, ys, bk, check: bool = False):
     size_x = fast_len(len(x) + num_x - 1)
     size_y = fast_len(len(y) + num_y - 1)
     num_planes = bk.group_size(4 * 16 * max(len(y), num_y) * max(size_x, size_y), num_z)
+    near = np.array([_is_near(k, z, x, y, xs, ys, bk) for z in zs])
+    for i in np.flatnonzero(near):
+        u_zs[i] = bk.to_numpy(_sum_RS(U, x, y, wavelength, zs[i], xs, ys, bk))
     for same_sign in (zs > 0, zs <= 0):
         for same_method in (small_angles, ~small_angles):
-            bk.compute_in_groups(compute, np.flatnonzero(same_sign & same_method), num_planes)
+            bk.compute_in_groups(compute, np.flatnonzero(same_sign & same_method & ~near), num_planes)
 
     if check is True:
         i = np.argmin(np.abs(zs))
@@ -2958,6 +2968,30 @@ def CZT_planes(u, x, y, wavelength: float, zs, xs, ys, bk, check: bool = False):
             )
     bk.free_memory()
     return u_zs
+
+
+def _is_near(k: float, z: float, x, y, xs, ys, bk) -> bool:
+    """Internal: True if the plane z is too near for the approximation of CZT (error of the phase > 0.1 rad) and the
+    sum of RS can be computed (the output window is not too large for the memory and the time)."""
+    if z == 0 or czt_phase_error(k, z, x, xs, y, ys) < 0.1:
+        return False
+    num = ExactAxis(x, xs, z, 2 * np.pi / k).size * ExactAxis(y, ys, z, 2 * np.pi / k).size
+    num_max = min(2**26, 20 * max(len(x) * len(y), len(xs) * len(ys), 2**16))
+    return num <= num_max and (not bk.is_gpu or 6 * 16 * num < 0.7 * bk.available_memory())
+
+
+def _sum_RS(U, x, y, wavelength: float, z: float, xs, ys, bk):
+    """Internal: sum of RS at the output positions (xs, ys), without approximations (see utils_math.ExactAxis)."""
+    axis_x, axis_y = ExactAxis(x, xs, z, wavelength), ExactAxis(y, ys, z, wavelength)
+    X, Y = bk.asarray(axis_x.lags)[None, :], bk.asarray(axis_y.lags)[:, None]
+    G = _kernel_RS(X, Y, wavelength, z, 1, "z", bk.xp, 1 if z > 0 else -1)
+    G = G * bk.asarray(axis_x.taper)[None, :] * bk.asarray(axis_y.taper)[:, None]
+    u = bk.xp.zeros(G.shape, dtype=complex)
+    u[: len(y) * axis_y.factor : axis_y.factor, : len(x) * axis_x.factor : axis_x.factor] = U
+    S = bk.fft2(u, overwrite_x=True) * bk.fft2(G, overwrite_x=True)
+    del u, G
+    S = axis_x.positions(S, bk, axis=-1)
+    return axis_y.positions(S, bk, axis=-2) * (x[1] - x[0]) * (y[1] - y[0])
 
 
 def _sum_directions(v, x, y, z: float, xs, ys, k: float, bk):

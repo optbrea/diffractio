@@ -6,6 +6,8 @@ was in the two RS factors (input and output) of the kernel.
 B238: CZT in X used the phase k x x' / z, instead of k x x' / R(x): the light of the angle theta was at
 tan(theta') = sin(theta), at any distance.
 B241: the same in XY, with (x x' + y y') / z instead of (x x' + y y') / R(x, y). Also in VCZT.
+B242: near the mask, the sum of RS without approximations (tests/test_CZT_near.py). The method depends on the
+output window, so a line and a plane can be different, less than the error of the approximation.
 """
 
 import numpy as np
@@ -108,7 +110,7 @@ def test_CZT_X_large_angles_several_z_and_points():
         assert relative_difference(plane, RS_direct_X(t, z_now, xout)) < 1e-2
         np.testing.assert_allclose(u_xz[i], plane, atol=1e-7 * np.abs(plane).max())
         points = t.CZT_points(np.full(5, z_now), xout[::200])
-        np.testing.assert_allclose(points, plane[::200], atol=1e-7 * np.abs(plane).max())
+        np.testing.assert_allclose(points, plane[::200], atol=1e-2 * np.abs(plane).max())
 
 
 @pytest.mark.parametrize("z", [5 * mm, 20 * mm, -5 * mm])
@@ -167,7 +169,7 @@ def test_CZT_XY_large_angles_lines_points_and_several_z():
     u_line = t.CZT(zs, xout, yout[10]).u
     for n, z in enumerate(zs):
         plane = t.CZT(float(z), xout, yout).u
-        atol = 1e-6 * np.abs(plane).max()
+        atol = 1e-2 * np.abs(plane).max()
         np.testing.assert_allclose(u_xyz[n], plane, atol=atol)
         np.testing.assert_allclose(u_line[n], plane[10], atol=atol)
         np.testing.assert_allclose(t.CZT(float(z), xout[70], yout[10]), plane[10, 70], atol=atol)
@@ -194,9 +196,9 @@ def test_CZT_XY_lines_and_point_same_as_plane():
     z = 10 * mm
     plane = t.CZT(z, x, x).u
     i0 = 128  # x[i0] = 0
-    np.testing.assert_allclose(t.CZT(z, x, 0.0).u, plane[i0, :], atol=1e-6 * np.abs(plane).max())
-    np.testing.assert_allclose(t.CZT(z, 0.0, x).u, plane[:, i0], atol=1e-6 * np.abs(plane).max())
-    np.testing.assert_allclose(t.CZT(z, 0.0, 0.0), plane[i0, i0], rtol=1e-6)
+    np.testing.assert_allclose(t.CZT(z, x, 0.0).u, plane[i0, :], atol=2e-3 * np.abs(plane).max())
+    np.testing.assert_allclose(t.CZT(z, 0.0, x).u, plane[:, i0], atol=2e-3 * np.abs(plane).max())
+    np.testing.assert_allclose(t.CZT(z, 0.0, 0.0), plane[i0, i0], rtol=2e-3)
 
 
 def test_CZT_XY_several_z_same_as_one_z():
@@ -207,8 +209,8 @@ def test_CZT_XY_several_z_same_as_one_z():
     u_xz = t.CZT(z, x, 0.0).u
     for i, z_now in enumerate(z):
         plane = t.CZT(float(z_now), x, x).u
-        np.testing.assert_allclose(u_xyz[i], plane, atol=1e-6 * np.abs(plane).max())
-        np.testing.assert_allclose(u_xz[i, :], plane[64, :], atol=1e-6 * np.abs(plane).max())
+        np.testing.assert_allclose(u_xyz[i], plane, atol=2e-3 * np.abs(plane).max())
+        np.testing.assert_allclose(u_xz[i, :], plane[64, :], atol=2e-3 * np.abs(plane).max())
 
 
 # warning when the distance is too short for the approximation of CZT --------------------------------
@@ -220,21 +222,22 @@ def lens_XY(x, focal):
     return t
 
 
-def test_CZT_X_warns_if_too_close():
-    """At 2 mm, a slit of 500 um seen in +-500 um: CZT has an error of 39 % (RS as reference)."""
+@pytest.mark.filterwarnings("error")
+def test_CZT_X_near_does_not_warn():
+    """At 2 mm, a slit of 500 um seen in +-500 um. The error was 39 % until B242."""
     x = np.linspace(-500 * um, 500 * um, 4097)
     t = Scalar_mask_X(x, wavelength)
     t.slit(x0=0, size=500 * um)
-    with pytest.warns(UserWarning, match="CZT"):
-        t.CZT(2 * mm, x, check=True)
+    u_czt = t.CZT(2 * mm, x, check=True).u
+    assert relative_difference(u_czt, RS_direct_X(t, 2 * mm, x)) < 1e-3
 
 
 def test_CZT_XY_warns_if_too_close():
-    """A lens of 250 um propagated only 25 um (error of 100 %)."""
+    """A lens of 250 um propagated only 25 um, to a window too large for the sum of RS."""
     x = np.linspace(-125 * um, 125 * um, 512)
     t = lens_XY(x, 1 * mm)
     with pytest.warns(UserWarning, match="CZT"):
-        t.CZT(25 * um, x, x, check=True)
+        t.CZT(25 * um, 8 * x + 60 * um, 8 * x + 60 * um, check=True)
 
 
 @pytest.mark.filterwarnings("error")
@@ -253,7 +256,7 @@ def test_CZT_does_not_warn_if_far():
 def test_CZT_does_not_check_by_default():
     """The check costs about as much as CZT: only with check=True."""
     x = np.linspace(-125 * um, 125 * um, 512)
-    lens_XY(x, 1 * mm).CZT(25 * um, x, x)
+    lens_XY(x, 1 * mm).CZT(25 * um, 8 * x, 8 * x)
 
 
 def test_VCZT_warns_if_too_close():
@@ -263,4 +266,4 @@ def test_VCZT_warns_if_too_close():
     E = Vector_field_XY(x, x, wavelength)
     E.Ex = lens_XY(x, 1 * mm).u
     with pytest.warns(UserWarning, match="CZT"):
-        E.VCZT(25 * um, x, x, check=True)
+        E.VCZT(25 * um, 8 * x + 60 * um, 8 * x + 60 * um, check=True)

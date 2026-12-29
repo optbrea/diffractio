@@ -135,6 +135,64 @@ def chirp_z_sum(v, x_in: NDArrayFloat, x_out: NDArrayFloat, alpha, bk, axis: int
     return xp.moveaxis(S, -1, axis)
 
 
+def czt_phase_error(k: float, z, x_in, x_out, y_in=0.0, y_out=0.0) -> float:
+    """Largest error, in radians, of the phase k R of the CZT propagation, whose distance is approximately
+
+        R ~ R(x, y) + R(x', y') - ``|z|`` - (x x' + y y') / R(x, y)
+
+    at 9 positions of each axis of the input window (x', y') and of the output window (x, y).
+
+    Args:
+        k (float): wavenumber in the medium.
+        z (float): distance.
+        x_in, y_in (float or np.array): input positions (only the first and the last are used).
+        x_out, y_out (float or np.array): output positions (only the first and the last are used).
+    """
+    ends = lambda a: np.unique(np.linspace(np.ravel(a)[0], np.ravel(a)[-1], 9))
+    X1, Y1, X, Y = np.meshgrid(ends(x_in), ends(y_in), ends(x_out), ends(y_out), sparse=True)
+    R_out, R_in = np.sqrt(X**2 + Y**2 + z**2), np.sqrt(X1**2 + Y1**2 + z**2)
+    R = np.sqrt((X - X1) ** 2 + (Y - Y1) ** 2 + z**2)
+    return k * np.abs(R - (R_out + R_in - np.abs(z) - (X * X1 + Y * Y1) / R_out)).max()
+
+
+class ExactAxis:
+    """One axis of a convolution sum_n u(x_n) g(X - x_n), without approximations, at any equispaced positions X.
+
+    g is sampled at `lags`, with the step of the input or a fraction of it (``factor``) if g needs more points. It is
+    computed in the Fourier space: ``spectrum(u) * fft(g(lags) * taper)`` is the spectrum of the result, and
+    ``positions`` evaluates it at the output positions with the chirp z-transform. Used by CZT near the mask.
+
+    Args:
+        x_in (np.array): input positions, equispaced.
+        x_out (np.array): output positions, equispaced.
+        z (float): distance.
+        wavelength (float): wavelength in the medium.
+    """
+
+    def __init__(self, x_in: NDArrayFloat, x_out: NDArrayFloat, z: float, wavelength: float):
+        from .backend import fast_len
+
+        num_taper = 48  # points added at each side, where g goes smoothly to 0
+        x_min, x_max = min(x_out[0], x_out[-1]), max(x_out[0], x_out[-1])
+        dx = x_in[1] - x_in[0]
+        lag_max = max(abs(x_min - x_in[-1]), abs(x_max - x_in[0]))
+        sine = lag_max / np.hypot(lag_max, z)  # of the largest angle: the largest frequency of g is sine / wavelength
+        self.factor = int(np.ceil(2.5 * sine * dx / wavelength))  # 2 is the Nyquist limit
+        self.step = dx / self.factor
+        num_lags = int(np.ceil((x_max - x_min + x_in[-1] - x_in[0]) / self.step)) + 1
+        self.size = fast_len(num_lags + 2 * num_taper)
+        self.lags = x_min - x_in[-1] + self.step * (np.arange(self.size) - num_taper)
+        distance = np.maximum(num_taper - np.arange(self.size), np.arange(self.size) - (num_taper + num_lags - 1))
+        self.taper = np.cos(np.pi / 2 * np.clip(distance / num_taper, 0, 1)) ** 2
+        self.x_out = x_out - x_in[0] - self.lags[0]
+
+    def positions(self, spectrum, bk, axis: int):
+        """Values at the output positions from the spectrum (as given by the FFT) along axis."""
+        frequencies = np.arange(self.size) - self.size // 2
+        alpha = -2 * np.pi / (self.size * self.step)
+        return chirp_z_sum(bk.fftshift(spectrum, axes=axis), frequencies, self.x_out, alpha, bk, axis=axis) / self.size
+
+
 def find_local_extrema(kind: str, y: NDArrayFloat, x: NDArrayFloat, pixels_interpolation: float = 0.0):
     """Determine the local minima or maxima of y inside the interval: the first and the last points, which have only
     one neighbour, are not taken.

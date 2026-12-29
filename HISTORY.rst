@@ -97,6 +97,7 @@ History
   - RS, CZT and CZT_points, VRS and VCZT with z < 0, in X and XY (B239): the field had the opposite sign, so propagating +z and then -z gave -u instead of u. The intensity was right. The inverse kernel (kernelRSinverse) changed the sign twice, in its factor and in z. If a program corrected this sign, the correction must be removed. New tests in tests/test_RS_negative_z.py.
   - CZT_angular (B240): the labels of the polar drawing were -2, -4 and -6 dB, and they are -20, -40 and -60 dB. In the cartesian drawing, and in that of CZT_points, the vertical axis is I/Imax, and not log10(I/Imax). The curves do not change. New tests in tests/test_CZT_angular_draw.py.
   - RS at the distance of get_RS_minimum_z could warn 'quality 1.00 < 1' by rounding. Notebook quality_factor: distances where RS clearly fails (a quarter of the minimum distance), as with the present criterion the previous ones gave good results.
+  - Notebooks with equations wider than the page (q_plate_segmented, gauss_beam, high_na_focusing and six more): they are now in several lines.
   - Notebooks with a better sampling, after their warnings: fresnel_biprism, surfaces, masks_xz_procedures, tutorial_xyz and RS. interactive_in_diffractio with the present sign of the rotations.
   - utils_optics.MTF_ideal(kind='2D') gave a RuntimeWarning above the cut-off frequency. The values are the same.
   - New tests of utils_optics, utils_dxf and utils_math against known results: tests/test_utils_optics.py, tests/test_utils_dxf.py and tests/test_utils_math_functions.py.

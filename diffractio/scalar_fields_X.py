@@ -1177,7 +1177,7 @@ class Scalar_field_X:
             plt.semilogy(x / mm, I_far, "b")
             plt.grid("on")
             plt.xlabel(r" $x (mm)$")
-            plt.ylabel(r"$\log_{10}(I/I_{max})$")
+            plt.ylabel(r"$I/I_{max}$")
             plt.title("Far field pattern")
 
         return u_out
@@ -1220,7 +1220,7 @@ class Scalar_field_X:
             plt.semilogy(theta / degrees, I_far, "b")
             plt.grid("on")
             plt.xlabel(r" $\theta (^\circ)$")
-            plt.ylabel(r"$\log_{10}(I/I_{max})$")
+            plt.ylabel(r"$I/I_{max}$")
             plt.xlim(theta[0] / degrees, theta[-1] / degrees)
             plt.ylim(1e-6, 1)
             plt.tight_layout()
@@ -1236,13 +1236,13 @@ class Scalar_field_X:
 
                 # Grid settings
                 ax.grid(True, alpha=1)
-                ax.set_rgrids(np.arange(-6, 1, 2), labels=[f"{i} dB" for i in range(-6, 1, 2)], angle=45, fontsize=10)
+                ax.set_rgrids(np.arange(-6, 1, 2), labels=[f"{10 * i} dB" for i in range(-6, 1, 2)], angle=45, fontsize=10)
 
                 # Set limits
                 ax.set_ylim(-6, 0)
                 ax.set_xlim(-90 * degrees, 90 * degrees)
             else:
-                ax.plot(theta, I_far, "b-", linewidth=1, label=r"$\log_{10}(I/I_{max})$")
+                ax.plot(theta, I_far, "b-", linewidth=1, label=r"$I/I_{max}$")
 
                 # Grid settings
                 ax.grid(True, alpha=1)

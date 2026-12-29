@@ -1157,7 +1157,7 @@ class Scalar_field_X:
             v = U * _kernel_RS(X_in, wavelength, Z, 1, "z", False, xp, sign)
             R_out = sign * xp.sqrt(X_out**2 + Z**2)
             S = (v * xp.exp(-1j * k * X_in * X_out / R_out)).sum(axis=-1)
-            C = -1j * xp.sqrt(wavelength * xp.abs(Z)) * xp.exp(-1j * k * Z + sign * 0.75j * np.pi)
+            C = -sign * 1j * xp.sqrt(wavelength * xp.abs(Z)) * xp.exp(-1j * k * Z + sign * 0.75j * np.pi)
             u_point = C * dx * _kernel_RS(X_out, wavelength, Z, 1, "z", False, xp, sign)
             u_out[group] = bk.to_numpy(u_point[:, 0] * S)
 
@@ -1883,7 +1883,7 @@ def CZT_planes(u, x, wavelength: float, zs, xs, bk, check: bool = False):
         Z = bk.asarray(zs[group])[:, None]
         sign = 1 if zs[group[0]] > 0 else -1
         S = _sum_directions(U * _kernel_RS(X_in, wavelength, Z, 1, "z", False, xp, sign), x, zs[group], xs, k, bk)
-        C = -1j * xp.sqrt(wavelength * xp.abs(Z)) * xp.exp(-1j * k * Z + sign * 0.75j * np.pi)
+        C = -sign * 1j * xp.sqrt(wavelength * xp.abs(Z)) * xp.exp(-1j * k * Z + sign * 0.75j * np.pi)
         u_zs[group, :] = bk.to_numpy(C * dx * _kernel_RS(X_out, wavelength, Z, 1, "z", False, xp, sign) * S)
 
     # each plane needs about 4 arrays of the size of the FFTs
@@ -1968,7 +1968,8 @@ def _kernel_RS(x, wavelength: float, z, n: float, kind: str, fast: bool, xp, sig
         sign * i k / 2 * A / R * H1(k R),   R = sqrt(x**2 + z**2),   A = z, x or R for kind = 'z', 'x', '0'
 
     with H1 the Hankel function of the first kind and order 1 (J1 + i Y1, exact), or its asymptotic
-    expression sqrt(2 / (pi k R)) exp(i (k R - 3 pi / 4)) if fast is True. In the inverse kernel H1 is conjugated.
+    expression sqrt(2 / (pi k R)) exp(i (k R - 3 pi / 4)) if fast is True. In the inverse kernel H1 is conjugated,
+    and A = ``|z|``, -x or R (the inverse of a derivative in x changes its sign), so that +z and then -z gives u.
     """
     if kind not in ("z", "x", "0"):
         raise ValueError(f"kind must be 'z', 'x' or '0', not {kind!r}")
@@ -1982,7 +1983,10 @@ def _kernel_RS(x, wavelength: float, z, n: float, kind: str, fast: bool, xp, sig
         if sign == -1:
             hk1 = hk1.conj()
 
-    A = {"z": z, "x": x, "0": R}[kind]
+    if sign == 1:
+        A = {"z": z, "x": x, "0": R}[kind]
+    else:
+        A = {"z": abs(z), "x": -x, "0": R}[kind]
     return (sign * 0.5j * k) * A / R * hk1
 
 

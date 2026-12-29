@@ -2925,7 +2925,7 @@ def CZT_planes(u, x, y, wavelength: float, zs, xs, ys, bk, check: bool = False):
         S = U * _kernel_RS(X_in, Y_in, wavelength, Z, 1, "z", xp, sign)
         S = chirp_z_sum(S, x, xs, k / Z, bk, axis=-1)  # sum in x'
         S = chirp_z_sum(S, y, ys, k / Z, bk, axis=-2)  # sum in y'
-        C = 1j * wavelength * xp.abs(Z) * xp.exp(-1j * k * Z)
+        C = sign * 1j * wavelength * xp.abs(Z) * xp.exp(-1j * k * Z)
         S *= C * dx * dy * _kernel_RS(X_out, Y_out, wavelength, Z, 1, "z", xp, sign)
         u_zs[group] = bk.to_numpy(S)
 
@@ -2976,7 +2976,8 @@ def _kernel_RS(X, Y, wavelength: float, z, n: float, kind: str, xp, sign: int):
 
         1 / (2 pi) * exp(sign i k R) * A / R**2 * (1 / R - sign i k),   R = sqrt(X**2 + Y**2 + z**2)
 
-    with A = z, X, Y or R for kind = 'z', 'x', 'y' or '0'.
+    with A = z, X, Y or R for kind = 'z', 'x', 'y' or '0'. In the inverse kernel A = ``|z|``, -X, -Y or R (the
+    inverse of a derivative in X changes its sign), so that +z and then -z gives u.
     In the CPU the formula is evaluated with numexpr, with all the threads and without intermediate arrays
     (10 times faster than numpy for large fields).
     """
@@ -2985,8 +2986,6 @@ def _kernel_RS(X, Y, wavelength: float, z, n: float, kind: str, xp, sign: int):
     k = 2 * np.pi * n / wavelength
     ik = sign * 1j * k
     c = 1 / (2 * np.pi)
-    A = {"z": "z", "x": "X", "y": "Y", "0": "R"}[kind]
-    formula = f"c * exp(ik * R) * {A} / R**2 * (1 / R - ik)"
 
     if X.dtype == np.float32:  # single precision (backend.precision)
         return _kernel_RS_single(X, Y, k, z, kind, xp, sign)
@@ -2994,6 +2993,11 @@ def _kernel_RS(X, Y, wavelength: float, z, n: float, kind: str, xp, sign: int):
     if xp is np:
         import numexpr  # imported here: import diffractio stays fast
 
+        if sign == 1:
+            A = {"z": "z", "x": "X", "y": "Y", "0": "R"}[kind]
+        else:
+            A = {"z": "abs(z)", "x": "(-X)", "y": "(-Y)", "0": "R"}[kind]
+        formula = f"c * exp(ik * R) * {A} / R**2 * (1 / R - ik)"
         R = numexpr.evaluate("sqrt(X**2 + Y**2 + z**2)", local_dict={"X": X, "Y": Y, "z": z})
         return numexpr.evaluate(formula, local_dict={"X": X, "Y": Y, "z": z, "R": R, "ik": ik, "c": c})
 
@@ -3002,7 +3006,9 @@ def _kernel_RS(X, Y, wavelength: float, z, n: float, kind: str, xp, sign: int):
     R = xp.sqrt(X**2 + Y**2 + z**2)
     H = ik * R
     xp.exp(H, out=H)  # exp(ik R)
-    H *= {"z": z, "x": X, "y": Y, "0": R}[kind]  # exp(ik R) A
+    H *= {"z": z if sign == 1 else abs(z), "x": X, "y": Y, "0": R}[kind]  # exp(ik R) A
+    if sign == -1 and kind in ("x", "y"):
+        H *= -1
     T = H * R
     T *= ik
     H -= T  # exp(ik R) A (1 - ik R)
@@ -3046,7 +3052,7 @@ def _rs_single_gpu_kernel(cp):
             float R = sqrtf(rho2 + az * az);
             float ph = s * k * (rho2 / (R + az));
             complex<float> e = complex<float>(cosf(ph), sinf(ph)) * phase_z;
-            float A = code == 0 ? z : (code == 1 ? X : (code == 2 ? Y : R));
+            float A = code == 0 ? (s > 0 ? z : az) : (code == 1 ? s * X : (code == 2 ? s * Y : R));
             H = e * complex<float>(1.0f / R, -s * k) * (A / (R * R) * 0.15915494309189535f);
             """,
             "diffractio_kernel_RS_single",

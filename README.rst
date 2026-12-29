@@ -83,6 +83,8 @@ Highlights
 * **Visualization**: 2D drawings and videos with matplotlib, and interactive 3D drawings with
   PyVista (planes and isosurfaces moved with sliders, html files that open in any browser).
 * **Fast**: parallel computation with threads, numexpr and optimized FFT-based kernels.
+* **GPU**: with an NVIDIA card, most of the propagation algorithms (RS, CZT, BPM, WPM, VRS, VCZT, FPWPM, BWPM...)
+  are also computed in the GPU, with ``device="gpu"``.
 * **Validated**: the algorithms are tested against analytical solutions and published results
   (Rayleigh-Sommerfeld integral, Fresnel equations, Mie scattering, transfer matrices...).
 
@@ -94,14 +96,15 @@ Installation
 
    pip install diffractio
 
-The basic installation includes numpy, scipy, matplotlib, numexpr, Pillow, psutil and py_pol.
+The basic installation includes numpy, scipy, matplotlib, numexpr, Pillow and py_pol.
 Optional features are installed with extras:
 
 .. code-block:: bash
 
    pip install "diffractio[3d]"         # 3D drawings with PyVista
    pip install "diffractio[notebooks]"  # Jupyter, widgets and external Qt windows
-   pip install "diffractio[all]"        # everything (also dxf, excel and slm)
+   pip install "diffractio[all]"        # everything (also dxf, excel and slm), except the GPU
+   pip install "diffractio[gpu]"        # GPU: CuPy for CUDA 12, with an NVIDIA card
 
 Diffractio needs Python 3.10 or later. The development version is in the branch ``main`` of GitHub:
 
@@ -145,6 +148,33 @@ Diffraction by a circular aperture (Rayleigh-Sommerfeld), and focusing by a lens
    lens.incident_field(s0)
    lens.WPM()
    lens.draw(kind="intensity", logarithm=1, draw_borders=True)
+
+The GPU is used by adding ``device="gpu"``, for example ``(u0 * t).RS(z=50 * mm, device="gpu")``.
+
+**Without installing anything**, these notebooks can be executed in the browser with Google Colab:
+
+* Classical experiments:
+
+  * `Diffraction by a slit <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_scalar/diffraction_slit.ipynb>`_
+  * `Interferences with a Fresnel biprism <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_scalar/fresnel_biprism.ipynb>`_
+  * `Interferometers <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_scalar/interferometers.ipynb>`_
+  * `Talbot effect <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_scalar/talbot_effect.ipynb>`_
+  * `Coherence and speckle <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_scalar/coherence.ipynb>`_
+  * `Gratings with polychromatic light <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_scalar/polychromatic_and_random_gratings.ipynb>`_
+  * `Diffractive lens <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_scalar/fresnel_lens.ipynb>`_
+
+* Light inside lenses and micro-optics:
+
+  * `Wave Propagation Method <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/tutorial_scalar/algorithms/WPM.ipynb>`_
+  * `Converging lens with vector light <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_vector/converging_lens.ipynb>`_
+  * `Half cylinder: fields and Poynting vector <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_vector/half_cylinder.ipynb>`_
+  * `Catadioptric system, with the reflected light <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/articles_vector/bwpm_catadioptric_system.ipynb>`_
+
+* Polarization:
+
+  * `Radial, azimuthal and other vector beams <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/tutorial_vector/vector_XY/sources_xy.ipynb>`_
+  * `Focusing with a high numerical aperture <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_vector/high_na_focusing.ipynb>`_
+  * `Segmented q-plate <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/articles_vector/q_plate_segmented.ipynb>`_
 
 The `documentation <https://diffractio.readthedocs.io/en/latest/>`_ has many Jupyter notebooks:
 `scalar tutorials <https://diffractio.readthedocs.io/en/latest/tutorials_scalar.html>`_,

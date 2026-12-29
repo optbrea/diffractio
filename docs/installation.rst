@@ -30,7 +30,7 @@ Optional packages
 -----------------
 
 ``pip install diffractio`` installs only what is needed for scalar and vector fields, masks and propagation:
-numpy, scipy, matplotlib, numexpr (2.11 or later), Pillow, psutil and py-pol. Some functions need more packages,
+numpy, scipy, matplotlib, numexpr (2.11 or later), Pillow and py-pol. Some functions need more packages,
 grouped as optional extras (from version 2.0). They are imported only when those functions are used, so diffractio
 loads faster.
 

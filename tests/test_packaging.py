@@ -29,27 +29,25 @@ def _build(arguments: list, folder: Path):
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
 
 
-@pytest.fixture(scope="module")
-def sdist(tmp_path_factory) -> Path:
-    out = tmp_path_factory.mktemp("dist")
+def test_sdist_and_wheel(tmp_path):
+    """The sdist has the right files, and the wheel can be built from it.
+
+    It is a single test because setuptools prepares the sdist in a folder of the source tree (diffractio-<version>/).
+    With pytest -n, two tests in different processes would build it at the same time, and one would remove the folder
+    that the other is using.
+    """
     # without isolation: setuptools of the environment, no download
-    _build(["--sdist", "--outdir", str(out)], ROOT)
-    (path,) = out.glob("diffractio-*.tar.gz")
-    return path
-
-
-def test_sdist_contents(sdist):
-    with tarfile.open(sdist) as tar:
-        names = [name.split("/", 1)[1] for name in tar.getnames() if "/" in name]
-    assert "requirements.txt" in names
-    assert not [name for name in names if name.startswith("docs/_build")]
-    assert not [name for name in names if ".pytest_cache" in name or "__pycache__" in name]
+    _build(["--sdist", "--outdir", str(tmp_path / "dist")], ROOT)
+    (sdist,) = (tmp_path / "dist").glob("diffractio-*.tar.gz")
     assert sdist.stat().st_size < 100e6  # limit of PyPI for a file
 
-
-def test_wheel_from_sdist(sdist, tmp_path):
     with tarfile.open(sdist) as tar:
+        names = [name.split("/", 1)[1] for name in tar.getnames() if "/" in name]
+        assert "requirements.txt" in names
+        assert not [name for name in names if name.startswith("docs/_build")]
+        assert not [name for name in names if ".pytest_cache" in name or "__pycache__" in name]
         tar.extractall(tmp_path, filter="data")
+
     (source,) = tmp_path.glob("diffractio-*")
     _build(["--wheel", "--outdir", str(tmp_path / "wheel")], source)
     assert list((tmp_path / "wheel").glob("diffractio-*-py3-none-any.whl"))

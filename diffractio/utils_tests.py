@@ -15,12 +15,12 @@
 
 """Common functions to classes"""
 
-import datetime
 import multiprocessing
+import os
 import sys
 import time
 
-from .__init__ import mm, no_date, np, plt, um
+from .__init__ import mm, np, plt, um
 from .scalar_masks_XY import Scalar_mask_XY
 from .utils_typing import NDArrayFloat
 
@@ -33,16 +33,21 @@ n = np.array(list(range(min_num_pixels, max_num_pixels)))
 NUM_PIXELS = 2**n
 NUM_PROCESSES = max_num_cores  # 8
 
-if no_date is True:
-    date = "0"
-else:
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H")
 
-path_base = "tests_results"
-path_class = "utils_math"
+def results_folder(name: str) -> str:
+    """Folder for the figures and data of a test module, inside the folder of the present run of the tests:
+    tests_results/last or, with pytest --results=NAME, tests_results/NAME (see tests/conftest.py, which creates it).
 
-newpath = f"{path_base}_{date}/{path_class}/"
+    Args:
+        name (str): name of the folder, usually the module that is tested.
+
+    Returns:
+        (str): path of the folder, ended with /.
+    """
+    return f"{os.environ.get('DIFFRACTIO_TESTS_RESULTS', 'tests_results/last')}/{name}/"
+
+
+newpath = results_folder("utils_math")
 
 
 def _test_slit_RS_XY(num_pixels: int):

@@ -4,30 +4,16 @@
 Test for scalar_fields_XYZ
 """
 
-import datetime
-import os
 import sys
 
-from diffractio import degrees, eps, mm, no_date, np, um
+from diffractio import degrees, eps, mm, np, um
 from diffractio.scalar_fields_XYZ import Scalar_field_XYZ
 from diffractio.scalar_masks_XY import Scalar_mask_XY
 from diffractio.scalar_masks_XYZ import Scalar_mask_XYZ
 from diffractio.scalar_sources_XY import Scalar_source_XY
-from diffractio.utils_tests import comparison, save_figure_test
+from diffractio.utils_tests import comparison, results_folder, save_figure_test
 
-if no_date is True:
-    date = '0'
-else:
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H")
-
-path_base = "tests_results"
-path_class = "scalar_fields_XYZ"
-
-newpath = "{}_{}/{}/".format(path_base, date, path_class)
-
-if not os.path.exists(newpath):
-    os.makedirs(newpath)
+newpath = results_folder("scalar_fields_XYZ")
 
 
 class Test_Scalar_fields_XYZ():

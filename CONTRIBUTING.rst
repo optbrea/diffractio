@@ -85,6 +85,10 @@ Ready to contribute? Here's how to set up `diffractio` for local development. Py
    ``pytest -n 4`` runs the tests in 4 processes. With ``tox`` they run in all the versions of Python
    that you have installed.
 
+   The figures and data of the tests are saved in ``tests_results/last``, which is emptied at the start of each
+   run. To keep them, for example to compare two versions, use ``pytest --results=before``: they are saved in
+   ``tests_results/before``.
+
 6. Commit your changes and push your branch to GitHub::
 
     $ git add .

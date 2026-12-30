@@ -3,28 +3,14 @@
 """
 Test for scalar_sources_XYZ"""
 
-import datetime
-import os
 import sys
 
-from diffractio import degrees, no_date, np, um
+from diffractio import degrees, np, um
 from diffractio.scalar_masks_XY import Scalar_mask_XY
 from diffractio.scalar_masks_XYZ import Scalar_mask_XYZ
-from diffractio.utils_tests import comparison, save_figure_test
+from diffractio.utils_tests import comparison, results_folder, save_figure_test
 
-if no_date is True:
-    date = "0"
-else:
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H")
-
-path_base = "tests_results"
-path_class = "scalar_masks_XYZ"
-
-newpath = f"{path_base}_{date}/{path_class}/"
-
-if not os.path.exists(newpath):
-    os.makedirs(newpath, exist_ok=True)
+newpath = results_folder("scalar_masks_XYZ")
 
 
 class Test_Scalar_masks_XYZ:

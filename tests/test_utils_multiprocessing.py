@@ -11,8 +11,6 @@
 # Copyright:
 # Licence:    GPL
 # -------------------------------------------------------------------------------
-import datetime
-import os
 import subprocess
 import sys
 import time
@@ -20,22 +18,7 @@ import time
 import numpy as np
 import pytest
 
-from diffractio import no_date
 from diffractio.utils_multiprocessing import auxiliary_multiprocessing, execute_multiprocessing
-
-if no_date is True:
-    date = "0"
-else:
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H")
-
-path_base = "tests_results"
-path_class = "utils_math"
-
-newpath = f"{path_base}_{date}/{path_class}/"
-
-if not os.path.exists(newpath):
-    os.makedirs(newpath, exist_ok=True)
 
 
 def function_to_test(iterable, constant):

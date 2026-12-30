@@ -1,28 +1,14 @@
 # !/usr/bin/env python3
 
 
-import datetime
-import os
 import sys
 
-from diffractio import degrees, no_date, np, um
+from diffractio import degrees, np, um
 from diffractio.scalar_sources_XY import Scalar_source_XY
-from diffractio.utils_tests import save_figure_test
+from diffractio.utils_tests import results_folder, save_figure_test
 from diffractio.vector_sources_XY import Vector_source_XY
 
-path_base = "tests_results"
-path_class = "vector_sources_XY"
-
-if no_date is True:
-    date = "0"
-else:
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H")
-
-newpath = f"{path_base}_{date}/{path_class}/"
-
-if not os.path.exists(newpath):
-    os.makedirs(newpath, exist_ok=True)
+newpath = results_folder("vector_sources_XY")
 
 polarization_x = [1, 0]
 polarization_y = [0, 1]

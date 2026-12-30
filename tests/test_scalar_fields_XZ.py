@@ -2,33 +2,19 @@
 
 """Tests for Scalar_mask_XZ"""
 
-import datetime
-import os
 import sys
 import time
 
 import pytest
 
-from diffractio import degrees, eps, mm, no_date, np, num_max_processors, plt, um
+from diffractio import degrees, eps, mm, np, num_max_processors, plt, um
 from diffractio.scalar_fields_XZ import Scalar_field_XZ
 from diffractio.scalar_masks_X import Scalar_mask_X
 from diffractio.scalar_masks_XZ import Scalar_mask_XZ
 from diffractio.scalar_sources_X import Scalar_source_X
-from diffractio.utils_tests import comparison, save_figure_test
+from diffractio.utils_tests import comparison, results_folder, save_figure_test
 
-if no_date is True:
-    date = "0"
-else:
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H")
-
-path_base = "tests_results"
-path_class = "scalar_fields_XZ"
-
-newpath = f"{path_base}_{date}/{path_class}/"
-
-if not os.path.exists(newpath):
-    os.makedirs(newpath, exist_ok=True)
+newpath = results_folder("scalar_fields_XZ")
 
 
 def _func_polychromatic_RS_(wavelength):

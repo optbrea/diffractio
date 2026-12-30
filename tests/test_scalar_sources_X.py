@@ -12,29 +12,15 @@
 # Licence:     GPLv3
 # -------------------------------------------------------------------------------
 
-import datetime
-import os
 import sys
 
-from diffractio import degrees, mm, no_date, np, um
+from diffractio import degrees, mm, np, um
 from diffractio.scalar_sources_X import Scalar_source_X
-from diffractio.utils_tests import comparison, save_figure_test
+from diffractio.utils_tests import comparison, results_folder, save_figure_test
 
 # from functools import wraps
 
-if no_date is True:
-    date = "0"
-else:
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H")
-
-path_base = "tests_results"
-path_class = "scalar_sources_X"
-
-newpath = f"{path_base}_{date}/{path_class}/"
-
-if not os.path.exists(newpath):
-    os.makedirs(newpath, exist_ok=True)
+newpath = results_folder("scalar_sources_X")
 
 
 class Test_Scalar_sources_X:

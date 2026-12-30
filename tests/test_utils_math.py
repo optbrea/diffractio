@@ -11,29 +11,15 @@
 # Copyright:
 # Licence:    GPL
 # -------------------------------------------------------------------------------
-import datetime
-import os
 import sys
 
 import numpy as np
 
-from diffractio import eps, no_date
+from diffractio import eps
 from diffractio.utils_math import amplitude2phase, binarize, distance, nearest, nearest2, normalize
-from diffractio.utils_tests import comparison
+from diffractio.utils_tests import comparison, results_folder
 
-if no_date is True:
-    date = "0"
-else:
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H")
-
-path_base = "tests_results"
-path_class = "utils_math"
-
-newpath = f"{path_base}_{date}/{path_class}/"
-
-if not os.path.exists(newpath):
-    os.makedirs(newpath, exist_ok=True)
+newpath = results_folder("utils_math")
 
 
 class Test_utils_math:

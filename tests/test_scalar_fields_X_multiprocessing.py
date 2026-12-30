@@ -2,14 +2,12 @@
 
 """tests for scalar_fields_X"""
 
-import datetime
-import os
 import sys
 import time
 
 import numpy as np
 
-from diffractio import degrees, mm, no_date, num_max_processors, plt, um
+from diffractio import degrees, mm, num_max_processors, plt, um
 from diffractio.scalar_fields_X import (
     Scalar_field_X,
     extended_polychromatic_source,
@@ -20,21 +18,9 @@ from diffractio.scalar_masks_X import Scalar_mask_X
 from diffractio.scalar_sources_X import Scalar_source_X
 from diffractio.utils_multiprocessing import execute_multiprocessing
 from diffractio.utils_optics import gauss_spectrum
-from diffractio.utils_tests import save_figure_test
+from diffractio.utils_tests import results_folder, save_figure_test
 
-if no_date is True:
-    date = "0"
-else:
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H")
-
-path_base = "tests_results"
-path_class = "scalar_fields_X"
-
-newpath = f"{path_base}_{date}/{path_class}/"
-
-if not os.path.exists(newpath):
-    os.makedirs(newpath, exist_ok=True)
+newpath = results_folder("scalar_fields_X_multiprocessing")
 
 
 def __experiment_extended_source__(x0):

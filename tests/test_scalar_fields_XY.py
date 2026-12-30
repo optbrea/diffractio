@@ -1,37 +1,24 @@
 # !/usr/bin/env python3
 
 
-import datetime
-import os
 import sys
 import time
 
 import pytest
 
-from diffractio import degrees, eps, mm, no_date, np, plt, um
+from diffractio import degrees, eps, mm, np, plt, um
 from diffractio.scalar_fields_XY import Scalar_field_XY
 from diffractio.scalar_masks_XY import Scalar_mask_XY
 from diffractio.scalar_sources_XY import Scalar_source_XY
 from diffractio.utils_drawing import draw_several_fields
-from diffractio.utils_tests import comparison, save_figure_test
+from diffractio.utils_tests import comparison, results_folder, save_figure_test
 
 try:
     import screeninfo
 except:
     print("screeninfo not imported.")
 
-if no_date is True:
-    date = "0"
-else:
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H")
-
-path_base = "tests_results"
-path_class = "scalar_fields_XY"
-newpath = f"{path_base}_{date}/{path_class}/"
-
-if not os.path.exists(newpath):
-    os.makedirs(newpath, exist_ok=True)
+newpath = results_folder("scalar_fields_XY")
 
 
 def gauss_beam_test():

@@ -1,27 +1,17 @@
 """Multiprocessing tests for scalar XY fields."""
 
-import datetime
-import os
 import time
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from diffractio import no_date, num_max_processors, plt, um
+from diffractio import num_max_processors, plt, um
 from diffractio.scalar_sources_XY import Scalar_source_XY
 from diffractio.utils_multiprocessing import execute_multiprocessing
+from diffractio.utils_tests import results_folder
 
-if no_date is True:
-    date = "0"
-else:
-    now = datetime.datetime.now()
-    date = now.strftime("%Y-%m-%d_%H")
-
-path_base = "tests_results"
-path_class = "scalar_fields_XY_multiprocessing"
-newpath = f"{path_base}_{date}/{path_class}/"
-os.makedirs(newpath, exist_ok=True)
+newpath = results_folder("scalar_fields_XY_multiprocessing")
 
 
 def _propagate_xy_field(parameters):

@@ -76,6 +76,7 @@ from .utils_drawing import (
     colorbar_setting,
     draw2D_axes,
     draw_edges,
+    ellipse_color,
     normalize_draw,
     normalize_draw_group,
     panels_layout,
@@ -1730,14 +1731,14 @@ class Vector_field_XY:
             normalize (bool, optional): _description_. Defaults to False.
             num_ellipses (tuple[int, int], optional): number of ellipses for parameters_ellipse. Defaults to (21, 21).
             amplification (float, optional): _description_. Defaults to 0.75.
-            color_line (str, optional): _description_. Defaults to 'w'.
+            color_line (str or tuple, optional): color of the ellipses. (right, left) or (right, left, linear): colors for
+                each sense of rotation; 'handedness': the same with cyan, lime and white (utils_drawing.ellipse_color).
+                Defaults to 'w'.
             line_width (float, optional): _description_. Defaults to 0.5.
             draw_arrow (bool, optional): _description_. Defaults to True.
             head_width (float | None, optional): width of the arrowheads (um). Defaults to None: 0.4 times the ellipses.
             ax (bool, optional): _description_. Defaults to False.
             color_intensity (str, optional): _description_. Defaults to CONF_DRAWING['color_intensity'].
-
-            TODO: change color_line to two colors, one for right and another for left
 
         """
         if color_intensity is None:
@@ -1802,7 +1803,8 @@ class Vector_field_XY:
                     Ex = Ex / max_r * size_dim * amplification / 2 + self.x[int(xi)]
                     Ey = Ey / max_r * size_dim * amplification / 2 + self.y[int(yj)]
 
-                    ax.plot(Ex, Ey, color_line, lw=line_width)
+                    color = ellipse_color(color_line, E0x[j, i], E0y[j, i])
+                    ax.plot(Ex, Ey, color=color, lw=line_width)
                     if draw_arrow:
                         ax.arrow(
                             Ex[0],
@@ -1811,8 +1813,8 @@ class Vector_field_XY:
                             Ey[0] - Ey[1],
                             width=0,
                             head_width=head_width,
-                            fc=color_line,
-                            ec=color_line,
+                            fc=color,
+                            ec=color,
                             length_includes_head=False,
                         )
                 # else:

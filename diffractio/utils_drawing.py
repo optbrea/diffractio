@@ -24,6 +24,7 @@ from contextlib import contextmanager
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import rcParams
+from matplotlib.colors import is_color_like
 from matplotlib.layout_engine import ConstrainedLayoutEngine, PlaceHolderLayoutEngine
 
 from .__init__ import degrees, mm
@@ -95,6 +96,35 @@ COLORBAR_PAD_WITHOUT_LAYOUT = {"horizontal": 0.25, "vertical": 0.05}  # the same
 
 COLORBAR_ORIENTATIONS = ("vertical", "horizontal")
 _colorbar_orientation = "horizontal"  # orientation of add_colorbar, set by colorbar_setting; None: no colorbars
+
+
+def ellipse_color(color_line, Ex: complex, Ey: complex):
+    """Color of a polarization ellipse, according to its sense of rotation.
+
+    Args:
+        color_line: a color of matplotlib, for all the ellipses; (right, left) or (right, left, linear), the colors of
+            the right-handed, left-handed and linear polarizations (linear: white by default); or 'handedness', which
+            is ('cyan', 'lime', 'white').
+        Ex, Ey (complex): electric field at the point.
+
+    Returns:
+        color of matplotlib. The handedness follows py_pol: (1, i) is right-handed (S3 < 0) and (1, -i) is left-handed.
+        It is drawn as linear when ``|S3| / S0`` < 0.01.
+    """
+    if isinstance(color_line, str) and color_line == "handedness":
+        color_line = ("cyan", "lime", "white")
+    if is_color_like(color_line):
+        return color_line
+    if isinstance(color_line, str) or len(color_line) not in (2, 3) or not all(is_color_like(c) for c in color_line):
+        raise ValueError(
+            f"color_line = {color_line!r}: it must be a color, (right, left), (right, left, linear) or 'handedness'."
+        )
+    right, left, linear = (*color_line, "white")[:3]
+    S0 = abs(Ex) ** 2 + abs(Ey) ** 2
+    S3 = 2 * np.imag(Ex * np.conjugate(Ey))
+    if abs(S3) < 0.01 * S0 or S0 == 0:
+        return linear
+    return right if S3 < 0 else left
 
 
 def colorbar_option(colorbar=True, default: str = "vertical", function: str = "draw", **deprecated) -> str | None:

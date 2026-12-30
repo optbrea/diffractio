@@ -90,6 +90,7 @@ from .utils_drawing import (
     draw2D,
     draw2D_axes as draw2D_xz,
     draw_edges,
+    ellipse_color,
     draw_streamlines,
     normalize_draw,
     log_scale,
@@ -1827,7 +1828,9 @@ class Vector_field_XZ:
             normalize (bool, optional): _description_. Defaults to False.
             num_ellipses (tuple, optional): _description_. Defaults to (21, 21).
             amplification (float, optional): _description_. Defaults to 0.75.
-            color_line (str, optional): _description_. Defaults to "w".
+            color_line (str or tuple, optional): color of the ellipses. (right, left) or (right, left, linear): colors for
+                each sense of rotation; 'handedness': the same with cyan, lime and white (utils_drawing.ellipse_color).
+                Defaults to "w".
             line_width (int, optional): _description_. Defaults to 1.
             draw_arrow (bool, optional): _description_. Defaults to True.
             head_width (float | None, optional): width of the arrowheads (um). Defaults to None: 0.4 times the ellipses.
@@ -1898,7 +1901,8 @@ class Vector_field_XZ:
                     Ex = Ex / max_r * size_dim * amplification / 2 + self.x[int(xi)]
                     Ey = Ey / max_r * size_dim * amplification / 2 + self.z[int(yj)]
 
-                    ax.plot(Ey, Ex, color_line, lw=line_width)
+                    color = ellipse_color(color_line, E0x[j, i], E0y[j, i])
+                    ax.plot(Ey, Ex, color=color, lw=line_width)
                     if draw_arrow:
                         ax.arrow(
                             Ey[0],
@@ -1907,8 +1911,8 @@ class Vector_field_XZ:
                             Ex[0] - Ex[1],
                             width=0,
                             head_width=head_width,
-                            fc=color_line,
-                            ec=color_line,
+                            fc=color,
+                            ec=color,
                             length_includes_head=False,
                         )
         return id_fig, ax, IDimage

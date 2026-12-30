@@ -14,7 +14,8 @@
 
 """General purpose optics functions"""
 
-from scipy.interpolate import Akima1DInterpolator, CubicSpline, PchipInterpolator
+from scipy.interpolate import Akima1DInterpolator
+from scipy.ndimage import map_coordinates
 from scipy.signal import argrelextrema
 
 from .__init__ import degrees, np, plt, um
@@ -119,6 +120,47 @@ def roughness_2D(x: NDArrayFloat, y: tuple[float, float], t: float, s: float):
     h_corr = h_corr[My : My + len(y), Mx : Mx + len(x)]
 
     return h_corr
+
+
+def roughness_from_coherence(degree: float, distance: float, wavelength: float, n: float = 1.0, s: float | None = None):
+    """Correlation length and std of the rough surface that gives a degree of coherence at a distance.
+
+    A random phase of std sigma = 2 pi n s / wavelength, with the correlation exp(-d**2 / lc**2) of roughness_1D and
+    roughness_2D, has the degree of coherence ``|gamma(d)| = exp(-sigma**2 (1 - exp(-d**2 / lc**2)))``.
+
+    Args:
+        degree (float): modulus of the degree of coherence, between 0 and 1 (without them).
+        distance (float or (float, float)): distance between the two points with this degree of coherence. With two
+            values, along x and y.
+        wavelength (float): wavelength in vacuum.
+        n (float): refractive index of the medium.
+        s (float | None): std of the roughness. None: wavelength / (2 n), sigma = pi, so that far points are
+            incoherent (``|gamma| = exp(-pi**2) = 5e-5``). With a smaller s, exp(-sigma**2) is the lowest degree.
+
+    Returns:
+        lc (float or (float, float)): correlation length of the roughness.
+        s (float): std of the roughness.
+
+    References:
+        J.W. Goodman "Statistical Optics" Wiley (random phase screens).
+    """
+    if not 0 < degree < 1:
+        raise ValueError(f"degree of coherence = {degree}: it must be between 0 and 1, without them.")
+    if np.any(np.asarray(distance) <= 0):
+        raise ValueError(f"distance = {distance}: it must be positive.")
+    if s is None:
+        s = wavelength / (2 * n)
+    variance = (2 * np.pi * n * s / wavelength) ** 2
+    correlation = 1 + np.log(degree) / variance
+    if correlation <= 0:
+        raise ValueError(
+            f"degree of coherence = {degree} cannot be reached with s = {s:.3g} um: the lowest one is "
+            f"{np.exp(-variance):.3g}. Use a larger s."
+        )
+    factor = 1 / np.sqrt(-np.log(correlation))
+    if np.ndim(distance) == 0:
+        return float(distance * factor), s
+    return tuple(float(d * factor) for d in distance), s
 
 
 def beam_width_1D(u: NDArrayComplex, x: NDArrayFloat, remove_background: bool = False):
@@ -384,7 +426,8 @@ def FWHM2D(
     Returns:
         FWHM_x (float): width in x direction
         FWHM_y (float): width in y direction
-    TODO: perform profiles at several angles and fit to a ellipse.
+
+    See also FWHM2D_ellipse, for elliptical beams that are not along x and y.
     """
 
     iy_max, ix_max = np.unravel_index(np.argmax(intensity), intensity.shape)  # the arrays are (y, x)
@@ -404,6 +447,96 @@ def FWHM2D(
             plt.xlim(xlim)
 
     return FWHM_x, FWHM_y
+
+
+def FWHM2D_ellipse(
+    x: NDArrayFloat,
+    y: NDArrayFloat,
+    intensity: NDArrayFloat,
+    percentage: float = 0.5,
+    remove_background: str | None = None,
+    num_angles: int = 36,
+    has_draw: bool = False,
+):
+    """FWHM of an elliptical beam in any direction: profiles through the maximum of the intensity at several angles,
+    whose widths are fitted to an ellipse.
+
+    Args:
+        x (NDArrayFloat): x array
+        y (NDArrayFloat): y array
+        intensity (NDArrayFloat): intensity, with shape (len(y), len(x))
+        percentage (float, optional): height of peak to measure. Defaults to 0.5.
+        remove_background (str | None, optional): 'min', 'mean', None, background of the whole image. Defaults to None.
+        num_angles (int, optional): number of profiles, between 0 and 180 degrees. Defaults to 36.
+        has_draw (bool, optional): if True, draws the intensity, the points measured and the ellipse. Defaults to False.
+
+    Returns:
+        FWHM_major (float): width along the major axis of the ellipse
+        FWHM_minor (float): width along the minor axis
+        angle (float): angle of the major axis with the axis x, in radians, in (-pi/2, pi/2]
+    """
+    if num_angles < 3:
+        raise ValueError(f"num_angles = {num_angles}: at least 3 are needed to fit an ellipse.")
+    intensity = np.asarray(intensity, dtype=float)
+    if remove_background == "min":
+        intensity = intensity - intensity.min()
+    elif remove_background == "mean":
+        intensity = intensity - intensity.mean()
+
+    dx, dy = x[1] - x[0], y[1] - y[0]
+    iy_max, ix_max = np.unravel_index(np.argmax(intensity), intensity.shape)  # the arrays are (y, x)
+    level = percentage * intensity[iy_max, ix_max]
+    step = min(dx, dy) / 2
+
+    angles = np.pi * np.arange(num_angles) / num_angles
+    widths = np.zeros(num_angles)
+    is_cut = False
+    for i, angle in enumerate(angles):
+        cos, sin = np.cos(angle), np.sin(angle)
+        limits = []  # distances from the maximum to the borders of the window, at both sides
+        for sign in (-1, 1):
+            along_x = ((x[-1] if sign * cos > 0 else x[0]) - x[ix_max]) / (sign * cos) if abs(cos) > 1e-9 else np.inf
+            along_y = ((y[-1] if sign * sin > 0 else y[0]) - y[iy_max]) / (sign * sin) if abs(sin) > 1e-9 else np.inf
+            limits.append(min(along_x, along_y))
+        r = step * np.arange(-int(limits[0] / step + 1e-6), int(limits[1] / step + 1e-6) + 1)
+        profile = map_coordinates(intensity, (iy_max + r * sin / dy, ix_max + r * cos / dx), order=1, mode="nearest")
+        if len(r) < 2:
+            raise ValueError("FWHM2D_ellipse: the maximum is at a corner of the window.")
+        widths[i] = FWHM1D(r, profile, percentage)
+        i_center = int(np.argmin(np.abs(r)))
+        is_cut = is_cut or not ((profile[:i_center] < level).any() and (profile[i_center:] < level).any())
+    if is_cut:
+        warn_user("FWHM2D_ellipse: the beam is cut by the window, so the widths may be wrong.")
+
+    # (2 / width)**2 = A cos**2 + 2 B cos sin + C sin**2, with the same relative weight for all the widths
+    half = widths / 2
+    matrix = np.stack((np.cos(angles) ** 2, 2 * np.cos(angles) * np.sin(angles), np.sin(angles) ** 2), axis=1)
+    A, B, C = np.linalg.lstsq(matrix * half[:, None] ** 2, np.ones(num_angles), rcond=None)[0]
+    values, vectors = np.linalg.eigh([[A, B], [B, C]])  # from lower to higher: the first one is the major axis
+    if values[0] <= 0:
+        raise ValueError("FWHM2D_ellipse: the widths of the profiles do not fit to an ellipse.")
+    FWHM_major, FWHM_minor = 2 / np.sqrt(values)
+    angle_major = np.arctan2(vectors[1, 0], vectors[0, 0])
+    if angle_major <= -np.pi / 2 + 1e-12:
+        angle_major += np.pi
+    elif angle_major > np.pi / 2 + 1e-12:
+        angle_major -= np.pi
+
+    if has_draw:
+        plt.figure()
+        plt.imshow(intensity, extent=[x[0], x[-1], y[0], y[-1]], origin="lower", aspect="auto", cmap="gist_heat")
+        plt.axis("scaled")
+        for sign in (-1, 1):
+            plt.plot(x[ix_max] + sign * half * np.cos(angles), y[iy_max] + sign * half * np.sin(angles), "w.", ms=4)
+        t = np.linspace(0, 2 * np.pi, 181)
+        major, minor = FWHM_major / 2 * np.cos(t), FWHM_minor / 2 * np.sin(t)
+        cos, sin = np.cos(angle_major), np.sin(angle_major)
+        plt.plot(x[ix_max] + major * cos - minor * sin, y[iy_max] + major * sin + minor * cos, "c", lw=1)
+        plt.xlabel(r"x ($\mu$m)")
+        plt.ylabel(r"y ($\mu$m)")
+        plt.title(f"{FWHM_major:.3g} x {FWHM_minor:.3g} um, {angle_major / degrees:.1f} degrees")
+
+    return float(FWHM_major), float(FWHM_minor), float(angle_major)
 
 
 def DOF(
@@ -1202,8 +1335,38 @@ def determine_extrema(
     return (i_minima, i_maxima), (angles_x[i_minima], angles_x[i_maxima]), (I_far[i_minima], I_far[i_maxima])
 
 
+def _upper_envelope(x: NDArrayFloat, y: NDArrayFloat, nodes: NDArray, num_iterations: int = 30):
+    """Smooth curve that touches y near the nodes (indexes of its maxima) and is never below y.
+
+    The curve through the maxima cuts y at the side of each of them. The nodes are moved to the points where y is
+    furthest above the curve, until it is tangent to y. It is nan outside the first and the last nodes.
+    """
+    nodes = np.unique(nodes)
+    tolerance = 1e-6 * np.ptp(y)
+    for _ in range(num_iterations):
+        envelope = Akima1DInterpolator(x[nodes], y[nodes])(x)
+        above = np.nan_to_num(y - envelope, nan=0.0)
+        borders = np.flatnonzero(np.diff(np.concatenate(([0], above > tolerance, [0]))))
+        if len(borders) == 0:
+            break
+        moved = nodes.copy()
+        for start, end in zip(borders[::2], borders[1::2]):  # each region where y is above
+            i_far = start + int(np.argmax(above[start:end]))
+            nearest_node = int(np.argmin(np.abs(nodes - i_far)))
+            if 0 < nearest_node < len(nodes) - 1:  # the first and the last ones are the limits of the envelope
+                moved[nearest_node] = i_far
+        moved = np.unique(moved)
+        if np.array_equal(moved, nodes):
+            break
+        nodes = moved
+    return np.maximum(envelope, y)  # rest of the difference, between two points. nan is kept
+
+
 def envelopes(angles: np.array, I_far: np.array, has_draw: bool = True, has_logarithm: bool = True):
     """Generates envelopes, and also contrast from these envelopes.
+
+    The upper envelope is never below the intensity, and the lower one is never above it. They are nan outside the
+    first and the last maxima (or minima).
 
     Args:
         angles (np.array): angles for the observaton
@@ -1215,12 +1378,6 @@ def envelopes(angles: np.array, I_far: np.array, has_draw: bool = True, has_loga
         I_max_interpolated (np.array)
         I_min_interpolated (np.array))
         Contrast (np.array)
-
-    TODO:
-        Improve: The envolvente should be always above or below the diffraction pattern.
-        1. Find local minima at difference
-        2. Move points at envolvente to this local minima
-        3. New interpolation
     """
 
     i_extrema, angles_extrema, I_extrema = determine_extrema(
@@ -1233,32 +1390,10 @@ def envelopes(angles: np.array, I_far: np.array, has_draw: bool = True, has_loga
     I_minima = I_extrema[0]
     I_maxima = I_extrema[1]
 
-    spl_max = CubicSpline(angles_maxima, I_maxima)
-    spl_max = PchipInterpolator(angles_maxima, I_maxima)
-    spl_max = Akima1DInterpolator(angles_maxima, I_maxima)
-    I_max_interpolated = spl_max(angles)
-
-    spl_min = CubicSpline(angles_minima, I_minima)
-    spl_min = PchipInterpolator(angles_minima, I_minima)
-    spl_min = Akima1DInterpolator(angles_minima, I_minima)
-    I_min_interpolated = spl_min(angles)
-
-    differences = I_far - I_max_interpolated
-    i_to_solve = np.where(differences > 0)
-
-    if has_draw:
-        plt.figure(figsize=(20, 5))
-        plt.plot(angles / degrees, differences, "k")
-        plt.plot(angles / degrees, np.zeros_like(angles), "k-.")
-        plt.title("Differences")
-        plt.plot(angles[i_to_solve] / degrees, differences[i_to_solve], "ro")
-        plt.plot(angles_maxima / degrees, np.zeros_like(angles_maxima), "go")
-        plt.xlabel(r"$\theta$ (degrees)")
-        plt.ylabel("Enolventes")
-
-    # angles_maxima_envolvente = angles_maxima
-
-    # diff_maxima = np.diff(angles_maxima).max()/10
+    I_max_interpolated = _upper_envelope(angles, I_far, i_extrema[1])
+    I_min_interpolated = -_upper_envelope(angles, -I_far, i_extrema[0])
+    if I_far.min() >= 0:
+        I_min_interpolated = np.maximum(I_min_interpolated, 0)  # an intensity is not negative
 
     if has_logarithm:
         function = plt.semilogy
@@ -1278,10 +1413,10 @@ def envelopes(angles: np.array, I_far: np.array, has_draw: bool = True, has_loga
         plt.figure(figsize=(20, 5))
         function(angles / degrees, I_far, "k")
         function(angles_maxima / degrees, I_maxima, "ro")
-        function(angles / degrees, I_max_interpolated, "r")  # better with spline interpolation?
+        function(angles / degrees, I_max_interpolated, "r")
 
         function(angles_minima / degrees, I_minima, "bo")
-        function(angles / degrees, I_min_interpolated, "b")  # better with spline interpolation?
+        function(angles / degrees, I_min_interpolated, "b")
 
         plt.xlim(angles[0] / degrees, angles[-1] / degrees)
         plt.xlabel(r"$\theta$ (degrees)")

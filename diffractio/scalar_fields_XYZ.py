@@ -87,7 +87,7 @@ from .utils_common import (
     rmul,
     sub,
 )
-from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, video_writer
+from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, planes_of_video, video_writer
 from .utils_math import (
     WPM_POWER_TOLERANCE_SCALAR,
     WPM_damping,
@@ -1612,44 +1612,31 @@ class Scalar_field_XYZ:
         verbose: bool = False,
         directory_name: str = "new_video",
         dpi: int = 100,
+        logarithm: float = 0.0,
+        normalize: bool | str = False,
     ):
-        """Makes a video in the range given by self.z.
+        """Makes a video in the range given by self.z. Each frame is as the image of Scalar_field_XY.draw in its plane.
 
         Args:
             filename (str): .webm (plays in browsers, readthedocs and VS Code), .mp4 (not in VS Code), .avi, .gif
                 or .png (one image per plane, in directory_name); see utils_drawing.video_writer
-            kind (str): type of drawing: 'intensity', 'phase' or 'real'.
+            kind (str): type of drawing: 'intensity', 'amplitude', 'phase' or 'real'.
             fps (int): frames per second
             frame (bool): figure with or without axis.
             verbose (bool): If True prints
             directory_name (str): directory for the frames when filename is .png
             dpi (int): resolution of the frames (100: 640x480 pixels)
-
-        TODO: include logarithm and normalize
+            logarithm (float): if > 0, logarithmic scale with this number of decades (see utils_drawing.log_scale). It
+                is not used in 'phase'.
+            normalize (bool or str): False: all the planes have the same scale, so their intensities are compared.
+                True or 'maximum': each plane is divided by its maximum, as in its image, so the weak planes are also seen. 'mean': each
+                plane is divided by its mean. It is not used in 'phase'.
         """
 
-        def f(x, kind):
-            # return x
-            amplitude, intensity, phase = field_parameters(x, has_amplitude_sign=True)
-            if kind == "intensity":
-                # np.log(1 * intensity + 1)
-                return intensity
-            elif kind == "phase":
-                return phase
-
-            elif kind == "real":
-                return np.real(x)
-
-        if kind == "intensity":
-            cmap1 = self.CONF_DRAWING["color_intensity"]
-        elif kind == "phase":
-            cmap1 = self.CONF_DRAWING["color_phase"]
-
-        elif kind == "real":
-            cmap1 = self.CONF_DRAWING["color_real"]
-
-        else:
-            raise ValueError(f"kind = {kind!r} is not valid in video: use 'intensity', 'phase' or 'real'.")
+        plane, limits = planes_of_video(self.u, kind, logarithm, normalize)
+        cmap1 = self.CONF_DRAWING[f"color_{kind}"]
+        if kind == "phase":
+            cmap1 = phase_colormap(cmap1)
 
         file, extension = os.path.splitext(filename)
         if extension != ".png":  # .png: one image per plane z
@@ -1665,18 +1652,15 @@ class Scalar_field_XYZ:
             fig = plt.figure()
             ax = fig.add_axes([0, 0, 1, 1])
 
-        frame = self.to_Scalar_field_XY(iz0=0, z0=None, is_class=True, matrix=False)
-
-        intensity_global = f(self.u, kind).max()
-        intensity = f(frame.u, kind)
+        n_frames = len(self.z)
+        intensity = plane(0)
 
         image = ax.imshow(
             intensity, interpolation="bilinear", aspect="equal", origin="lower", extent=[xmin, xmax, ymin, ymax]
         )
         image.set_cmap(cmap1)  # seismic coolwarm gist_heat
+        image.set_clim(*limits)
         fig.canvas.draw()
-
-        n_frames = len(self.z)
 
         if extension == ".png":
             current_directory = os.getcwd()
@@ -1689,13 +1673,8 @@ class Scalar_field_XYZ:
             os.chdir(directory_name)
 
             for i_prog in range(n_frames):
-                frame = self.to_Scalar_field_XY(iz0=i_prog, z0=None, is_class=True, matrix=False)  # type: ignore
-                intensity = f(frame.u, kind)
+                intensity = plane(i_prog)
                 image.set_array(intensity)
-                if kind == "intensity":
-                    image.set_clim(vmax=intensity_global)
-                elif kind == "phase":
-                    image.set_clim(-np.pi, np.pi)
                 text = f"z = {self.z[i_prog] / mm:2.3f} mm"
                 plt.xlabel(r"x (microns)")
                 plt.ylabel(r"y (microns)")
@@ -1713,13 +1692,8 @@ class Scalar_field_XYZ:
         else:
             with writer.saving(fig, filename, dpi):
                 for i_prog in range(n_frames):
-                    frame = self.to_Scalar_field_XY(iz0=i_prog, z0=None, is_class=True, matrix=False)
-                    intensity = f(frame.u, kind)
+                    intensity = plane(i_prog)
                     image.set_array(intensity)
-                    if kind == "intensity":
-                        image.set_clim(vmax=intensity_global)
-                    elif kind == "phase":
-                        image.set_clim(-np.pi, np.pi)
                     text = f"z = {self.z[i_prog] / mm:2.3f} mm"
                     plt.xlabel(r"x (microns)")
                     plt.ylabel(r"y (microns)")

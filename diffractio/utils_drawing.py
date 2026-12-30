@@ -1032,6 +1032,63 @@ def prepare_drawing(u, kind: str = "intensity", logarithm: float | bool = False,
     return I_drawing
 
 
+def planes_of_video(
+    u: NDArrayComplex,
+    kind: str = "intensity",
+    logarithm: float | bool = False,
+    normalize: bool | str = False,
+    has_sign: bool = True,
+    no_light: float = np.nan,
+    percentage_intensity: float | None = None,
+):
+    """Data of each plane z for the videos, prepared as in the image of that plane, with common limits.
+
+    Args:
+        u (np.array): field, the first index is z: (z, y, x) or (z, x).
+        kind (str): 'intensity', 'amplitude', 'phase' or 'real'.
+        logarithm (float): if > 0, decades of the logarithmic scale (see log_scale). Not used in 'phase'.
+        normalize (bool or str): False: all the planes have the same scale, with the maximum of all of them. True or
+            'maximum': each plane is divided by its maximum, as its image. 'mean': by its mean. Not used in 'phase'.
+        has_sign (bool): if True, the amplitude has sign, as in the XY images; if False, it is positive, as in X.
+        no_light (float): phase of the points without light: nan (gray in the images) or 0.
+        percentage_intensity (float | None): points without light: intensity below this fraction of the maximum of
+            the plane. None: the one of CONF_DRAWING.
+
+    Returns:
+        plane (function): plane(iz) gives the data of the plane iz.
+        (float, float): limits for the drawing, the same for all the planes.
+    """
+    if kind not in ("intensity", "amplitude", "phase", "real"):
+        raise ValueError(f"kind = {kind!r} is not valid in video: use 'intensity', 'amplitude', 'phase' or 'real'.")
+    if percentage_intensity is None:
+        percentage_intensity = CONF_DRAWING["percentage_intensity"]
+
+    def values(iz):
+        if kind == "real":
+            return np.real(u[iz])
+        amplitude, intensity, phase = field_parameters(u[iz], has_amplitude_sign=has_sign)
+        if kind == "phase":
+            return np.where(intensity < percentage_intensity * intensity.max(), no_light, phase)
+        return intensity if kind == "intensity" else amplitude
+
+    if kind == "phase":
+        return values, (-np.pi, np.pi)
+
+    indexes = range(len(u))
+    # common maximum of all the planes, for the logarithm, unless each plane is normalized
+    reference = max(np.abs(values(iz)).max() for iz in indexes) if normalize is False else None
+
+    def plane(iz):
+        data = values(iz)
+        if not np.any(data):  # a plane without light stays 0
+            return np.zeros(data.shape)
+        return normalize_draw(data, logarithm, normalize, reference)
+
+    maximum = max(np.abs(plane(iz)).max() for iz in indexes) or 1
+    with_sign = kind == "real" or (kind == "amplitude" and has_sign)
+    return plane, (-maximum if with_sign else 0, maximum)
+
+
 def reduce_matrix_size(
     reduce_matrix: str | tuple[int], x: NDArrayFloat, y: NDArrayFloat, image: NDArrayFloat, verbose: bool = False
 ):

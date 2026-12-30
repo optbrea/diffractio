@@ -789,7 +789,7 @@ Class **Draw_vector_1D**: 0 methods, 8 internal
 
   Internal: __draw1__, __draw_fields__, __draw_intensities__, __draw_intensity__, __draw_param_ellipse__, __draw_phases__, __draw_stokes__, _draw_panels
 
-Functions: 25, 6 internal
+Functions: 26, 6 internal
 
   - add_colorbar
   - colorbar_label
@@ -808,6 +808,7 @@ Functions: 25, 6 internal
   - panels_layout
   - phase_colormap
   - phase_with_light
+  - planes_of_video
   - prepare_drawing
   - reduce_matrix_size
   - row_of_field
@@ -1308,7 +1309,7 @@ scalar_sources_X.py              1        11          1
 scalar_sources_XY.py             1        16          0
 utils_benchmark.py               0         0         11
 utils_common.py                  0         0         14
-utils_drawing.py                 1         8         31
+utils_drawing.py                 1         8         32
 utils_drawing3D.py               0         0         45
 utils_dxf.py                     0         0          5
 utils_math.py                    1         2         67
@@ -1324,5 +1325,5 @@ vector_fields_XZ.py              1        59         14
 vector_fields_Z.py               1        12          0
 vector_masks_XY.py               1        27          1
 vector_sources_XY.py             1        10          1
-**Total**                       34       807        374
+**Total**                       34       807        375
 ========================  ========  ========  =========

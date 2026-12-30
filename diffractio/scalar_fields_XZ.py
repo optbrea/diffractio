@@ -83,7 +83,7 @@ from .utils_common import (
     print_progress,
     rmul,
 )
-from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, prepare_drawing, video_writer
+from .utils_drawing import colorbar_option, normalize_draw, phase_colormap, planes_of_video, prepare_drawing, video_writer
 from .utils_math import (
     WPM_POWER_TOLERANCE_SCALAR,
     WPM_damping,
@@ -2080,21 +2080,25 @@ class Scalar_field_XZ:
         filename: str = "video.avi",
         dpi: int = 100,
     ):
-        """Generates a video in the z dimension.
+        """Generates a video in the z dimension. Each frame is as the drawing of Scalar_field_X.draw in its plane z.
 
         Args:
-            kind (str):
+            kind (str): 'intensity', 'amplitude', 'phase' or 'real'
             z_min (float):
             z_max (float):
             logarithm (float): If > 0, logarithmic scale with this number of decades (see log_scale)
-            normalize (bool):
+            normalize (bool or str): False: all the planes have the same scale. True or 'maximum': each plane is divided
+                by its maximum, as in its drawing. 'mean': by its mean. It is not used in 'phase'.
             time_video (float):
             frames_reduction (int):
             filename (str): .webm (plays also in VS Code), .mp4, .avi or .gif (see utils_drawing.video_writer)
             dpi (int):
         """
 
-        I_drawing = prepare_drawing(self.u, kind, logarithm, normalize)
+        # as Scalar_field_X.draw: the phase is 0 where there is no light
+        profile, limits = planes_of_video(
+            self.u, kind, logarithm, normalize, has_sign=False, no_light=0, percentage_intensity=0.001
+        )
         if z_min is None:
             z_min = self.z[0]
         if z_max is None:
@@ -2109,7 +2113,8 @@ class Scalar_field_XZ:
         (hdl_line,) = ax.plot([], [], "k", lw=2)
         ax.set_title("", transform=ax.transAxes)
         plt.xlim(self.x[0], self.x[-1])
-        plt.ylim(I_drawing.min(), I_drawing.max())
+        margin = 0 if kind == "phase" else 0.05 * limits[1]
+        plt.ylim(limits[0] - (margin if limits[0] < 0 else 0), limits[1] + margin)
 
         def init():
             hdl_line.set_data([], [])
@@ -2118,12 +2123,12 @@ class Scalar_field_XZ:
 
         def animate(i):
 
-            hdl_line.set_data(self.x, I_drawing[i, :])
+            hdl_line.set_data(self.x, profile(i))
             ax.set_title(rf"$z = {self.z[i]:2.0f} \mu m$")
             return i
 
         ani = animation.FuncAnimation(
-            fig, animate, list(range(imin, imax, frames_reduction)), interval=25, blit=False, init_func=init
+            fig, animate, list(range(imin, imax + 1, frames_reduction)), interval=25, blit=False, init_func=init
         )
 
         fps = max(1, int(len(self.z) / (time_video * frames_reduction)))

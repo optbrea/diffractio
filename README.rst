@@ -159,6 +159,8 @@ Try it in Google Colab
 These notebooks can be executed in the browser, **without installing anything**. Each notebook of the list has the
 button *Open in Colab*, also in the documentation:
 
+* `First steps: one short example of each type of field <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/usage.ipynb>`_
+
 * Classical experiments:
 
   * `Diffraction by a slit <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/examples_scalar/diffraction_slit.ipynb>`_

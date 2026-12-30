@@ -8,6 +8,8 @@ To use Python diffraction and interference in a project:
 
   import diffractio
 
+The examples of this page can be executed in the browser, without installing anything:
+`Usage in Google Colab <https://colab.research.google.com/github/optbrea/diffractio/blob/main/docs/source/usage.ipynb>`_.
 
 New procedure: Diffractio class
 ==================================
@@ -270,7 +272,7 @@ perpendicular one.
 
   from diffractio import np
   from diffractio import degrees, um
-  from diffractio import Diffractio, utils_math
+  from diffractio import Diffractio, plt, utils_math
 
   from py_pol.jones_vector import Jones_vector
 

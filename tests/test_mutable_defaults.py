@@ -24,7 +24,6 @@ METHODS = [
     (Scalar_mask_XZ, "object_by_surfaces", "v_globals"),
     (Scalar_mask_XZ, "extrude_mask", "v_globals"),
     (Scalar_mask_XZ, "mask_from_function", "v_globals"),
-    (Scalar_mask_XZ, "mask_from_array", "v_globals"),
     (auxiliary_multiprocessing, "execute_multiprocessing", "dict_constants"),
 ]
 

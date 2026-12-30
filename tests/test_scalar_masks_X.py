@@ -186,8 +186,6 @@ class Test_Scalar_masks_X:
         assert True
 
     def test_dust_different_sizes(self):
-        # TODO: does not work properly
-
         func_name = sys._getframe().f_code.co_name
         filename = f"{newpath}{func_name}"
 

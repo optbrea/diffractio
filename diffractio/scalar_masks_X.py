@@ -618,7 +618,7 @@ class Scalar_mask_X(Scalar_field_X):
 
         self.u = 1 - dust
 
-        percentage_real = self.u.sum() / len(self.x)
+        percentage_real = 1 - self.u.sum() / len(self.x)
 
         return positions, percentage_real
 

@@ -95,7 +95,7 @@ def test_mask_XY_with_axes_extent_and_invert(filename):
 def test_mask_XZ(filename):
     x, z = np.linspace(0, 20, 100), np.linspace(0, 40, 200)
     t = Diffractio("scalar", "mask", x=x, z=z, wavelength=0.6 * um, n_background=1)
-    t.dxf(filename, n_max=1.5, n_min=1)
+    t.dxf(filename, n_max=1.5)
     # horizontal axis of the drawing: z; vertical axis: x. The arrays are (z, x)
     assert t.n.shape == (200, 100)
     assert is_lower_left((np.real(t.n).T - 1) / 0.5)
@@ -106,7 +106,7 @@ def test_mask_XZ_without_axes(filename, extent):
     from diffractio.scalar_masks_XZ import Scalar_mask_XZ
 
     t = Scalar_mask_XZ(None, None, 0.6 * um)
-    t.dxf(filename, n_max=1.5, n_min=1, num_pixels=(200, 100), extent=extent)
+    t.dxf(filename, n_max=1.5, num_pixels=(200, 100), extent=extent)
     limits = (0, 20, 0, 40) if extent is None else extent
     assert (t.x[0], t.x[-1], t.z[0], t.z[-1]) == pytest.approx(limits)
     assert is_lower_left((np.real(t.n).T - 1) / 0.5)
@@ -147,7 +147,7 @@ def test_XZ_does_not_depend_on_the_number_of_planes(rectangle, num_z):
     """The object was narrower in z with more planes."""
     x, z = np.linspace(-20, 20, 161), np.linspace(-10, 90, num_z)
     t = Diffractio("scalar", "mask", x=x, z=z, wavelength=0.6 * um)
-    t.dxf(rectangle, n_max=1.5, n_min=1)
+    t.dxf(rectangle, n_max=1.5)
     inside = np.real(t.n) > 1.25
     assert limits(z, inside.any(axis=1)) == pytest.approx((0, 20), abs=1.5 * (z[1] - z[0]))
     assert limits(x, inside.any(axis=0)) == pytest.approx((0, 10), abs=1.5 * (x[1] - x[0]))
@@ -175,3 +175,16 @@ def test_pixels_that_are_not_square(filename):
     t = Diffractio("scalar", "mask", axes="XY", wavelength=0.6 * um)
     t.dxf(filename, num_pixels=(100, 300))
     assert is_lower_left(np.real(t.u))
+
+
+def test_XZ_background_is_n_background(rectangle):
+    """The drawing was n_background + n_max - n_min: 1.83 instead of 1.5 with n_background = 1.33 and n_min = 1 (B246)."""
+    x, z = np.linspace(-20, 20, 81), np.linspace(-10, 30, 81)
+    t = Diffractio("scalar", "mask", x=x, z=z, wavelength=0.6 * um, n_background=1.33)
+    t.dxf(rectangle, n_max=1.5)
+    np.testing.assert_allclose(np.unique(t.n), [1.33, 1.5])
+    n = t.n.copy()
+    t.n[:] = 1.33
+    with pytest.warns(DeprecationWarning, match="n_min"):
+        t.dxf(rectangle, n_max=1.5, n_min=1)
+    np.testing.assert_array_equal(t.n, n)

@@ -1618,7 +1618,7 @@ class Scalar_field_XYZ:
         Args:
             filename (str): .webm (plays in browsers, readthedocs and VS Code), .mp4 (not in VS Code), .avi, .gif
                 or .png (one image per plane, in directory_name); see utils_drawing.video_writer
-            kind (str): type of drawing:  'intensity', 'phase'.
+            kind (str): type of drawing: 'intensity', 'phase' or 'real'.
             fps (int): frames per second
             frame (bool): figure with or without axis.
             verbose (bool): If True prints
@@ -1640,9 +1640,6 @@ class Scalar_field_XYZ:
             elif kind == "real":
                 return np.real(x)
 
-            else:
-                return "no correct kind in video"
-
         if kind == "intensity":
             cmap1 = self.CONF_DRAWING["color_intensity"]
         elif kind == "phase":
@@ -1652,7 +1649,7 @@ class Scalar_field_XYZ:
             cmap1 = self.CONF_DRAWING["color_real"]
 
         else:
-            return "no correct kind in video"
+            raise ValueError(f"kind = {kind!r} is not valid in video: use 'intensity', 'phase' or 'real'.")
 
         file, extension = os.path.splitext(filename)
         if extension != ".png":  # .png: one image per plane z

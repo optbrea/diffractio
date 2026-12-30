@@ -626,8 +626,6 @@ class Vector_field_XY:
 
         Reference:
             Jahn, Kornél, and Nándor Bokor. 2010. “Intensity Control of the Focal Spot by Vectorial Beam Shaping.” Optics Communications 283 (24): 4859–65. https://doi.org/10.1016/j.optcom.2010.07.030.
-
-        TODO: Some inconsistency in the radius of the circle lower than the size of the field.
         """
         from .vector_sources_XY import Vector_source_XY
 

@@ -123,7 +123,6 @@ class Test_Scalar_masks_XZ:
             array2=profile2 * 1000,  # pasar a micras
             x_sides=(-15 * mm, 15 * mm),
             angle=0 * degrees,
-            v_globals={},
             interp_kind="nearest",
         )
 

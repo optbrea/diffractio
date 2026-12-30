@@ -35,10 +35,12 @@ Main methods:
 
 # flake8: noqa
 
+import warnings
 from copy import deepcopy
 
 import matplotlib.image as mpimg
 import matplotlib.path as mpath
+from PIL import Image
 from scipy import ndimage
 from scipy.interpolate import interp1d
 from scipy.signal import fftconvolve
@@ -287,7 +289,6 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         array2: NDArrayFloat | None = None,
         x_sides: tuple[float, float] | None = None,
         angle: float = 0 * degrees,
-        v_globals: dict | None = None,
         interp_kind: str = "quadratic",
         has_draw: bool = False,
     ):
@@ -301,11 +302,8 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             array2 (numpy.array): array (x,z) that delimits the second surface
             x_sides (float, float): limiting upper and lower values in x,
             angle (float): angle of rotation around r0 (radians)
-            v_globals (dict): dict with global variables -> TODO perhaps it is not necessary
             interp_kind: 'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic'
         """
-        v_globals = {} if v_globals is None else dict(v_globals)
-
         x_c, z_c = r0
 
         f1_interp = interp1d(
@@ -354,100 +352,6 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
             self.n[inside1 * inside2 * inside3] = refractive_index
             return inside1 * inside2 * inside3
-
-    # @check_none('x', 'z', raise_exception=bool_raise_exception)
-    # def mask_from_array_proposal(
-    #     self,
-    #     r0: tuple[float, float] = (0*um, 0*um),
-    #     refractive_index_substrate: float | float = 1.5,
-    #     refractive_index_mask: float | float = None,
-    #     array1: NDArrayFloat | float = None,
-    #     array2: NDArrayFloat | float = None,
-    #     x_sides: tuple[float, float] = None,
-    #     angle: float = 0*degrees,
-    #     v_globals: dict = {},
-    #     interp_kind: str = "quadratic",
-    #     has_draw: bool = False,
-    # ):
-    #     """Mask defined between two surfaces given by arrays (x,z): h(x,z)=f2(x,z)-f1(x,z).
-    #     For the definion of f1 and f2 from arrays is performed an interpolation
-
-    #     Args:
-    #         r0 (float, float): location of the mask
-    #         refractive_index_mask (float, str): can be a number or a function n(x,z)
-    #         refractive_index_substrate (float, str): can be a number or a function n(x,z)
-
-    #         array1 (numpy.array): array (x,z) that delimits the first surface
-    #         array2 (numpy.array): array (x,z) that delimits the second surface
-    #         x_sides (float, float): limiting upper and lower values in x,
-    #         angle (float): angle of rotation (radians): TODO -> not working
-    #         v_globals (dict): dict with global variables -> TODO perhaps it is not necessary
-    #         interp_kind: 'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic'
-    #     """
-
-    #     x0, z0 = r0
-
-    #     f1_interp = interp1d(
-    #         array1[:, 0] + x0,
-    #         array1[:, 1] + z0,
-    #         kind=interp_kind,
-    #         bounds_error=False,
-    #         fill_value=array1[0, 1] + z0,
-    #         assume_sorted=True,
-    #     )
-
-    #     f2_interp = interp1d(
-    #         array2[:, 0] + x0,
-    #         array2[:, 1] + z0,
-    #         kind=interp_kind,
-    #         bounds_error=False,
-    #         fill_value=array2[0, 1] + z0,
-    #         assume_sorted=True,
-    #     )
-
-    #     F1 = f1_interp(self.x)
-    #     F2 = f2_interp(self.x)
-
-    #     if has_draw is True:
-    #         plt.figure()
-    #         plt.plot(self.x, F1)
-    #         plt.plot(self.x, F2, "r")
-
-    #     Xrot, Zrot = self.__rotate__(angle, r0)
-
-    #     i_z1, _, _ = nearest2(self.z, F1)
-    #     i_z2, _, _ = nearest2(self.z, F2)
-    #     inside = np.zeros_like(self.n, dtype=bool)
-
-    #     for i, xi in enumerate(self.x):
-    #         minor, mayor = min(i_z1[i], i_z2[i]), max(i_z1[i], i_z2[i])
-    #         inside[i, minor:mayor] = True
-
-    #     if refractive_index_mask not in (None, "", []):
-    #         inside_substrate = np.zeros_like(self.u)
-    #         z_subst_0 = np.max(F1)
-    #         z_subst_1 = np.min(F2)
-
-    #         i_z1, _, _ = nearest(self.z, z_subst_0)
-    #         i_z2, _, _ = nearest(self.z, z_subst_1)
-    #         inside_substrate[:, i_z1:i_z2] = refractive_index_substrate
-
-    #     if x_sides is None:
-    #         self.n[inside] = refractive_index_mask
-    #         if refractive_index_mask not in (None, "", []):
-    #             inside_substrate[:, i_z1:i_z2] = refractive_index_substrate
-    #             self.n[inside_substrate] = refractive_index_substrate
-
-    #         return inside
-
-    #     else:
-    #         inside2 = Xrot < x_sides[1]
-    #         inside3 = Xrot > x_sides[0]
-
-    #         self.n[inside * inside2 * inside3] = refractive_index_mask
-    #         self.n[inside_substrate] = refractive_index_substrate
-
-    #         return inside * inside2 * inside3
 
     @check_none("x", "z", raise_exception=bool_raise_exception)
     def insert_array_masks(
@@ -719,7 +623,9 @@ class Scalar_mask_XZ(Scalar_field_XZ):
     def image(self, filename: str, n_max: float, n_min: float, angle: float = 0 * degrees, invert: bool = False):
         """Converts an image file in an xz-refractive index matrix.
         If the image is gray-scale the refractive index is gradual between n_min and n_max.
-        If the image is color, we get the first Red frame
+        If the image is color, we get the first Red frame.
+        The rows of the image are z and the columns are x. If its size is not that of the mask, (len(z), len(x)),
+        the image is resized to fill it, with linear interpolation.
 
         Args:
             filename (str): filename of the image
@@ -727,9 +633,6 @@ class Scalar_mask_XZ(Scalar_field_XZ):
             n_min (float): minimum refractive index
             angle (float): angle to rotate the image in radians
             invert (bool): if True the image is inverted
-
-        TODO: Now it is only possible that image size is equal to XZ, change using interpolation
-            Rotation position
         """
 
         image3D = mpimg.imread(filename)
@@ -745,13 +648,18 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         if invert is False:
             image = image.max() - image
+
+        num_z, num_x = self.X.shape
+        if image.shape != (num_z, num_x):
+            image = Image.fromarray(image.astype(np.float32)).resize((num_x, num_z), Image.Resampling.BILINEAR)
+            image = np.asarray(image, dtype=float)
         self.n = n_min + image * (n_max - n_min)
 
     def dxf(
         self,
         filename_dxf: str,
         n_max: float,
-        n_min: float,
+        n_min: float | None = None,
         num_pixels: tuple[int, int] | None = None,
         extent: tuple[float] | None = None,
         units: str = "um",
@@ -768,14 +676,21 @@ class Scalar_mask_XZ(Scalar_field_XZ):
 
         Args:
             filename_dxf (str): name of the file .dxf
-            n_max (float): refractive index of the drawing.
-            n_min (float): refractive index of the background: the drawing is n_background + n_max - n_min.
+            n_max (float): refractive index of the drawing. The rest is not changed: it is n_background in a new mask.
+            n_min (float | None): deprecated, it is not used and will be removed in 2.2: the background is n_background.
             num_pixels (tuple[int, int] | None): pixels (z, x), only for a mask without positions.
             extent (tuple[float] | None): (x_min, x_max, z_min, z_max), in um, only for a mask without positions.
             units (str): units of the coordinates of the file: 'um', 'mm' or 'inches'. Files are usually in mm.
-            invert (bool): if True, the drawing is 0 and the background 1.
+            invert (bool): if True, n_max is outside the drawing.
             verbose (bool): if True, prints the size of the drawing.
         """
+        if n_min is not None:
+            warnings.warn(
+                "Scalar_mask_XZ.dxf: n_min is not used and will be removed in diffractio 2.2. "
+                "The background is the n_background of the mask.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
         import_optional("ezdxf", "dxf")
         from .utils_dxf import load_dxf, units_to_um
 
@@ -808,8 +723,7 @@ class Scalar_mask_XZ(Scalar_field_XZ):
         if invert is True:
             image_new = 1 - image_new
 
-        self.n = self.n + image_new * (n_max - n_min)
-        # TODO: n_min is not used: the index goes from n_background to n_background + (n_max - n_min)
+        self.n = np.where(image_new > 0.5, n_max, self.n)
 
     @check_none("x", "z", "X", raise_exception=bool_raise_exception)
     def dots(self, positions: tuple[float, float], refractive_index: float = 1.0):

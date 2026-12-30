@@ -142,7 +142,7 @@ def test_XZ_frames_as_the_images(monkeypatch, kind, logarithm, normalize):
             pass
 
     monkeypatch.setattr(module_XZ.animation, "FuncAnimation", Animation)
-    field.video(kind, logarithm=logarithm, normalize=normalize, frames_reduction=1, filename="video.webm")
+    field.video(kind, logarithm=logarithm, normalize=normalize, frames_reduction=1, filename="video.gif")
     assert len(lines) == 4 and len(set(limits)) == 1
     if normalize is False and kind != "phase":  # the planes are compared
         maximum = [line.max() for line in lines]

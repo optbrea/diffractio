@@ -66,7 +66,6 @@ def square_test():
 
 
 field_gauss = gauss_beam_test()
-field_gauss_narrow = gauss_beam_narrow_test()
 square = square_test()
 plane_wave = plane_wave_test()
 
@@ -181,7 +180,7 @@ class Test_Scalar_fields_XY:
         func_name = sys._getframe().f_code.co_name
         # filename = '{}{}.npz'.format(newpath, func_name)
 
-        u0 = field_gauss_narrow
+        u0 = gauss_beam_narrow_test()
 
         u0.draw(kind="intensity")
         save_figure_test(newpath, func_name, add_name="_0before")
@@ -196,7 +195,7 @@ class Test_Scalar_fields_XY:
         func_name = sys._getframe().f_code.co_name
         filename = f"{newpath}{func_name}.npz"
 
-        field = field_gauss_narrow
+        field = gauss_beam_narrow_test()
 
         fieldfft1 = field.fft(focal=0.1 * mm, remove0=False, shift=True, matrix=False, new_field=True)
         fieldfft1.draw(kind="intensity")

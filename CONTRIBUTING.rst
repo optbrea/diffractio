@@ -89,6 +89,16 @@ Ready to contribute? Here's how to set up `diffractio` for local development. Py
    run. To keep them, for example to compare two versions, use ``pytest --results=before``: they are saved in
    ``tests_results/before``.
 
+   The figures can be compared automatically with a set of accepted figures, ``tests_results/base``::
+
+    $ pytest -n 4 --compare      # runs the tests and compares the figures with the accepted ones
+    $ pytest --accept            # does not run tests: the last figures are the accepted ones from now on
+
+   The first time, run ``pytest`` and ``pytest --accept`` before changing the code. Then, after the changes,
+   ``pytest --compare`` writes ``tests_results/comparison/index.html``, with each figure that changed: before, now
+   and the difference. The comparison informs, but does not fail: look at the figures, and accept them if the
+   changes are right.
+
 6. Commit your changes and push your branch to GitHub::
 
     $ git add .

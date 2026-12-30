@@ -96,7 +96,7 @@ A given version can be installed, for example to go back to the previous one:
 
 .. code-block:: console
 
-   $ pip install "diffractio==1.1.0"
+   $ pip install "diffractio==2.0.0"
 
 Version 2.0 changes some names and behaviours (for example, objects are created with
 ``Diffractio("scalar", "source", x=..., ...)``): see the list of changes in :doc:`history`. Code written for

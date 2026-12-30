@@ -57,6 +57,6 @@ setup(
     name="diffractio",
     packages=find_packages(include=["diffractio"]),
     url="https://github.com/optbrea/diffractio",
-    version="2.0.0",
+    version="2.1.0",
     zip_safe=False,
 )

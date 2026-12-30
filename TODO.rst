@@ -20,6 +20,19 @@ Done:
 - Fields with rotational symmetry: frames R and RZ with the Hankel transform, also in the GPU.
 - XYZ arrays with axes (z, y, x).
 
+Version 2.1 (2027-01-01)
+----------------------------------------
+
+Done:
+
+- CZT and VCZT at large angles and near the mask, and lenses with a high numerical aperture.
+- Rigorous methods, to check the approximate ones: multilayers, cylinder, sphere and gratings (RCWA).
+- Rays from vector fields, and fields from rays.
+- FPWPM plane by plane, without storing the volume.
+- Current and absorption in the objects.
+- 3D drawings of the fields E and H.
+- Notebooks in Google Colab.
+
 Ideas for later versions
 ----------------------------------------
 - Code structure: subpackages and pyproject.toml.

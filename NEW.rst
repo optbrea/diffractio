@@ -5,6 +5,77 @@ New Features
 Summary of the main changes of each version. All the details are in HISTORY.rst.
 
 
+2.1.0 (2027-01-01)
+--------------------------------
+
+Update is recommended: it corrects ``CZT`` and ``VCZT`` at large angles and near the mask, and the focus of lenses with
+a high numerical aperture (``VFFT``), which were wrong in 2.0.0.
+
+* ``CZT`` and ``VCZT``, in X and XY, agree with ``RS`` at any angle and distance.
+
+* Rigorous solutions of the Maxwell equations, to check the approximate methods: new module ``diffractio.rigorous`` with
+  multilayers, cylinder and sphere (Mie), and gratings (RCWA in 1D).
+
+* From waves to rays and back: ``to_rays`` in the vector fields, and class ``utils_rays.Rays``, with refraction and
+  reflection at planes, spheres and cylinders, and ``to_field``.
+
+* ``FPWPM`` is the new name of ``FP_WPM``. ``Vector_field_XY.FPWPM(fn, zs)`` propagates plane by plane, without storing
+  the volume, and it is up to 8 times faster in the GPU with large planes.
+
+* Current and absorbed power in the objects: ``kind='current'``, ``'current_total'`` and ``'absorption'``.
+
+* 3D drawings: fields E and H with linked cameras, Poynting vector by components, sliders beside the titles, real
+  proportions and several rows of panels.
+
+* Partially coherent sources given by their degree of coherence, elliptical beam widths (``FWHM2D_ellipse``), and
+  polarization ellipses with a color for each sense of rotation.
+
+* Videos of XYZ and XZ fields with the same scales as the images, also logarithmic.
+
+* Documentation: guide of drawing, rigorous methods, limits of BWPM, reproduction of three articles, manual in PDF, and
+  16 notebooks that open in Google Colab, one of them with the first steps.
+
+* More than 50 bugs fixed.
+
+
+Migrating from 2.0.0
+~~~~~~~~~~~~~~~~~~~~
+
+Most programs work without changes. All the details are in HISTORY.rst.
+
+**Changes that need changes in the code**
+
+* ``cut_value`` is removed from the drawings. Use ``logarithm``, or ``plt.clim(0, value)`` after the drawing.
+
+* ``draw(kind='fill')`` and ``draw(kind='fft')`` of Scalar_field_X are removed: use ``'amplitude'``.
+
+* ``v_globals`` is removed from ``Scalar_mask_XZ.mask_from_array``, where it had no effect.
+
+* ``divergence`` and ``curl`` of ``utils_math`` take ``(Ex, Ey, Ez)`` with the arrays of Vector_field_XYZ.
+
+* ``FP_WPM`` is deprecated: use ``FPWPM``. The names deprecated in 2.0 still work. All of them will be removed in 2.2.
+
+**Results that change**
+
+* ``CZT``, ``CZT_points`` and ``VCZT``, at large angles or near the mask.
+
+* ``VFFT`` and ``IVFFT`` with a high numerical aperture: the lens is aplanatic, ``sin(theta) = r / focal``.
+
+* ``RS``, ``CZT``, ``VRS`` and ``VCZT`` with z < 0: the field had the opposite sign. The intensity does not change. If a
+  program corrected this sign, the correction must be removed.
+
+* ``BPM`` in a medium with refractive index different from 1.
+
+* ``normalize=True`` in the drawings, which did nothing, and ``normalize(kind='intensity')`` of the fields.
+
+* ``FWHM2D`` returned the widths along x and y swapped, and ``FWHM1D`` had errors with few points.
+
+* ``dxf`` masks have the size and the position of the file, ``dots`` of Scalar_mask_XZ and ``dots_regular`` of
+  Scalar_mask_XY put the points at their positions, and ``apodization`` and ``filter`` keep the amplitude of the field.
+
+* Transmittance of absorbing materials in ``transmitances_reflectances``.
+
+
 2.0.0 (2026-12-22)
 --------------------------------
 

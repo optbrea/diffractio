@@ -192,8 +192,8 @@ The `documentation <https://diffractio.readthedocs.io/en/latest/>`_ has many Jup
 `scalar tutorials <https://diffractio.readthedocs.io/en/latest/tutorials_scalar.html>`_,
 `vector tutorials <https://diffractio.readthedocs.io/en/latest/tutorials_vector.html>`_,
 `scalar examples <https://diffractio.readthedocs.io/en/latest/examples_scalar.html>`_ and
-`vector examples <https://diffractio.readthedocs.io/en/latest/examples_vector.html>`_, and in
-version 2.0 also advanced examples, interactive drawings and reproductions of published articles.
+`vector examples <https://diffractio.readthedocs.io/en/latest/examples_vector.html>`_, and also
+advanced examples, interactive drawings and reproductions of published articles.
 
 
 Features

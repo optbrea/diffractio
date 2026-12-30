@@ -37,7 +37,7 @@ if TYPE_CHECKING:  # only for editors and type checkers: at run time Diffractio 
 
 __author__ = """Luis Miguel Sanchez Brea"""
 __email__ = "optbrea@ucm.es"
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 name = "diffractio"
 
 um = 1.0

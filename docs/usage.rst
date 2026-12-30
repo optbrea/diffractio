@@ -78,7 +78,7 @@ XZ fields
   from diffractio import Diffractio
 
   x0 = np.linspace(-100*um, 100*um, 512)
-  z0 = np.linspace(0*um, 300*um, 512)
+  z0 = np.linspace(0*um, 300*um, 1024)
   wavelength = 5*um
   u0 = Diffractio("scalar", "source", x=x0, wavelength=wavelength)
   u0.gauss_beam(A=1, x0=0*um, z0=0*um, w0=75*um, theta=0*degrees)
@@ -163,7 +163,7 @@ Arago (Poisson) spot: behind an opaque disk there is light on the axis.
 
   x0 = np.linspace(-200*um, 200*um, 256)
   y0 = np.linspace(-200*um, 200*um, 256)
-  z0 = np.linspace(1*mm, 15*mm, 256)
+  z0 = np.linspace(3*mm, 15*mm, 256)
   wavelength = .6328*um
 
   u0 = Diffractio("scalar", "source", x=x0, y=y0, wavelength=wavelength)

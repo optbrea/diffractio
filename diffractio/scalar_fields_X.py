@@ -1276,6 +1276,53 @@ class Scalar_field_X:
         return u_theta
 
     @check_none("x")
+    def PWD(
+        self,
+        z: float,
+        n: float | None = None,
+        new_field: bool = True,
+        matrix: bool = False,
+        device: str | None = None,
+    ):
+        """Plane wave decomposition (PWD) with the band limited: propagation in a homogeneous medium in one step.
+
+        The field is decomposed in plane waves with the FFT, and each one gets the phase kz z. The window is extended
+        with zeros to twice its size, and the plane waves that would come back through the other side are removed.
+
+        It complements RS: at short distances RS needs a very fine sampling (its kernel oscillates fast, quality < 1),
+        while PWD only needs the sampling of the field. At long distances few plane waves remain, and the error of PWD
+        grows slowly: when the quality of RS is larger than 1, RS is the better option.
+
+        Args:
+            z (float): distance. If z < 0, inverse propagation (without the evanescent waves).
+            n (float | None): refractive index of the medium. If None, self.n_background.
+            new_field (bool): if True returns a new field; else the field changes.
+            matrix (bool): if True, returns a numpy.array.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+
+        Returns:
+            Scalar_field_X, numpy.array (matrix=True) or None (new_field=False).
+
+        References:
+            K. Matsushima and T. Shimobaba, "Band-Limited Angular Spectrum Method for Numerical Simulation of
+            Free-Space Propagation in Far and Near Fields," Opt. Express 17, 19662 (2009).
+        """
+        n = self.n_background if n is None else n
+        num_x, dx = len(self.x), self.x[1] - self.x[0]
+        bk = get_backend(device)
+        kx = bk.asarray(2 * np.pi * np.fft.fftfreq(2 * num_x, dx))
+        H = PWD_transfer_function(2 * np.pi * n / self.wavelength, kx**2, z, [(kx, num_x * dx)], bk.xp)
+        u_new = bk.to_numpy(bk.ifft(bk.fft(bk.asarray(self.u), n=2 * num_x) * H)[:num_x])
+        if matrix:
+            return u_new
+        if not new_field:
+            self.u = u_new
+            return None
+        field = Scalar_field_X(x=self.x, wavelength=self.wavelength, n_background=n)
+        field.u = u_new
+        return field
+
+    @check_none("x")
     def WPM(
         self,
         fn,
@@ -2039,6 +2086,27 @@ def kernelFresnel(x: NDArrayFloat, wavelength: float, z: float, n: float = 1.0):
 
     k = 2 * np.pi * n / wavelength
     return np.exp(1.0j * k * (z + x**2 / (2 * z))) / (1.0j * wavelength * z)
+
+
+def PWD_transfer_function(k, k_perp2, z: float, limits, xp=np):
+    """Internal: phase of each plane wave after a distance z, exp(i kz z), with the band limited (Matsushima 2009).
+
+    A plane wave moves sideways ``|z| k_x / k_z``. When it moves more than the width of the window, no point of the
+    window can have received it: in the discrete transform it comes back through the other side. These plane waves are
+    removed. The evanescent waves decay, also with z < 0.
+
+    Args:
+        k (complex): wavenumber in the medium, 2 pi n / wavelength.
+        k_perp2 (array): kx**2 (+ ky**2), in the order of the FFT.
+        z (float): distance.
+        limits (list): for each axis, (k_axis, width of the window).
+        xp (module): numpy or cupy.
+    """
+    kz = xp.sqrt(k**2 - k_perp2 + 0j)
+    H = xp.exp(1j * kz.real * z - kz.imag * abs(z))
+    for k_axis, width in limits:
+        H = xp.where(abs(z) * xp.abs(k_axis) <= width * kz.real, H, 0)
+    return H
 
 
 def PWD_kernel(u: NDArrayComplex, n: NDArrayComplex, k0: float, k_perp2: NDArray[Any], dz: float):

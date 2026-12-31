@@ -70,7 +70,7 @@ from .config import (
     get_scalar_options,
     options_pupil,
 )
-from .scalar_fields_X import RS_minimum_z, RS_quality, Scalar_field_X, WPM_step, delta_kernel, fft_axis, fft_focal
+from .scalar_fields_X import PWD_transfer_function, RS_minimum_z, RS_quality, Scalar_field_X, WPM_step, delta_kernel, fft_axis, fft_focal
 from .scalar_fields_XZ import Scalar_field_XZ
 from .scalar_fields_Z import Scalar_field_Z
 from .utils_common import (
@@ -1130,6 +1130,57 @@ class Scalar_field_XY:
             self.X, self.Y = np.meshgrid(self.x, self.y)
             self.u = u_field
             self.quality = qualities
+
+    @check_none("x", "y", raise_exception=bool_raise_exception)
+    def PWD(
+        self,
+        z: float,
+        n: float | None = None,
+        new_field: bool = True,
+        matrix: bool = False,
+        device: str | None = None,
+    ):
+        """Plane wave decomposition (PWD) with the band limited: propagation in a homogeneous medium in one step.
+
+        The field is decomposed in plane waves with the FFT, and each one gets the phase kz z. The window is extended
+        with zeros to twice its size, and the plane waves that would come back through the other side are removed.
+
+        It complements RS: at short distances RS needs a very fine sampling (its kernel oscillates fast, quality < 1),
+        while PWD only needs the sampling of the field. At long distances few plane waves remain, and the error of PWD
+        grows slowly: when the quality of RS is larger than 1, RS is the better option.
+
+        Args:
+            z (float): distance. If z < 0, inverse propagation (without the evanescent waves).
+            n (float | None): refractive index of the medium. If None, self.n_background.
+            new_field (bool): if True returns a new field; else the field changes.
+            matrix (bool): if True, returns a numpy.array.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+
+        Returns:
+            Scalar_field_XY, numpy.array (matrix=True) or None (new_field=False).
+
+        References:
+            K. Matsushima and T. Shimobaba, "Band-Limited Angular Spectrum Method for Numerical Simulation of
+            Free-Space Propagation in Far and Near Fields," Opt. Express 17, 19662 (2009).
+        """
+        n = self.n_background if n is None else n
+        num_x, dx = len(self.x), self.x[1] - self.x[0]
+        num_y, dy = len(self.y), self.y[1] - self.y[0]
+        bk = get_backend(device)
+        kx = bk.asarray(2 * np.pi * np.fft.fftfreq(2 * num_x, dx))[None, :]
+        ky = bk.asarray(2 * np.pi * np.fft.fftfreq(2 * num_y, dy))[:, None]
+        limits = [(kx, num_x * dx), (ky, num_y * dy)]
+        H = PWD_transfer_function(2 * np.pi * n / self.wavelength, kx**2 + ky**2, z, limits, bk.xp)
+        spectrum = bk.fft2(bk.asarray(self.u), s=(2 * num_y, 2 * num_x))
+        u_new = bk.to_numpy(bk.ifft2(spectrum * H)[:num_y, :num_x])
+        if matrix:
+            return u_new
+        if not new_field:
+            self.u = u_new
+            return None
+        field = Scalar_field_XY(x=self.x, y=self.y, wavelength=self.wavelength, n_background=n)
+        field.u = u_new
+        return field
 
     @check_none("x", "y", raise_exception=bool_raise_exception)
     def WPM(

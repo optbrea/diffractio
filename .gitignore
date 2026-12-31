@@ -97,3 +97,6 @@ tests_results*/
 htmlcov/
 
 luismiguel/web/software/diffractio
+
+# files of docs/source/examples_scalar/masks_gdsii.ipynb
+*.gds

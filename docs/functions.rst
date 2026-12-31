@@ -178,12 +178,13 @@ Class **Scalar_field_RZ**: 19 methods, 5 internal
 scalar_fields_X.py
 ------------------
 
-Class **Scalar_field_X**: 39 methods, 7 internal
+Class **Scalar_field_X**: 40 methods, 7 internal
 
   - CZT
   - CZT_angular
   - CZT_points
   - MTF
+  - PWD
   - RS
   - RS_fft_size
   - WPM
@@ -222,11 +223,12 @@ Class **Scalar_field_X**: 39 methods, 7 internal
 
   Internal: _RS_, __add__, __init__, __mul__, __rmul__, __str__, __sub__
 
-Functions: 19, 4 internal
+Functions: 20, 4 internal
 
   - CZT_error
   - CZT_planes
   - PWD_kernel
+  - PWD_transfer_function
   - RS_minimum_z
   - RS_planes
   - RS_quality
@@ -249,13 +251,14 @@ Functions: 19, 4 internal
 scalar_fields_XY.py
 -------------------
 
-Class **Scalar_field_XY**: 50 methods, 14 internal
+Class **Scalar_field_XY**: 51 methods, 14 internal
 
   - CZT
   - MTF
   - MTF_profile
   - MTF_profiles
   - MTF_radial
+  - PWD
   - RS
   - RS_fft_shape
   - WPM
@@ -1293,8 +1296,8 @@ quarantine.py                    0         0         17
 rigorous.py                      0         0         15
 scalar_fields_R.py               2        38          7
 scalar_fields_RZ.py              1        24          0
-scalar_fields_X.py               1        46         23
-scalar_fields_XY.py              1        64         17
+scalar_fields_X.py               1        47         24
+scalar_fields_XY.py              1        65         17
 scalar_fields_XYZ.py             1        54          2
 scalar_fields_XZ.py              1        58          4
 scalar_fields_Z.py               1        21          0
@@ -1325,5 +1328,5 @@ vector_fields_XZ.py              1        59         14
 vector_fields_Z.py               1        12          0
 vector_masks_XY.py               1        27          1
 vector_sources_XY.py             1        10          1
-**Total**                       34       807        375
+**Total**                       34       809        376
 ========================  ========  ========  =========

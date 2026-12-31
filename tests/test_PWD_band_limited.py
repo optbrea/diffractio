@@ -65,3 +65,46 @@ def test_inverse_and_options():
     assert np.array_equal(u.PWD(50, matrix=True), there.u)
     assert u.PWD(50, new_field=False) is None
     assert np.array_equal(u.u, there.u)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_XZ_and_XYZ_are_the_planes_of_X_and_XY(device):
+    """Each plane is computed from the first one. The planes z do not need to be equidistant."""
+    z = np.array([10, 60, 500, 3010])
+    u = slit(0.64)
+    field = Diffractio("scalar", "field", x=u.x, z=z, wavelength=wavelength, n_background=1.5)
+    field.incident_field(u)
+    field.PWD(device=device)
+    for i in range(len(z)):
+        assert np.allclose(field.u[i], u.PWD(z[i] - z[0], n=1.5, matrix=True), atol=1e-10)
+
+    v = Diffractio("scalar", "field", x=np.arange(48) * 0.7, y=np.arange(40) * 0.8, wavelength=wavelength)
+    v.u = np.exp(-(((v.X - 12) / 6) ** 2) - ((v.Y - 18) / 5) ** 2).astype(complex)
+    field = Diffractio("scalar", "field", x=v.x, y=v.y, z=z, wavelength=wavelength)
+    field.incident_field(v)
+    field.PWD(device=device)
+    for i in range(len(z)):
+        assert np.allclose(field.u[i], v.PWD(z[i] - z[0], matrix=True), atol=1e-10)
+
+
+def test_XZ_light_does_not_come_back():
+    """The light that has left the window does not come back: comparison with RS at the last plane."""
+    u = slit(0.64)
+    field = Diffractio("scalar", "field", x=u.x, z=np.linspace(0, 3000, 11), wavelength=wavelength)
+    field.incident_field(u)
+    reference = u.RS(3000, verbose=False).u
+    field.PWD()
+    assert error(field.u[-1], reference) < 5e-3
+    field.PWD(band_limited=False)
+    assert error(field.u[-1], reference) > 0.05
+
+
+def test_plane_wave_in_a_periodic_window():
+    """With band_limited=False the window is periodic: a plane wave that fills it does not change."""
+    x, z = np.linspace(-20, 20, 128), np.linspace(0, 100, 11)
+    u = Diffractio("scalar", "source", x=x, wavelength=wavelength)
+    u.plane_wave()
+    field = Diffractio("scalar", "field", x=x, z=z, wavelength=wavelength)
+    field.incident_field(u)
+    field.PWD(band_limited=False)
+    assert np.allclose(abs(field.u), 1)

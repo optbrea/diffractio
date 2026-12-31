@@ -1053,41 +1053,52 @@ class Scalar_field_XZ:
         return self.u
 
     @check_none("x", "z", "u")
-    def PWD(self, n: float | None = None, matrix: bool = False, verbose: bool = False):
-        """
-        Plane wave decomposition algorithm (PWD).
+    def PWD(
+        self,
+        n: float | None = None,
+        matrix: bool = False,
+        verbose: bool = False,
+        band_limited: bool = True,
+        device: str | None = None,
+    ):
+        """Plane wave decomposition (PWD): propagation in a homogeneous medium of refractive index n.
+
+        Each plane is computed in one step from the first one, as Scalar_field_X.PWD: the window is extended with
+        zeros, and the plane waves that would come back through the other side are removed. The planes z do not need
+        to be equidistant. At long distances, when the quality of RS is larger than 1, RS is better.
 
         Args:
-            n (np. array): refractive index, If None, it is n_background
-            matrix (bool): if True returns a matrix else
-            verbose (bool): If True prints state of algorithm
-
-        Returns:
-            numpy.array(): Field at at distance dz from the incident field
+            n (float | None): refractive index. If None, it is n_background.
+            matrix (bool): if True returns the field u.
+            verbose (bool): if True prints the progress.
+            band_limited (bool): if False, the window is periodic, as before version 2.2: the light that leaves through
+                one side comes back through the other. It is useful for periodic fields, as a plane wave or a grating
+                with an integer number of periods in the window. Then z must be equidistant, and device is not used.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
 
         References:
-            1. Schmidt, S. et al. Wave-optical modeling beyond the thin-element-approximation. Opt. Express 24, 30188 (2016).
-
+            1. K. Matsushima and T. Shimobaba, "Band-Limited Angular Spectrum Method for Numerical Simulation of
+               Free-Space Propagation in Far and Near Fields," Opt. Express 17, 19662 (2009).
+            2. S. Schmidt et al., "Wave-optical modeling beyond the thin-element-approximation," Opt. Express 24,
+               30188 (2016), for band_limited=False.
         """
-        dx = self.x[1] - self.x[0]
-        dz = uniform_step(self.z, "PWD")
-        k0 = 2 * np.pi / self.wavelength
-
-        if n is None:
-            n = self.n_background
-
-        kx = get_k(self.x, flavour="+")
-
-        K_perp2 = kx**2
+        n = self.n_background if n is None else n
         num_steps = len(self.z)
         self.clear_field()
-        self.u[0, :] = self.u0.u
-        for i, zi in enumerate(self.z[0:-1]):
-            result = self.u[i, :]
-            result_next = PWD_kernel(result, n, k0, K_perp2, dz)
-            self.u[i + 1, :] = result_next
-            if verbose:
-                print_progress(i + 1, num_steps - 1)
+        self.u[0] = self.u0.u
+        if band_limited:
+            for i in range(1, num_steps):
+                self.u[i] = self.u0.PWD(self.z[i] - self.z[0], n=n, matrix=True, device=device)
+                if verbose:
+                    print_progress(i, num_steps - 1)
+        else:
+            dz = uniform_step(self.z, "PWD")
+            k0 = 2 * np.pi / self.wavelength
+            k_perp2 = get_k(self.x, flavour="+") ** 2
+            for i in range(num_steps - 1):
+                self.u[i + 1] = PWD_kernel(self.u[i], n, k0, k_perp2, dz)
+                if verbose:
+                    print_progress(i + 1, num_steps - 1)
 
         if matrix is True:
             return self.u

@@ -23,7 +23,9 @@ The fields and the masks must be defined in a plane.
 Single step to propagate to a near or far observation plane, which allows fast computations. 
 
 **Plane Wave Descomposition (PWD)** 
-- It is implemented as it is required for some other algorithms, although it is recommended to use the WPM algorithm.
+- Matsushima, K., and Shimobaba, T. (2009). Band-Limited Angular Spectrum Method for Numerical Simulation of Free-Space Propagation in Far and Near Fields. Optics Express, 17(22), 19662–19673. https://doi.org/10.1364/OE.17.019662
+
+Single step to propagate in a homogeneous medium. It is the option for short distances, where RS needs a very fine sampling. When the quality of RS is larger than 1, RS is recommended.
 
 
 **Beam propagation method (BPM)** 

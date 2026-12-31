@@ -35,7 +35,7 @@ Main methods:
       ``oversampling``, ``rotate``, ``apodization``, ``save_data``, ``load_data``, ``save_mask``
     * Amplitude and phase: ``get_amplitude``, ``get_phase``, ``remove_phase``, ``binarize``, ``discretize``,
       ``pupil``
-    * Propagation: ``fft``, ``ifft``, ``RS``, ``CZT``, ``WPM``
+    * Propagation: ``fft``, ``ifft``, ``RS``, ``PWD``, ``CZT``, ``WPM``
     * Parameters: ``intensity``, ``average_intensity``, ``encircled_energy``, ``radius_encircled_energy``,
       ``beam_width_4s``, ``search_focus``, ``MTF``, ``MTF_profile``, ``MTF_radial``, ``MTF_profiles``,
       ``degree_of_paraxiality``, ``get_RS_minimum_z``, ``get_edges``, ``get_mask_size``, ``surface_detection``
@@ -1067,6 +1067,7 @@ class Scalar_field_XY:
 
         Note:
             self.quality > 1 means that the sampling is fine enough (one value per window).
+            If not (short distances), use PWD, or a finer sampling.
 
         References:
             F. Shen and A. Wang, "Fast-Fourier-transform based numerical integration method for the Rayleigh-Sommerfeld diffraction formula," Appl. Opt., vol. 45, no. 6, pp. 1102-1110, 2006.

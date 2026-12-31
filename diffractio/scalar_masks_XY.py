@@ -23,7 +23,7 @@ y[j]).
 
 Main methods:
 
-    * General: ``mask_from_function``, ``image``, ``dxf``, ``set_amplitude``, ``set_phase``,
+    * General: ``mask_from_function``, ``image``, ``dxf``, ``gdsii``, ``save_gdsii``, ``set_amplitude``, ``set_phase``,
       ``inverse_amplitude``, ``inverse_phase``, ``area``, ``filter``, ``widen``, ``make_edge``,
       ``extrude_mask_x``, ``one_level``, ``two_levels``, ``gray_scale``, ``insert_array_masks``,
       ``repeat_structure``, ``masks_to_positions``
@@ -488,6 +488,140 @@ class Scalar_mask_XY(Scalar_field_XY):
             image_new = 1 - image_new
 
         self.u = image_new
+
+    def gdsii(
+        self,
+        filename: str,
+        layers: int | list | dict | None = None,
+        cell: str | None = None,
+        num_pixels: tuple[int, int] | None = None,
+        invert: bool = False,
+    ):
+        """Loads a GDSII file, the format of the masks for lithography. The polygons are at their own coordinates.
+
+        - Without phases, the mask is 1 inside the polygons and 0 outside.
+        - With layers={number: phase}, each layer adds its phase inside its polygons. This dictionary is returned by
+          save_gdsii.
+
+        Args:
+            filename (str): name of the file .gds
+            layers (int | list | dict | None): layers to load, or the phase (radians) of each one. If the phase of a
+                layer is None, the mask is 0 outside its polygons. None: all the layers, without phases.
+            cell (str | None): name of the cell. None: the main one.
+            num_pixels (tuple[int, int] | None): pixels (x, y), only for a mask without positions. The drawing fills it.
+            invert (bool): if True, the polygons are 0 and the background 1. Only for a mask without phases.
+        """
+        import_optional("gdstk", "gdsii")
+        from .utils_gdsii import polygons_to_pixels, read_gdsii
+
+        polygons = read_gdsii(filename, cell)
+        if layers is None:
+            layers = list(polygons)
+        elif np.ndim(layers) == 0 and not isinstance(layers, dict):
+            layers = [layers]
+        missing = [layer for layer in layers if layer not in polygons]
+        if missing:
+            raise ValueError(f"gdsii: {filename} has not the layers {missing}, only {list(polygons)}")
+        if not layers:
+            raise ValueError(f"gdsii: {filename} has no polygons")
+        if invert and isinstance(layers, dict):
+            raise ValueError("gdsii: invert is only for masks without phases")
+
+        if self.x is None:
+            if num_pixels is None:
+                raise ValueError("gdsii: a mask without positions needs num_pixels")
+            points = np.concatenate([p for layer in layers for p in polygons[layer]])
+            positions = []
+            for low, high, number in zip(points.min(axis=0), points.max(axis=0), num_pixels):
+                positions.append(low + (np.arange(number) + 0.5) * (high - low) / number)
+            self.x, self.y = positions
+            self.X, self.Y = np.meshgrid(self.x, self.y)
+
+        if isinstance(layers, dict):
+            self.u = np.ones((len(self.y), len(self.x)), dtype=complex)
+            for layer, phase in layers.items():
+                inside = polygons_to_pixels(polygons[layer], self.x, self.y)
+                self.u = self.u * (inside if phase is None else np.where(inside, np.exp(1j * phase), 1))
+        else:
+            inside = polygons_to_pixels([p for layer in layers for p in polygons[layer]], self.x, self.y)
+            self.u = (inside != invert).astype(complex)
+
+    @check_none("x", "y", "u", raise_exception=bool_raise_exception)
+    def save_gdsii(
+        self,
+        filename: str,
+        kind: str = "amplitude",
+        levels: int = 2,
+        process: str = "etchings",
+        edges: str = "pixels",
+        invert: bool = False,
+        first_layer: int = 1,
+    ) -> dict:
+        """Saves the mask in a GDSII file, the format used to fabricate it by lithography. Lengths in um.
+
+        - kind='amplitude': one layer. The polygons are the open zones, those with more than half of the maximum
+          amplitude.
+        - kind='phase': the phase is rounded to a number of levels: 0, 2 pi / levels... The amplitude is not saved.
+          With process='etchings', levels is 2, 4, 8..., and each layer is a step of the fabrication: the first layer
+          has a phase pi, the second one pi/2, and their phases are summed. With process='levels' each layer is one
+          level, without overlaps, as in grayscale lithography.
+
+        The phase inside the polygons is higher than outside. To etch a material, the polygons must be the opposite
+        zones, since the etched zones are thinner: invert=True. The depth of each layer is
+        abs(phase) * wavelength / (2 pi (n - n_background)), where n is the refractive index of the material.
+
+        Args:
+            filename (str): name of the file .gds
+            kind (str): 'amplitude' or 'phase'.
+            levels (int): number of levels of the phase.
+            process (str): 'etchings' or 'levels'.
+            edges (str): 'pixels': the exact shape of the pixels, with steps. 'smooth': contours that cross the
+                pixels, for curved shapes. The file is smaller, but the mask must have several pixels in each zone.
+            invert (bool): if True, the polygons are the opposite zones: the opaque ones, or those with less phase.
+            first_layer (int): number of the first layer.
+
+        Returns:
+            dict: phase (radians) inside the polygons of each layer. None: transparent. It is negative with invert.
+            It is the argument layers of gdsii, to load the mask (with invert, there is a constant phase more).
+        """
+        import_optional("gdstk", "gdsii")
+        from . import utils_gdsii as gds
+
+        if kind not in ("amplitude", "phase"):
+            raise ValueError(f"save_gdsii: kind must be 'amplitude' or 'phase', not {kind!r}")
+        if edges not in ("pixels", "smooth"):
+            raise ValueError(f"save_gdsii: edges must be 'pixels' or 'smooth', not {edges!r}")
+
+        if kind == "amplitude":
+            amplitude = np.abs(self.u)
+            layers, functions = [None], [[amplitude - amplitude.max() / 2]]
+            images = [functions[0][0] > 0]
+        else:
+            phase = np.angle(self.u)
+            level = np.round(phase * levels / (2 * np.pi)).astype(int) % levels
+            chosen = gds.phase_layers(levels, process)
+            if invert:  # the same phases, but from the highest level down
+                level, phase = levels - 1 - level, 2 * np.pi * (levels - 1) / levels - phase
+            layers = [-value if invert else value for value in chosen]
+            images = [np.isin(level, group) for group in chosen.values()]
+            functions = [gds.phase_function(phase, group, levels) for group in chosen.values()]
+
+        polygons, table = [], {}
+        for i, (value, image, group) in enumerate(zip(layers, images, functions)):
+            layer = first_layer + i
+            if kind == "amplitude" and invert:
+                image, group = ~image, [-group[0]]
+            if edges == "pixels":
+                polygons += gds.pixels_to_polygons(image, self.x, self.y, layer)
+            else:
+                for function in group:
+                    polygons += gds.contour_to_polygons(function, self.x, self.y, layer)
+            if image.any():  # an empty layer is not in the file
+                table[layer] = value
+        if not polygons:
+            raise ValueError("save_gdsii: the mask has nothing to draw")
+        gds.write_gdsii(filename, polygons)
+        return table
 
     @check_none("x", "y", "u", raise_exception=bool_raise_exception)
     def repeat_structure(self, num_repetitions: tuple[int, int], position: str = "center", new_field: bool = True):

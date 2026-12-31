@@ -42,6 +42,7 @@ extra           packages                                used by
 ``cad``         build123d, pyvista                      ``Scalar_mask_XYZ.cad`` with solids of build123d and .step
                                                         files (build123d needs numpy 2 or later)
 ``dxf``         ezdxf                                   ``Scalar_mask_XY.dxf``, ``Scalar_mask_XZ.dxf``
+``gdsii``       gdstk                                   ``Scalar_mask_XY.gdsii``, ``Scalar_mask_XY.save_gdsii``
 ``excel``       pandas, openpyxl                        ``utils_optics.refractive_index``
 ``h5``          h5py                                    ``save_data`` and ``load_data`` in .h5 (HDF5) files
 ``slm``         opencv-python, screeninfo               ``Scalar_field_XY.send_image_screen``

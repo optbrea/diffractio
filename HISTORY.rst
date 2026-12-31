@@ -2,6 +2,13 @@
 History
 =======
 
+Next version (in development)
+--------------------------------
+
+* Improvements:
+
+  - GDSII files, for the fabrication of masks by lithography. Scalar_mask_XY.save_gdsii saves a mask of amplitude, or of phase with several levels: one layer for each etching (3 layers for 8 levels) or for each level, with the edges of the pixels or smooth ones. Scalar_mask_XY.gdsii loads a file, also with the phase of each layer, to propagate the mask that will be fabricated. New module utils_gdsii, and optional package gdstk: pip install "diffractio[gdsii]". New notebook examples_scalar/masks_gdsii. tests/test_gdsii.py.
+
 2.1.0 (2027-01-01)
 --------------------------------
 

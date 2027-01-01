@@ -7,6 +7,7 @@ History
 
 * Improvements:
 
+  - Documentation: the page Credits includes the research projects that have partially funded Diffractio, and its registration as a computer program.
   - video of Scalar_field_XYZ and Scalar_field_XZ: each frame is as the image of its plane (utils_drawing.planes_of_video). In XYZ, new options logarithm and normalize, and new kind 'amplitude'. With normalize=True each plane is divided by its maximum, so the weak planes are also seen (in XZ it was the maximum of all the planes); by default all the planes have the same scale. The phase of the points without light is gray in XYZ and 0 in XZ, as in the images.
   - partial_coherence of Scalar_source_X and Scalar_source_XY: new options degree_of_coherence and distance, for example degree_of_coherence=0.5, distance=20 * um, instead of the correlation length and std of a rough surface (lc, s), which are used as before. New function utils_optics.roughness_from_coherence. New section in the notebook examples_scalar/partial_coherent_source, with the measured degree of coherence and the visibility of two slits.
   - utils_optics.FWHM2D_ellipse: widths along the major and minor axes of an elliptical beam, and its angle, with profiles at several angles fitted to an ellipse. FWHM2D measures only along x and y.

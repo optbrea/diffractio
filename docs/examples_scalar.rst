@@ -19,6 +19,7 @@ Examples
    source/examples_scalar/fizeau_interferometer.ipynb
    source/examples_scalar/babinet_principle.ipynb
    source/examples_scalar/fresnel_lens.ipynb
+   source/examples_scalar/masks_gdsii.ipynb
    source/examples_scalar/focal_shift.ipynb
    source/examples_scalar/encircled_energy.ipynb
    source/examples_scalar/cascaded_apertures.ipynb

@@ -109,6 +109,7 @@ Configuration and utilities
    api/diffractio.utils_drawing3D
    api/diffractio.utils_save
    api/diffractio.utils_dxf
+   api/diffractio.utils_gdsii
    api/diffractio.utils_multiprocessing
    api/diffractio.utils_benchmark
    api/diffractio.utils_tests

@@ -43,12 +43,13 @@ Main methods:
       ``radius_encircled_energy``, ``beam_widths``, ``search_focus``, ``detect_index_variations``,
       ``surface_detection``, ``profile_longitudinal``, ``profile_transversal``
     * Drawing: ``draw``, ``draw_refractive_index``, ``draw_incident_field``, ``draw_profiles_interactive``,
-      ``video``
+      ``video``, ``video_wave``
 """
 
 import copy
 import hashlib
 import time
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 
@@ -2151,6 +2152,57 @@ class Scalar_field_XZ:
 
         ani.save(filename, writer=video_writer(filename, fps), dpi=dpi)
         plt.close()
+
+    @check_none("x", "z", "u")
+    def video_wave(
+        self,
+        filename: str = "wave.gif",
+        periods: int = 1,
+        frames_period: int = 24,
+        fps: float = 12,
+        gain: float = 1.0,
+        dpi: int = 100,
+        **kwargs,
+    ):
+        """Video of the wave in motion: the real part of u exp(-i w t), with the image of draw(kind='real').
+
+        The last frame continues in the first one, so the video can be repeated without a jump.
+
+        Args:
+            filename (str): .gif, .webm (plays also in VS Code), .mp4 or .avi (see utils_drawing.video_writer)
+            periods (int): number of periods of the wave. One is enough for a .gif, which is repeated.
+            frames_period (int): frames of each period.
+            fps (float): frames per second.
+            gain (float): the limits of the colors are the maximum of the amplitude divided by gain. Larger than 1, to
+                see the weak light around a focus.
+            dpi (int): resolution.
+            **kwargs: options of draw, for example draw_borders=True, scale='scaled', z_scale='mm', colormap_kind.
+
+        Example:
+            field.WPM()
+            field.video_wave("lens.gif", draw_borders=True, gain=3)
+        """
+        step = np.abs(np.diff(self.z)).max() if len(self.z) > 1 else 0
+        n_max = 1 if self.n is None else np.real(self.n).max()
+        if step > self.wavelength / n_max / 2:
+            warnings.warn(
+                f"video_wave: the wave is not seen well, since the step in z is {step:.3g} um, and it should be lower"
+                f" than half a wavelength in the medium, {self.wavelength / n_max / 2:.3g} um.",
+                stacklevel=2,
+            )
+
+        image = self.draw(kind="real", **kwargs)
+        maximum = np.abs(self.u).max() or 1
+        image.set_clim(-maximum / gain, maximum / gain)
+        u = self.u.transpose()
+
+        def animate(i):
+            image.set_data(np.real(u * np.exp(-2j * np.pi * i / frames_period)))
+            return (image,)
+
+        ani = animation.FuncAnimation(image.figure, animate, periods * frames_period, blit=False)
+        ani.save(filename, writer=video_writer(filename, fps), dpi=dpi)
+        plt.close(image.figure)
 
     @check_none("x", "z", "u")
     def draw_profiles_interactive(

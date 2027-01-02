@@ -165,7 +165,7 @@ autodoc_member_order = "bysource"
 
 # Optional packages (extras 3d and dxf), not installed in Read the Docs: they are simulated, so that the pages of
 # utils_drawing3D and utils_dxf are not empty.
-autodoc_mock_imports = ["pyvista", "vtk", "ezdxf"]
+autodoc_mock_imports = ["pyvista", "vtk", "ezdxf", "gdstk"]
 
 # The notebooks are stored with their outputs (figures, times): they are never executed when building
 # the documentation (Read the Docs has no GPU and the long ones would exceed its time limit).

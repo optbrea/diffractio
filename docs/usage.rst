@@ -197,20 +197,20 @@ Masks of amplitude, smooth edges and other processes are in the notebook
 XYZ fields
 =================
 
-Arago (Poisson) spot: behind an opaque disk there is light on the axis.
+Arago (Poisson) spot: in the center of the shadow of an opaque disk there is light, a thin line along the axis.
 
 .. code-block:: python
 
-  from diffractio import degrees, mm, np, um
+  from diffractio import degrees, mm, nm, np, um
   from diffractio import Diffractio
 
-  x0 = np.linspace(-200*um, 200*um, 256)
-  y0 = np.linspace(-200*um, 200*um, 256)
-  z0 = np.linspace(3*mm, 15*mm, 256)
-  wavelength = .6328*um
+  x0 = np.linspace(-200*um, 200*um, 512)
+  y0 = np.linspace(-200*um, 200*um, 512)
+  z0 = np.linspace(1.6*mm, 2.6*mm, 64)
+  wavelength = 532*nm
 
   u0 = Diffractio("scalar", "source", x=x0, y=y0, wavelength=wavelength)
-  u0.gauss_beam(r0=(0*um, 0*um), w0=(120*um, 120*um), z0=0*um, A=1)
+  u0.gauss_beam(r0=(0*um, 0*um), w0=(130*um, 130*um), z0=0*um, A=1)
 
   t0 = Diffractio("scalar", "mask", x=x0, y=y0, wavelength=wavelength)
   t0.circle(r0=(0*um, 0*um), radius=(50*um, 50*um), angle=0*degrees)
@@ -224,7 +224,7 @@ Arago (Poisson) spot: behind an opaque disk there is light on the axis.
 
   uxyz.RS()
 
-  uxyz.draw(kind='intensity', drawing='projections', logarithm=1, filename='xyz_RS.png')
+  uxyz.draw(kind='intensity', drawing='projections', filename='xyz_RS.png')
 
 
 .. figure:: images/usage10.png

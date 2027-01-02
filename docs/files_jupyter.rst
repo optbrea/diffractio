@@ -44,6 +44,7 @@ examples_scalar/fresnel_biprism.ipynb                            18          53
 examples_scalar/fresnel_lens.ipynb                               19          60
 examples_scalar/gauss_beam.ipynb                                 25         229
 examples_scalar/interferometers.ipynb                            16         236
+examples_scalar/masks_gdsii.ipynb                                14         148
 examples_scalar/partial_coherent_source.ipynb                    11          80
 examples_scalar/polychromatic_and_random_gratings.ipynb          12         273
 examples_scalar/reflection_refraction.ipynb                      18          59
@@ -150,5 +151,5 @@ tutorial_vector/vector_XYZ/drawing_xyz.ipynb                     24          99
 tutorial_vector/vector_XYZ/tutorial_xyz.ipynb                    10          35
 tutorial_vector/vector_XZ/tutorial_xz.ipynb                      33         107
 usage.ipynb                                                      10         133
-**Total**                                                      2274       15991
+**Total**                                                      2288       16139
 =======================================================  ==========  ==========

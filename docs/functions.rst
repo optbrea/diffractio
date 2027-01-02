@@ -533,7 +533,7 @@ Class **Scalar_mask_X**: 29 methods, 1 internal
 scalar_masks_XY.py
 ------------------
 
-Class **Scalar_mask_XY**: 83 methods, 1 internal
+Class **Scalar_mask_XY**: 85 methods, 1 internal
 
   - angular_aperture
   - angular_grating
@@ -568,6 +568,7 @@ Class **Scalar_mask_XY**: 83 methods, 1 internal
   - fourier_grating
   - fresnel_lens
   - fresnel_lens_rough
+  - gdsii
   - grating_2D
   - grating_2D_chess
   - gray_scale
@@ -599,6 +600,7 @@ Class **Scalar_mask_XY**: 83 methods, 1 internal
   - rings
   - ronchi_grating
   - roughness
+  - save_gdsii
   - set_amplitude
   - set_phase
   - sine_edge_grating
@@ -856,6 +858,19 @@ Functions: 5, 0 internal
   - pixel_borders
   - set_pixel_size
   - units_to_um
+
+utils_gdsii.py
+--------------
+
+Functions: 7, 0 internal
+
+  - contour_to_polygons
+  - phase_function
+  - phase_layers
+  - pixels_to_polygons
+  - polygons_to_pixels
+  - read_gdsii
+  - write_gdsii
 
 utils_math.py
 -------------
@@ -1301,7 +1316,7 @@ scalar_fields_Z.py               1        21          0
 scalar_masks_R.py                1        11          1
 scalar_masks_RZ.py               1         9          0
 scalar_masks_X.py                1        30          0
-scalar_masks_XY.py               1        84          0
+scalar_masks_XY.py               1        86          0
 scalar_masks_XYZ.py              1        13          1
 scalar_masks_XZ.py               1        36          1
 scalar_sources_R.py              1         7          0
@@ -1312,6 +1327,7 @@ utils_common.py                  0         0         14
 utils_drawing.py                 1         8         32
 utils_drawing3D.py               0         0         45
 utils_dxf.py                     0         0          5
+utils_gdsii.py                   0         0          7
 utils_math.py                    1         2         67
 utils_multiprocessing.py         1         3          2
 utils_optics.py                  0         0         32
@@ -1325,5 +1341,5 @@ vector_fields_XZ.py              1        59         14
 vector_fields_Z.py               1        12          0
 vector_masks_XY.py               1        27          1
 vector_sources_XY.py             1        10          1
-**Total**                       34       807        375
+**Total**                       34       809        382
 ========================  ========  ========  =========

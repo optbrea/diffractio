@@ -151,6 +151,49 @@ XY fields
 .. figure:: images/usage9.png
   :width: 400
 
+Masks for lithography (GDSII)
+==================================
+
+A designed mask can be saved in a GDSII file, the format used to fabricate it by lithography. It needs the package
+gdstk: ``pip install "diffractio[gdsii]"``. Here, a lens with 8 levels of phase is saved in 3 layers, one for each
+etching. Then the file is loaded, to compute the focus of the lens that will be fabricated.
+
+.. code-block:: python
+
+  from diffractio import um, mm, np
+  from diffractio import Diffractio
+
+  x0 = np.linspace(-250*um, 250*um, 1024)
+  y0 = np.linspace(-250*um, 250*um, 1024)
+  wavelength = 0.6328*um
+  focal = 5*mm
+
+  t0 = Diffractio("scalar", "mask", x=x0, y=y0, wavelength=wavelength)
+  t0.lens(r0=(0*um, 0*um), focal=focal, radius=250*um)
+  layers = t0.save_gdsii('lens.gds', kind='phase', levels=8)
+  print(layers)   # phase of each layer: pi, pi/2 and pi/4
+
+  t1 = Diffractio("scalar", "mask", x=x0, y=y0, wavelength=wavelength)
+  t1.gdsii('lens.gds', layers=layers)
+  t1.pupil(r0=(0*um, 0*um), radius=250*um)
+  t1.draw(kind='phase', filename='usage20.png')
+
+  u0 = Diffractio("scalar", "source", x=x0, y=y0, wavelength=wavelength)
+  u0.plane_wave()
+
+  u1 = u0 * t1
+  u2 = u1.RS(z=focal, new_field=True)
+  u2.cut_resample(x_limits=(-50*um, 50*um), y_limits=(-50*um, 50*um), num_points=(512, 512))
+  u2.draw(kind='intensity', logarithm=3, filename='usage21.png')
+
+.. figure:: images/usage20.png
+  :width: 400
+.. figure:: images/usage21.png
+  :width: 400
+
+Masks of amplitude, smooth edges and other processes are in the notebook
+:doc:`GDSII files <source/examples_scalar/masks_gdsii>`.
+
 XYZ fields
 =================
 

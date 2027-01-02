@@ -20,7 +20,7 @@ scalar_fields_Z.py               490         365
 scalar_masks_R.py                213         169
 scalar_masks_RZ.py               247         206
 scalar_masks_X.py               1045         806
-scalar_masks_XY.py              2921        2211
+scalar_masks_XY.py              3055        2331
 scalar_masks_XYZ.py              719         573
 scalar_masks_XZ.py              1730        1374
 scalar_sources_R.py              145         109
@@ -31,6 +31,7 @@ utils_common.py                  792         622
 utils_drawing.py                1249        1010
 utils_drawing3D.py              1869        1529
 utils_dxf.py                     148         103
+utils_gdsii.py                   202         152
 utils_math.py                   1934        1453
 utils_multiprocessing.py         139          96
 utils_optics.py                 1729        1323
@@ -45,7 +46,7 @@ vector_fields_XZ.py             2968        2460
 vector_fields_Z.py               278         197
 vector_masks_XY.py               704         542
 vector_sources_XY.py             390         283
-**Total**                      40212       31729
+**Total**                      40548       32001
 ========================  ==========  ==========
 
 Tests
@@ -140,6 +141,7 @@ test_fft_normalization.py                         91          68
 test_filter_edge.py                               27          19
 test_fpwpm_fast.py                               144         107
 test_gauss_beam.py                               140         110
+test_gdsii.py                                    161         130
 test_gray_scale.py                                60          43
 test_grazing_kz0.py                              118          97
 test_hermite_laguerre_propagation.py              70          53
@@ -231,5 +233,5 @@ test_video_XYZ_scale.py                          157         123
 test_video_webm.py                                81          61
 test_wpm_first_plane.py                          110          90
 test_wpm_step_fast.py                            117          94
-**Total**                                      26026       19892
+**Total**                                      26187       20022
 ========================================  ==========  ==========

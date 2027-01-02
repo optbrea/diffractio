@@ -79,6 +79,8 @@ Highlights
   (with multiple reflections) for vector fields.
 * **Large libraries of sources and masks**: Gaussian, Bessel, vortex, Laguerre and Hermite beams,
   lenses, gratings, axicons, rough surfaces, masks from images, DXF and STL files...
+* **From the design to the fabrication**: masks of amplitude, or of phase with several levels, are saved in GDSII
+  files for lithography, with a layer for each etching. The file can be loaded to simulate what will be fabricated.
 * **Physical quantities**: intensity, phase, Stokes parameters, Poynting vector, energy density,
   MTF, encircled energy, degree of paraxiality...
 * **Visualization**: 2D drawings and videos with matplotlib, and interactive 3D drawings with
@@ -104,6 +106,7 @@ Optional features are installed with extras:
 
    pip install "diffractio[3d]"         # 3D drawings with PyVista
    pip install "diffractio[notebooks]"  # Jupyter, widgets and external Qt windows
+   pip install "diffractio[gdsii]"      # GDSII files, to fabricate masks by lithography
    pip install "diffractio[all]"        # everything (also dxf, excel and slm), except the GPU
    pip install "diffractio[gpu]"        # GPU: CuPy for CUDA 12, with an NVIDIA card
 
@@ -240,7 +243,8 @@ Scalar masks
 * Lenses, diffractive lenses, aspherical and cylindrical lenses, axicons, prisms, biprisms...
 * Gratings: Ronchi, phase, radial, angular, sine, forked, blazed, multilevel, 2D, chess...
 * Rough surfaces, gray-scale masks and masks from images.
-* From files: images (.png), DXF (2D) and STL (3D).
+* From files: images (.png), DXF and GDSII (2D) and STL (3D).
+* To files: GDSII, for the fabrication by lithography.
 
 .. image:: https://raw.githubusercontent.com/optbrea/diffractio/main/docs/images/readme2.png
    :height: 400

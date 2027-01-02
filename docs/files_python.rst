@@ -12,10 +12,10 @@ quarantine.py                    519         366
 rigorous.py                      690         551
 scalar_fields_R.py               920         782
 scalar_fields_RZ.py              656         579
-scalar_fields_X.py              2325        1800
-scalar_fields_XY.py             3411        2729
-scalar_fields_XYZ.py            1732        1393
-scalar_fields_XZ.py             2250        1788
+scalar_fields_X.py              2409        1872
+scalar_fields_XY.py             3478        2788
+scalar_fields_XYZ.py            1741        1409
+scalar_fields_XZ.py             2266        1808
 scalar_fields_Z.py               490         365
 scalar_masks_R.py                213         169
 scalar_masks_RZ.py               247         206
@@ -32,7 +32,7 @@ utils_drawing.py                1249        1010
 utils_drawing3D.py              1869        1529
 utils_dxf.py                     148         103
 utils_gdsii.py                   202         152
-utils_math.py                   1934        1453
+utils_math.py                   1970        1480
 utils_multiprocessing.py         139          96
 utils_optics.py                 1729        1323
 utils_rays.py                    685         568
@@ -46,7 +46,7 @@ vector_fields_XZ.py             2968        2460
 vector_fields_Z.py               278         197
 vector_masks_XY.py               704         542
 vector_sources_XY.py             390         283
-**Total**                      40548       32001
+**Total**                      40760       32195
 ========================  ==========  ==========
 
 Tests
@@ -79,6 +79,7 @@ test_FPWPM_metal_screen.py                        82          66
 test_FPWPM_no_storage.py                         103          79
 test_IVFFT.py                                     53          43
 test_MTF_beam_width_XY.py                        171         130
+test_PWD_band_limited.py                         150         120
 test_RS.py                                       213         176
 test_RS_minimum_z.py                              91          75
 test_RS_negative_z.py                            134         109
@@ -233,5 +234,5 @@ test_video_XYZ_scale.py                          157         123
 test_video_webm.py                                81          61
 test_wpm_first_plane.py                          110          90
 test_wpm_step_fast.py                            117          94
-**Total**                                      26187       20022
+**Total**                                      26337       20142
 ========================================  ==========  ==========

@@ -107,7 +107,7 @@ interactive/use_interact_visualize_profiles.ipynb                13          32
 tutorial_scalar/algorithms/BPM.ipynb                             12          37
 tutorial_scalar/algorithms/CZT.ipynb                             37         120
 tutorial_scalar/algorithms/FFT.ipynb                             10          58
-tutorial_scalar/algorithms/PWD.ipynb                             20          34
+tutorial_scalar/algorithms/PWD.ipynb                             29          97
 tutorial_scalar/algorithms/RS.ipynb                               9          72
 tutorial_scalar/algorithms/WPM.ipynb                             15          60
 tutorial_scalar/comparison/CZT_vs_RS.ipynb                       13          63
@@ -151,5 +151,5 @@ tutorial_vector/vector_XYZ/drawing_xyz.ipynb                     24          99
 tutorial_vector/vector_XYZ/tutorial_xyz.ipynb                    10          35
 tutorial_vector/vector_XZ/tutorial_xz.ipynb                      33         107
 usage.ipynb                                                      10         133
-**Total**                                                      2288       16139
+**Total**                                                      2297       16202
 =======================================================  ==========  ==========

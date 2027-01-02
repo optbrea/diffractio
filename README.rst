@@ -271,7 +271,9 @@ Scalar propagation algorithms
   near or far plane in a single step, where the region of interest and the number of points can
   be chosen freely. From a XY mask the field is computed in XY, Z, XZ or XYZ.
 
-* **Plane Wave Decomposition (PWD)** [Opt. Comm. 281, 4219-4233 (2008)]: split-step propagation.
+* **Plane Wave Decomposition (PWD)** [Opt. Express 17, 19662 (2009)]: exact propagation in
+  a homogeneous medium, in a single step and with the band limited. It is the option for short
+  distances, where RS needs a very fine sampling.
 
 * **Beam Propagation Method (BPM)** [Appl. Opt. 17, 3990-3998 (1978)]: propagation through
   volumetric elements and graded-index structures, with small variations of the refractive

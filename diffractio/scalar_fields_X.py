@@ -33,7 +33,7 @@ Main methods:
       ``oversampling``, ``save_data``, ``load_data``
     * Masks: ``insert_mask``, ``insert_array_masks``, ``repeat_structure``, ``pupil``, ``filter``,
       ``inverse_amplitude``, ``inverse_phase``
-    * Propagation: ``fft``, ``ifft``, ``RS``, ``CZT``, ``CZT_points``, ``CZT_angular``, ``WPM``,
+    * Propagation: ``fft``, ``ifft``, ``RS``, ``PWD``, ``CZT``, ``CZT_points``, ``CZT_angular``, ``WPM``,
       ``to_far_field``
     * Parameters: ``intensity``, ``average_intensity``, ``encircled_energy``, ``radius_encircled_energy``,
       ``MTF``, ``degree_of_paraxiality``, ``get_RS_minimum_z``, ``get_edges``
@@ -74,6 +74,7 @@ from .utils_common import (
 )
 from .utils_drawing import normalize_draw
 from .utils_math import (
+    PWD_quality,
     WPM_POWER_TOLERANCE_SCALAR,
     WPM_damping,
     absorbing_edges_option,
@@ -93,6 +94,7 @@ from .utils_math import (
     planes_with_edges,
     reduce_to_1,
     uniform_step,
+    warn_PWD_quality,
     warn_RS_quality,
     warn_WPM_cost,
     warn_WPM_power,
@@ -979,6 +981,7 @@ class Scalar_field_X:
 
         Note:
             self.quality > 1 means that the sampling is fine enough (one value per window).
+            If not (short distances), use PWD, or a finer sampling.
 
         References:
             F. Shen and A. Wang, "Fast-Fourier-transform based numerical integration method for the Rayleigh-Sommerfeld diffraction formula," Appl. Opt., vol. 45, no. 6, pp. 1102-1110, 2006.
@@ -1274,6 +1277,66 @@ class Scalar_field_X:
             plt.tight_layout()
 
         return u_theta
+
+    @check_none("x")
+    def PWD(
+        self,
+        z: float,
+        n: float | None = None,
+        new_field: bool = True,
+        matrix: bool = False,
+        device: str | None = None,
+    ):
+        """Plane wave decomposition (PWD) with the band limited: propagation in a homogeneous medium in one step.
+
+        The field is decomposed in plane waves with the FFT, and each one gets the phase kz z. The window is extended
+        with zeros to twice its size, and the plane waves that would come back through the other side are removed.
+
+        It complements RS: at short distances RS needs a very fine sampling (its kernel oscillates fast, quality < 1),
+        while PWD only needs the sampling of the field. At long distances few plane waves remain, and the error of PWD
+        grows slowly: when the quality of RS is larger than 1, RS is the better option. The attribute
+        quality is larger than 1 if the distance is adequate for the window. If not, there is a warning.
+
+        Args:
+            z (float): distance. If z < 0, inverse propagation (without the evanescent waves).
+            n (float | None): refractive index of the medium. If None, self.n_background.
+            new_field (bool): if True returns a new field; else the field changes.
+            matrix (bool): if True, returns a numpy.array.
+            device (str | None): "cpu", "gpu" or "gpu:N"; None: the default device (diffractio.backend).
+
+        Returns:
+            Scalar_field_X, numpy.array (matrix=True) or None (new_field=False).
+
+        References:
+            K. Matsushima and T. Shimobaba, "Band-Limited Angular Spectrum Method for Numerical Simulation of
+            Free-Space Propagation in Far and Near Fields," Opt. Express 17, 19662 (2009).
+        """
+        n = self.n_background if n is None else n
+        self.quality = self._PWD_quality(z, n)
+        warn_PWD_quality(self.quality)
+        u_new = self._PWD(z, n, device)
+        if matrix:
+            return u_new
+        if not new_field:
+            self.u = u_new
+            return None
+        field = Scalar_field_X(x=self.x, wavelength=self.wavelength, n_background=n)
+        field.u = u_new
+        field.quality = self.quality
+        return field
+
+    def _PWD_quality(self, z: float, n: float) -> float:
+        """Internal: quality of PWD at a distance z. It is also used by Scalar_field_XZ.PWD."""
+        dx = self.x[1] - self.x[0]
+        return PWD_quality(z, [len(self.x) * dx], [dx], self.wavelength / np.real(n))
+
+    def _PWD(self, z: float, n: float, device: str | None = None) -> NDArrayComplex:
+        """Internal: field at a distance z with PWD, without warnings. It is also used by Scalar_field_XZ.PWD."""
+        num_x, dx = len(self.x), self.x[1] - self.x[0]
+        bk = get_backend(device)
+        kx = bk.asarray(2 * np.pi * np.fft.fftfreq(2 * num_x, dx))
+        H = PWD_transfer_function(2 * np.pi * n / self.wavelength, kx**2, z, [(kx, num_x * dx)], bk.xp)
+        return bk.to_numpy(bk.ifft(bk.fft(bk.asarray(self.u), n=2 * num_x) * H)[:num_x])
 
     @check_none("x")
     def WPM(
@@ -2039,6 +2102,27 @@ def kernelFresnel(x: NDArrayFloat, wavelength: float, z: float, n: float = 1.0):
 
     k = 2 * np.pi * n / wavelength
     return np.exp(1.0j * k * (z + x**2 / (2 * z))) / (1.0j * wavelength * z)
+
+
+def PWD_transfer_function(k, k_perp2, z: float, limits, xp=np):
+    """Internal: phase of each plane wave after a distance z, exp(i kz z), with the band limited (Matsushima 2009).
+
+    A plane wave moves sideways ``|z| k_x / k_z``. When it moves more than the width of the window, no point of the
+    window can have received it: in the discrete transform it comes back through the other side. These plane waves are
+    removed. The evanescent waves decay, also with z < 0.
+
+    Args:
+        k (complex): wavenumber in the medium, 2 pi n / wavelength.
+        k_perp2 (array): kx**2 (+ ky**2), in the order of the FFT.
+        z (float): distance.
+        limits (list): for each axis, (k_axis, width of the window).
+        xp (module): numpy or cupy.
+    """
+    kz = xp.sqrt(k**2 - k_perp2 + 0j)
+    H = xp.exp(1j * kz.real * z - kz.imag * abs(z))
+    for k_axis, width in limits:
+        H = xp.where(abs(z) * xp.abs(k_axis) <= width * kz.real, H, 0)
+    return H
 
 
 def PWD_kernel(u: NDArrayComplex, n: NDArrayComplex, k0: float, k_perp2: NDArray[Any], dz: float):

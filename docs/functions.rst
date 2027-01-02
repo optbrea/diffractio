@@ -178,12 +178,13 @@ Class **Scalar_field_RZ**: 19 methods, 5 internal
 scalar_fields_X.py
 ------------------
 
-Class **Scalar_field_X**: 39 methods, 7 internal
+Class **Scalar_field_X**: 40 methods, 9 internal
 
   - CZT
   - CZT_angular
   - CZT_points
   - MTF
+  - PWD
   - RS
   - RS_fft_size
   - WPM
@@ -220,13 +221,14 @@ Class **Scalar_field_X**: 39 methods, 7 internal
   - size
   - to_far_field
 
-  Internal: _RS_, __add__, __init__, __mul__, __rmul__, __str__, __sub__
+  Internal: _PWD, _PWD_quality, _RS_, __add__, __init__, __mul__, __rmul__, __str__, __sub__
 
-Functions: 19, 4 internal
+Functions: 20, 4 internal
 
   - CZT_error
   - CZT_planes
   - PWD_kernel
+  - PWD_transfer_function
   - RS_minimum_z
   - RS_planes
   - RS_quality
@@ -249,13 +251,14 @@ Functions: 19, 4 internal
 scalar_fields_XY.py
 -------------------
 
-Class **Scalar_field_XY**: 50 methods, 14 internal
+Class **Scalar_field_XY**: 51 methods, 16 internal
 
   - CZT
   - MTF
   - MTF_profile
   - MTF_profiles
   - MTF_radial
+  - PWD
   - RS
   - RS_fft_shape
   - WPM
@@ -302,7 +305,7 @@ Class **Scalar_field_XY**: 50 methods, 14 internal
   - surface_detection
   - video
 
-  Internal: _RS_, __add__, __draw_amplitude__, __draw_field__, __draw_intensity__, __draw_phase__, __draw_real_field__, __draw_refractive_index__, __init__, __mul__, __rmul__, __rotate__, __str__, __sub__
+  Internal: _PWD, _PWD_quality, _RS_, __add__, __draw_amplitude__, __draw_field__, __draw_intensity__, __draw_phase__, __draw_real_field__, __draw_refractive_index__, __init__, __mul__, __rmul__, __rotate__, __str__, __sub__
 
 Functions: 10, 7 internal
 
@@ -881,8 +884,9 @@ Class **ExactAxis**: 1 methods, 1 internal
 
   Internal: __init__
 
-Functions: 63, 4 internal
+Functions: 65, 4 internal
 
+  - PWD_quality
   - WPM_damping
   - absorbing_edges_option
   - amplitude2phase
@@ -942,6 +946,7 @@ Functions: 63, 4 internal
   - uniform_step
   - vector_product
   - warn_BPM_reference
+  - warn_PWD_quality
   - warn_RS_quality
   - warn_WPM_cost
   - warn_WPM_power
@@ -1308,8 +1313,8 @@ quarantine.py                    0         0         17
 rigorous.py                      0         0         15
 scalar_fields_R.py               2        38          7
 scalar_fields_RZ.py              1        24          0
-scalar_fields_X.py               1        46         23
-scalar_fields_XY.py              1        64         17
+scalar_fields_X.py               1        49         24
+scalar_fields_XY.py              1        67         17
 scalar_fields_XYZ.py             1        54          2
 scalar_fields_XZ.py              1        58          4
 scalar_fields_Z.py               1        21          0
@@ -1328,7 +1333,7 @@ utils_drawing.py                 1         8         32
 utils_drawing3D.py               0         0         45
 utils_dxf.py                     0         0          5
 utils_gdsii.py                   0         0          7
-utils_math.py                    1         2         67
+utils_math.py                    1         2         69
 utils_multiprocessing.py         1         3          2
 utils_optics.py                  0         0         32
 utils_rays.py                    4        24          4
@@ -1341,5 +1346,5 @@ vector_fields_XZ.py              1        59         14
 vector_fields_Z.py               1        12          0
 vector_masks_XY.py               1        27          1
 vector_sources_XY.py             1        10          1
-**Total**                       34       809        382
+**Total**                       34       815        385
 ========================  ========  ========  =========

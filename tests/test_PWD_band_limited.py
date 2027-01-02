@@ -1,5 +1,7 @@
 """PWD of Scalar_field_X and Scalar_field_XY (one step, with the band limited), against RS."""
 
+import warnings
+
 import numpy as np
 import pytest
 
@@ -108,3 +110,41 @@ def test_plane_wave_in_a_periodic_window():
     field.incident_field(u)
     field.PWD(band_limited=False)
     assert np.allclose(abs(field.u), 1)
+
+
+def number_of_warnings(function):
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        function()
+    return sum("PWD: the distance is too long" in str(w.message) for w in caught)
+
+
+@pytest.mark.parametrize("n", [1.0, 1.5])
+def test_warning_at_long_distances(n):
+    """The limit is L**2 n / (20 wavelength). Before it, the error is small; much farther, it is large."""
+    u = slit(0.64, n)
+    z_max = 204.8**2 * n / (20 * wavelength)
+    assert number_of_warnings(lambda: u.PWD(0.99 * z_max)) == 0
+    assert number_of_warnings(lambda: u.PWD(1.01 * z_max)) == 1
+    assert number_of_warnings(lambda: u.PWD(-1.01 * z_max)) == 1
+    near = u.PWD(0.5 * z_max)
+    assert near.quality == u.quality == pytest.approx(2)  # the same criterion as RS: larger than 1 is good
+    assert u.PWD(0).quality == np.inf
+    assert error(u.PWD(0.99 * z_max).u, u.RS(0.99 * z_max, verbose=False).u) < 0.02
+    with pytest.warns(UserWarning, match="Use RS or CZT"):
+        far = u.PWD(10 * z_max).u
+    assert error(far, u.RS(10 * z_max, verbose=False).u) > 0.05
+
+
+def test_only_one_warning_in_XZ_and_XYZ():
+    """One for the farthest plane, not one for each plane. None with the periodic window."""
+    x = np.linspace(-50, 50, 64)
+    z = np.linspace(0, 5000, 6)
+    for axes in ({"x": x}, {"x": x, "y": x}):
+        source = Diffractio("scalar", "source", wavelength=wavelength, **axes)
+        source.plane_wave()
+        field = Diffractio("scalar", "field", z=z, wavelength=wavelength, **axes)
+        field.incident_field(source)
+        assert number_of_warnings(field.PWD) == 1
+        assert field.quality == source._PWD_quality(5000, 1.0) < 1
+        assert number_of_warnings(lambda field=field: field.PWD(band_limited=False)) == 0

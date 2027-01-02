@@ -9,6 +9,7 @@ Next version (in development)
 
   - New method PWD of Scalar_field_X and Scalar_field_XY: propagation in one step with plane waves, with the band limited (Matsushima and Shimobaba 2009). It is the option for short distances, where RS needs a very fine sampling: a slit of 80 um with a step of 0.64 um, at 20 um, has an error of 50 % with RS and lower than 0.001 % with PWD. At long distances, with the quality of RS larger than 1, RS is better. CPU and GPU. tests/test_PWD_band_limited.py.
   - PWD of Scalar_field_XZ and Scalar_field_XYZ: each plane is computed from the first one with the band limited, so the light that leaves the window does not come back through the other side (in the same slit, at 3 mm, the error is 0.3 % and not 9 %). The planes z do not need to be equidistant, and there is a new option device. The results change near the edges, and with a plane wave that fills the window, which is now diffracted by them, as in RS. band_limited=False gives the results of the previous versions.
+  - PWD with the band limited, in X, XY, XZ and XYZ: the attribute quality is larger than 1 if the result is good, as in RS, and there is a warning when the distance is too long for the window (z > L^2 / (20 wavelength), L: width), where few plane waves remain and RS or CZT are better.
 
 2.1.0 (2027-01-01)
 --------------------------------

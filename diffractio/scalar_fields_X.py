@@ -74,6 +74,7 @@ from .utils_common import (
 )
 from .utils_drawing import normalize_draw
 from .utils_math import (
+    PWD_quality,
     WPM_POWER_TOLERANCE_SCALAR,
     WPM_damping,
     absorbing_edges_option,
@@ -93,6 +94,7 @@ from .utils_math import (
     planes_with_edges,
     reduce_to_1,
     uniform_step,
+    warn_PWD_quality,
     warn_RS_quality,
     warn_WPM_cost,
     warn_WPM_power,
@@ -1292,7 +1294,8 @@ class Scalar_field_X:
 
         It complements RS: at short distances RS needs a very fine sampling (its kernel oscillates fast, quality < 1),
         while PWD only needs the sampling of the field. At long distances few plane waves remain, and the error of PWD
-        grows slowly: when the quality of RS is larger than 1, RS is the better option.
+        grows slowly: when the quality of RS is larger than 1, RS is the better option. The attribute
+        quality is larger than 1 if the distance is adequate for the window. If not, there is a warning.
 
         Args:
             z (float): distance. If z < 0, inverse propagation (without the evanescent waves).
@@ -1309,11 +1312,9 @@ class Scalar_field_X:
             Free-Space Propagation in Far and Near Fields," Opt. Express 17, 19662 (2009).
         """
         n = self.n_background if n is None else n
-        num_x, dx = len(self.x), self.x[1] - self.x[0]
-        bk = get_backend(device)
-        kx = bk.asarray(2 * np.pi * np.fft.fftfreq(2 * num_x, dx))
-        H = PWD_transfer_function(2 * np.pi * n / self.wavelength, kx**2, z, [(kx, num_x * dx)], bk.xp)
-        u_new = bk.to_numpy(bk.ifft(bk.fft(bk.asarray(self.u), n=2 * num_x) * H)[:num_x])
+        self.quality = self._PWD_quality(z, n)
+        warn_PWD_quality(self.quality)
+        u_new = self._PWD(z, n, device)
         if matrix:
             return u_new
         if not new_field:
@@ -1321,7 +1322,21 @@ class Scalar_field_X:
             return None
         field = Scalar_field_X(x=self.x, wavelength=self.wavelength, n_background=n)
         field.u = u_new
+        field.quality = self.quality
         return field
+
+    def _PWD_quality(self, z: float, n: float) -> float:
+        """Internal: quality of PWD at a distance z. It is also used by Scalar_field_XZ.PWD."""
+        dx = self.x[1] - self.x[0]
+        return PWD_quality(z, [len(self.x) * dx], [dx], self.wavelength / np.real(n))
+
+    def _PWD(self, z: float, n: float, device: str | None = None) -> NDArrayComplex:
+        """Internal: field at a distance z with PWD, without warnings. It is also used by Scalar_field_XZ.PWD."""
+        num_x, dx = len(self.x), self.x[1] - self.x[0]
+        bk = get_backend(device)
+        kx = bk.asarray(2 * np.pi * np.fft.fftfreq(2 * num_x, dx))
+        H = PWD_transfer_function(2 * np.pi * n / self.wavelength, kx**2, z, [(kx, num_x * dx)], bk.xp)
+        return bk.to_numpy(bk.ifft(bk.fft(bk.asarray(self.u), n=2 * num_x) * H)[:num_x])
 
     @check_none("x")
     def WPM(

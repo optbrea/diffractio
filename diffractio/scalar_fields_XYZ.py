@@ -104,6 +104,7 @@ from .utils_math import (
     planes_with_edges,
     reduce_to_1,
     uniform_step,
+    warn_PWD_quality,
     warn_RS_quality,
     warn_BPM_reference,
     warn_WPM_cost,
@@ -976,6 +977,8 @@ class Scalar_field_XYZ:
         Each plane is computed in one step from the first one, as Scalar_field_XY.PWD: the window is extended with
         zeros, and the plane waves that would come back through the other side are removed. The planes z do not need
         to be equidistant. At long distances, when the quality of RS is larger than 1, RS is better.
+        The attribute quality, of the farthest plane, is larger than 1 if the distance is adequate for the window. If
+        not, there is a warning.
 
         Args:
             n (float | None): refractive index. If None, it is n_background.
@@ -997,8 +1000,10 @@ class Scalar_field_XYZ:
         self.clear_field()
         self.u[0] = self.u0.u
         if band_limited:
+            self.quality = self.u0._PWD_quality(np.abs(self.z - self.z[0]).max(), n)  # the farthest plane
+            warn_PWD_quality(self.quality)
             for i in range(1, num_steps):
-                self.u[i] = self.u0.PWD(self.z[i] - self.z[0], n=n, matrix=True, device=device)
+                self.u[i] = self.u0._PWD(self.z[i] - self.z[0], n, device)
                 if verbose:
                     print_progress(i, num_steps - 1)
         else:
